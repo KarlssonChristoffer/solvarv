@@ -4,7 +4,7 @@ export type Piece = { tag: string; attributes: [string, string][]; css: string[]
 const LANGS: Record<Lang, string> = { html: "HTML", react: "React", svelte: "Svelte" };
 const DATES = `const dates = ["2026-12-14T23:41:07+01:00", Date.now()];`;
 const PEOPLE = `const people = [
-  { name: "Ada", lat: 57.78, lon: 14.16, timezone: "Europe/Stockholm" },
+  { name: "Ada", lat: 59.33, lon: 18.07, timezone: "Europe/Stockholm" },
   { name: "Kenji", lat: 35.68, lon: 139.69, timezone: "Asia/Tokyo" },
 ];`;
 const NUMBER = /^(lat|lon|field|dot|kp)$/;
