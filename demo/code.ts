@@ -88,3 +88,36 @@ export function codeBlock(box: HTMLElement, source: () => Piece | string) {
 }
 
 export const refreshCode = () => blocks.forEach((fill) => fill());
+
+/** Fills each `[data-code]` box, and puts the code for each `[data-get]` button behind it, in a
+ *  sheet made the first time it is asked for. */
+export function codeSheets(code: Record<string, () => Piece | string>) {
+  for (const box of document.querySelectorAll<HTMLElement>("[data-code]")) codeBlock(box, code[box.dataset.code!]!);
+  const sheets = new Map<string, HTMLDialogElement>();
+  for (const button of document.querySelectorAll<HTMLElement>("[data-get]")) button.addEventListener("click", () => {
+    const key = button.dataset.get!;
+    let d = sheets.get(key);
+    if (!d) {
+      d = document.createElement("dialog");
+      d.className = "sheet";
+      d.innerHTML = `<div class="sheet-head"><h2></h2><form method="dialog"><button>Close</button></form></div><p class="soft"></p><div class="code"></div>`;
+      d.querySelector("h2")!.textContent = button.dataset.title ?? "Code";
+      d.querySelector("p")!.textContent = button.dataset.note ?? "";
+      d.setAttribute("aria-label", d.querySelector("h2")!.textContent!);
+      // It sits in its part of the page, so it takes that part's colours.
+      (button.closest(".set, .smalls, section") ?? document.body).append(d);
+      codeBlock(d.querySelector(".code")!, code[key]!);
+      sheets.set(key, d);
+    }
+    refreshCode();
+    d.showModal();
+  });
+  // A click on the dimmed page around a sheet closes it.
+  document.addEventListener("click", (e) => {
+    const d = e.target;
+    if (d instanceof HTMLDialogElement && d.open) {
+      const box = d.getBoundingClientRect();
+      if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) d.close();
+    }
+  });
+}

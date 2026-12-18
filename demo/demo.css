@@ -38,8 +38,8 @@
 /* The page moves a whole screen at a time, and the lift on the right shows which one. */
 /* No smooth scroll-behavior: the lift animates its own rides, and a smooth jump to a #link on load
    would pass every section on the way and make all their pictures at once. */
-html { scroll-snap-type: y mandatory; scrollbar-width: none; }
-html::-webkit-scrollbar { display: none; }
+html:not(.sub) { scroll-snap-type: y mandatory; scrollbar-width: none; }
+html:not(.sub)::-webkit-scrollbar { display: none; }
 [data-stop] { scroll-snap-align: start; scroll-snap-stop: always; }
 /* Phones paint the strips behind the clock and the address bar in this colour, so it follows the part on show. */
 html.on-paper { background: #f7f8fa; }
@@ -58,6 +58,9 @@ p code { font: .86em ui-monospace, "Cascadia Code", Consolas, monospace; color: 
 button, select, textarea { font: inherit; color: inherit; }
 button, select { white-space: nowrap; min-height: 44px; border: 0; border-radius: 22px; padding: 0 20px; background: var(--raised); cursor: pointer; transition: background .15s, color .15s; }
 button:hover, select:hover { background: var(--lift); }
+/* A link that goes to another page, and looks like the buttons beside it. */
+a.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 22px; background: var(--raised); color: inherit; text-decoration: none; white-space: nowrap; transition: background .15s; }
+a.button:hover, .paper a.button:hover { background: var(--lift); color: inherit; }
 .strong { background: var(--text); color: var(--space); }
 .strong:hover { background: color-mix(in srgb, var(--text) 84%, var(--space)); }
 :focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; }
@@ -296,49 +299,52 @@ th { color: var(--soft); font-weight: 400; }
 .boxed { position: relative; }
 .anchor { position: absolute; top: 0; }
 
-/* ---- The moon, the Earth and a clock: one screen that stays while three go by ---- */
-.around { position: relative; height: calc(var(--scenes, 3) * 100svh); --solvarv-surface: var(--space); }
+/* ---- The Earth and the moon: one screen that stays while two go by ---- */
+.around { position: relative; height: 200svh; --solvarv-surface: var(--space); }
 /* What changes in the screen must not make the browser shift the page to keep its place: that stops a glide. */
 .around, .around * { overflow-anchor: none; }
 .scene-mark { position: absolute; left: 0; width: 1px; height: 100svh; scroll-snap-align: start; scroll-snap-stop: always; pointer-events: none; }
 .scene-mark:nth-child(2) { top: 100svh; }
-.scene-mark:nth-child(3) { top: 200svh; }
 .around-stage { position: sticky; top: 0; height: 100svh; display: grid; grid-template-columns: var(--column) minmax(0, 1fr); align-items: center; gap: 4vw; padding: 0 var(--right) 0 var(--edge); overflow: hidden; }
 .around-text { display: grid; grid-template-rows: auto auto; }
 .scene-tabs { justify-self: start; margin-bottom: clamp(24px, 5svh, 48px); }
 .around .scene { grid-area: 2 / 1; align-self: start; }
-/* The three texts take the room of the tallest one, so the tabs and the discs stay where they are from one to the next. */
+/* Both texts take the room of the taller one, so the tabs and the discs stay where they are from one to the next. */
 .around .scene:not(.on) { display: block; visibility: hidden; }
 .around .tools { margin-top: 24px; }
-.around .scene .seg.wrap { margin-top: 24px; }
 .around .turn { margin: 26px 0 0; padding: 0; }
-/* More choices than one row holds are buttons of their own, so a short last row leaves no empty corner. */
-.seg.wrap { flex-wrap: wrap; gap: 6px; padding: 0; border-radius: 0; background: none; }
-.seg.wrap button:not([aria-pressed="true"]) { background: var(--raised); }
-.seg.wrap button:not([aria-pressed="true"]):hover { background: var(--lift); }
 /* The moon and the Earth are in one space with stars behind, and one camera. The moon is in the Earth's
    sky too, and going from one to the other is a flight on which both are there. */
 .around-stage > .stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .4s; }
-.around-stage[data-scene="2"] > .stars { opacity: 0; }
 .around-text { position: relative; z-index: 3; }
-.around-stage[data-scene="0"] .orb .layer[data-layer="1"], .around-stage[data-flying] .orb .layer:not([data-layer="2"]) { display: block; opacity: 1; scale: 1; }
-.around-stage[data-flying] .orb .layer:not([data-layer="2"]) { transition: none; }
+.around-stage[data-scene="0"] .orb .layer[data-layer="1"], .around-stage[data-flying] .orb .layer { display: block; opacity: 1; scale: 1; }
+.around-stage[data-flying] .orb .layer { transition: none; }
+/* Each layer covers the whole orb, and the one whose ball is nearer the camera lies on top. Only the balls take
+   the pointer, or a moon on the near side, out of the picture, would keep every grab from the Earth under it. */
+.orb .layer { pointer-events: none; }
+.orb .layer > * { pointer-events: auto; }
 .around-stage:not([data-at="moon"]) solvarv-moon, .around-stage[data-at="between"] solvarv-earth { pointer-events: none; }
 .orb solvarv-earth::part(people) { opacity: calc(1 - var(--fly, 0) * 8); }
 .orb solvarv-moon::part(text) { opacity: calc(var(--fly, 1) * 6 - 5); }
-/* All three discs are the same size, in the same place. The moon's words hang under it, so the centre sits a little high. */
+/* Both discs are the same size, in the same place. The moon's words hang under it, so the centre sits a little high. */
 .orb { position: relative; height: 100%; container-type: size; --d: min(78cqw, 78cqh - 130px); --cy: calc(50cqh - 46px); }
 .orb .layer > * { position: absolute; left: 50%; top: var(--cy); width: var(--w); margin-top: calc(var(--w) / -2); translate: -50% 0; }
 .orb solvarv-moon { --w: calc(var(--d) / .80); }
 .orb solvarv-earth { --w: calc(var(--d) / .86); }
-.orb solvarv-clock { --w: calc(var(--d) / .86); } /* its rim, as drawn */
 .orb[data-view="year"] solvarv-moon { --w: min(100cqw, (100cqh - 140px) * 2.6); top: 50%; margin-top: 0; translate: -50% -50%; }
 
 /* ---- Turning the Earth ---- */
-.turn { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 4px 14px; max-width: 780px; min-height: 84px; margin: 34px auto 0; padding: 0 var(--edge); }
+.turn { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 4px 14px; max-width: 780px; min-height: 92px; margin: 34px auto 0; padding: 0 var(--edge); }
 .turn label { font-weight: 600; }
 .turn button { justify-self: end; }
 .turn input { grid-column: 1 / -1; width: 100%; }
+.turn output { white-space: nowrap; }
+/* A narrow column has no room for all three in a row, so the time ahead goes under the name and the button keeps the right. */
+@media (max-width: 1420px) {
+  .turn { grid-template-columns: 1fr auto; gap: 0 14px; }
+  .turn output { grid-area: 2 / 1; }
+  .turn button { grid-area: 1 / 2 / span 2; }
+}
 
 /* ---- Other colours ---- */
 .sets { display: grid; grid-template-columns: 1fr 1fr; height: 100svh; min-height: 620px; overflow: hidden; }
@@ -487,11 +493,10 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .around h2 + p { margin-top: 6px; }
   .around .roomy { display: none; }
   .around .more { margin-top: 6px; }
-  .around .tools, .around .scene .seg.wrap { display: flex; gap: 8px; margin-top: 10px; }
+  .around .tools { display: flex; gap: 8px; margin-top: 10px; }
   .around .tools > * { flex: 1; }
   .around .tools .seg { display: flex; }
   .around .tools:not(:has(> :not([data-get]))) { display: contents; }
-  .seg.wrap button { flex: 0 1 auto; min-height: 38px; }
   /* A small moon keeps its text as wide as the words need, not as narrow as itself. */
   .orb:not([data-view="year"]) solvarv-moon::part(text) { width: max(100%, 260px); margin-left: calc((100% - max(100%, 260px)) / 2); }
   .around .turn { grid-template-columns: auto 1fr auto; grid-template-rows: 34px auto; gap: 0 10px; margin-top: 8px; min-height: 0; }
@@ -524,14 +529,10 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   footer .out { margin-left: 0; }
 }
 @media (hover: none) { .keys { display: none; } }
-/* A short phone: the clock's places go in one row that slides, so the text under all three takes less from the discs. */
+/* A short phone: the ring gives up some of its half, so its settings fit under it whole. */
 @media (max-width: 639px) and (max-height: 700px) {
-  /* The ring gives up some of its half, so its settings fit under it whole. */
   :root { --half: min(45svh, 100vw); }
   .steps .step { padding-bottom: 12px; }
-  .around-text { grid-template-columns: minmax(0, 1fr); }
-  .around .scene .seg.wrap { display: flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .around .scene .seg.wrap button { flex: none; }
 }
 /* Short screens: the workbench and the moon tighten so each still fits one screen. */
 @media (max-height: 820px) and (min-width: 640px) {
@@ -548,7 +549,7 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   html { scroll-snap-type: y proximity; }
   :root { font-size: 16px; --right: var(--edge); --solvarv-clear-right: 0px; }
   .lift { display: none; }
-  /* So low a screen holds the three scenes only with less text and tighter rows. */
+  /* So low a screen holds the scenes only with less text and tighter rows. */
   .around-stage { padding-block: 8px; }
   .scene-tabs { margin-bottom: 8px; }
   .around button { min-height: 38px; }
@@ -556,7 +557,7 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .around .scene p { font-size: 14.5px; }
   .around h2 + p { margin-top: 8px; }
   .around .more { display: none; }
-  .around .tools, .around .scene .seg.wrap { margin-top: 10px; }
+  .around .tools { margin-top: 10px; }
   .around .turn { margin-top: 6px; min-height: 0; }
   .sets { height: auto; min-height: 0; overflow: visible; }
   .set .later { flex: none; height: 300px; --solvarv-height: 300px; }
@@ -572,9 +573,6 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .lake-set button, .lake-set select { padding: 0 8px; font-size: 14px; }
 }
 @media (max-width: 480px) {
-  .turn { grid-template-columns: 1fr auto; }
-  .turn output { grid-area: 2 / 1; }
-  .turn button { grid-area: 1 / 2 / span 2; }
   .plain-top { gap: 14px; align-items: flex-start; }
   .plain-clock { order: 1; }
   .plain-top p { font-size: 15px; }
@@ -586,115 +584,3 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
 @media (prefers-reduced-motion: reduce) {
   .ring, .year, .year[data-view] .ring, .year[data-at="0"] .ring { transition: none; }
 }
-
-/* ---- The small ones ---- */
-/* One set of colours for the whole part. The components mix all their own from the same three. */
-.smalls {
-  --card: #fff; --solvarv-surface: var(--card);
-  --line: color-mix(in srgb, var(--text) 9%, transparent);
-  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px;
-  padding: 88px max(var(--right), (100% - 1680px) / 2 + var(--right)) 88px max(var(--edge), (100% - 1680px) / 2 + var(--edge));
-  background: var(--space); color: var(--text); transition: background .6s, color .6s;
-}
-.smalls[data-tint="dusk"], .smalls[data-tint="kelp"], .smalls[data-tint="frost"], .smalls[data-tint="slate"] { color-scheme: dark; }
-.smalls[data-tint="dusk"] { --space: #0a0b15; --card: #12142080; --solvarv-surface: #0f111c; --raised: #1d2032; --lift: #2a2e46; --text: #f3f2f8; --soft: #a7a9c0; --string: #f5d391; --ember: #f0976c; }
-.smalls[data-tint="kelp"] { --space: #03110e; --card: #071c17; --raised: #0f2f27; --lift: #174338; --text: #f1f6ec; --soft: #9dbdb1; --string: #d8e04a; --ember: #d8e04a; --solvarv-night: #2fb89a; --solvarv-dusk: #d8e04a; --solvarv-day: #f6f7d8; }
-.smalls[data-tint="frost"] { --space: #08111b; --card: #0e1b29; --raised: #182a3d; --lift: #223a53; --text: #eaf4fb; --soft: #9db3c6; --string: #e58fb8; --ember: #e58fb8; --solvarv-night: #4f8fe0; --solvarv-dusk: #e58fb8; --solvarv-day: #d9f0ff; }
-.smalls[data-tint="rowan"] { --space: #e9eef2; --card: #f8fafb; --raised: #d9e1e9; --lift: #c9d4df; --text: #101a3c; --soft: #465173; --string: #b3220f; --ember: #e2331f; --solvarv-night: #1f3fc4; --solvarv-dusk: #e2331f; --solvarv-day: #e08a00; }
-/* For work: greys and one blue. Their cards have tighter corners. */
-.smalls[data-tint="slate"] { --space: #0e1013; --card: #16191e; --raised: #20242b; --lift: #2b3039; --text: #eef0f3; --soft: #9ca4b1; --string: #c4a27a; --ember: #5f8fe6; --solvarv-night: #5f8fe6; --solvarv-dusk: #c4a27a; --solvarv-day: #e9edf2; }
-.smalls[data-tint="steel"] { --space: #eef1f5; --card: #ffffff; --raised: #e0e5ec; --lift: #d1d8e2; --text: #111827; --soft: #4b5565; --string: #1c4fb8; --ember: #1c4fb8; --solvarv-night: #1c4fb8; --solvarv-dusk: #0e7f86; --solvarv-day: #5d6b7e; }
-.smalls[data-tint="ink"] { --space: #f3f3f2; --card: #ffffff; --raised: #e4e4e2; --lift: #d5d5d3; --text: #111214; --soft: #50545b; --string: #111214; --ember: #111214; --solvarv-night: #23272e; --solvarv-dusk: #5c626c; --solvarv-day: #8a9099; }
-.smalls:is([data-tint="slate"], [data-tint="steel"], [data-tint="ink"]) .small { border-radius: 8px; }
-.smalls-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 24px 48px; margin-bottom: 12px; }
-.smalls-head p { max-width: 32em; color: var(--soft); transition: color .6s; }
-.looks { display: flex; flex-wrap: wrap; gap: 6px; }
-.looks-rule { align-self: center; width: 1px; height: 44px; margin: 0 6px; background: var(--line); }
-.looks button { display: grid; justify-items: center; gap: 8px; width: 78px; min-height: 0; padding: 8px 6px 7px; border-radius: 14px; background: none; font-size: 14px; line-height: 1.2; color: var(--soft); }
-.looks button:hover { background: var(--raised); color: var(--text); }
-.looks i { width: 56px; height: 34px; border-radius: 17px; box-shadow: 0 0 0 3px var(--space), 0 0 0 5px transparent; transition: box-shadow .25s; }
-.looks [aria-pressed="true"] { color: var(--text); font-weight: 600; }
-.looks [aria-pressed="true"] i { box-shadow: 0 0 0 3px var(--space), 0 0 0 5px var(--ember); }
-.small { grid-column: span 6; display: flex; flex-direction: column; min-width: 0; padding: 28px 30px 30px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); transition: background .6s, border-color .6s; }
-.small header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.small h3 { margin: 0; font-size: 25px; line-height: 1.15; font-weight: 600; letter-spacing: -0.025em; text-wrap: balance; }
-.small header + p { margin: 6px 0 22px; max-width: 36em; font-size: 17px; line-height: 1.45; color: var(--soft); transition: color .6s; }
-.small [data-get] { flex: none; min-height: 36px; padding: 0 15px; font-size: 15px; }
-.small solvarv-team { font-size: 15px; }
-.s-daylight, .s-team, .s-month { grid-column: span 7; }
-.s-when, .s-chip, .s-theme { grid-column: span 5; }
-.log, .chips { list-style: none; margin: 0; padding: 0; display: grid; font-size: 17px; line-height: 1.35; }
-.log li { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; padding: 13px 0; border-top: 1px solid var(--line); }
-.log time { color: var(--soft); }
-/* The picture is as large as the page wants it, through its part. */
-.log solvarv-when::part(glyph) { width: 1.75em; height: 1.75em; vertical-align: -.52em; margin-inline-end: .65em; }
-.s-when .log { flex: 1; align-content: space-between; }
-.chips { gap: 16px; }
-.chips li { display: grid; justify-items: start; gap: 6px; }
-.s-weather { grid-column: 1 / -1; }
-.s-weather .chips { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19em), 1fr)); gap: 18px 24px; }
-.chips small { font-size: 15px; color: var(--soft); }
-.small .read { margin-top: 16px; font-size: 15px; line-height: 1.45; color: var(--soft); }
-.s-card { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 36px; align-items: center; padding: 28px 30px 30px; }
-.card { aspect-ratio: 1200 / 630; display: grid; border-radius: 12px; overflow: hidden; }
-.card svg { grid-area: 1 / 1; display: block; width: 100%; height: 100%; }
-.card svg + svg { animation: card .6s cubic-bezier(.22, 1, .36, 1) both; }
-@keyframes card { from { opacity: 0; } }
-.s-card .seg { display: flex; width: max-content; max-width: 100%; margin-bottom: 14px; }
-.s-card .seg button { padding: 0 14px; font-size: 16px; }
-/* A small site in the light of any hour. All its colours are the --sun- ones, set on .dim-site. */
-.dim { container-type: inline-size; flex: 1; display: flex; flex-direction: column; }
-.dim p { margin: 0; }
-.dim-site { flex: 1; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: var(--sun-page); color: var(--sun-ink); }
-
-/* The script sets --x and --y, 0 to 1 across the sky and up from the ground. */
-.dim-sky { position: relative; flex: 1; min-height: clamp(150px, 38cqw, 190px); overflow: hidden; background: linear-gradient(var(--sun-sky) 8%, var(--sun-horizon) 88%); }
-.dim-sky > * { position: absolute; }
-.dim-stars { inset: 0; width: 100%; height: 100%; fill: color-mix(in oklab, var(--sun-horizon) 15%, white); opacity: calc(1 - 2.6 * var(--sun-light)); }
-.dim-sun, .dim-moon { left: calc(100% * var(--x)); top: calc(86% - 68% * var(--y)); translate: -50% -50%; }
-.dim-sun { width: 34px; height: 34px; border-radius: 50%; background: color-mix(in oklab, var(--sun-horizon) 4%, white); }
-/* The glow is white round a sun that is up, and the colour of the sky that is left when it is down. */
-.dim-sun::before { content: ""; position: absolute; inset: -120px; z-index: -1; --glow: color-mix(in oklab, white calc(12% + 48% * var(--sun-light)), var(--sun-horizon)); background: radial-gradient(closest-side, var(--glow), color-mix(in oklab, var(--glow) 42%, transparent) 38%, color-mix(in oklab, var(--glow) 11%, transparent) 72%, transparent); opacity: calc(.35 + .4 * var(--sun-light)); }
-.dim-moon { width: 34px; height: 34px; overflow: visible; }
-.dim-ridge { inset: auto 0 -1px; width: 100%; height: 60px; }
-.dim-far { fill: color-mix(in oklab, var(--sun-page) 48%, var(--sun-horizon)); }
-.dim-near { fill: var(--sun-page); }
-
-.dim-text { padding: 6px 24px 24px; }
-.dim-title { font-size: clamp(25px, 6.4cqw, 33px); line-height: 1.1; font-weight: 600; letter-spacing: -.03em; }
-.dim-soft { margin-top: 8px !important; max-width: 40ch; color: var(--sun-soft); text-wrap: pretty; }
-.dim-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-top: 20px; }
-.dim-site .dim-book { min-height: 48px; padding: 0 22px; border: 0; border-radius: 24px; background: var(--sun-accent); color: var(--sun-page); font: inherit; font-weight: 600; cursor: pointer; }
-.dim-site .dim-book:hover { background: color-mix(in oklab, var(--sun-accent) 88%, var(--sun-ink)); }
-.dim-site .dim-book:focus-visible { outline: 2px solid var(--sun-ink); outline-offset: 3px; }
-.dim-card { flex: 1 1 200px; box-sizing: border-box; padding: 7px 16px; border-radius: 10px; background: var(--sun-card); color: var(--sun-soft); font-size: 15px; line-height: 1.3; white-space: nowrap; }
-.dim-card b { display: block; color: var(--sun-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-
-.dim-controls { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
-.dim-controls input { flex: 1; min-width: 0; height: 44px; margin: 0; }
-@media (max-width: 1080px) {
-  .smalls { gap: 16px; }
-  .smalls .small { grid-column: 1 / -1; }
-  .s-card { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-}
-@media (max-width: 640px) {
-  .smalls { padding-block: 40px 48px; gap: 12px; }
-  .smalls-head { gap: 10px; margin-bottom: 4px; }
-  .smalls-head h2 { font-size: 28px; }
-  .smalls-head h2 + p { margin-top: 8px; font-size: 16px; }
-  .small { padding: 16px 16px 18px; border-radius: 18px; }
-  .small h3 { font-size: 21px; }
-  .small header + p { margin: 4px 0 14px; font-size: 15px; }
-  .small [data-get] { min-height: 32px; padding: 0 12px; font-size: 14px; }
-  .s-card { padding: 16px 16px 18px; }
-  /* The colours keep to one row, and go on past the edge. */
-  .looks { flex-wrap: nowrap; gap: 0; width: 100vw; margin-inline: calc(var(--edge) * -1); padding: 4px calc(var(--edge) - 6px); overflow-x: auto; scrollbar-width: none; }
-  .looks::-webkit-scrollbar { display: none; }
-  .looks button { flex: none; width: 64px; }
-  .looks-rule { flex: none; }
-  .looks i { width: 48px; height: 30px; }
-  .log li { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 0; }
-  .log li:nth-child(n + 4) { display: none; }
-  .chips { gap: 10px; }
-}
-@media (prefers-reduced-motion: reduce) { .smalls, .smalls *, .card svg + svg { transition: none; animation: none; } }

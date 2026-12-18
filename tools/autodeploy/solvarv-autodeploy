@@ -23,7 +23,8 @@ as_user npm run -s build:demo
 # Built in a fresh folder, then swapped in, so visitors never see half a site.
 rm -rf /srv/solvarv.new /srv/solvarv.old
 mkdir -p /srv/solvarv.new
-cp -r "$REPO/site/index.html" "$REPO/site/assets" /srv/solvarv.new/
+# All of it: the first page, the pages in folders of their own, and what they load.
+cp -r "$REPO/site/." /srv/solvarv.new/
 # Assets of earlier builds stay for two weeks: browsers and Cloudflare keep the old page for hours,
 # and it must still find its files.
 if [ -d "$SERVE/assets" ]; then cp -rp --update=none "$SERVE/assets/." /srv/solvarv.new/assets/; fi
