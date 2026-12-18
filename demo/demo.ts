@@ -4,7 +4,7 @@ import {
   type AuroraSight, type DayNumber, type DayTime, type Place, type Selection, type SolvarvDay, type SolvarvEarth, type SolvarvMoon, type SolvarvYear, type SunDay,
 } from "../src/index";
 import { weatherWord, type Weather } from "../src/index";
-import { codeBlock, codeSheets, refreshCode, rule } from "./code";
+import { codeBlock, codeSheets, refreshCode, rule, type Tabs } from "./code";
 import { fly } from "./flight";
 import { disturbs } from "../src/gl";
 import { paintSwatches, pickers } from "./picker";
@@ -644,8 +644,18 @@ const CODE: Record<string, Parameters<typeof codeBlock>[1]> = {
   earth: () => ({ tag: "solvarv-earth", attributes: [["awake", "7-23"]], css: ["width: min(100%, 640px);"], people: true }),
   kelp: () => rule("solvarv-year", SETS.kelp!.map(([k, v]) => `${k}: ${v};`)),
   print: () => rule("solvarv-year", SETS.print!.map(([k, v]) => `${k}: ${v};`)),
-  install: () => "npm install solvarv\n\n// in your page\nimport \"solvarv\";",
+  install: () => (byHand ? "npm install solvarv\n\n// in your page\nimport \"solvarv\";" : PROMPT),
 };
+/** What to hand to the one that writes the code. The README comes with the package, so it is the one for the version that was installed. */
+const PROMPT = `Add solvarv to this project. It is an npm package of web components that show time against the light outside: a year as a ring around the sun, a day over a lake, a clock, the moon, the Earth, and small lines for timestamps, daylight and weather. They can be seen at https://solvarv.xyz
+
+1. Run npm install solvarv
+2. Read node_modules/solvarv/README.md before you write anything. It has every tag, attribute, event and CSS property. Do not guess them.
+3. Import "solvarv" once, where the page's scripts start. In React 19, import "solvarv/react" instead, for the types.
+4. Ask me which component I want and where, unless I have said so. Give it my place with lat, lon and timezone.
+5. Set the --solvarv-* colours so that it fits the page it is on.`;
+let byHand = false;
+const HOW: Tabs = { label: "How to add it", names: ["Prompt", "npm"], at: () => Number(byHand), pick: (i) => (byHand = i === 1) };
 
 // ---- The lift: one stop per screen, and buttons to ride between them ----
 
@@ -876,7 +886,7 @@ whereAmI();
 reset();
 at(0);
 $("play").hidden = still.matches;
-codeSheets(CODE);
+codeSheets(CODE, { install: HOW });
 $("when").addEventListener("change", refreshCode);
 setScene(sceneNow());
 
