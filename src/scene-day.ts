@@ -40,25 +40,30 @@ const BEYOND = `vec3 sky(vec2 p, float soft) {
   vec3 c = mix(near, top, pow(e, mix(0.62, 0.42, golden * (1.0 - side))));
   c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(uDusk, uDay, smoothstep(-3.0, 10.0, a)) * exp(-length(d * vec2(0.62, 1.0)) * 3.1) * mix(0.85, 0.28, smoothstep(5.0, 30.0, a)) * rise);
 
+  // The moon hides the stars behind it, also the part of it that is in shadow.
+  vec2 l = (p - uLuna.xy) * vec2(uWide, 1.0);
+  float lr = length(l), face = 0.03;
+  float on = (1.0 - smoothstep(face - uPixel * 1.4, face, lr)) * smoothstep(0.0, 0.02, p.y - SHORE) * (1.0 - uAir.w);
   if (dark > 0.0) {
     float milk = fbm(q * 2.6 + 3.0) * bell((q.y - 0.36 - q.x * 0.22) * 3.6);
     vec3 far = uNight * milk * 0.34;
-    far += (stars(q, 26.0, uTime) * 0.9 + stars(q + 5.0, 46.0, uTime) * 0.6 + stars(q + 9.0, 80.0, uTime) * 0.35) * smoothstep(0.02, 0.3, e) * mix(vec3(1.0), uNight + 0.35, 0.4) * (1.0 - soft);
+    far += (stars(q, 26.0, uTime) * 0.9 + stars(q + 5.0, 46.0, uTime) * 0.6 + stars(q + 9.0, 80.0, uTime) * 0.35) * smoothstep(0.02, 0.3, e) * mix(vec3(1.0), uNight + 0.35, 0.4) * (1.0 - soft) * (1.0 - on);
     // The northern lights, where the ring of them can be seen from here. They put out the stars behind them.
     vec3 glow = lights > 0.0 ? curtains(p) * lights : vec3(0.0);
     far *= 1.0 - clamp(glow.g, 0.0, 0.8);
     c += far * dark * (1.0 - 0.55 * uLuna.z) + glow * (1.0 - 0.3 * uLuna.z);
   }
-  vec2 l = (p - uLuna.xy) * vec2(uWide, 1.0);
-  float lr = length(l), face = 0.03;
-  c += (uNight * 0.5 + 0.28) * uLuna.z * (exp(-lr * 13.0) * 0.5 + exp(-lr * 3.4) * 0.22) * (1.0 - day);
-  if (lr < face * 1.1) {
+  // Its light in the air lies round the part that is lit, not round the whole disc.
+  float share = 0.5 + 0.5 * uLunar.z;
+  float gr = length(l - uLunar.xy / max(1e-4, length(uLunar.xy)) * face * 0.85 * (1.0 - share));
+  c += (uNight * 0.5 + 0.28) * uLuna.z * (exp(-gr * 16.0) * 0.36 + exp(-gr * 3.4) * 0.22) * (1.0 - day);
+  if (on > 0.0) {
     vec2 s = l / face;
-    float r = length(s), on = (1.0 - smoothstep(face - uPixel * 1.4, face, lr)) * smoothstep(0.0, 0.02, p.y - SHORE) * (1.0 - uAir.w);
+    float r = length(s);
     vec3 n = vec3(s, sqrt(max(0.0, 1.0 - r * r)));
-    float flat_ = dot(n, uLunar.xyz), lit = smoothstep(-0.05, 0.07, flat_);
+    float flat_ = dot(n, uLunar.xyz);
     vec3 stone = vec3(1.0, 0.97, 0.9) * (0.86 + 0.14 * smoothstep(0.2, 0.7, noise(s * 2.2 + 7.0)));
-    float light = 0.95;
+    float light = 0.95 * smoothstep(-0.05, 0.07, flat_);
     if (uLunar.w > 0.5) {
       // The ground as it is: its seas and craters, and every edge shown where the light is low.
       vec3 m = uTurn * n;
@@ -67,14 +72,16 @@ const BEYOND = `vec3 sky(vec2 p, float soft) {
       vec3 bumpy = normalize(n - lean * mix(0.42, 0.14, smoothstep(0.0, 0.7, flat_)) * smoothstep(0.0, 0.30, n.z));
       // Dust throws light back the way it came, so a full moon is as bright at its edge as in the middle.
       float up = max(0.0, dot(bumpy, uLunar.xyz)), see = max(0.06, n.z);
-      light = mix(up * 1.15, 1.62 * up / (up + see), 0.62) * 1.28;
+      light = mix(up * 1.15, 1.62 * up / (up + see), 0.62) * 1.42 * smoothstep(-0.05, 0.07, flat_);
       stone = mix(vec3(0.82, 0.83, 0.88), vec3(1.0, 0.965, 0.90), smoothstep(0.22, 0.75, g.a)) * pow(g.a, 1.18);
     }
     vec3 lamp = stone * light;
     lamp /= 1.0 + max(0.0, max(lamp.r, lamp.g) - 0.75) * 0.55;
-    // By night it stands against the dark. By day its light is added to the sky's, so its seas are sky.
-    vec3 shown = mix(lamp, c + lamp * 0.5, day);
-    c = mix(c, mix(c, shown, lit) + uNight * 0.05 * dark, on);
+    // Around new moon the Earth lights the rest.
+    float shine = smoothstep(0.42, 0.0, share) * (1.0 - smoothstep(-0.12, 0.10, flat_));
+    lamp += stone * vec3(0.62, 0.68, 0.80) * 0.07 * shine * shine * (0.55 + 0.45 * n.z) * (1.0 - day);
+    // Its light is laid on the sky's. By night the part in shadow is sky, by day the seas are too.
+    c = mix(c, mix(1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(lamp, 1.0)), c + lamp * 0.5, day), on);
   }
   vec2 w = vec2(q.x * 0.9 + uTime * 0.006, pow(e, 0.75) * 4.6) + uAir.yz;
   float thick = fbm(w * vec2(1.3, 1.6) + (noise(w * vec2(2.0, 3.0) + 4.0) * 0.66 + noise(w * vec2(4.1, 6.2)) * 0.3) * 0.8);
