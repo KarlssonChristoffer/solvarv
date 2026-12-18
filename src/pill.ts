@@ -1,7 +1,7 @@
 // What the small weather components share: a line the size of the text with a small sky in front
 // of it, the weather it is about, and the way new words come in.
 import { SolvarvElement, css, mix, still, type Inks, type RGB } from "./element.js";
-import { EASE, whileSeen } from "./glide.js";
+import { EASE } from "./glide.js";
 import { Feed, type Weather } from "./live.js";
 import { moonArt, skyEnds } from "./sky.js";
 import { clockTime, lightAt, wallClock } from "./sun.js";
@@ -64,6 +64,14 @@ export function skyArt(t: Tones, inks: Inks, o: {
   return `${out}<path d="${HILL}" fill="${css((o.snow ?? 0) > 0.01 ? mix(t.moon, t.sky(low), 0.2 + (1 - light) * 0.45) : hill(t, inks))}"/>`;
 }
 
+const pills = new Set<{ tick(): void }>();
+let clock: ReturnType<typeof setInterval> | undefined;
+let watcher: IntersectionObserver | undefined;
+/** One watch for all pills, of which are on screen. */
+const watch = () => (watcher ??= new IntersectionObserver((all) => {
+  for (const e of all) (e.target as unknown as { shown(is: boolean): void }).shown(e.isIntersecting);
+}));
+
 /** What the pills have in common: a line the size of the text with a small picture in front of it.
  *
  * @attr {string} time - The moment it is about. Default now.
@@ -72,8 +80,8 @@ export function skyArt(t: Tones, inks: Inks, o: {
  */
 export abstract class SolvarvPill<D> extends SolvarvElement {
   static override observedAttributes = [...SolvarvElement.observedAttributes, "time"];
-  #tick: ReturnType<typeof setInterval> | undefined;
-  #rest: (() => void) | undefined;
+  #seen = false;
+  #late = false;
   #text = "";
   #art = "";
   #told = "";
@@ -110,20 +118,37 @@ export abstract class SolvarvPill<D> extends SolvarvElement {
       b { font-weight: 600; }
       .soft { color: var(--_muted); white-space: nowrap; }
       ${this.look}
-    </style><span class="chip" part="chip" role="status"><span class="sky" part="sky" aria-hidden="true"><svg viewBox="0 0 54 38" preserveAspectRatio="xMidYMax slice"></svg></span><span class="line"><span class="text"></span></span></span>`;
+    </style><span class="chip" part="chip"><span class="sky" part="sky" aria-hidden="true"><svg viewBox="0 0 54 38" preserveAspectRatio="xMidYMax slice"></svg></span><span class="line"><span class="text"></span></span></span>`;
   }
 
   override connectedCallback() {
     super.connectedCallback();
-    this.#rest = whileSeen(this.root.querySelector<HTMLElement>(".chip")!);
-    // The sun moves on, and so do the words about it.
-    this.#tick = setInterval(() => this.refresh(), 60_000);
+    this.#seen = false;
+    watch().observe(this);
+    pills.add(this);
+    clock ??= setInterval(() => { for (const pill of pills) pill.tick(); }, 60_000);
   }
   override disconnectedCallback() {
-    clearInterval(this.#tick);
-    this.#rest?.();
+    watcher?.unobserve(this);
+    pills.delete(this);
+    if (!pills.size) clock = void clearInterval(clock);
+    this.root.querySelector(".chip")?.removeAttribute("data-on");
     this.#told = "";
     super.disconnectedCallback();
+  }
+
+  /** Called when it comes on screen and when it leaves. What moves without end in CSS runs only under `[data-on]`. */
+  shown(is: boolean) {
+    this.root?.querySelector(".chip")?.toggleAttribute("data-on", is);
+    // What it missed while nobody saw it, it works out now.
+    if (is && !this.#seen && this.#late) this.refresh();
+    this.#seen = is;
+    this.#late = false;
+  }
+  /** Once a minute: the sun moves on, and so do the words about it. Off screen it waits until it is seen. */
+  tick() {
+    if (this.#seen) this.refresh();
+    else this.#late = true;
   }
 
   protected draw() {
@@ -145,8 +170,8 @@ export abstract class SolvarvPill<D> extends SolvarvElement {
     this.dispatchEvent(new CustomEvent<D>(this.tells, { detail, bubbles: true, composed: true }));
   }
 
-  /** New words come in as the old ones fade, and the pill glides to its new size. The same words are
-   *  left alone, as a screen reader reads them out each time they are written. */
+  /** New words come in as the old ones fade, and the pill glides to its new size. A pill is no live
+   *  region: with many on a page, and some that change by the minute, reading each change out is noise. */
   #write(chip: HTMLElement, text: string) {
     if (text === this.#text) return;
     const first = !this.#text;

@@ -2,7 +2,6 @@
 // Shared by the small lines about them. Runs anywhere, also on a server.
 import { moonAt, moonHeight, moonName, nextMoon } from "./luna.js";
 import { sideOf } from "./outlook.js";
-import { nextSolstice } from "./sky.js";
 import { DAY, dayStart, solarDay, sunAltitude, sunAzimuth, sunDay, wallClock, type Place } from "./sun.js";
 
 const MIN = 60_000;
@@ -53,7 +52,7 @@ export type GoldenHour = {
   evening: boolean;
 };
 
-type Band = "day" | "golden" | "blue" | "night";
+type Band = "day" | "golden" | "blue" | "night" | "dim";
 /** Golden with the sun from 4 degrees under the horizon to 6 over it, blue from 6 under to 4 under. */
 const bandOf = (altitude: number): Band => (altitude > 6 ? "day" : altitude >= -4 ? "golden" : altitude >= -6 ? "blue" : "night");
 
@@ -71,6 +70,13 @@ export function goldenHour(ms: number, place: Place): GoldenHour {
     [from, was] = [edge, is];
   }
   parts.push({ band: was, from, to: ms + 36 * 60 * MIN });
+  // Without the sun over the horizon at some time in it there is no golden light, as at noon in the polar night.
+  for (const part of parts) {
+    if (part.band !== "golden") continue;
+    let risen = false;
+    for (let at = part.from; at <= part.to && !risen; at += 4 * MIN) risen = sunAltitude(at, place.lat, place.lon) > 0;
+    if (!risen && sunAltitude(part.to, place.lat, place.lon) <= 0) part.band = "dim";
+  }
   const now = parts[0]!.band === "golden" || parts[0]!.band === "blue" ? parts[0]!.band : null;
   const span = ({ from, to }: Span) => ({ from, to });
   // In the blue hour the line is about that: it ends in the night, or in the morning's golden hour.
@@ -111,14 +117,14 @@ export type SolsticeAhead = {
   daylight: number;
 };
 
-/** The next longest or shortest day at a place. */
+/** The next longest or shortest day at a place, counted in the days of the place. */
 export function solsticeAhead(ms: number, place: Place): SolsticeAhead {
   const today = wallClock(ms, place.timeZone).day;
-  let next = nextSolstice(ms, place.lat);
-  // The solstice is counted in days of the place, which may already have had it.
-  if (Math.floor(next.at / DAY) < today) next = nextSolstice(ms + 2 * DAY, place.lat);
-  const day = Math.floor(next.at / DAY);
-  return { day, longest: next.longest, days: day - today, daylight: Math.round(sunDay(day, place).daylight) };
+  // The solstices fall within a day of 21 June and 21 December every year this century.
+  const year = new Date(today * DAY).getUTCFullYear();
+  const turns = [[year, 5], [year, 11], [year + 1, 5]].map(([y, month]) => ({ day: Math.floor(new Date(0).setUTCFullYear(y!, month, 21) / DAY), june: month === 5 }));
+  const next = turns.find((turn) => turn.day >= today)!;
+  return { day: next.day, longest: next.june === place.lat >= 0, days: next.day - today, daylight: Math.round(sunDay(next.day, place).daylight) };
 }
 
 export type LightSince = {

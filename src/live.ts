@@ -48,6 +48,8 @@ export type Weather = {
   uv: number;
   /** The clouds of the hours that come, a day ahead. */
   ahead: Hour[];
+  /** The names of what was handed in. The rest is filled in, and is not known. */
+  given: string[];
 };
 /** One hour ahead: all the clouds, and where the source says so the low, middle and high ones, 0 to 1, and the UV index. */
 export type Hour = { at: number; cloud: number; low?: number; mid?: number; high?: number; uv?: number };
@@ -68,7 +70,10 @@ export function asWeather(w: Partial<Weather> | null | undefined): Weather | nul
   if (!w || typeof w !== "object") return null;
   const at = Number(w.at);
   const temperature = Number(w.temperature);
+  const all = w as Record<string, unknown>;
+  const given = ["cloud", "temperature", "rain", "snowfall", "snow", "wind", "gust", "direction", "uv"].filter((name) => all[name] !== null && all[name] !== undefined && Number.isFinite(Number(all[name])));
   return {
+    given,
     at: Number.isFinite(at) ? at : Date.now(),
     cloud: share(w.cloud),
     temperature: Number.isFinite(temperature) ? temperature : NaN,
@@ -77,6 +82,9 @@ export function asWeather(w: Partial<Weather> | null | undefined): Weather | nul
     ahead: Array.isArray(w.ahead) ? w.ahead.map(asHour).filter((h) => Number.isFinite(h.at)) : [],
   };
 }
+
+/** True when one of these was handed in with the weather, and not filled in. The clouds are also known from the hours ahead. */
+export const gave = (w: Weather, ...names: string[]) => names.some((name) => w.given.includes(name) || (name === "cloud" && w.ahead.length > 0));
 
 /** From Open-Meteo. The place is rounded to about a kilometre, which is as fine as the weather is known. */
 const openMeteo: WeatherSource = async ({ lat, lon }) => {
@@ -115,8 +123,10 @@ export function weatherFrom(from?: WeatherSource | null) {
 
 /** The weather right now at a place. The same place within ten minutes is only asked for once. */
 export function weatherNow(place: { lat: number; lon: number }): Promise<Weather> {
-  const lat = Number(place.lat), lon = Number(place.lon);
-  if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 360)) return Promise.reject(new Error("solvarv: weatherNow needs a lat and a lon"));
+  const lat = Number(place.lat), east = Number(place.lon);
+  // 350 east is 10 west: the same place, and the only way a source takes it.
+  const lon = ((((east + 180) % 360) + 360) % 360) - 180;
+  if (!(Math.abs(lat) <= 90) || !(Math.abs(east) <= 360)) return Promise.reject(new Error("solvarv: weatherNow needs a lat and a lon"));
   const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
   const old = weathers.get(key);
   if (old && Date.now() - old.at < 600_000) return old.what;

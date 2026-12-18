@@ -107,7 +107,7 @@ export class SolvarvAuroraChip extends SolvarvElement {
     if (dark(deepest) && !dark(moment) && deepest > moment) {
       let a = moment, b = deepest;
       for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (dark(m)) b = m; else a = m; }
-      when = wallClock(b, this.timezone).minute;
+      when = Math.round(wallClock(b, this.timezone).minute);
       at = b;
     }
     const weather = this.weather;

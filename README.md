@@ -1,6 +1,6 @@
 # solvarv
 
-Twenty-six web components that put your timestamps against the light that was outside. Six large ones drawn with WebGL 2, twenty small ones in plain HTML and SVG. No dependencies, about 103 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
+Twenty-six web components that put your timestamps against the light that was outside. Six large ones drawn with WebGL 2, twenty small ones in plain HTML and SVG. No dependencies, about 104 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
 
 | Component | What it shows |
 | --- | --- |
@@ -98,7 +98,7 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 
 **`<solvarv-aurora-chip>`** takes `kp` or `live`, as `<solvarv-aurora>` does, and `time`. `chance` is there to read: `now`, `later` (after `dark`, a minute of the day), `light` (it never gets dark enough tonight) or `no` (the storm is too weak; `needs` is the Kp it takes). `solvarv-chance` fires with it when the answer is known or changes. Until NOAA has answered, the line says that it is looking, and `kp` reads 4. With `live` it also counts the clouds: under a sky that is four fifths covered or more the lights are "behind clouds". `chance.cloud` is how much is covered, 0 to 1, or null when it is not known. Set `weather` from script, `{ cloud: 0.9 }`, to give the clouds yourself.
 
-**The six weather lines** all take `live`, which asks for the weather at the place, and `time`. Or set `weather` from script, with as much as you have: `{ cloud: 0.4, temperature: 3, wind: 9, gust: 14, direction: 315, uv: 2 }`. Until the weather has come they say that they are looking at the sky. Each has its answer to read, fires an event with it when it is known or changes, and has the same sums as a function that runs anywhere:
+**The six weather lines** all take `live`, which asks for the weather at the place, and `time`. Or set `weather` from script, with as much as you have: `{ cloud: 0.4, temperature: 3, wind: 9, gust: 14, direction: 315, uv: 2 }`. Until the weather has come they say that they are looking at the sky. What you leave out is not made up: a line that needs the clouds or the wind says "Weather unknown" without them, and `weather.given` lists what was handed in. Each has its answer to read, fires an event with it when it is known or changes, and has the same sums as a function that runs anywhere:
 
 | Tag | Reads as | Event | Function |
 | --- | --- | --- | --- |
@@ -109,10 +109,10 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 | `<solvarv-uv>` | `uv` | `solvarv-uv` | `uvDay(weather, ms, place)` |
 | `<solvarv-wind>` | `wind` | `solvarv-wind` | `windOf(weather)` |
 
-- `<solvarv-gap>` counts the sun as through with half the sky or less covered. `gap.sun` is `out` (until `until`, ended by `clouds` or `sunset`), `later` (at `at`), `none` (clouds for a day) or `down` (it does not rise).
-- `<solvarv-sunset-chip>` goes by a rule of thumb: middle and high clouds catch the light, low ones hide it. `sunset.look` is `vivid`, `fine`, `pale`, `clear` or `grey`, and `score` 0 to 1. Without weather it says when the sun sets.
-- `<solvarv-stars-chip>` wants the sun 12 degrees down. `stars.stars` is `many`, `some` or `none`, and `when` is `now`, `later` (from `dark`) or `never`. Without weather it answers for a clear sky.
-- `<solvarv-uv>` takes the index from the weather. Without weather it works it out from the sun's height, for a clear sky and an ozone layer of the usual thickness, and says so. It is a rule of thumb, not advice on health.
+- `<solvarv-gap>` counts the sun as through with half the sky or less covered. `gap.sun` is `out` (until `until`, ended by `clouds` or `sunset`), `later` (at `at`), `none` (clouds for a day) or `down` (it does not rise). `at` is null while the sun is out.
+- `<solvarv-sunset-chip>` goes by a rule of thumb: middle and high clouds catch the light, low ones hide it. `sunset.look` is `vivid`, `fine`, `pale`, `clear` or `grey`, and `score` 0 to 1. Where the weather does not tell the low, middle and high clouds apart, `layers` is false and the line only says "a chance of". Without weather it says when the sun sets.
+- `<solvarv-stars-chip>` wants the sun 12 degrees down. `stars.stars` is `many`, `some` or `none`, and `when` is `now`, `later` (from `dark`, which is when it gets dark, or when the clouds part after that) or `never`. Without weather it answers for a clear sky.
+- `<solvarv-uv>` takes the index from the weather. An index given for now holds for the line, and the rest of the day follows it. Without one it is worked out from the sun's height and the latitude, and the line says so: "if it is clear" without weather, "by the sun and the clouds" with only clouds. It is a rule of thumb, not advice on health.
 - `<solvarv-wind>` takes `unit`: `ms` (default), `kmh`, `mph` or `kn`. `wind.force` is the step on Beaufort's scale, 0 to 12.
 
 **The seven lines about the sun and the moon** fetch nothing and take `time` (default now). Each has its answer to read, fires an event with it when it changes, and has the same sums as a function that runs anywhere:
@@ -127,10 +127,12 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 | `<solvarv-zone-chip>` | `zone` | `solvarv-zone` | |
 | `<solvarv-noon>` | `noon` | `solvarv-noon` | `solarNoon(ms, place)` |
 
-- `<solvarv-golden>` counts the golden hour with the sun from 4 degrees under the horizon to 6 over it, and the blue hour from 6 under to 4 under.
+- `<solvarv-golden>` counts the golden hour with the sun from 4 degrees under the horizon to 6 over it, and the blue hour from 6 under to 4 under. A day when the sun never comes over the horizon has no golden hour.
 - `<solvarv-shadow>` takes `height` in metres, and then tells the length in metres. Without it, the length is in times your height.
 - `<solvarv-since>` takes the moment as `time` and counts to now: sunsets up to two months, then full moons, then winters. A moment to come reads "In 3 sunsets".
-- `<solvarv-zone-chip>` takes the other place's `timezone`, and `name` for what to call it (default the city in the zone's name). `from` is your own zone, default the browser's. Without `lat` and `lon` the light is for about where the zone is.
+- `<solvarv-zone-chip>` takes the other place's `timezone`, and `name` for what to call it (default the city in the zone's name). `from` is your own zone, default the browser's. Without `lat` and `lon` the light is for about where the zone is. For a zone the list of places does not have, the light is not named and `zone.part` is null. A `timezone` that is none reads "Unknown time zone".
+
+All thirteen lines share one clock that ticks once a minute, and only those on screen work anything out: one that was off screen catches up when it is seen. They are not live regions, so a screen reader reads them where they stand and is not told of each change.
 
 **`<solvarv-theme>`** sets `data-sun` (`day`, `dawn`, `dusk` or `night`), `--sun-altitude` (degrees) and `--sun-light` (0 to 1) on `<html>`, and checks again every minute. With `scheme` it also sets `color-scheme` to dark when the sky is mostly dark, or with `scheme="dusk"` already as the sun sets. `solvarv-sun` fires when the part of the day changes. With `live`, or a `weather` set from script, it also sets `data-weather` (`clear`, `cloudy`, `rain` or `snow`), `--sun-cloud` (0 to 1) and `--sun-temperature` (degrees Celsius), and `solvarv-weather` fires when the weather is new.
 
@@ -228,7 +230,7 @@ const w = await weatherNow({ lat: 57.78, lon: 14.16 });
 //   ahead: [{ at, cloud, low, mid, high, uv }, ...] }
 ```
 
-`cloud` is the share of the sky that is covered, `rain` mm an hour, `snowfall` cm an hour, `snow` metres on the ground, `wind` and `gust` metres a second, `direction` the side the wind comes from in degrees (0 north, 90 east), `uv` the UV index, and `ahead` the next 24 hours: all the clouds, the low, middle and high ones, and the UV index. `gust`, `direction` and `uv` are NaN when they are not known. `cloudAt(w, ms)` reads the clouds at a moment in them.
+`cloud` is the share of the sky that is covered, `rain` mm an hour, `snowfall` cm an hour, `snow` metres on the ground, `wind` and `gust` metres a second, `direction` the side the wind comes from in degrees (0 north, 90 east), `uv` the UV index, and `ahead` the next 24 hours: all the clouds, the low, middle and high ones, and the UV index. `gust`, `direction` and `uv` are NaN when they are not known. `given` lists the names of what was handed in. `cloudAt(w, ms)` reads the clouds at a moment in them.
 
 Open-Meteo's free service is for use that earns no money, and asks to be named as the source. For anything else, or when your pages may only talk to your own server, hand in a source of your own once, and every `live` component and `weatherNow` use it:
 

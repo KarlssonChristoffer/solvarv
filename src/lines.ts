@@ -5,7 +5,7 @@ import { goldenHour, lightSince, moonNow, shadowAt, solarNoon, solsticeAhead, ty
 import { css, dateText, mix } from "./element.js";
 import { moonAt, moonHeight } from "./luna.js";
 import { HILL, SolvarvPill, backdrop, hill, skyArt, type Line } from "./pill.js";
-import { moonArt, skyAt, zonePlace, type SkyPart } from "./sky.js";
+import { moonArt, skyAt, zoneKnown, zonePlace, type SkyPart } from "./sky.js";
 import { DAY, clockTime, duration, sunAltitude, sunDay, wallClock, zoneOffset, type Place } from "./sun.js";
 import type { Tones } from "./tone.js";
 
@@ -44,7 +44,7 @@ export class SolvarvMoonChip extends Almanac<MoonNow> {
 
   protected say(t: Tones): Line<MoonNow> {
     const m = this.moon;
-    const where = m.up ? (m.turns ? `up until ${this.clock(m.turns)}` : "up all night") : m.turns ? `rises ${this.at(m.turns)}` : "down all day";
+    const where = m.up ? (m.turns ? `up until ${this.clock(m.turns)}` : "up all day and night") : m.turns ? `rises ${this.at(m.turns)}` : "down all day and night";
     const text = `<b>${m.name}</b>, ${Math.round(m.lit * 100)}% lit, ${where}. ${m.next.full ? "Full" : "New"} on ${this.date(m.next.at)}.`;
     // Up, it stands in the sky. Down, it is half behind the ground.
     const art = `${backdrop(t, rough(sunAltitude(this.moment, this.lat, this.lon)))}<g transform="translate(27 ${m.up ? 16 : 31})">${moonArt(n(m.age), 10.5, { moon: css(t.moon), sea: css(t.sea), shade: css(t.shade) }, this.lat < 0)}</g><path d="${HILL}" fill="${css(hill(t, this.inks))}"/>`;
@@ -100,14 +100,17 @@ export class SolvarvShadow extends Almanac<Shadow> {
     const text = s.length === null ? "<b>No shadow</b>, the sun is down."
       : s.altitude < 1.5 ? `<b>A shadow without end</b>, to the ${s.side}.`
       : tall > 0 ? `<b>A shadow of ${size(long * tall)}&nbsp;m</b>, to the ${s.side}.`
-      : Math.abs(long - 1) < 0.05 ? `<b>Your shadow is as long as you</b>, to the ${s.side}.`
+      : long < 0.05 ? "<b>No shadow to speak of</b>, the sun is overhead."
+      : long < 0.95 ? `<b>A short shadow</b>, ${size(long)} times your height, to the ${s.side}.`
+      : long < 1.05 ? `<b>Your shadow is as long as you</b>, to the ${s.side}.`
       : `<b>Your shadow is ${size(long)} times your height</b>, to the ${s.side}.`;
     const altitude = rough(s.altitude), ground = mix(hill(t, this.inks), t.sky(0.8), 0.5);
     const reach = Math.min(34, long * 7), y = n(30 - Math.sqrt(Math.min(1, Math.max(0, altitude) / 60)) * 21);
     const art = `${backdrop(t, altitude)}${s.length === null ? "" : `<circle cx="40" cy="${y}" r="4" fill="${css(t.sun)}"/>`}<path d="M0 30H54V38H0Z" fill="${css(ground)}"/>
       ${s.length === null ? "" : `<path d="M29 31.2L${n(30.6 - reach)} 36.4H${n(27 - reach)}L29 30.2Z" fill="${css(hill(t, this.inks), 0.8)}"/>`}
       <path d="M28.2 31V20.5a1.8 1.8 0 0 1 3.6 0V31Z" fill="${css(hill(t, this.inks))}"/><circle cx="30" cy="16.4" r="2.1" fill="${css(hill(t, this.inks))}"/>`;
-    return { text, art, detail: { ...s, altitude: n(s.altitude), length: s.length === null ? null : +s.length.toFixed(1), toward: s.toward === null ? null : Math.round(s.toward) } };
+    return { text, art, // To the whole degree, so that it tells of a new shadow and not of every minute.
+      detail: { ...s, altitude: Math.round(s.altitude), length: s.length === null ? null : +s.length.toFixed(1), toward: s.toward === null ? null : Math.round(s.toward) } };
   }
 }
 
@@ -140,7 +143,7 @@ export class SolvarvSolstice extends Almanac<SolsticeAhead> {
     const curve = this.#year.light.map((minutes, i) => `${x(first + i * 14)} ${y(minutes)}`).join("L");
     const ink = hill(t, this.inks);
     const art = `${backdrop(t, rough(sunAltitude(this.moment, this.lat, this.lon)))}<path d="M15 33L${curve}L38 33Z" fill="${css(t.sun, 0.55)}"/><path d="M0 32.5H54V38H0Z" fill="${css(ink)}"/>
-      <path d="M${x(s.day)} 33V${n(y(s.daylight) - 3)}" stroke="${css(ink, 0.7)}" stroke-width="1" stroke-dasharray="1.6 1.4"/><circle cx="${x(today)}" cy="${y(sunDay(today, place).daylight)}" r="2.3" fill="${css(t.sun)}" stroke="${css(ink)}" stroke-width="1"/>`;
+      <path d="M${x(first + ((((s.day - first) % 365) + 365) % 365))} 33V${n(y(s.daylight) - 3)}" stroke="${css(ink, 0.7)}" stroke-width="1" stroke-dasharray="1.6 1.4"/><circle cx="${x(today)}" cy="${y(sunDay(today, place).daylight)}" r="2.3" fill="${css(t.sun)}" stroke="${css(ink)}" stroke-width="1"/>`;
     return { text, art, detail: s };
   }
 }
@@ -161,13 +164,15 @@ export class SolvarvSince extends Almanac<LightSince> {
     const s = this.since;
     const count = s.winters >= 2 ? plural(s.winters, "winter")
       : (s.moons ?? 0) >= 2 ? plural(s.moons!, "full moon")
-      : s.sunsets ? plural(s.sunsets, "sunset")
+      // Where the sun stays up or down for weeks, its sunsets are not the days.
+      : s.sunsets && Math.abs(s.sunsets - s.days) <= 1 ? plural(s.sunsets, "sunset")
       // Where the sun does not set for weeks, the days are still counted.
       : s.days >= 2 ? plural(s.days, "day")
       : s.sunrises ? plural(s.sunrises, "sunrise") : "";
     const long = s.minutes < 60 ? `${Math.round(s.minutes / 5) * 5} min` : plural(Math.round(s.minutes / 60), "hour");
-    const text = !count ? (s.minutes < 10 ? "<b>Just now</b>, in the same light." : `<b>${s.ahead ? `In ${long}` : `${long} ago`}</b>, the same ${s.light ? "day" : "night"}.`) : `<b>${s.ahead ? `In ${count}` : `${count[0]!.toUpperCase()}${count.slice(1)} ago`}</b>${s.days >= 1 ? `, ${this.date(this.moment)}` : ""}.`;
-    return { text, art: this.sky(t), detail: s };
+    const text = !count ? (s.minutes < 10 ? "<b>Just now</b>, in the same light." : `<b>${s.ahead ? `In ${long}` : `${long} ago`}</b>, the same ${s.light ? "day" : "night"}.`) : `<b>${s.ahead ? `In ${count}` : `${count[0]!.toUpperCase()}${count.slice(1)} ago`}</b>, ${s.days >= 1 ? this.date(this.moment) : `at ${this.clock(this.moment)}`}.`;
+    // As coarse as the words, so that it tells of a change and not of every minute.
+    return { text, art: this.sky(t), detail: { ...s, minutes: s.minutes < 60 ? Math.round(s.minutes / 5) * 5 : Math.round(s.minutes / 60) * 60 } };
   }
 }
 
@@ -176,8 +181,10 @@ export type ZoneTime = {
   /** The time there, as "23:40" and as minutes after midnight. */
   time: string;
   minute: number;
-  /** The light there. */
-  part: SkyPart;
+  /** The light there. Null when the place is only guessed from a time zone that is not in the list. */
+  part: SkyPart | null;
+  /** False when `timezone` is not a time zone. Then the rest is not to be used. */
+  valid: boolean;
   /** How many minutes their clock is ahead of yours. Negative when it is behind. */
   ahead: number;
   /** 1 when it is already tomorrow there, -1 when it is still yesterday. */
@@ -197,7 +204,17 @@ export class SolvarvZoneChip extends Almanac<ZoneTime> {
 
   /** Where it is about: the place given, or about where the time zone is. */
   get there(): Place {
-    return this.hasAttribute("lat") && this.hasAttribute("lon") ? this.place : zonePlace(this.timezone);
+    if (this.#placed) return this.place;
+    // A zone the list does not have is only known by its clock, so the light is that of the clock: the equator's.
+    const guess = zonePlace(this.timezone);
+    return zoneKnown(this.timezone) ? guess : { ...guess, lat: 0 };
+  }
+  get #placed() { return this.hasAttribute("lat") && this.hasAttribute("lon"); }
+
+  get #valid(): boolean {
+    const raw = this.getAttribute("timezone");
+    if (!raw) return true;
+    try { zoneOffset(0, raw); return true; } catch { return false; }
   }
 
   get zone(): ZoneTime {
@@ -207,16 +224,19 @@ export class SolvarvZoneChip extends Almanac<ZoneTime> {
     const sky = skyAt(moment, this.there), here = wallClock(moment, from), there = wallClock(moment, timezone);
     return {
       name: this.getAttribute("name") || timezone.split("/").at(-1)!.replaceAll("_", " "),
-      time: sky.time, minute: Math.floor(there.minute), part: sky.part,
+      time: sky.time, minute: Math.floor(there.minute), part: this.#placed || zoneKnown(timezone) ? sky.part : null,
+      valid: this.#valid,
       ahead: Math.round((zoneOffset(moment, timezone) - zoneOffset(moment, from)) / 60_000),
       day: Math.sign(there.day - here.day) as -1 | 0 | 1,
     };
   }
 
   protected say(t: Tones): Line<ZoneTime> {
+    // A zone that is none would read as Stockholm, which is worse than saying so.
+    if (!this.#valid) return { text: `<b>Unknown time zone</b>, ${safe(this.getAttribute("timezone") ?? "")}.`, art: backdrop(t, 0), detail: null };
     const z = this.zone;
     const apart = z.ahead ? `${duration(Math.abs(z.ahead)).replaceAll(" ", "&nbsp;")} ${z.ahead > 0 ? "ahead of" : "behind"} you` : "the same time as you";
-    const text = `<b>${safe(z.name)}, ${z.time}</b>${z.day ? ` ${z.day > 0 ? "tomorrow" : "yesterday"}` : ""}, ${z.part}, ${apart}.`;
+    const text = `<b>${safe(z.name)}, ${z.time}</b>${z.day ? ` ${z.day > 0 ? "tomorrow" : "yesterday"}` : ""}${z.part ? `, ${z.part}` : ""}, ${apart}.`;
     return { text, art: this.sky(t, this.moment, this.there), detail: z };
   }
 }
@@ -234,7 +254,7 @@ export class SolvarvNoon extends Almanac<SolarNoon> {
 
   protected say(t: Tones): Line<SolarNoon> {
     const s = this.noon, off = Math.abs(s.late);
-    const text = `<b>The sun is highest at ${clockTime(s.minute)}</b>, ${off < 1 ? "right on twelve" : `${duration(off).replaceAll(" ", "&nbsp;")} ${s.late > 0 ? "after" : "before"} twelve`}.`;
+    const text = s.altitude <= 0 ? `<b>The sun is nearest at ${clockTime(s.minute)}</b>, still under the horizon.` : `<b>The sun is highest at ${clockTime(s.minute)}</b>, ${off < 1 ? "right on twelve" : `${duration(off).replaceAll(" ", "&nbsp;")} ${s.late > 0 ? "after" : "before"} twelve`}.`;
     // The sun at the top of the way it goes that day.
     const top = n(30 - Math.sqrt(Math.min(1, Math.max(0, s.altitude) / 60)) * 21);
     const way = s.altitude > 0 ? `<path d="M2 31Q36 ${n(2 * top - 31)} 70 31" fill="none" stroke="${css(t.sun, 0.6)}" stroke-width="1" stroke-dasharray="1.8 1.8"/>` : "";

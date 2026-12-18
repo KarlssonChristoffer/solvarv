@@ -2,7 +2,7 @@
 // through, how the sunset will look, if it is a night for stars, the UV index and the wind.
 import { css, mix, type Inks } from "./element.js";
 import { EASE } from "./glide.js";
-import type { Weather } from "./live.js";
+import { gave, type Weather } from "./live.js";
 import { moonAt, moonHeight } from "./luna.js";
 import { clearUv, nextSun, starNight, sunGap, sunsetLook, uvDay, uvOn, windOf, type StarNight, type SunGap, type SunsetLook, type UvDay, type Wind } from "./outlook.js";
 import { HILL, WeatherPill, backdrop, hill, skyArt, type Line, type Missing } from "./pill.js";
@@ -51,10 +51,12 @@ export class SolvarvWeatherChip extends Outlook<Weather> {
 
   protected line(w: Weather | null, t: Tones, why: Missing): Line<Weather> {
     const art = this.sky(t, w);
-    if (!w) return { text: this.unknown(why), art, detail: null };
+    // Clouds that were not handed in are not a clear sky, and no temperature is not 0 degrees.
+    const sky = w && gave(w, "cloud", "rain", "snowfall") ? words(w) : "", warm = w && Number.isFinite(w.temperature) ? degrees(w.temperature) : "";
+    if (!w || (!sky && !warm)) return { text: this.unknown(why), art, detail: null };
     const next = nextSun(this.moment, this.place);
     const sun = next ? `sun ${next.rise ? "rises" : "sets"} in&nbsp;${soon(next.at - this.moment).replaceAll(" ", "&nbsp;")}` : sunAltitude(this.moment, this.lat, this.lon) > 0 ? "midnight sun" : "polar night";
-    return { text: `<b>${words(w)}${Number.isFinite(w.temperature) ? `, ${degrees(w.temperature)}` : ""}</b>, ${sun}.`, art, detail: w };
+    return { text: `<b>${[sky, warm].filter(Boolean).join(", ")}</b>, ${sun}.`, art, detail: w };
   }
 }
 
@@ -69,16 +71,16 @@ export class SolvarvGap extends Outlook<SunGap> {
   /** The answer, or null without weather. */
   get gap(): SunGap | null {
     const w = this.weather;
-    return w && sunGap(w, this.moment, this.place);
+    return w && gave(w, "cloud") ? sunGap(w, this.moment, this.place) : null;
   }
 
   protected line(w: Weather | null, t: Tones, why: Missing): Line<SunGap> {
-    const g = w && sunGap(w, this.moment, this.place);
+    const g = this.gap;
     if (!g) return { text: this.unknown(why), art: this.sky(t, w), detail: null };
     const text = {
       out: g.until === null ? "<b>Sun out</b> all day." : g.ends === "sunset" ? `<b>Sun out</b> until it sets ${this.at(g.until)}.` : `<b>Sun out</b> until ${this.at(g.until, true).replace("around", "about")}, then clouds.`,
       later: g.rise ? `<b>Sun from sunrise</b> ${this.at(g.at ?? 0)}.` : `<b>Sun breaks through</b> ${this.at(g.at ?? 0, true)}.`,
-      none: "<b>No sun in sight</b>, clouds for a day.",
+      none: "<b>No sun in sight</b> for the next day.",
       down: "<b>No sun today</b>, it stays under the horizon.",
     }[g.sun];
     // The picture is of the moment the sun is through, as that is what the line is about.
@@ -114,20 +116,22 @@ export class SolvarvSunsetChip extends Outlook<SunsetLook> {
   /** The answer, or null without weather. */
   get sunset(): SunsetLook | null {
     const w = this.weather;
-    return w && sunsetLook(w, this.moment, this.place);
+    return w && gave(w, "cloud") ? sunsetLook(w, this.moment, this.place) : null;
   }
 
   protected line(w: Weather | null, t: Tones, why: Missing): Line<SunsetLook> {
     const set = nextSun(this.moment, this.place, "set");
     if (!set) {
       const up = sunAltitude(this.moment, this.lat, this.lon) > 0;
-      return { text: `<b>No sunset</b> today, the sun stays ${up ? "up" : "down"}.`, art: this.sky(t, w), detail: w && sunsetLook(w, this.moment, this.place) };
+      return { text: `<b>No sunset</b> today, the sun stays ${up ? "up" : "down"}.`, art: this.sky(t, w), detail: this.sunset };
     }
     const when = this.at(set.at);
-    if (!w) return { text: `<b>Sunset</b> ${when}${why === "wait" ? ", looking at the clouds …" : ", weather unknown."}`, art: sunsetArt(t, this.inks, { look: "fine", score: 0.4, high: 0, low: 0 }), detail: null };
+    if (!w || !gave(w, "cloud")) return { text: `<b>Sunset</b> ${when}${!w && why === "wait" ? ", looking at the clouds …" : ", weather unknown."}`, art: sunsetArt(t, this.inks, { look: "fine", score: 0.4, high: 0, low: 0 }), detail: null };
     const s = sunsetLook(w, this.moment, this.place);
-    const why2 = { vivid: ", clouds to catch the light", fine: "", pale: ", little colour", clear: ", no clouds to colour", grey: ", behind low clouds", none: "" }[s.look];
-    return { text: `<b>A ${s.look} sunset</b> ${when}${why2}.`, art: sunsetArt(t, this.inks, s), detail: s };
+    const why2 = { vivid: ", clouds to catch the light", fine: "", pale: ", little colour", clear: ", under a bare sky", grey: ", behind low clouds", none: "" }[s.look];
+    // Clouds of an unknown height are only a chance of colour.
+    const hope = !s.layers && (s.look === "vivid" || s.look === "fine");
+    return { text: `<b>${hope ? "A chance of a" : "A"} ${s.look} sunset</b> ${when}${hope ? "" : why2}.`, art: sunsetArt(t, this.inks, s), detail: s };
   }
 }
 
@@ -140,11 +144,14 @@ export class SolvarvStarsChip extends Outlook<StarNight> {
   protected readonly tells = "solvarv-stars";
 
   get stars(): StarNight {
-    return starNight(this.weather, this.moment, this.place);
+    return starNight(this.#clouds(this.weather), this.moment, this.place);
   }
+  /** Weather without its clouds says nothing of the stars. */
+  #clouds(w: Weather | null) { return w && gave(w, "cloud") ? w : null; }
 
   protected line(w: Weather | null, t: Tones, why: Missing): Line<StarNight> {
     if (!w && why === "wait") return { text: this.unknown(why), art: this.sky(t, w), detail: null };
+    w = this.#clouds(w);
     const s = starNight(w, this.moment, this.place);
     const when = s.when === "now" ? "now" : `after ${clockTime(wallClock(s.dark ?? 0, this.timezone).minute)}`;
     const clear = s.cloud === null ? ", if it is clear" : "";
@@ -152,7 +159,7 @@ export class SolvarvStarsChip extends Outlook<StarNight> {
       : s.stars === "none" ? "<b>Stars behind clouds</b> tonight."
       : s.stars === "many" ? `<b>A sky full of stars</b> ${when}${clear}.`
       : (s.cloud ?? 0) >= 0.3 ? `<b>Some stars</b> ${when}, between the clouds.`
-      : `<b>The bright stars</b> ${when}, the moon is out${clear}.`;
+      : `<b>A moonlit night</b>, only the bright stars ${when}${clear}.`;
     const art = this.sky(t, w, s.dark ?? this.moment, { cloud: s.cloud ?? 0, stars: s.stars === "many" ? 1 : s.stars === "some" ? 0.5 : 0.2 });
     return { text, art, detail: s };
   }
@@ -178,14 +185,16 @@ export class SolvarvUv extends Outlook<UvDay> {
     const u = uvDay(w, moment, place);
     const now = Math.round(u.uv), top = Math.round(u.peak);
     const ahead = u.peakAt && top > now ? `, rising to ${top} by ${this.at(u.peakAt, true).replace("around ", "")}` : u.until ? `, under 3 from ${this.at(u.until, true).replace("around ", "")}` : "";
-    const text = altitude <= 0 && !top ? "<b>UV 0</b>, the sun is down." : `<b>UV ${now}, ${u.level}</b>${ahead}${w || !top ? "" : ", if it is clear"}.`;
+    // A figure that is worked out says so: for a clear sky without weather, else from the sun and the clouds.
+    const how = !u.guess || !top ? "" : w && gave(w, "cloud") ? ", by the sun and the clouds" : ", if it is clear";
+    const text = altitude <= 0 && !top ? "<b>UV 0</b>, the sun is down." : `<b>UV ${now}, ${u.level}</b>${ahead}${how}.`;
 
     // The whole day from midnight to midnight, a point each half hour. 11 and more reaches the top.
     const start = dayStart(wallClock(moment, place.timeZone).day, place.timeZone);
     // Only the middle of the picture is sure to show when the line wraps, so the day is drawn there.
     const x = (at: number) => n(14 + ((at - start) / DAY) * 26), y = (uv: number) => n(33 - (Math.min(uv, 11) / 11) * 27);
     const times = Array.from({ length: 49 }, (_, i) => start + (i * DAY) / 48);
-    const clear = times.map((at) => `${x(at)} ${y(clearUv(sunAltitude(at, lat, lon)))}`).join("L");
+    const clear = times.map((at) => `${x(at)} ${y(clearUv(sunAltitude(at, lat, lon), lat))}`).join("L");
     const rest = [moment, ...times.filter((at) => at > moment)];
     const filled = `M${x(moment)} 33L${rest.map((at) => `${x(at)} ${y(at === moment ? u.uv : uvOn(w, at, place))}`).join("L")}L40 33Z`;
     const ink = { low: t.sun, moderate: t.gold, high: t.dusk, "very high": mix(t.dusk, t.crown, 0.55), extreme: t.crown }[u.level];
@@ -219,13 +228,14 @@ export class SolvarvWind extends Outlook<Wind> {
   /** The wind, or null without weather. */
   get wind(): Wind | null {
     const w = this.weather;
-    return w && windOf(w);
+    return w && gave(w, "wind") ? windOf(w) : null;
   }
 
   protected line(w: Weather | null, t: Tones, why: Missing): Line<Wind> {
     const altitude = rough(sunAltitude(this.moment, this.lat, this.lon));
     const back = backdrop(t, altitude, w?.cloud);
-    if (!w) return { text: this.unknown(why), art: back, detail: null };
+    // No wind handed in is not a calm day.
+    if (!w || !gave(w, "wind")) return { text: this.unknown(why), art: back, detail: null };
     const wind = windOf(w);
     const [times, unit] = UNITS[this.getAttribute("unit") as keyof typeof UNITS] ?? UNITS.ms;
     const speed = (v: number) => Math.max(1, Math.round(v * times));
@@ -233,10 +243,10 @@ export class SolvarvWind extends Outlook<Wind> {
       : `<b>${wind.name}</b>${wind.side ? ` from the ${wind.side}` : ""}, <span class="soft">${speed(wind.speed)}&nbsp;${unit}${wind.gust ? `, gusts&nbsp;${speed(wind.gust)}` : ""}</span>.`;
     // The arrow goes the short way round to where the wind blows.
     if (wind.from !== null) this.#turn += ((((wind.from + 180 - this.#turn) % 360) + 540) % 360) - 180;
-    const round = 2 * Math.PI * 13.5, line = css(t.sun, 0.92);
-    const art = `${back}<circle cx="27" cy="19" r="13.5" fill="${css(t.deep, 0.18)}" stroke="${css(t.sun, 0.35)}" stroke-width="1.6"/>
-      <circle cx="27" cy="19" r="13.5" fill="none" stroke="${line}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="${n((wind.force / 12) * round)} ${n(round)}" transform="rotate(-90 27 19)"/>
-      ${wind.from === null ? `<circle cx="27" cy="19" r="2.2" fill="${line}"/>` : `<g class="needle"><g><path d="M27 8.4l4.8 8h-3.3v10.8h-3V16.4h-3.3z" fill="${line}"/></g></g>`}`;
+    const round = 2 * Math.PI * 11.5, line = css(t.sun, 0.92);
+    const art = `${back}<circle cx="27" cy="19" r="11.5" fill="${css(t.deep, 0.18)}" stroke="${css(t.sun, 0.35)}" stroke-width="1.6"/>
+      <circle cx="27" cy="19" r="11.5" fill="none" stroke="${line}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="${n((wind.force / 12) * round)} ${n(round)}" transform="rotate(-90 27 19)"/>
+      ${wind.from === null ? `<circle cx="27" cy="19" r="2.2" fill="${line}"/>` : `<g class="needle"><g><path d="M27 10l4.3 7h-2.9v9.2h-2.8V17h-2.9z" fill="${line}"/></g></g>`}`;
     return { text, art, detail: wind, vars: { "--turn": `${n(this.#turn)}deg`, "--sway": `${n(Math.min(9, 1 + wind.force))}deg`, "--pace": `${n(4.5 / (1 + wind.force / 3))}s` } };
   }
 }

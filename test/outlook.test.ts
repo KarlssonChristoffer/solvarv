@@ -19,6 +19,7 @@ describe("the weather ahead", () => {
     expect(w.gust).toBe(12);
     expect(w.ahead[0]).toEqual({ at: 1, cloud: 0.5, high: 1, uv: 3 });
     expect(w.ahead[1]).toEqual({ at: 2, cloud: 0.1 });
+    expect(w.given).toEqual(["gust", "direction", "uv"]);
     const bare = asWeather({})!;
     expect([bare.direction, bare.gust, bare.uv]).toEqual([NaN, NaN, NaN]);
   });
@@ -30,14 +31,20 @@ describe("the weather ahead", () => {
     expect(nextSun(night, here)!.rise).toBe(true);
     // Under the midnight sun there is neither.
     expect(nextSun(noon, { lat: 78.2, lon: 15.6, timeZone: "Arctic/Longyearbyen" })).toBeNull();
+    // Reykjavik on 28 June 2026: the sun sets a minute after midnight and again a minute before the next.
+    const reykjavik = { lat: 64.15, lon: -21.94, timeZone: "Atlantic/Reykjavik" };
+    const first = nextSun(Date.parse("2026-06-28T15:00:00Z"), reykjavik)!;
+    expect(first.rise).toBe(false);
+    expect(first.at - Date.parse("2026-06-28T15:00:00Z")).toBeLessThan(10 * HOUR);
   });
 });
 
 describe("the sun through the clouds", () => {
   it("is out until the clouds come, or until it sets", () => {
     const g = sunGap(weather(noon, { cloud: 0.2 }, (i) => ({ cloud: i < 3 ? 0.2 : 0.9 })), noon, here);
-    expect(g.sun).toBe("out");
-    expect(g.ends).toBe("clouds");
+    expect(g).toMatchObject({ sun: "out", ends: "clouds", at: null });
+    // A minute on, nothing in it is new.
+    expect(sunGap(weather(noon, { cloud: 0.2 }, (i) => ({ cloud: i < 3 ? 0.2 : 0.9 })), noon + 60_000, here)).toEqual(g);
     expect(g.until! - noon).toBeGreaterThan(2 * HOUR);
     expect(g.until! - noon).toBeLessThan(3 * HOUR);
     expect(sunGap(weather(noon, { cloud: 0.1 }, () => ({ cloud: 0.1 })), noon, here).ends).toBe("sunset");
@@ -70,6 +77,7 @@ describe("the sunset", () => {
     expect(at({ cloud: 1, low: 0.2, mid: 1, high: 1 }).look).toBe("pale");
   });
   it("promises less of clouds whose height is not known", () => {
+    expect([at({ cloud: 0.5 }).layers, at({ cloud: 0.5, low: 0, mid: 0, high: 0.5 }).layers]).toEqual([false, true]);
     expect(at({ cloud: 0.5 }).score).toBeLessThan(at({ cloud: 0.5, low: 0.15, mid: 0, high: 0.5 }).score);
     expect(at({ cloud: 0.95 }).look).toBe("grey");
   });
@@ -86,6 +94,15 @@ describe("a night for stars", () => {
     expect(moonHeight(full, here.lat, here.lon)).toBeGreaterThan(30);
     expect(starNight(null, full, here)).toMatchObject({ stars: "some", when: "now" });
   });
+  it("waits for the clouds to part, later in the night", () => {
+    const w = weather(night, { cloud: 1 }, (i) => ({ cloud: i < 3 ? 1 : 0.1 }));
+    const s = starNight(w, night, here);
+    expect(s.when).toBe("later");
+    expect(s.stars).not.toBe("none");
+    expect(s.dark! - night).toBeGreaterThan(2 * HOUR);
+    expect(s.dark! - night).toBeLessThanOrEqual(3 * HOUR);
+    expect(starNight(w, night + 60_000, here)).toEqual(s);
+  });
   it("says when it gets dark, and when it never does", () => {
     const day = Date.parse("2026-12-10T13:00:00+01:00");
     const s = starNight(null, day, here);
@@ -98,9 +115,12 @@ describe("a night for stars", () => {
 describe("the UV index", () => {
   it("follows the sun under a clear sky", () => {
     expect(clearUv(-5)).toBe(0);
-    expect(clearUv(90)).toBeCloseTo(12.5);
-    expect(clearUv(30)).toBeGreaterThan(2);
-    expect(clearUv(30)).toBeLessThan(3);
+    // Thin ozone at the equator gives more than the thicker layer toward the poles.
+    expect(clearUv(90, 0)).toBeGreaterThan(13);
+    expect(clearUv(55.6, 57.78)).toBeGreaterThan(5.5);
+    expect(clearUv(55.6, 57.78)).toBeLessThan(6.6);
+    expect(clearUv(30)).toBeGreaterThan(1.7);
+    expect(clearUv(30)).toBeLessThan(2.6);
     expect([0, 3, 6, 8, 11].map(uvLevel)).toEqual(["low", "moderate", "high", "very high", "extreme"]);
   });
   it("takes what is measured, and looks ahead in the day", () => {
@@ -112,6 +132,10 @@ describe("the UV index", () => {
     const guessed = uvDay(null, noon, here);
     expect(guessed.guess).toBe(true);
     expect(guessed.uv).toBeGreaterThan(5);
+    // An index given for now holds, and the rest of the day follows it and not the clear sky.
+    const given = uvDay(asWeather({ at: noon, cloud: 0.4, uv: 2 })!, noon, here);
+    expect(given).toMatchObject({ uv: 2, level: "low", guess: false });
+    expect(given.peak).toBeLessThan(2.6);
     expect(guessed.until! - noon).toBeGreaterThan(3 * HOUR);
     expect(uvDay(null, night, here)).toMatchObject({ uv: 0, peak: 0, peakAt: null });
   });

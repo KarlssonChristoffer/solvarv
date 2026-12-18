@@ -2,7 +2,7 @@
 // components. Runs anywhere, also on a server.
 import { cloudAt, type Hour, type Weather } from "./live.js";
 import { moonAt, moonHeight } from "./luna.js";
-import { DAY, HORIZON, dayStart, solarDay, sunAltitude, sunDay, wallClock, type Place } from "./sun.js";
+import { DAY, HORIZON, dayStart, solarDay, sunAltitude, wallClock, type Place } from "./sun.js";
 
 const MIN = 60_000;
 const STEP = 10 * MIN;
@@ -10,19 +10,21 @@ const RAD = Math.PI / 180;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
 /** The next time the sun rises or sets after a moment, or only one of the two. Null when it does not
- *  for a day, as in polar night and under the midnight sun. */
+ *  for two days, as in polar night and under the midnight sun. It follows the sun itself, so a day
+ *  with two sunsets, as near the midnight sun, has them both. */
 export function nextSun(ms: number, place: Place, which?: "rise" | "set"): { at: number; rise: boolean } | null {
-  const { day } = wallClock(ms, place.timeZone);
-  let next: { at: number; rise: boolean } | null = null;
-  for (let d = day; d <= day + 1; d++) {
-    const sun = sunDay(d, place), start = dayStart(d, place.timeZone);
-    for (const [minute, rise] of [[sun.sunrise, true], [sun.sunset, false]] as const) {
-      if (minute === null || (which && (which === "rise") !== rise)) continue;
-      const at = start + minute * MIN;
-      if (at > ms && (!next || at < next.at)) next = { at, rise };
+  const up = (at: number) => sunAltitude(at, place.lat, place.lon) > HORIZON;
+  let was = up(ms);
+  for (let at = ms + STEP; at <= ms + 2 * DAY; at += STEP) {
+    const is = up(at);
+    if (is !== was && (!which || (which === "rise") === is)) {
+      let a = at - STEP, b = at;
+      for (let i = 0; i < 16; i++) { const mid = (a + b) / 2; if (up(mid) === is) b = mid; else a = mid; }
+      return { at: Math.round(b), rise: is };
     }
+    was = is;
   }
-  return next;
+  return null;
 }
 
 /** One figure of the hours ahead at a moment. Null where they do not have it. */
@@ -44,14 +46,14 @@ export type SunGap = {
   /** "out": the sun is up and through the clouds. "later": it will be, at `at`. "none": it is up within
    *  a day, but behind clouds. "down": it does not rise for a day. */
   sun: "out" | "later" | "none" | "down";
-  /** When the sun is next through, in ms. Now when it is out. */
+  /** When the sun is next through, in ms. Null when it is out already, and when it does not come. */
   at: number | null;
   /** With "later": true when it is there from the moment the sun rises. */
   rise: boolean;
   /** With "out": when that ends, in ms, and what ends it. Null when it lasts the day. */
   until: number | null;
   ends: "clouds" | "sunset" | null;
-  /** How much of the sky is covered now, 0 to 1. */
+  /** How much of the sky is covered now, 0 to 1, to the twentieth. */
   cloud: number;
 };
 
@@ -63,14 +65,14 @@ const OPEN = 0.5;
 export function sunGap(w: Weather, ms: number, place: Place): SunGap {
   const up = (at: number) => sunAltitude(at, place.lat, place.lon) > HORIZON;
   const open = (at: number) => cloudAt(w, at) <= OPEN;
-  const cloud = +cloudAt(w, ms).toFixed(2);
+  const cloud = Math.round(cloudAt(w, ms) * 20) / 20;
   const first = Math.ceil((ms + 1) / STEP) * STEP, end = ms + DAY;
   if (up(ms) && open(ms)) {
     for (let at = first; at <= end; at += STEP) {
-      if (!up(at)) return { sun: "out", at: ms, rise: false, until: nextSun(ms, place, "set")?.at ?? at, ends: "sunset", cloud };
-      if (!open(at)) return { sun: "out", at: ms, rise: false, until: at, ends: "clouds", cloud };
+      if (!up(at)) return { sun: "out", at: null, rise: false, until: nextSun(ms, place, "set")?.at ?? at, ends: "sunset", cloud };
+      if (!open(at)) return { sun: "out", at: null, rise: false, until: at, ends: "clouds", cloud };
     }
-    return { sun: "out", at: ms, rise: false, until: null, ends: null, cloud };
+    return { sun: "out", at: null, rise: false, until: null, ends: null, cloud };
   }
   let any = up(ms), was = up(ms);
   for (let at = first; at <= end; at += STEP) {
@@ -97,6 +99,8 @@ export type SunsetLook = {
   /** The clouds at sunset, 0 to 1: those that catch the light, and the low ones that hide it. */
   high: number;
   low: number;
+  /** True when the weather told the low, middle and high clouds apart. Without that it is more of a guess. */
+  layers: boolean;
 };
 
 /** How the next sunset will look, by a rule of thumb: the light needs middle and high clouds to land
@@ -104,7 +108,7 @@ export type SunsetLook = {
  *  weather has no layers, all its clouds count as one, and a thick cover as low. */
 export function sunsetLook(w: Weather, ms: number, place: Place): SunsetLook {
   const set = nextSun(ms, place, "set");
-  if (!set) return { at: null, look: "none", score: 0, high: 0, low: 0 };
+  if (!set) return { at: null, look: "none", score: 0, high: 0, low: 0, layers: false };
   const all = cloudAt(w, set.at);
   const [l, m, h] = [aheadAt(w, set.at, "low"), aheadAt(w, set.at, "mid"), aheadAt(w, set.at, "high")];
   const layers = l !== null && m !== null && h !== null;
@@ -114,7 +118,7 @@ export function sunsetLook(w: Weather, ms: number, place: Place): SunsetLook {
   // Clouds of an unknown height may be the wrong ones, so they promise less.
   const score = +(colour * (1 - low) ** 1.5 * (layers ? 1 : 0.75)).toFixed(2);
   const look = low >= 0.75 ? "grey" : high < 0.12 && low < 0.3 ? "clear" : score >= 0.65 ? "vivid" : score >= 0.25 ? "fine" : "pale";
-  return { at: set.at, look, score, high: +high.toFixed(2), low: +low.toFixed(2) };
+  return { at: set.at, look, score, high: +high.toFixed(2), low: +low.toFixed(2), layers };
 }
 
 export type StarNight = {
@@ -122,9 +126,9 @@ export type StarNight = {
   stars: "many" | "some" | "none";
   /** "now": it is dark. "later": it gets dark at `dark`. "never": it does not get dark enough tonight. */
   when: "now" | "later" | "never";
-  /** When it gets dark enough, in ms, when that is later tonight. */
+  /** With "later": when the stars can be seen, in ms, to the minute: as it gets dark, or as the clouds part after that. */
   dark: number | null;
-  /** How much of the sky clouds cover when it is dark, 0 to 1. Null when the weather is not known. */
+  /** How much of the sky clouds cover then, 0 to 1, to the twentieth. Null when the weather is not known. */
   cloud: number | null;
   /** How much of the moon is lit, 0 to 1, when it is up in the dark. 0 when it is down. */
   moon: number;
@@ -132,6 +136,8 @@ export type StarNight = {
 
 /** The sun this far down, in degrees, and the sky is dark enough for more than the brightest stars. */
 const DARK = -12;
+/** With this much of the sky covered, there are no stars to speak of. */
+const COVER = 0.7;
 
 /** If tonight is a night for stars: how dark it gets, the clouds then, and the moon. Without weather
  *  it answers for a clear sky, and `cloud` is null. */
@@ -148,9 +154,19 @@ export function starNight(w: Weather | null, ms: number, place: Place): StarNigh
     at = b;
     when = "later";
   }
-  const cloud = w ? +cloudAt(w, at).toFixed(2) : null;
+  // Under clouds as it gets dark, the night may still clear: the first half hour that does is the one told of.
+  if (w && when !== "never" && cloudAt(w, at) >= COVER) {
+    const last = w.ahead.at(-1)?.at ?? 0;
+    for (let then = Math.ceil((at + 1) / (3 * STEP)) * 3 * STEP; then <= last && dark(then); then += 3 * STEP) {
+      if (cloudAt(w, then) >= COVER) continue;
+      [at, when] = [then, "later"];
+      break;
+    }
+  }
+  at = when === "later" ? Math.round(at / MIN) * MIN : at;
+  const cloud = w ? Math.round(cloudAt(w, at) * 20) / 20 : null;
   const moon = moonHeight(at, place.lat, place.lon) > 0 ? +moonAt(at).lit.toFixed(2) : 0;
-  const stars = when === "never" || (cloud ?? 0) >= 0.7 ? "none" : (cloud ?? 0) >= 0.3 || moon > 0.6 ? "some" : "many";
+  const stars = when === "never" || (cloud ?? 0) >= COVER ? "none" : (cloud ?? 0) >= 0.3 || moon > 0.6 ? "some" : "many";
   return { stars, when, dark: when === "later" ? at : null, cloud, moon };
 }
 
@@ -171,16 +187,26 @@ export type UvDay = {
 /** The words the World Health Organization has for the index. */
 export const uvLevel = (uv: number): UvLevel => (uv < 2.5 ? "low" : uv < 5.5 ? "moderate" : uv < 7.5 ? "high" : uv < 10.5 ? "very high" : "extreme");
 
-/** The UV index under a clear sky from the sun's height in degrees: a rule of thumb for an ozone layer
- *  of the usual thickness, at sea level. Snow, height and thin ozone give more. */
-export const clearUv = (altitude: number) => (altitude <= 0 ? 0 : 12.5 * Math.sin(altitude * RAD) ** 2.42);
+/** The UV index under a clear sky from the sun's height in degrees: a rule of thumb, at sea level. The
+ *  ozone layer is counted as thin at the equator and thicker toward the poles, as it is on the whole,
+ *  so give the latitude. Snow, height and a thin day give more. */
+export function clearUv(altitude: number, lat = 45): number {
+  if (altitude <= 0) return 0;
+  const ozone = 265 + 85 * Math.min(1, Math.abs(lat) / 60);
+  // 0.93 is for the haze of an ordinary clear day.
+  return 12.5 * Math.sin(altitude * RAD) ** 2.42 * (ozone / 300) ** -1.23 * 0.93;
+}
 
 /** The UV index at a moment: from the hours ahead where they have it, else from the sun's height,
  *  with the clouds taken off when they are known. */
 export function uvOn(w: Weather | null, at: number, place: Place): number {
   const known = w ? aheadAt(w, at, "uv") : null;
   if (known !== null) return known;
-  return clearUv(sunAltitude(at, place.lat, place.lon)) * (w ? 1 - 0.6 * cloudAt(w, at) ** 3 : 1);
+  const clear = (then: number) => clearUv(sunAltitude(then, place.lat, place.lon), place.lat);
+  // An index given for now says how far under the clear sky the day is, and the rest of the day follows it.
+  const now = w && Number.isFinite(w.uv) ? clear(w.at) : 0;
+  if (w && now > 0.5) return clear(at) * Math.min(1.5, w.uv / now);
+  return clear(at) * (w ? 1 - 0.6 * cloudAt(w, at) ** 3 : 1);
 }
 
 /** The UV index now and for the rest of the day at a place. */

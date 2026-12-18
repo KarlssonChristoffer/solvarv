@@ -39,6 +39,8 @@ describe("the golden hour", () => {
     expect(blue).toMatchObject({ now: "blue", golden: null, evening: true });
     expect(blue.blue!.to).toBe(on.blue!.to);
     expect(goldenHour(at("2026-06-18T13:00:00+02:00"), north)).toMatchObject({ now: null, golden: null, blue: null });
+    // At noon in the polar night of Tromsø the sun is 3 degrees down: light, but not golden.
+    expect(goldenHour(at("2026-12-18T10:30:00Z"), { lat: 69.65, lon: 18.96, timeZone: "Europe/Oslo" })).toMatchObject({ now: null, golden: null });
   });
 });
 
@@ -65,6 +67,8 @@ describe("the solstice", () => {
     expect(solsticeAhead(at("2026-12-18T14:00:00+01:00"), { lat: -33.87, lon: 151.21, timeZone: "Australia/Sydney" })).toMatchObject({ longest: true, days: 2 });
     expect(solsticeAhead(at("2026-12-21T12:00:00+01:00"), here).days).toBe(0);
     expect(solsticeAhead(at("2026-12-23T12:00:00+01:00"), here)).toMatchObject({ longest: true, day: parseDay("2027-06-21") });
+    // It is counted in the days of the place: the evening of the 21st in Honolulu is the 22nd in Greenwich.
+    expect(solsticeAhead(at("2026-12-22T05:00:00Z"), { lat: 21.3, lon: -157.86, timeZone: "Pacific/Honolulu" })).toMatchObject({ days: 0, longest: false });
   });
 });
 
