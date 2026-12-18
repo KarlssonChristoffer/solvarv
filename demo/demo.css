@@ -129,6 +129,17 @@ nav a.get:hover { background: var(--lift); text-decoration: none; }
 nav a.gh { align-self: center; display: flex; padding: 10px 0; color: var(--soft); transition: color .15s; }
 nav a.gh:hover { color: var(--text); }
 nav a.gh svg { width: 22px; height: 22px; fill: currentColor; }
+/* The places on the page fold into one link, and open as a short list under it. */
+.places { position: relative; }
+.places summary { display: flex; align-items: center; gap: 6px; padding: 10px 0; list-style: none; cursor: pointer; white-space: nowrap; }
+.places summary::-webkit-details-marker { display: none; }
+.places summary:hover span { text-decoration: underline; text-underline-offset: 5px; }
+.places summary svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: rotate .2s; }
+.places[open] summary svg { rotate: 180deg; }
+.places-list { position: absolute; z-index: 20; top: 100%; left: -16px; min-width: 150px; display: flex; flex-direction: column; padding: 6px; border-radius: 14px; background: var(--raised); box-shadow: 0 12px 32px rgb(0 0 0 / .28); }
+nav .places-list a { padding: 8px 10px; border-radius: 9px; }
+nav .places-list a:hover { background: var(--lift); text-decoration: none; }
+.narrow { display: none; }
 .steps { grid-row: 2; }
 .lead { height: 28svh; width: min(23em, 100%); display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: clamp(20px, 4.6svh, 48px); }
 .steps .step { width: var(--column); min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 6svh 0; }
@@ -424,9 +435,13 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .hero { order: -1; height: auto; padding-top: max(16px, env(safe-area-inset-top)); }
   .hero h1 { width: auto; margin: 10px 0 12px; font-size: clamp(30px, 8.6vw, 44px); line-height: 1; }
   /* The links keep to one row, and go on past the edge. */
-  .hero nav { gap: 0 20px; margin-right: calc(var(--edge) * -1); padding-right: var(--edge); overflow-x: auto; scrollbar-width: none; font-size: 16px; mask-image: linear-gradient(to left, transparent, #000 28px); }
-  .hero nav::-webkit-scrollbar { display: none; }
-  nav strong { margin-right: 4px; font-size: 26px; }
+  /* The links fit on one row, now that the list holds most of them. */
+  .hero nav { position: relative; z-index: 3; gap: 0 16px; font-size: 16px; }
+  nav strong { font-size: 26px; }
+  .wide { display: none; }
+  .narrow { display: revert; }
+  nav .places-list a.narrow { display: block; }
+  .places-list { left: auto; right: -16px; }
   .roomy { display: none; }
   .ring, .year[data-view] .ring, .year[data-at="0"] .ring { position: static; --tall: calc(var(--half) - 70px); margin: 0 12px; transition: margin 1.3s cubic-bezier(.5, 0, .15, 1); }
   /* The ring is wider than the screen's share of its canvas, so the canvas goes past the edges. */
