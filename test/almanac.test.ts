@@ -3,7 +3,7 @@ import { goldenHour, lightSince, moonNow, shadowAt, solarNoon, solsticeAhead } f
 import { moonHeight } from "../src/luna";
 import { DAY, parseDay, sunAltitude, sunAzimuth } from "../src/sun";
 
-const here = { lat: 57.78, lon: 14.16, timeZone: "Europe/Stockholm" };
+const here = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" };
 const north = { lat: 78.2, lon: 15.6, timeZone: "Arctic/Longyearbyen" };
 const HOUR = 3_600_000;
 const at = (iso: string) => Date.parse(iso);
@@ -44,7 +44,7 @@ describe("the golden hour", () => {
 
 describe("the shadow", () => {
   it("is as long as the sun is low, and falls away from it", () => {
-    const noon = at("2026-06-18T13:05:00+02:00");
+    const noon = at("2026-06-18T12:49:00+02:00");
     expect(sunAzimuth(noon, here.lat, here.lon)).toBeCloseTo(180, 0);
     const s = shadowAt(noon, here);
     expect(s.side).toBe("north");
@@ -60,8 +60,8 @@ describe("the solstice", () => {
   it("counts the days to it, on either side of the equator", () => {
     const s = solsticeAhead(at("2026-12-18T14:00:00+01:00"), here);
     expect(s).toMatchObject({ day: parseDay("2026-12-21"), days: 3, longest: false });
-    expect(s.daylight).toBeGreaterThan(380);
-    expect(s.daylight).toBeLessThan(400);
+    expect(s.daylight).toBeGreaterThan(355);
+    expect(s.daylight).toBeLessThan(375);
     expect(solsticeAhead(at("2026-12-18T14:00:00+01:00"), { lat: -33.87, lon: 151.21, timeZone: "Australia/Sydney" })).toMatchObject({ longest: true, days: 2 });
     expect(solsticeAhead(at("2026-12-21T12:00:00+01:00"), here).days).toBe(0);
     expect(solsticeAhead(at("2026-12-23T12:00:00+01:00"), here)).toMatchObject({ longest: true, day: parseDay("2027-06-21") });
@@ -80,12 +80,15 @@ describe("how long ago, in light", () => {
 });
 
 describe("the sun's own noon", () => {
-  it("is when the sun is highest, late by the summer time and by the place in its zone", () => {
+  it("is when the sun is highest, late by the summer time and early by a place east in its zone", () => {
     const summer = solarNoon(at("2026-06-18T09:00:00+02:00"), here);
-    expect(summer.late).toBeGreaterThan(60);
-    expect(summer.late).toBeLessThan(70);
+    expect(summer.late).toBeGreaterThan(45);
+    expect(summer.late).toBeLessThan(55);
     expect(summer.altitude).toBeGreaterThan(sunAltitude(summer.at + 20 * 60_000, here.lat, here.lon));
     expect(summer.altitude).toBeGreaterThan(sunAltitude(summer.at - 20 * 60_000, here.lat, here.lon));
-    expect(Math.abs(solarNoon(at("2026-12-18T09:00:00+01:00"), here).late)).toBeLessThan(3);
+    // Three degrees east of the zone's own meridian is twelve minutes, and in December the sun is a few more ahead.
+    const winter = solarNoon(at("2026-12-18T09:00:00+01:00"), here).late;
+    expect(winter).toBeLessThan(-12);
+    expect(winter).toBeGreaterThan(-20);
   });
 });

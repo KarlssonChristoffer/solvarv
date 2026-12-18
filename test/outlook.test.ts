@@ -4,7 +4,7 @@ import { moonHeight } from "../src/luna";
 import { clearUv, nextSun, starNight, sunGap, sunsetLook, uvDay, uvLevel, windOf } from "../src/outlook";
 import { sunAltitude } from "../src/sun";
 
-const here = { lat: 57.78, lon: 14.16, timeZone: "Europe/Stockholm" };
+const here = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" };
 const HOUR = 3_600_000;
 const noon = Date.parse("2026-06-18T12:00:00+02:00");
 const night = Date.parse("2026-12-10T22:00:00+01:00");
