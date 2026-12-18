@@ -19,8 +19,8 @@ const glsl = {
   },
 };
 
-/** In the demo page the styles are in the page itself, and the font is asked for at once. On a slow
- *  line each saves a trip to the server before the page can be shown. */
+/** In the first demo page the styles are in the page itself, and the font is asked for at once. On a slow
+ *  line each saves a trip to the server before the page can be shown. The other pages keep theirs as files. */
 const page = {
   name: "page",
   apply: "build" as const,
@@ -35,7 +35,9 @@ const page = {
       if (!link.test(text)) continue;
       const css = String((file as OutputAsset).source).replace(/url\(\.\//g, "url(./assets/");
       text = text.replace(link, () => `<style>${css}</style>`);
-      delete bundle[name];
+      // Another page may still ask for the same file.
+      const shared = Object.entries(bundle).some(([n, f]) => n !== "index.html" && n.endsWith(".html") && String((f as OutputAsset).source).includes(name));
+      if (!shared) delete bundle[name];
     }
     const font = Object.keys(bundle).find((n) => /latin-wght-normal-[\w-]+\.woff2$/.test(n));
     if (font) text = text.replace("</title>", `</title>\n    <link rel="preload" href="./${font}" as="font" type="font/woff2" crossorigin />`);
@@ -66,6 +68,6 @@ export default defineConfig(({ mode }) => ({
   plugins: mode === "demo" ? [glsl, page] : [glsl, both],
   test: { exclude: [...configDefaults.exclude, ".checkpoints/**", ".swarm/**"] },
   ...(mode === "demo"
-    ? { base: "./", build: { outDir: "site" } }
+    ? { base: "./", build: { outDir: "site", rollupOptions: { input: ["index.html", "clock/index.html", "lines/index.html"] } } }
     : { build: { lib: { entry: { solvarv: "src/index.ts", sun: "src/sun.ts", card: "src/card.ts" }, formats: ["es"] } } }),
 }));

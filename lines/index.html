@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" class="sub">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0b15" />
+    <title>solvarv: lines and panels</title>
+    <meta name="description" content="Sixteen web components in plain HTML and SVG: the weather, the sun and the northern lights in a line of text, and daylight, a month and a team's hours in a panel." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='none' stroke='%237d83ee' stroke-width='5'/%3E%3Ccircle cx='16' cy='15' r='5' fill='%23f5d391'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/demo/demo.css" />
+    <link rel="stylesheet" href="/demo/lines.css" />
+    <script type="module" src="/demo/lines.ts"></script>
+  </head>
+  <body>
+    <solvarv-theme></solvarv-theme>
+    <solvarv-favicon></solvarv-favicon>
+    <main>
+      <div class="pieces" id="pieces" aria-labelledby="lines-title">
+        <nav aria-label="solvarv">
+          <strong><a href="../">solvarv</a></strong>
+          <a href="../">The year</a>
+          <a href="../clock/">Clock</a>
+          <a href="../#install">Use it</a>
+          <a href="https://github.com/KarlssonChristoffer/solvarv">GitHub</a>
+        </nav>
+
+        <div class="pieces-head">
+          <div>
+            <h1 id="lines-title">Lines and panels</h1>
+            <p>Sixteen in plain HTML and SVG, no WebGL, so a page can hold hundreds of them.</p>
+          </div>
+          <div class="looks" id="looks" role="group" aria-label="Colours to try them in"></div>
+        </div>
+
+        <div class="group">
+          <h2 id="in-a-line">In a line</h2>
+          <p>Eleven that sit beside the words, in a sentence, a list or a table.</p>
+        </div>
+
+        <article class="piece s-when">
+          <header><h3>Times with their sky</h3><button type="button" data-get="when" data-title="Times with their sky" data-note="It puts the sky at a moment next to its text. Use it in logs, comments and commit lists.">Get code</button></header>
+          <p>Sun by day, moon by night. Point at one to read it.</p>
+          <ul class="log" id="log"></ul>
+        </article>
+
+        <article class="piece s-chip">
+          <header><h3>Northern lights, in a line</h3><button type="button" data-get="chip" data-title="Northern lights, in a line" data-note="With live, it asks NOAA for the storm right now, and Open-Meteo for the clouds over the place.">Get code</button></header>
+          <p>Tonight, place by place. The storm comes from NOAA, the clouds from Open-Meteo.</p>
+          <ul class="chips" id="chips"></ul>
+        </article>
+
+        <article class="piece s-wide">
+          <header><h3>The weather, in a line</h3><button type="button" data-get="weather" data-title="The weather, in a line" data-note="With live, they ask Open-Meteo for the weather at the place. Or set weather from script, for weather you already have.">Get code</button></header>
+          <p>Six lines about the sky over Stockholm right now. The weather comes from Open-Meteo.</p>
+          <ul class="chips" id="weathers"></ul>
+        </article>
+
+        <article class="piece s-wide">
+          <header><h3>The sun and the moon, in a line</h3><button type="button" data-get="lines" data-title="The sun and the moon, in a line" data-note="Nothing is fetched for these: they are worked out from the place and the time.">Get code</button></header>
+          <p>Three lines worked out from the place and the time alone. Nothing is fetched.</p>
+          <ul class="chips" id="lines"></ul>
+        </article>
+
+        <div class="group">
+          <h2 id="in-a-panel">In a panel</h2>
+          <p>Three that take a card's worth of room, in a dashboard or a sidebar.</p>
+        </div>
+
+        <article class="piece s-daylight">
+          <header><h3>How long the day is</h3><button type="button" data-get="daylight" data-title="How long the day is" data-note="It counts the light to the second, against yesterday and the year.">Get code</button></header>
+          <p>A whole year of light. Drag along it to read another day.</p>
+          <div><solvarv-daylight id="daylight"></solvarv-daylight></div>
+        </article>
+
+        <article class="piece s-month">
+          <header><h3>A month of light</h3><button type="button" data-get="month" data-title="A month of light" data-note="Each day has its 24 hours of light, its sunrise and sunset, and its moon.">Get code</button></header>
+          <p>Each day with its 24 hours of light, and its moon.</p>
+          <div><solvarv-month id="month"></solvarv-month></div>
+        </article>
+
+        <article class="piece s-team">
+          <header><h3>When everybody works</h3><button type="button" data-get="team" data-title="When everybody works" data-note="It lays each person's day on the clock of whoever is looking.">Get code</button></header>
+          <p>Each person's day, laid on your clock. The band swells where they are at work.</p>
+          <div><solvarv-team id="team" hours="8-18"></solvarv-team></div>
+        </article>
+
+        <div class="group">
+          <h2 id="for-the-page">For the whole page</h2>
+          <p>Two tags that draw nothing where they stand, and a function that draws the picture a page is shared with.</p>
+        </div>
+
+        <article class="piece s-theme">
+          <header><h3>A page that dims at dusk</h3><button type="button" data-get="theme" data-title="A page that dims at dusk" data-note="Neither draws anything itself.">Get code</button></header>
+          <p><code>&lt;solvarv-theme&gt;</code> gives a page the colours of the light outside. <code>&lt;solvarv-favicon&gt;</code> makes the tab's icon the sky.</p>
+          <div class="dim">
+            <div class="dim-site" id="dim-site">
+              <div class="dim-sky" aria-hidden="true">
+                <svg class="dim-stars" id="dim-stars"></svg>
+                <i class="dim-sun"></i>
+                <svg class="dim-moon" id="dim-moon" viewBox="-12 -12 24 24"></svg>
+                <svg class="dim-ridge" viewBox="0 0 520 60" preserveAspectRatio="none">
+                  <path class="dim-far" d="M0 34C40 30 66 18 104 17S168 31 206 30 268 12 312 11 388 27 424 25 486 15 520 18V60H0Z" />
+                  <path class="dim-near" d="M0 46C52 41 92 33 142 35S238 50 296 48 398 31 446 33 500 41 520 41V61H0Z" />
+                </svg>
+              </div>
+              <div class="dim-text">
+                <p class="dim-title">Any page</p>
+                <p class="dim-soft">Text, a button and a card, in the colours of the hour.</p>
+                <div class="dim-row">
+                  <button type="button" class="dim-book" id="dim-book">A button</button>
+                  <p class="dim-card"><b id="dim-time"></b> <span id="dim-words"></span></p>
+                </div>
+              </div>
+            </div>
+            <div class="dim-controls">
+              <input type="range" id="dim-hour" min="0" max="1439" step="1" aria-label="Time of day" />
+              <button type="button" id="dim-play">Play the day</button>
+            </div>
+          </div>
+          <p id="theme-read" class="read"></p>
+        </article>
+
+        <article class="piece s-card">
+          <div class="card" id="card"></div>
+          <div>
+            <header><h3>A picture for each post</h3></header>
+            <p><code>dayCard()</code> writes the sky of a moment as SVG, on a server or in a build: for the picture a link shows when it is shared.</p>
+            <div class="seg" id="card-set" role="group" aria-label="Moment in the picture"></div>
+            <button type="button" data-get="card" data-title="A picture for each post" data-note="It needs no browser, so it can run where your pages are built.">Get code</button>
+          </div>
+        </article>
+
+        <footer><strong>solvarv</strong> <span>Swedish for one lap around the sun.</span> <span class="out"><a href="https://github.com/KarlssonChristoffer/solvarv">GitHub</a> <a href="https://www.npmjs.com/package/solvarv">npm</a></span></footer>
+      </div>
+    </main>
+  </body>
+</html>
