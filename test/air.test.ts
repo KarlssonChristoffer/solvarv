@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { airOf, dice } from "../src/air";
+import { asWeather } from "../src/live";
+
+const year = Array.from({ length: 365 }, (_, i) => 20454 + i);
+
+describe("the weather a picture draws", () => {
+  it("gives a day the same made-up number every time, sliding on to the next day's", () => {
+    expect(dice(20500, 1)).toBe(dice(20500, 1));
+    expect(dice(20500.5, 1)).toBeCloseTo((dice(20500, 1) + dice(20501, 1)) / 2);
+    for (const day of year) {
+      expect(dice(day, 4)).toBeGreaterThanOrEqual(0);
+      expect(dice(day, 4)).toBeLessThan(1);
+    }
+  });
+
+  it("makes up rain on some grey days and none on clear ones", () => {
+    const days = year.map((day) => airOf(null, dice(day, 1), day));
+    const wet = days.filter((a) => a.fall[0]! > 0.1);
+    expect(wet.length).toBeGreaterThan(25);
+    expect(wet.length).toBeLessThan(120);
+    // What falls comes from a low, full cover.
+    for (const a of wet) expect(a.deck[0]).toBeGreaterThan(0.6);
+    for (const day of year) {
+      const clear = airOf(null, 0.3, day);
+      expect(clear.fall[0]).toBe(0);
+      expect(clear.fall[1]).toBe(0);
+    }
+  });
+
+  it("lets it snow instead where the ground is white", () => {
+    for (const day of year) {
+      const a = airOf(null, 1, day, false, 1);
+      expect(a.fall[0]).toBe(0);
+      const b = airOf(null, 1, day, false, 0);
+      expect(b.fall[1]).toBe(0);
+      expect(a.fall[1]).toBeCloseTo(b.fall[0]!);
+    }
+  });
+
+  it("keeps every made-up value within what the picture takes", () => {
+    for (const day of year) for (const cloud of [0, 0.5, 1]) {
+      const { fall, deck } = airOf(null, cloud, day + 0.4, false, 0.5);
+      for (const v of [fall[0]!, fall[1]!, fall[2]!, ...deck]) {
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(1);
+      }
+      expect(fall[3]).toBe(-1);
+    }
+  });
+
+  it("draws real weather as it is: what falls, how hard it blows and from where", () => {
+    const calm = airOf(asWeather({ cloud: 0.5 }), 0.5, 20500);
+    expect(calm.fall).toEqual([0, 0, 0.3, -1]);
+    expect(calm.deck).toEqual([0.25, 0.3, 0.35]);
+
+    const storm = airOf(asWeather({ cloud: 1, rain: 5, snowfall: 0.5, wind: 14, direction: 270 }), 1, 20500);
+    expect(storm.fall[0]).toBe(1);
+    expect(storm.fall[1]).toBeCloseTo(0.5);
+    expect(storm.fall[2]).toBe(1);
+    // A west wind goes from right to left where the picture looks south, and the other way below the equator.
+    expect(storm.fall[3]).toBeCloseTo(-1);
+    expect(airOf(asWeather({ cloud: 1, wind: 5, direction: 270 }), 1, 20500, true).fall[3]).toBeCloseTo(1);
+    // A gust counts when it is much stronger than the wind.
+    expect(airOf(asWeather({ wind: 2, gust: 20 }), 0, 20500).fall[2]).toBeGreaterThan(airOf(asWeather({ wind: 2 }), 0, 20500).fall[2]!);
+  });
+
+  it("takes the heights of the clouds from the hour nearest now, when it has them", () => {
+    const at = 1_800_000_000_000;
+    const w = asWeather({ cloud: 0.9, at, ahead: [{ at: at + 600_000, cloud: 0.9, low: 0.1, mid: 0.2, high: 0.9 }, { at: at + 4_000_000, cloud: 1, low: 1, mid: 1, high: 1 }] })!;
+    expect(airOf(w, 0.9, 20500).deck).toEqual([0.1, 0.2, 0.9]);
+    const far = asWeather({ cloud: 0.9, at, ahead: [{ at: at + 9_000_000, cloud: 1, low: 1, mid: 1, high: 1 }] })!;
+    expect(airOf(far, 0.9, 20500).deck[0]).toBeCloseTo(0.81);
+  });
+});

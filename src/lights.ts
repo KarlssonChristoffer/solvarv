@@ -48,7 +48,7 @@ vec2 lu; float lup, lpa, sid, sreach, smany, sbase, stop;
 /** How far over the ground the look is h km up. */
 float over(float h) { return 2.0 * h / (lup + sqrt(lup * lup + 2.0 * h / EARTH)); }
 
-const int MOST = 10;
+const int MOST = 16;
 /** Picks sheet k of those spread from near to far. */
 void sheet(float k, float near, float far) {
   sid = k;
@@ -126,7 +126,7 @@ vec3 curtains(vec2 p) {
   smany = 1.2 + 3.6 * smoothstep(0.3, 1.0, uOval.z);
   // The search only notes where the look crosses a sheet, and the light is worked out once after,
   // in one place, which keeps the program small enough to be quick to build.
-  float hitG[MOST], hitK[MOST], hitW[MOST];
+  float hitK[MOST], hitA[MOST], hitB[MOST], hitS[MOST];
   int hits = 0;
   for (int k = 0; k < 6; k++) {
     if (float(k) > smany) break;
@@ -143,33 +143,59 @@ vec3 curtains(vec2 p) {
     float dg = (hi - lo) / 16.0, g0 = lo, f0 = past(lo), fb = f0;
     for (int i = 1; i <= 16; i++) {
       float g1 = lo + dg * float(i), f1 = past(g1);
-      float ga = 0.0, gb = 0.0, wa = 0.0, wb = 0.0;
-      if (f0 * f1 <= 0.0 && f0 != f1) { ga = mix(g0, g1, f0 / (f0 - f1)); wa = 1.0; }
-      // A fold that turns back between two looks: the look goes in and out of it between them.
-      // A curve through the last three tells, and the two crossings are taken from that.
-      else if (i > 1 && fb * f0 > 0.0 && f0 * f1 > 0.0 && abs(f0) < abs(fb) && abs(f0) <= abs(f1)) {
-        float a = 0.5 * (fb + f1) - f0, c = 0.5 * (f1 - fb);
-        float mid = -c / (2.0 * a), low = f0 - c * c / (4.0 * a);
-        if (low * f0 < 0.0) {
-          float w = sqrt(-low / a);
-          ga = g0 + dg * clamp(mid - w, -1.0, 1.0); gb = g0 + dg * clamp(mid + w, -1.0, 1.0); wa = wb = 1.0;
-        } else {
-          // The sheet has some thickness, so a look that just misses the fold still grazes it. This
-          // makes a fold seen edge on a soft bright seam, where it would otherwise stop dead.
-          ga = g0 + dg * clamp(mid, -1.0, 1.0);
-          float graze = 1.0 - abs(low) / max(4.0, ga * lpa * 3.0);
-          wa = graze > 0.0 ? 2.0 * graze * graze : 0.0;
-        }
+      if (f0 * f1 <= 0.0 && f0 != f1) {
+        if (hits < MOST) { hitK[hits] = float(k); hitA[hits] = g0; hitB[hits] = g1; hitS[hits] = 0.0; hits++; }
       }
-      if (wa > 0.0 && hits < MOST) { hitG[hits] = ga; hitK[hits] = float(k); hitW[hits] = wa; hits++; }
-      if (wb > 0.0 && hits < MOST) { hitG[hits] = gb; hitK[hits] = float(k); hitW[hits] = wb; hits++; }
+      // The look comes nearest the sheet between the last three steps without having crossed it at
+      // any of them. It may still go in and out of a fold there, or only pass close by: both sides
+      // of that place are noted, and which it is gets settled after.
+      else if (i > 1 && fb * f0 > 0.0 && f0 * f1 > 0.0 && abs(f0) < abs(fb) && abs(f0) <= abs(f1)) {
+        if (hits < MOST) { hitK[hits] = float(k); hitA[hits] = g0 - dg; hitB[hits] = g1; hitS[hits] = -1.0; hits++; }
+        if (hits < MOST) { hitK[hits] = float(k); hitA[hits] = g0 - dg; hitB[hits] = g1; hitS[hits] = 1.0; hits++; }
+      }
       fb = f0; g0 = g1; f0 = f1;
     }
   }
   for (int i = 0; i < MOST; i++) {
     if (i >= hits) break;
     sheet(hitK[i], near, far);
-    sum += crossing(hitG[i]) * hitW[i];
+    float ga = hitA[i], gb = hitB[i], g = ga, w = 1.0;
+    if (hitS[i] != 0.0) {
+      // Where the look comes nearest the sheet is closed in on, with a curve through three places
+      // at a time. Guessing it from the steps alone would give another answer on each row of
+      // pixels, as the steps slide along the look, and a fold seen edge on would be drawn as a saw.
+      float a = ga, b = gb, m = 0.5 * (ga + gb);
+      float sg = past(a) < 0.0 ? -1.0 : 1.0, fa = sg * past(a), fm = sg * past(m), fb = sg * past(b);
+      for (int j = 0; j < 4; j++) {
+        float pa = (m - a) * (fm - fb), pb = (m - b) * (fm - fa), d = pa - pb;
+        float u = abs(d) > 1e-9 ? m - 0.5 * ((m - a) * pa - (m - b) * pb) / d : m;
+        u = clamp(u, a + 0.03 * (b - a), b - 0.03 * (b - a));
+        float fu = sg * past(u);
+        if (fu < fm) { if (u < m) { b = m; fb = fm; } else { a = m; fa = fm; } m = u; fm = fu; }
+        else if (u < m) { a = u; fa = fu; } else { b = u; fb = fu; }
+      }
+      if (fm < 0.0) {
+        // It does go through the fold: in on one side of that place and out on the other.
+        if (hitS[i] < 0.0) gb = m; else ga = m;
+      } else {
+        // The sheet has some thickness, so a look that just misses the fold still grazes it. This
+        // makes a fold seen edge on a soft bright seam, where it would otherwise stop dead.
+        float graze = 1.0 - fm / max(4.0, m * lpa * 3.0);
+        w = hitS[i] < 0.0 && graze > 0.0 ? 2.0 * graze * graze : 0.0;
+        g = ga = gb = m;
+      }
+    }
+    if (gb > ga) {
+      // The crossing itself, closed in on between the two sides.
+      float fa = past(ga), fb = past(gb);
+      for (int j = 0; j < 5; j++) {
+        g = (j == 1 || j == 3 || fa == fb) ? 0.5 * (ga + gb) : mix(ga, gb, clamp(fa / (fa - fb), 0.0, 1.0));
+        float fg = past(g);
+        if (fa * fg <= 0.0) { gb = g; fb = fg; } else { ga = g; fa = fg; }
+      }
+      g = fa == fb ? ga : mix(ga, gb, clamp(fa / (fa - fb), 0.0, 1.0));
+    }
+    if (w > 0.0) sum += crossing(g) * w;
   }
   // Far parts of the ring that cannot be told apart make a soft glow low in the sky.
   sum += vec3(0.06, 0.55, 0.28) * 0.16 * exp(-e * 5.0) * exp(-max(uOval.x - uOval.y, 0.0) / 900.0);

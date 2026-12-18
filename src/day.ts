@@ -1,20 +1,15 @@
 import { css, still } from "./element.js";
-import { Feed, gave, stormNow, type Weather } from "./live.js";
+import { Feed, stormNow, type Weather } from "./live.js";
 import { turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
 import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, type AuroraSight } from "./oval.js";
+import { airOf, dice } from "./air.js";
 import { LANDSCAPE } from "./scene-day.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
-/** A number from 0 to 1 that a day always has, sliding on to the next day's. */
-function dice(day: number, salt: number): number {
-  const of = (n: number) => { const v = Math.sin((n % 9973) * 12.9898 + salt) * 43758.5453; return v - Math.floor(v); };
-  const whole = Math.floor(day);
-  return of(whole) + (of(whole + 1) - of(whole)) * (day - whole);
-}
 /** Back and forth from 0 to 1 over `days`. */
 const sway = (day: number, days: number) => Math.abs((((day / days) % 1) + 1) % 1 * 2 - 1);
 
@@ -317,7 +312,7 @@ export class SolvarvDay extends SolvarvPicture {
     const rush = ramp(0.4, 6, Math.abs(goalDay - this.#day));
     const ease = quiet || Number.isNaN(this.#cloud) ? 1 : 1 - Math.exp(-passed * 4);
     if (ease === 1) this.#cloud = cloud;
-    const air = this.#air(weather, cloud);
+    const air = airOf(weather, cloud, this.#day, this.lat < 0, this.#frost(this.#day));
     if (ease === 1 || Number.isNaN(this.#deck[0]!)) [this.#fall, this.#deck] = [air.fall, air.deck];
     for (const [is, goal] of [[this.#fall, air.fall], [this.#deck, air.deck]] as [number[], number[]][]) goal.forEach((to, i) => {
       if (Math.abs(to - is[i]!) > 0.004) moving = true;
@@ -358,20 +353,10 @@ export class SolvarvDay extends SolvarvPicture {
     return { day: this.#day, minute: this.#shown, moving };
   }
 
-  /** What falls and blows, and the clouds by their height. Weather that says nothing of the heights
-   *  gets them from how much is covered: a full cover is a low one. Made-up weather is dry, with a light wind. */
-  #air(weather: Weather | null, cloud: number): { fall: number[]; deck: number[] } {
-    if (!weather) {
-      const kind = dice(this.#day, 3);
-      return { fall: [0, 0, 0.3, -1], deck: [cloud * cloud * (1 - kind), cloud * 0.5, cloud * (0.4 + 0.6 * kind)] };
-    }
-    const hour = weather.ahead.filter((h) => h.low !== undefined && h.mid !== undefined && h.high !== undefined)
-      .sort((a, b) => Math.abs(a.at - weather.at) - Math.abs(b.at - weather.at))[0];
-    const deck = hour && Math.abs(hour.at - weather.at) < 5_400_000 ? [hour.low!, hour.mid!, hour.high!] : [cloud * cloud, cloud * 0.6, cloud * 0.7];
-    // The picture looks toward the sun at noon: south in the north, with east to the left.
-    const across = Number.isFinite(weather.direction) ? Math.sin((weather.direction * Math.PI) / 180) * (this.lat < 0 ? -1 : 1) : -1;
-    const wind = gave(weather, "wind") ? ramp(0.5, 14, Math.max(weather.wind, (weather.gust || 0) * 0.6)) : 0.3;
-    return { fall: [Math.min(1, Math.sqrt(weather.rain / 5)), Math.min(1, Math.sqrt(weather.snowfall / 2)), wind, across], deck };
+  /** How white the ground is on a day when no weather is known, 0 to 1: winter far enough from the equator. */
+  #frost(day: number): number {
+    const north = Math.abs(this.lat);
+    return Math.max(ramp(0.35, 0.8, -warmth(day, this.lat < 0 ? -90 : 90)) * ramp(38, 46, north), ramp(74, 80, north));
   }
 
   /** How much of the sky is covered on a day when no weather is known, 0 to 1. */
@@ -408,7 +393,7 @@ export class SolvarvDay extends SolvarvPicture {
     const warm = warmth(day, pole);
     const turn = warmth(day - 91.3, pole);
     const mild = ramp(24, 40, north);
-    const made = Math.max(ramp(0.35, 0.8, -warm) * ramp(38, 46, north), ramp(74, 80, north));
+    const made = this.#frost(day);
     const snow = made + (this.#snow - made) * this.#real;
     const bare = mild * (turn > 0 ? ramp(0.1, 0.45, -warm) : ramp(-0.3, 0.05, -warm));
     gl.uniform4f(p.at("uYear"), snow, mild * ramp(0.72, 0.95, turn), bare, mild * ramp(0.45, 0.8, -turn));

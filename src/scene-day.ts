@@ -23,6 +23,8 @@ float heightOf(float a) { return SHORE + (a + 0.833) / uTop * (uCeil - SHORE); }
 float one(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash(vec2(i, 7.0)), hash(vec2(i + 1.0, 7.0)), f); }
 float hill(float x) { return one(x) * 0.55 + one(x * 2.3 + 5.0) * 0.28 + one(x * 5.1 + 9.0) * 0.17; }
 float row(float x) { float i = floor(x), h = hash(vec2(i, 3.0)); return (0.3 + 0.7 * h) * max(0.0, 1.0 - abs(fract(x) - 0.35 - 0.3 * h) * 2.9); }
+// Half a circle over each whole number, no two as tall: the round swells of a cloud's top.
+float arc(float x) { float f = fract(x) * 2.0 - 1.0; return sqrt(1.0 - f * f) * (0.5 + 0.5 * hash(vec2(floor(x), 5.0))); }
 // The tops of a far forest: spires where spruce grows, round crowns where it is warm all year.
 float tops(float x) {
   if (uLand.w < 0.5) return row(x);
@@ -91,7 +93,8 @@ const BEYOND = `vec3 sky(vec2 p, float soft) {
     float shine = smoothstep(0.42, 0.0, share) * (1.0 - smoothstep(-0.12, 0.10, flat_));
     lamp += stone * vec3(0.62, 0.68, 0.80) * 0.07 * shine * shine * (0.55 + 0.45 * n.z) * (1.0 - day);
     // Its light is laid on the sky's. By night the part in shadow is sky, by day the seas are too.
-    c = mix(c, mix(1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(lamp, 1.0)), c + lamp * 0.5, day), on * (1.0 - 0.8 * veil));
+    // A thin moon stands close to the sun, and by day the bright sky there drowns it.
+    c = mix(c, mix(1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(lamp, 1.0)), c + lamp * 0.5, day), on * (1.0 - 0.8 * veil) * mix(1.0, smoothstep(0.1, 0.42, share), day));
   }
   // High clouds are thin streaks, and the middle ones fill them out to a sheet.
   float sheet = max(uDeck.z, uDeck.y * 0.8);
@@ -108,16 +111,36 @@ const BEYOND = `vec3 sky(vec2 p, float soft) {
   wool = mix(wool, under_, core * (0.35 + 0.5 * sheet));
   float lit_ = mix(0.3, 1.0, smoothstep(-12.0, -2.0, a));
   c = mix(c, wool, cloud * mix(0.74, 0.92, sheet) * lit_);
-  // Low clouds are heaps with flat, dark undersides, seen from below: smaller and closer toward the horizon.
   if (uDeck.x > 0.02 && uAir.w < 0.99) {
+    vec3 sunny = mix(plain, fire, golden * 0.7 * thin);
+    vec3 dull = mix(under_, vec3(dot(under_, vec3(0.34))), 0.45) * mix(0.9, 1.0, veil);
+    // Low clouds are heaps, seen from the side: a flat grey base, all at one height, and a top of
+    // round swells. Those far off stand low over the horizon, small and close together. With more
+    // of the sky covered they grow into one another.
+    float loose = 1.0 - smoothstep(0.6, 0.95, uDeck.x), from_ = mix(0.8, 0.22, uDeck.x);
+    for (int i = 0; i < 5; i++) {
+      float k = float(i), ey = 0.07 + 0.075 * k + 0.016 * k * k, big = 0.22 + ey * 1.05;
+      float x = ((p.x - 0.5) * uWide + uDeck.w * 0.012 * big) / (0.5 * big) + uAir.z * 3.0 + k * 17.3;
+      // No two swells are as wide either.
+      float u = x + 0.35 * noise(vec2(x * 1.7, k + 3.0));
+      float heap = pow(smoothstep(from_, from_ + 0.27, noise(vec2(x * 1.45, k * 5.0 + uAir.y))), 0.8) * big * 0.28 * (0.45 + 1.0 * noise(vec2(x * 0.6 + 9.0, k)));
+      float tall = heap * (0.3 + 0.7 * max(arc(u * 2.3), max(0.85 * arc(u * 3.9 + 0.4), 0.6 * arc(u * 7.3 + 0.1))));
+      float rel = e - ey - 0.035 * big * (noise(vec2(x * 0.5, k + 7.0)) - 0.5), fuzz = 0.011 * big;
+      float body = smoothstep(0.0, fuzz, rel) * (1.0 - smoothstep(tall - fuzz, tall, rel)) * step(1e-4, heap);
+      // A lower row of swells stands in front, with the shadow it throws on those behind.
+      float front = heap * 0.6 * (0.25 + 0.75 * max(arc(u * 3.1 + 0.6), 0.7 * arc(u * 5.7)));
+      float bright = 0.24 + 0.76 * smoothstep(0.0, 0.55, rel / max(tall, 1e-4)) - 0.14 * step(front, rel) * (1.0 - smoothstep(front, front + 3.5 * fuzz, rel));
+      vec3 puff = mix(mix(dull, sunny, bright * mix(1.0, 0.72, golden)), low, 0.42 * (1.0 - smoothstep(0.0, 0.5, ey)));
+      c = mix(c, puff, body * mix(0.55, 0.96, lit_) * loose * (1.0 - uAir.w));
+    }
+    // A full cover is one layer seen from below, lighter and darker in patches.
     float off = 1.0 / (e + 0.17);
     vec2 h = vec2((p.x - 0.5) * uWide * off * 1.1 + uDeck.w * 0.014, off * 2.1) + uAir.zy;
     float heap = fbm(h + (noise(h * 2.6 + 9.0) - 0.5) * 0.5);
     float base = mix(0.76, 0.24, uDeck.x);
-    float body = smoothstep(base, base + 0.09, heap) * smoothstep(0.0, 0.05, e) * (1.0 - uAir.w);
+    float body = smoothstep(base, base + 0.09, heap) * smoothstep(0.0, 0.05, e) * (1.0 - uAir.w) * smoothstep(0.5, 0.85, uDeck.x);
     float belly = smoothstep(base + 0.03, base + 0.36, heap);
-    vec3 puff = mix(mix(plain, fire, golden * 0.7 * thin), mix(under_, vec3(dot(under_, vec3(0.34))), 0.45) * mix(0.9, 1.0, veil), belly * mix(0.62, 0.7, veil));
-    c = mix(c, puff, body * mix(0.55, 0.96, lit_));
+    c = mix(c, mix(sunny, dull, belly * mix(0.62, 0.7, veil)), body * mix(0.55, 0.96, lit_));
   }
   float r = length(d), size = mix(0.034, 0.027, smoothstep(0.0, 20.0, a));
   // Low down the air squeezes the sun flat, reddens it, and its edge is darker than its middle.
@@ -353,6 +376,8 @@ const ALL = `void main() {
     // along it toward the lights, and the glow moves slowly as they do.
     vec3 wash = mix(vec3(0.08, 0.72, 0.42), vec3(0.55, 0.22, 0.36), smoothstep(0.45, 1.05, uOval.z) * 0.3) * uOval.z * uOval.z * 1.3 * uOval.w * lights * (1.0 - veil);
     snow += wash * (0.07 + 0.42 * exp(-deep * 3.2)) * (0.65 + 0.7 * noise(vec2(p.x * uWide * 2.4 + uTime * 0.04, deep * 3.0 - uTime * 0.02)));
+    // Packed snow has a little sheen, so the brightest folds show in it faintly, drawn out toward the eye.
+    snow += shimmer * (0.2 - 0.12 * deep);
     c = mix(ice, snow, crust * 0.96);
   }
   float up = (p.y - BASE) / K;
