@@ -86,6 +86,8 @@ The window is the whole sky over the place, with the horizon at its edge, north 
 
 Pull the sun round the rim, or use the arrow keys (five minutes, or an hour with Page Up and Page Down), to turn the day. Let go and it goes back to now. To make it stay, set `time` to what `solvarv-turn` hands you: `detail.time` is the moment as an ISO string, or null when it was sent back to now with Home, Escape or a double click, and `detail.turning` is true while it is held.
 
+Under the time it says how long there is to the next sunrise or sunset, "sunset in 1 h 33 min", or how many days the polar night or the midnight sun has left. From 400 pixels wide, sunrise and sunset are written on the rim where the day's light starts and ends, with the hours 6, 12, 18 and 24 around it. N, E, S and W stand at the edge of the window. Point at the moon or a bright star, or tap it, for its name.
+
 The figures are drawn under the glass, in the font and weight the `time` and `next` parts have, so those can still be styled.
 
 **`<solvarv-earth>`** takes `people` from script, a list of `{ name, lat, lon, timezone }`. Those with a time zone count as awake from 7 to 23, or the hours in `awake="8-18"`; the rest while the sun is up. `.awake` is the list of them. `time` holds it still at a moment, `spin` is degrees per second (default 3), and `lat` and `lon` say where it looks first (without them, where there is both day and night). `face(lat, lon)` turns to a place and `play(seconds)` runs through a day. The coasts, lakes and cities come from Natural Earth (public domain) and are a file of their own, 21 kB gzipped, that only loads where there is a globe. The colour of the ground, the clouds, the suburbs and the roads are made up. `tools/map.mjs` makes the file.
@@ -215,7 +217,7 @@ solvarv-moon::part(back) { font: inherit; }
 | --- | --- |
 | `<solvarv-year>` | `frame` everything, `plot` the area that is pointed at, `line` the picked day in `sky`, `months` the month names, `label` the label over the picked day |
 | `<solvarv-day>` | `scene` the picture and its text, `times` sunrise and sunset, `time` the time on show |
-| `<solvarv-clock>` | `face` the clock, `time` the time, `next` what comes next, such as sunset |
+| `<solvarv-clock>` | `face` the clock, `time` the time, `next` how long there is to the next sunrise or sunset |
 | `<solvarv-moon>` | `moon` the picture, `months` the month names in `year`, `text` the text under it, `name` the phase, `more` age and how much is lit, `back` the "Back to now" button |
 | `<solvarv-aurora>` | `scene` the picture |
 | `<solvarv-earth>` | `earth` the globe, `people` the list of people on it |

@@ -67,6 +67,10 @@ const BRIGHT = [
   21.526, -5.57, 2.9, 0.6, /* Sadalsuud */ 22.096, -0.32, 2.95, 0.6, /* Sadalmelik */ 12.62, -69.14, 2.7, 0.1, /* Alpha Muscae */
 ];
 
+/** What each of them is called, in the order they stand above. */
+const NAMES = "Sirius,Canopus,Rigil Kentaurus,Arcturus,Vega,Capella,Rigel,Procyon,Achernar,Betelgeuse,Hadar,Altair,Acrux,Aldebaran,Antares,Spica,Pollux,Fomalhaut,Deneb,Mimosa,Regulus,Adhara,Shaula,Castor,Gacrux,Bellatrix,Elnath,Miaplacidus,Alnilam,Alnair,Alnitak,Alioth,Dubhe,Mirfak,Wezen,Regor,Kaus Australis,Avior,Alkaid,Sargas,Menkalinan,Atria,Alhena,Peacock,Alsephina,Mirzam,Alphard,Polaris,Hamal,Algieba,Diphda,Mizar,Nunki,Menkent,Mirach,Alpheratz,Rasalhague,Kochab,Saiph,Denebola,Algol,Tiaki,Muhlifain,Aspidiske,Suhail,Alphecca,Mintaka,Sadr,Eltanin,Schedar,Naos,Almach,Caph,Izar,Dschubba,Larawag,Alpha Lupi,Epsilon Centauri,Eta Centauri,Merak,Ankaa,Girtab,Enif,Scheat,Sabik,Phecda,Aludra,Alderamin,Markab,Aljanah,Navi,Markeb,Zosma,Acrab,Ruchbah,Segin,Megrez,Albireo,Fawaris,Algenib,Zubeneschamali,Zubenelgenubi,Unukalhai,Sheratan,Gienah,Kraz,Algorab,Imai,Tarazed,Sulafat,Sheliak,Vindemiatrix,Porrima,Cor Caroli,Kornephoros,Zeta Herculis,Rastaban,Pherkad,Arneb,Nihal,Phact,Menkar,Zeta Ophiuchi,Paikauhale,Alniyat,Fang,Lesath,Xamidimura,Zeta Scorpii,Eta Scorpii,Iota Scorpii,Kaus Media,Kaus Borealis,Ascella,Phi Sagittarii,Alnasl,Tau Sagittarii,Meissa,Mebsuta,Tejat,Alcyone,Tianguan,Adhafera,Chertan,Epsilon Leonis,Athebyne,Alfirk,Errai,Zeta Persei,Epsilon Persei,Mahasim,Hassaleh,Muphrid,Seginus,Okab,Zeta Centauri,Delta Centauri,Iota Centauri,Beta Lupi,Gamma Lupi,Beta Trianguli Australis,Gamma Trianguli Australis,Aldhanab,Beta Hydri,Alpha Hydri,Cursa,Acamar,Zaurak,Yed Prior,Cebalrai,Deneb Algedi,Sadalsuud,Sadalmelik,Alpha Muscae".split(",");
+
+
 /** Where the Milky Way has its pole and its middle, as a star would be written. */
 const GALAXY = { pole: [12.8573, 27.128], core: [17.7603, -28.936] } as const;
 
@@ -79,6 +83,8 @@ export type Star = {
   bright: number;
   /** 0 for the blue ones, 1 for the red. */
   warm: number;
+  /** What it is called. The made-up faint ones have no name. */
+  name?: string;
 };
 
 const star = (hours: number, dec: number, magnitude: number, warm: number): Star => ({
@@ -93,7 +99,7 @@ let all: Star[] | undefined;
 export function stars(): Star[] {
   if (all) return all;
   all = [];
-  for (let i = 0; i < BRIGHT.length; i += 4) all.push(star(BRIGHT[i]!, BRIGHT[i + 1]!, BRIGHT[i + 2]!, BRIGHT[i + 3]!));
+  for (let i = 0; i < BRIGHT.length; i += 4) all.push({ ...star(BRIGHT[i]!, BRIGHT[i + 1]!, BRIGHT[i + 2]!, BRIGHT[i + 3]!), name: NAMES[i / 4]! });
   const pole = [Math.cos(GALAXY.pole[1] * RAD) * Math.cos(GALAXY.pole[0] * 15 * RAD), Math.cos(GALAXY.pole[1] * RAD) * Math.sin(GALAXY.pole[0] * 15 * RAD), Math.sin(GALAXY.pole[1] * RAD)];
   let seed = 20261218;
   const next = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;

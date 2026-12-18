@@ -4,6 +4,8 @@ import { INKS, NOISE, SUN } from "./gl.js";
 export const FIGURES = 0.8;
 /** How far from the middle of the window the horizon is, where the window's own edge is at 1. */
 export const HORIZON_AT = 0.9;
+/** How far out the window goes, how deep down its sky lies, and where the glass turns the sky around at its lip. */
+export const PANE = 0.755, DEEP = 0.26, LIP = 0.925;
 
 /** A puck of thick dark glass that can lean. Its window is the sky over the place as it looks from
  *  the ground, north at the top and the horizon at its edge, with the figures under the glass and
@@ -20,8 +22,8 @@ uniform vec4 uMoonAt;        // the moon on the floor of the window, where the w
 uniform vec3 uMoonSun;       // the way from the moon to the sun, with z toward the eye
 uniform vec3 uGalaxy, uCore; // the pole of the Milky Way and its middle: x west, y north, z up
 uniform vec2 uCloud;         // how much of the sky is covered, and how sure that is: 0 when it is made up from the date
-const float EDGE = 0.97, PANE = 0.755, TRACK = 0.862;
-const float DEEP = 0.26, UNDER = 0.05, THICK = 0.17, MOON = 0.105;
+const float EDGE = 0.97, PANE = ${PANE}, TRACK = 0.862;
+const float DEEP = ${DEEP}, UNDER = 0.05, THICK = 0.17, MOON = 0.105;
 
 // A colour as light. The inks for a light page are dark, so they get some white first.
 vec3 lit(vec3 c) { c = mix(vec3(1.0), c, 0.72 + 0.28 * uDark); return c / max(max(c.r, c.g), max(c.b, 0.001)); }

@@ -9,12 +9,13 @@ type Spot = { name: string; lat: number; lon: number; zone: string };
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const clock = document.querySelector<SolvarvClock>("#clock")!;
-const places = $("clock-places");
+const places = $("clock-places"), title = $("clock-title");
 let at: Spot = AROUND[0]!;
 
 function show() {
   for (const [k, v] of [["lat", at.lat], ["lon", at.lon], ["timezone", at.zone]] as const) clock.setAttribute(k, String(v));
   for (const b of places.querySelectorAll<HTMLElement>(":scope > button")) b.ariaPressed = String(b.dataset.clock === at.name);
+  title.textContent = `The sky over ${at.name}`;
   refreshCode();
 }
 function chip(spot: Spot, text = spot.name) {
@@ -30,8 +31,10 @@ function chip(spot: Spot, text = spot.name) {
 const here = visitorPlace();
 const home: Spot = { name: here.timeZone.split("/").pop()!.replaceAll("_", " "), lat: here.lat, lon: here.lon, zone: here.timeZone };
 const finder = places.querySelector(".find")!;
-finder.before(...AROUND.map((c) => chip(c)));
-if (!AROUND.some((c) => c.zone === home.zone)) finder.before(chip(home, `${home.name}, where you are`));
+// It opens on the visitor's own sky, which is the one they can check by looking out.
+const known = AROUND.find((c) => c.zone === home.zone);
+at = known ?? home;
+finder.before(...(known ? [] : [chip(home, `${home.name}, where you are`)]), ...AROUND.map((c) => chip(c)));
 
 // ---- Any other place, looked up by name ----
 const field = $<HTMLInputElement>("place"), found = $("found");

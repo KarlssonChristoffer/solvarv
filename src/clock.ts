@@ -1,17 +1,42 @@
 import { still } from "./element.js";
 import { size, type GL, type Program } from "./gl.js";
 import { Feed, cloudAt, type Weather } from "./live.js";
-import { moonAt } from "./luna.js";
+import { moonAt, moonName } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
-import { DIAL, FIGURES, HORIZON_AT } from "./scene-clock.js";
+import { DEEP, DIAL, FIGURES, HORIZON_AT, LIP, PANE } from "./scene-clock.js";
 import { galaxyOver, overhead, starTime, stars, type Overhead } from "./stars.js";
-import { DAY, clockTime, sunAltitude, sunAzimuth, sunDay, wallClock } from "./sun.js";
+import { DAY, clockTime, duration, moonAge, sunAltitude, sunAzimuth, sunDay, wallClock, type DayNumber, type Place } from "./sun.js";
 
 const RAD = Math.PI / 180;
 /** The steepest it leans, as a slope. */
 const LEAN = 0.27;
 /** The face goes out to 1.12 in the picture's own measure, where the clock's edge is just under 1. */
 const FACE = 1.12;
+
+/** What comes next for the sun at a place, said as how long there is to it: "sunset in 1 h 33 min".
+ *  Where the sun does not rise or set that day, it is how many days that lasts. */
+export function sunAhead(day: DayNumber, minute: number, place: Place): string {
+  const sun = sunDay(day, place);
+  const coming = ([["sunrise", sun.sunrise], ["sunset", sun.sunset]] as const)
+    .filter((e): e is readonly ["sunrise" | "sunset", number] => e[1] !== null && e[1] > minute)
+    .sort((a, b) => a[1] - b[1])[0];
+  if (coming) return `${coming[0]} in ${duration(Math.max(1, coming[1] - minute))}`;
+  const dark = sun.daylight === 0, bright = sun.daylight >= 1439;
+  for (let more = 1; more <= 200; more++) {
+    const then = sunDay(day + more, place);
+    if (!dark && !bright) {
+      // An ordinary evening: the next thing is the morning.
+      if (then.sunrise !== null) return `sunrise in ${duration(more * 1440 - minute + then.sunrise)}`;
+      if (then.sunset !== null) return `sunset in ${duration(more * 1440 - minute + then.sunset)}`;
+      return then.daylight === 0 ? "no sun tomorrow" : "sun all night";
+    }
+    if (dark ? then.daylight > 0 : then.daylight < 1439) {
+      if (more === 1) return dark ? "sun back tomorrow" : "sun sets tomorrow";
+      return dark ? `no sun for ${more} days` : `sun up for ${more} more days`;
+    }
+  }
+  return dark ? "no sun today" : "sun all night";
+}
 
 /** What `solvarv-turn` carries: the time the clock was turned to, or null when it was sent back to now. */
 export type Turn = { time: string | null; turning: boolean };
@@ -48,7 +73,8 @@ function watch() {
 }
 
 /** The time at a place. The rim is the light of that place's day, the glass is its sky right now:
- *  the stars and the moon where they stand, seen from the ground with north at the top.
+ *  the stars and the moon where they stand, seen from the ground with north at the top. It says how
+ *  long there is to the next sunrise or sunset, and names the moon or a star that is pointed at.
  *
  * @tag solvarv-clock
  *
@@ -59,7 +85,7 @@ function watch() {
  *
  * @csspart face - The clock.
  * @csspart time - The time.
- * @csspart next - What comes next, such as sunset.
+ * @csspart next - How long there is to the next sunrise or sunset.
  */
 export class SolvarvClock extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "time", "live"];
@@ -82,6 +108,11 @@ export class SolvarvClock extends SolvarvPicture {
   #turned: number | null = null;
   #grip: { id: number; angle: number } | null = null;
   #keyed = false;
+  // What is pointed at in the window, to be named.
+  #point: { x: number; y: number } | null = null;
+  #marked = "";
+  #leant = "";
+  #ahead: { key: string; text: string } | null = null;
 
   // The sheet under the glass: the figures and the stars.
   #sheet: HTMLCanvasElement | null = null;
@@ -148,8 +179,18 @@ export class SolvarvClock extends SolvarvPicture {
       .rim circle { pointer-events: stroke; touch-action: none; cursor: grab; }
       .rim.held circle { cursor: grabbing; }
       .plain .rim { display: none; }
+      .marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      .plain .marks { display: none; }
+      .marks text { fill: var(--_ink); font-size: 5.1px; font-weight: 500; letter-spacing: .02em; opacity: .66; text-anchor: middle; }
+      .marks .hour { opacity: .4; }
+      @container (max-width: 399px) { .marks { display: none; } }
+      .name { position: absolute; left: 0; top: 0; pointer-events: none; }
+      .name i { position: absolute; left: -1.5cqw; top: -1.5cqw; width: 3cqw; height: 3cqw; box-sizing: border-box; border: 1px solid rgb(255 255 255 / .75); border-radius: 50%; }
+      .name.moon i { left: -6.2cqw; top: -6.2cqw; width: 12.4cqw; height: 12.4cqw; }
+      .name span { position: absolute; left: 0; bottom: 2.4cqw; translate: -50% 0; padding: .25em .7em; border-radius: 99px; background: rgb(4 8 24 / .72); color: #fff; font-size: max(11px, 2.5cqw); font-weight: 500; line-height: 1.3; white-space: nowrap; }
+      .name.moon span { bottom: 7.2cqw; }
     </style>
-    <div class="face" part="face" role="slider" tabindex="0" aria-label="The day" aria-valuemin="0" aria-valuemax="1439"><canvas part="canvas"></canvas><div class="text" aria-hidden="true"><time part="time"></time><span class="next" part="next"></span></div><svg class="rim" viewBox="-112 -112 224 224" aria-hidden="true"><circle r="86.2" fill="none" stroke="transparent" stroke-width="24"/></svg></div>`;
+    <div class="face" part="face" role="slider" tabindex="0" aria-label="The day" aria-valuemin="0" aria-valuemax="1439"><canvas part="canvas"></canvas><div class="text" aria-hidden="true"><time part="time"></time><span class="next" part="next"></span></div><svg class="marks" viewBox="-112 -112 224 224" aria-hidden="true"><defs></defs><g></g></svg><svg class="rim" viewBox="-112 -112 224 224" aria-hidden="true"><circle r="86.2" fill="none" stroke="transparent" stroke-width="24"/></svg><div class="name" aria-hidden="true" hidden><i></i><span></span></div></div>`;
   }
 
   protected override ready() {
@@ -200,10 +241,118 @@ export class SolvarvClock extends SolvarvPicture {
       else return;
       e.preventDefault();
     });
+    face.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse") this.#aim(e);
+    });
+    face.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" && e.target !== ring) this.#aim(e);
+    });
+    face.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "mouse") this.#aim(null);
+    });
     face.addEventListener("blur", () => {
       this.#keyed = false;
       this.#settle();
     });
+  }
+
+  #aim(e: PointerEvent | null) {
+    this.#point = e && { x: e.clientX, y: e.clientY };
+    this.#name();
+    this.wake();
+  }
+
+  /** Where in the sky a point on the page looks, through the leaning glass, as the picture has it:
+   *  on the sheet of stars, and on the floor of the window with its edge at 1. Null outside the window. */
+  #sight(x: number, y: number): { sky: [number, number]; floor: [number, number]; drawn: number } | null {
+    const box = this.#box ?? this.getBoundingClientRect();
+    if (!box.width) return null;
+    const ax = (((x - box.left) / box.width) * 2 - 1) * FACE, ay = -(((y - box.top) / box.height) * 2 - 1) * FACE;
+    const [tx, ty] = this.#tilt, long = Math.hypot(tx, ty, 1);
+    const out = [tx / long, ty / long, 1 / long] as const;
+    const flat = Math.hypot(out[2], out[0]), right = [out[2] / flat, 0, -out[0] / flat] as const;
+    const top = [out[1] * right[2] - out[2] * right[1], out[2] * right[0] - out[0] * right[2], out[0] * right[1] - out[1] * right[0]] as const;
+    const far = Math.hypot(ax, ay, 9), ray = [ax / far, ay / far, -9 / far] as const;
+    const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+    const o = [9 * right[2], 9 * top[2], 9 * out[2]], v = [dot(ray, right), dot(ray, top), dot(ray, out)];
+    const px = o[0]! - v[0]! * (o[2]! / v[2]!), py = o[1]! - v[1]! * (o[2]! / v[2]!);
+    if (Math.hypot(px, py) > PANE) return null;
+    const round = Math.hypot((px / PANE) * 0.42, (py / PANE) * 0.42, 1);
+    const dome = [((px / PANE) * 0.42) / round, ((py / PANE) * 0.42) / round, 1 / round];
+    const into = dot(dome, v), k = 1 - 0.667 ** 2 * (1 - into * into);
+    const bend = 0.667 * into + Math.sqrt(Math.max(0, k));
+    const bent = [0.667 * v[0]! - bend * dome[0]!, 0.667 * v[1]! - bend * dome[1]!, 0.667 * v[2]! - bend * dome[2]!];
+    const fx = (px + (bent[0]! / -bent[2]!) * DEEP) / PANE, fy = (py + (bent[1]! / -bent[2]!) * DEEP) / PANE;
+    const e = Math.hypot(fx, fy);
+    if (e > LIP) return null;
+    const drawn = 0.8 + 0.2 * e ** 3;
+    return { sky: [fx * drawn, fy * drawn], floor: [fx, fy], drawn: 0.8 + 0.8 * e ** 3 };
+  }
+
+  /** Puts a name on the moon or the star that is pointed at. */
+  #name() {
+    const tip = this.root.querySelector<HTMLElement>(".name");
+    if (!tip) return;
+    const point = this.#point, seen = point && this.works && !this.#grip ? this.#sight(point.x, point.y) : null;
+    let found: { text: string; by: [number, number]; moon: boolean } | null = null;
+    if (seen) {
+      const at = this.#shown || this.moment, { lat, lon } = this, sky = this.#over();
+      const [mx, my, height, lit] = sky.moon;
+      if (height > -1.5 && Math.hypot(seen.floor[0] - mx, seen.floor[1] - my) < 0.12) {
+        const called = moonName(moonAge(at));
+        found = { text: `${/moon/.test(called) ? called : `${called} moon`}, ${Math.round(lit * 100)}% lit`, by: [mx - seen.floor[0], my - seen.floor[1]], moon: true };
+      } else if (sunAltitude(at, lat, lon) < -5) {
+        const turned = starTime(at, lon);
+        let best = 0;
+        for (const s of stars()) {
+          if (!s.name) break;
+          const o = overhead(s.ra, s.sin, s.cos, turned, lat);
+          if (o.up < 0.03) continue;
+          const flat = Math.hypot(o.east, o.north) || 1e-9, out = (1 - Math.asin(o.up) / (Math.PI / 2)) * HORIZON_AT;
+          const dx = (-o.east / flat) * out - seen.sky[0], dy = (o.north / flat) * out - seen.sky[1];
+          // The brightest of those near enough, as that is the one the eye is on.
+          if (Math.hypot(dx, dy) > 0.05 || s.bright <= best) continue;
+          best = s.bright;
+          found = { text: s.name, by: [dx / seen.drawn, dy / seen.drawn], moon: false };
+        }
+      }
+    }
+    tip.hidden = !found;
+    if (!found || !point) return;
+    const box = this.#box ?? this.getBoundingClientRect(), unit = (box.width / (2 * FACE)) * PANE;
+    tip.classList.toggle("moon", found.moon);
+    tip.querySelector("span")!.textContent = found.text;
+    tip.style.translate = `${point.x - box.left + found.by[0] * unit}px ${point.y - box.top - found.by[1] * unit}px`;
+  }
+
+  /** Writes sunrise and sunset on the rim where the day's light starts and ends, and the hours at its quarters. */
+  #mark(sunrise: number | null, sunset: number | null) {
+    const key = `${sunrise === null ? "" : clockTime(sunrise)}|${sunset === null ? "" : clockTime(sunset)}`;
+    if (key === this.#marked) return;
+    this.#marked = key;
+    const defs = this.root.querySelector(".marks defs"), marks = this.root.querySelector(".marks g");
+    if (!defs || !marks) return;
+    const at = (turn: number, r: number) => `${(r * Math.sin(turn)).toFixed(2)} ${(-r * Math.cos(turn)).toFixed(2)}`;
+    const suns = ([["sunrise", sunrise], ["sunset", sunset]] as const).filter((e): e is readonly ["sunrise" | "sunset", number] => e[1] !== null);
+    const all: { text: string; minute: number; hour: boolean }[] = suns.map(([name, minute]) => ({ text: `${name} ${clockTime(minute)}`, minute, hour: false }));
+    for (const hour of [6, 12, 18, 24]) {
+      // An hour gives way to a sunrise or sunset that is written where it would stand.
+      const near = suns.some(([, m]) => Math.abs((((m - hour * 60) % 1440) + 2160) % 1440 - 720) < 75);
+      if (!near) all.push({ text: String(hour), minute: hour * 60, hour: true });
+    }
+    let paths = "", texts = "";
+    all.forEach((mark, i) => {
+      // Noon is at the top, and the day goes round with the sun.
+      const turn = (mark.minute / 1440) * 2 * Math.PI + Math.PI, wide = 0.5, upper = Math.cos(turn) > -0.2;
+      // Under the middle the writing is turned, so that none of it stands on its head.
+      const r = upper ? 100.6 : 104.2, from = upper ? turn - wide : turn + wide, to = upper ? turn + wide : turn - wide;
+      if (!mark.hour) paths += `<path id="m${i}" d="M${at(from, r)} A${r} ${r} 0 0 ${upper ? 1 : 0} ${at(to, r)}"/>`;
+      // The hours stand upright, as figures on a dial.
+      if (mark.hour) texts += `<text class="hour" dominant-baseline="central" x="${(104.6 * Math.sin(turn)).toFixed(2)}" y="${(-104.6 * Math.cos(turn)).toFixed(2)}">${mark.text}</text>`;
+      else texts += `<text><textPath href="#m${i}" startOffset="50%">${mark.text}</textPath></text>`;
+    });
+    defs.innerHTML = paths;
+    marks.innerHTML = texts;
   }
 
   /** The way round the clock a pointer is at, in radians. */
@@ -283,6 +432,15 @@ export class SolvarvClock extends SolvarvPicture {
     if (cloud >= 0) this.#cloud = this.#sure < 0.01 ? cloud : this.#cloud + (cloud - this.#cloud) * soon;
     this.#sure += (sure - this.#sure) * soon;
     const drifting = Math.abs(sure - this.#sure) > 0.004 || (cloud >= 0 && Math.abs(cloud - this.#cloud) > 0.004);
+
+    if (this.#point) this.#name();
+    // What is written round the rim leans with the clock: the eye is nine of its half-widths away, as in the picture.
+    const leant = `perspective(${(900 / (2 * FACE)).toFixed(1)}cqw) rotateX(${Math.atan(this.#tilt[1]).toFixed(4)}rad) rotateY(${Math.atan(this.#tilt[0]).toFixed(4)}rad)`;
+    if (leant !== this.#leant) {
+      this.#leant = leant;
+      const marks = this.root.querySelector<SVGElement>(".marks");
+      if (marks) marks.style.transform = leant;
+    }
 
     return { ...wallClock(this.#shown, this.timezone), moving: this.#gliding || leaning || drifting || !!this.#grip };
   }
@@ -380,6 +538,7 @@ export class SolvarvClock extends SolvarvPicture {
     pen.globalCompositeOperation = "lighter";
     if (starry) this.#stars(pen, side, turned, lat);
     this.#figures = this.#letters(pen, side, face, [time, next]);
+    if (this.#figures && size(face).width >= 240) this.#compass(pen, side, getComputedStyle(time).fontFamily);
     this.#stamp++;
   }
 
@@ -431,6 +590,16 @@ export class SolvarvClock extends SolvarvPicture {
     }
   }
 
+  /** North, east, south and west at the edge of the window, faint, as on a map of the sky: east is to the left. */
+  #compass(pen: CanvasRenderingContext2D, side: number, family: string) {
+    const half = side / 2, out = (0.648 / FIGURES) * half;
+    pen.fillStyle = "rgb(150 0 0)";
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    pen.font = `600 ${(0.047 / FIGURES) * half}px ${family}`;
+    for (const [letter, x, y] of [["N", 0, -1], ["E", -1, 0], ["S", 0, 1], ["W", 1, 0]] as const) pen.fillText(letter, half + x * out, half + y * out);
+  }
+
   /** The time and the line under it, where the page's own text has them and in its font. False when there is nothing to write with. */
   #letters(pen: CanvasRenderingContext2D, side: number, face: HTMLElement, lines: HTMLElement[]): boolean {
     const box = face.getBoundingClientRect();
@@ -461,16 +630,14 @@ export class SolvarvClock extends SolvarvPicture {
     const time = clockTime(Math.floor(minute));
     if (time === this.#written) return;
     this.#written = time;
-    const sun = sunDay(day, this.place);
-    const coming = ([["sunrise", sun.sunrise], ["sunset", sun.sunset]] as const)
-      .filter((e): e is readonly ["sunrise" | "sunset", number] => e[1] !== null && e[1] > minute)
-      .sort((a, b) => a[1] - b[1])[0];
-    let next = sun.daylight === 0 ? "no sun today" : sun.daylight >= 1439 ? "sun all night" : "";
-    if (coming) next = `${coming[0]} ${clockTime(coming[1])}`;
-    else if (!next) {
-      const morning = sunDay(day + 1, this.place).sunrise;
-      next = morning === null ? "" : `sunrise ${clockTime(morning)}`;
-    }
+    const sun = sunDay(day, this.place), key = `${day},${this.lat},${this.lon},${this.timezone}`;
+    // Past the last sunrise or sunset of the day the answer lies on other days, and is kept for the day.
+    const late = Math.max(sun.sunrise ?? -1, sun.sunset ?? -1) <= minute;
+    let next: string;
+    if (!late) next = sunAhead(day, minute, this.place);
+    else if (this.#ahead?.key === key && !/ in /.test(this.#ahead.text)) next = this.#ahead.text;
+    else this.#ahead = { key, text: (next = sunAhead(day, minute, this.place)) };
+    this.#mark(sun.sunrise, sun.sunset);
     this.root.querySelector("time")!.textContent = time;
     this.root.querySelector(".next")!.textContent = next;
     const face = this.root.querySelector(".face")!;
