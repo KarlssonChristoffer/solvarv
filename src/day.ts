@@ -4,12 +4,14 @@ import { turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
 import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
-import { auroraAt, type AuroraSight } from "./oval.js";
+import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airOf, dice } from "./air.js";
-import { LANDSCAPE } from "./scene-day.js";
+import { PARTS, landscape } from "./scene-day.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+
+const surveys = new WeakMap<GL, Survey>();
 /** Back and forth from 0 to 1 over `days`. */
 const sway = (day: number, days: number) => Math.abs((((day / days) % 1) + 1) % 1 * 2 - 1);
 
@@ -50,7 +52,26 @@ export type DayTime = {
  */
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
-  protected readonly scene = LANDSCAPE;
+  #parts = -1; // the parts of the picture that the program in use has, before the first -1
+  protected get scene() {
+    if (this.#parts < 0) this.#parts = this.#needs();
+    return landscape(this.#parts);
+  }
+  /** The parts of the picture that what it shows now asks for. */
+  #needs(): number {
+    const day = parseDay(this.date);
+    const weather = this.weather;
+    const air = airOf(weather, weather?.cloud ?? this.clouds(day), day, this.lat < 0, this.#frost(day));
+    const now = (i: number, of: number[], goal: number[]) => Math.max(of[i]!, goal[i]!) > 0.003;
+    const thunder = now(1, this.#kind, air.kind);
+    const { needs } = auroraAt(this.lat, this.lon, this.kp);
+    // The lights are the part that takes longest to build, and they are only there when it is dark.
+    const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
+    return (night && needs <= 9 && this.kp > needs - 1.2 ? PARTS.lights : 0)
+      | (thunder ? PARTS.storm : 0)
+      | (thunder || now(0, this.#fall, air.fall) || now(1, this.#fall, air.fall) || now(3, this.#kind, air.kind) ? PARTS.fall : 0)
+      | (now(2, this.#kind, air.kind) ? PARTS.mackerel : 0);
+  }
   protected readonly sharpest: number = 1.5;
   /** How much of the sun's path is drawn, 0 to 1. */
   protected readonly path: number = 1;
@@ -71,6 +92,7 @@ export class SolvarvDay extends SolvarvPicture {
   #snow = 0;
   #fall = [0, 0, 0.3, -1]; // rain, falling snow and wind, 0 to 1, and which way the wind goes across the picture
   #deck = [NaN, 0, 0]; // low, middle and high clouds, 0 to 1
+  #kind = [0, 0, 0, 0]; // towering heaps, a thunderhead, small clouds in rows and fog, 0 to 1
   #drift = 0;
   #left = 0;
   #storm: number | null = null;
@@ -239,7 +261,13 @@ export class SolvarvDay extends SolvarvPicture {
   /** The moon's ground is painted on the side, a little each frame. Until it is there the moon is plain. */
   protected override prepare(gl: GL, p: Program): boolean {
     this.#brush = p;
-    if (!grounds.has(p)) turn(this, () => { if (!grounds.has(p)) grounds.set(p, new Survey(gl, 512)); });
+    // The programs of one context, with more or fewer parts of the picture, share one ground.
+    const had = surveys.get(gl);
+    if (had) grounds.set(p, had);
+    else if (!grounds.has(p)) turn(this, () => {
+      if (!surveys.has(gl)) surveys.set(gl, new Survey(gl, 512));
+      grounds.set(p, surveys.get(gl)!);
+    });
     return true;
   }
 
@@ -313,8 +341,8 @@ export class SolvarvDay extends SolvarvPicture {
     const ease = quiet || Number.isNaN(this.#cloud) ? 1 : 1 - Math.exp(-passed * 4);
     if (ease === 1) this.#cloud = cloud;
     const air = airOf(weather, cloud, this.#day, this.lat < 0, this.#frost(this.#day));
-    if (ease === 1 || Number.isNaN(this.#deck[0]!)) [this.#fall, this.#deck] = [air.fall, air.deck];
-    for (const [is, goal] of [[this.#fall, air.fall], [this.#deck, air.deck]] as [number[], number[]][]) goal.forEach((to, i) => {
+    if (ease === 1 || Number.isNaN(this.#deck[0]!)) [this.#fall, this.#deck, this.#kind] = [air.fall, air.deck, air.kind];
+    for (const [is, goal] of [[this.#fall, air.fall], [this.#deck, air.deck], [this.#kind, air.kind]] as [number[], number[]][]) goal.forEach((to, i) => {
       if (Math.abs(to - is[i]!) > 0.004) moving = true;
       is[i]! += (to - is[i]!) * ease;
     });
@@ -350,6 +378,12 @@ export class SolvarvDay extends SolvarvPicture {
 
     this.#label(day, sun, curve, ahead);
     if (!this.works) this.#plain(curve);
+    // A part that is needed for the first time is built on the side, and comes into the picture when it is ready.
+    const parts = this.#parts | this.#needs();
+    if (parts !== this.#parts) {
+      if (this.has(landscape(parts))) this.#parts = parts;
+      moving = true;
+    }
     return { day: this.#day, minute: this.#shown, moving };
   }
 
@@ -399,11 +433,18 @@ export class SolvarvDay extends SolvarvPicture {
     gl.uniform4f(p.at("uYear"), snow, mild * ramp(0.72, 0.95, turn), bare, mild * ramp(0.45, 0.8, -turn));
     const ice = ramp(0.55, 1, -warm) * ramp(48, 58, north);
     // From too far off their tops would still stand over the horizon, but the air there puts them out.
-    const { needs } = auroraAt(this.lat, this.lon, kp);
+    const { needs, above } = auroraAt(this.lat, this.lon, kp);
     const reach = needs > 9 ? 0 : ramp(needs - 1.2, needs, kp);
     gl.uniform4f(p.at("uLand"), Math.max(ice, ramp(78, 84, north)), 1 - ramp(70, 74, north), reach, 1 - ramp(35, 37, north));
+    // Their shape follows the hour of the night, counted from when the sun is lowest.
+    const hours = ((((this.#shown - noon) / 60) % 24) + 24) % 24 - 12;
+    const night = Math.floor(day + (this.#shown - noon) / 1440);
+    const shape = auroraForm(kp, hours, night, above);
+    // No two nights have the lights in the same places.
+    gl.uniform4f(p.at("uShape"), shape.rays, shape.folds, shape.patches, dice(night, 9));
     gl.uniform4f(p.at("uAir"), this.#cloud, sway(day, 365) * 60, sway(day, 97) * 7, this.#rush);
     gl.uniform4f(p.at("uFall"), this.#fall[0]! * (1 - this.#rush), this.#fall[1]! * (1 - this.#rush), this.#fall[2]!, this.#fall[3]!);
+    gl.uniform4f(p.at("uKind"), this.#kind[0]!, this.#kind[1]! * (1 - this.#rush), this.#kind[2]!, this.#kind[3]! * (1 - this.#rush));
     gl.uniform4f(p.at("uDeck"), this.#deck[0]!, this.#deck[1]!, this.#deck[2]!, this.#drift);
 
     // The moon stands where the sun will be in as many months as the moon is weeks past new.

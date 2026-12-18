@@ -36,7 +36,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
   static override observedAttributes = [...SolvarvElement.observedAttributes, "calm"];
 
   #canvas!: HTMLCanvasElement;
-  #own: Brush | null = null;
+  #own: { gl: GL; programs: Map<string, Program> } | null = null;
   #pen: CanvasRenderingContext2D | null = null; // when it draws with the shared context
   #penGl: GL | null = null;
   #works = false;
@@ -91,7 +91,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
     const canvas = this.#canvas;
     const build = () => {
       const gl = context(canvas);
-      this.#own = gl && { gl, program: prepare(gl, this.scene, this.paints) };
+      this.#own = gl && { gl, programs: new Map([[this.scene, prepare(gl, this.scene, this.paints)]]) };
     };
     build();
     this.#works = !!this.#own;
@@ -142,7 +142,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
   #warm = () => {
     this.#warming = 0;
     if (!this.isConnected || !this.#works) return;
-    const brush = this.#pen ? borrow(this.scene, this.paints) : this.#own;
+    const brush = this.#brush();
     if (!this.#make && !holding() && brush && !brush.gl.isContextLost() && this.#ready() && this.#prepare(brush)) {
       // The first picture with a program costs the graphics card the most. Out of sight it costs no frame that is seen.
       if (this.inks && !this.#loop?.seen) {
@@ -160,9 +160,30 @@ export abstract class SolvarvPicture extends SolvarvElement {
     return true;
   }
 
+  /** The context and the program for a scene, its own or the shared one. A scene that has no program yet gets one. */
+  #brush(scene = this.scene): Brush | null {
+    if (this.#pen) return borrow(scene, this.paints);
+    const own = this.#own;
+    if (!own) return null;
+    if (!own.programs.has(scene)) own.programs.set(scene, prepare(own.gl, scene, this.paints));
+    return { gl: own.gl, program: own.programs.get(scene)! };
+  }
+  /** If another scene than the one in use can be drawn with. The first asking starts its preparing,
+   *  on the side, and the picture goes on with the scene it has. */
+  protected has(scene: string): boolean {
+    if (this.#make || holding()) return false;
+    try {
+      const p = this.#brush(scene)?.program;
+      return !!p && [p, ...p.before].every((one) => one.ready());
+    } catch (error) {
+      console.warn(error);
+      return false;
+    }
+  }
+
   /** While its programs are being prepared there is nothing to show, but the page can be used. */
   #ready(): boolean {
-    const p = (this.#pen ? borrow(this.scene, this.paints) : this.#own)?.program;
+    const p = this.#brush()?.program;
     if (!p) return true;
     try {
       return [p, ...p.before].every((one) => one.ready());
@@ -187,7 +208,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
     const more = moving || (!quiet && this.lively && "slow");
     const canvas = this.#canvas;
     const pen = this.#pen;
-    const brush = pen ? borrow(this.scene, this.paints) : this.#own;
+    const brush = this.#brush();
     if (!brush) return this.#works ? "slow" : moving;
     const { gl, program: p } = brush;
     if (gl.isContextLost()) {

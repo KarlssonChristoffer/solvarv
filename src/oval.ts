@@ -48,3 +48,41 @@ export type AuroraSight = Aurora & {
   /** If they can be seen from there, when it is clear. */
   seen: boolean;
 };
+
+/** The shapes the lights take, as they are named: a quiet `arc` with no rays, a `band` that has
+ *  begun to fold and show rays, tall rayed `curtains`, a `corona` where the rays stand right above
+ *  and seem to meet, and dim `patches` that pulse. */
+export type AuroraForm = "arc" | "band" | "curtains" | "corona" | "patches";
+
+export type AuroraShape = {
+  form: AuroraForm;
+  /** How much they are drawn out into rays, 0 to 1. */
+  rays: number;
+  /** How much they fold, 0 to 1. */
+  folds: number;
+  /** How much of them is pulsing patches, 0 to 1. */
+  patches: number;
+};
+
+const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+const ease = (v: number) => v * v * (3 - 2 * v);
+
+/** What shape the lights have. A night goes through it over and over, each round some three hours:
+ *  a long quiet while with still arcs, then a breakup, when the arc nearest the equator flares, folds
+ *  and shoots up rays for some twenty minutes, then a slow fading into dim patches that pulse. A weak
+ *  storm stays quiet nearly all night and a strong one is never still. The breakup belongs to the
+ *  hours round midnight and the patches to the morning. `hours` is hours after the middle of the
+ *  night, `night` any number that tells the nights apart. When each round begins is made up. */
+export function auroraForm(kp: number, hours: number, night: number, above = false): AuroraShape {
+  const drive = ramp(1, 7, kp);
+  const start = Math.sin((Math.floor(night) % 9973) * 12.9898 + 8) * 43758.5453;
+  const round = (((hours / 3.2 + start) % 1) + 1) % 1;
+  // The breakup comes on in minutes and dies down over half an hour.
+  const breakup = ease(ramp(0.56, 0.6, round)) * (1 - ease(ramp(0.66, 0.82, round))) * (0.55 + 0.45 * ramp(-5, -1.5, hours)) * ramp(0.5, 2.5, kp);
+  const fading = ease(ramp(0.72, 0.86, round)) * (1 - ease(ramp(0.9, 1, round)));
+  const rays = Math.min(1, 0.75 * drive * drive + breakup * (0.55 + 0.45 * drive));
+  const folds = Math.min(1, 0.12 + 0.55 * drive + 0.6 * breakup);
+  const patches = fading * (0.35 + 0.65 * ramp(-2, 3, hours)) * ramp(1.5, 4, kp) * (1 - 0.6 * ramp(6, 8.5, kp));
+  const form = patches > 0.45 ? "patches" : rays > 0.6 ? (above ? "corona" : "curtains") : rays > 0.22 ? "band" : "arc";
+  return { form, rays, folds, patches };
+}

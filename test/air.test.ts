@@ -72,4 +72,44 @@ describe("the weather a picture draws", () => {
     const far = asWeather({ cloud: 0.9, at, ahead: [{ at: at + 9_000_000, cloud: 1, low: 1, mid: 1, high: 1 }] })!;
     expect(airOf(far, 0.9, 20500).deck[0]).toBeCloseTo(0.81);
   });
+
+  it("tells the kind of cloud from what makes it", () => {
+    const of = (w: object, cloud = 0.5) => airOf(asWeather({ cloud, ...w }), cloud, 20500).kind;
+    expect(of({})).toEqual([0, 0, 0, 0]);
+    // Air that rises hard builds towers, and thunder puts a thunderhead over them.
+    expect(of({ cape: 1500 })[0]).toBe(1);
+    expect(of({ cape: 100 })[0]).toBe(0);
+    expect(of({ code: 81 })[0]).toBeCloseTo(0.8);
+    expect(of({ code: 95 }).slice(0, 2)).toEqual([1, 1]);
+    // Fog, from its code or from how far one can see.
+    expect(of({ code: 45 })[3]).toBe(1);
+    expect(of({ visibility: 300 })[3]).toBe(1);
+    expect(of({ visibility: 2200 })[3]).toBeCloseTo(0.5);
+    expect(of({ visibility: 20000 })[3]).toBe(0);
+    // Middle clouds that leave some sky are a mackerel sky, unless low ones hide them or towers grow.
+    const at = 1_800_000_000_000;
+    const mid = (low: number, m: number, more = {}) => airOf(asWeather({ cloud: 0.5, at, ahead: [{ at, cloud: 0.5, low, mid: m, high: 0 }], ...more }), 0.5, 20500).kind[2];
+    expect(mid(0, 0.5)).toBe(1);
+    expect(mid(0, 1)).toBe(0);
+    expect(mid(1, 0.5)).toBe(0);
+    expect(mid(0, 0.5, { code: 95 })).toBe(0);
+  });
+
+  it("makes up a kind now and then, with thunder only when it rains and never when it snows", () => {
+    let towers = 0, thunder = 0, rows = 0, fog = 0;
+    for (const day of year) {
+      const cloud = dice(day, 1);
+      const a = airOf(null, cloud, day);
+      for (const v of a.kind) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
+      if (a.kind[1]! > 0) expect(a.fall[0]).toBeGreaterThan(0);
+      expect(airOf(null, cloud, day, false, 1).kind[1]).toBe(0);
+      towers += +(a.kind[0]! > 0.3); thunder += +(a.kind[1]! > 0.5); rows += +(a.kind[2]! > 0.5); fog += +(a.kind[3]! > 0.5);
+    }
+    expect(towers).toBeGreaterThan(20);
+    expect(thunder).toBeGreaterThan(2);
+    expect(thunder).toBeLessThan(40);
+    expect(rows).toBeGreaterThan(10);
+    expect(fog).toBeGreaterThan(2);
+    expect(fog).toBeLessThan(40);
+  });
 });

@@ -83,7 +83,7 @@ export type { AuroraSight } from "./aurora.js";
 export type { DayTime } from "./day.js";
 export { cloudAt, stormNow, weatherFrom, weatherNow, type Hour, type Weather, type WeatherSource } from "./live.js";
 export { clearUv, nextSun, starNight, sideOf, sunGap, sunsetLook, uvDay, uvLevel, windOf, type StarNight, type SunGap, type SunsetLook, type UvDay, type UvLevel, type Wind } from "./outlook.js";
-export { auroraAt, type Aurora } from "./oval.js";
+export { auroraAt, auroraForm, type Aurora, type AuroraForm, type AuroraShape } from "./oval.js";
 export type { Person } from "./earth.js";
 export type { MoonPhase } from "./moon.js";
 export { moonAt, moonHeight, moonName, nextMoon, type Moon } from "./luna.js";

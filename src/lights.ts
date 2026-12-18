@@ -1,8 +1,10 @@
 /** The northern lights, for a picture whose horizon lies at SHORE. The curtains stand between 95 and
  *  310 km up and are looked at from the ground of a round Earth, so far ones are low and near ones tower.
  *  uOval: the middle of their ring in km ahead, half its width, how strong they are, and how near.
+ *  uShape: how much they are drawn out into rays, how much they fold, how much is pulsing patches,
+ *  and a number that tells the nights apart.
  *  Needs SHORE, the noise, uTime, uWide and uPixel from the picture it is put in. */
-export const CURTAINS = `uniform vec4 uOval;
+export const CURTAINS = `uniform vec4 uOval, uShape;
 vec3 tint(float h) {
   vec3 c = mix(vec3(0.10, 1.0, 0.46), vec3(0.22, 0.62, 0.75), smoothstep(118.0, 170.0, h) * 0.55);
   return mix(vec3(0.95, 0.25, 0.75), c, mix(1.0, smoothstep(97.0, 106.0, h), smoothstep(0.35, 0.8, uOval.z)));
@@ -33,13 +35,15 @@ float wobble(float x) {
   return mix(hash(vec2(i, 0.5)), hash(vec2(i + 1.0, 0.5)), f * f * (3.0 - 2.0 * f)) * 2.0 - 1.0;
 }
 /** How far a curtain stands out from its line, in km, at x km east. Long slow swings and shorter
- *  folds, each moving at its own pace, so the shape keeps changing. It is worked out many times
- *  for each pixel, so it is kept cheap. */
+ *  folds, each moving at its own pace, so the shape keeps changing: the whole curtain sways, and
+ *  when the storm is up, waves run along it one way and ripples the other. It is worked out many
+ *  times for each pixel, so it is kept cheap. */
 float fold(float x, float id, float reach) {
-  float t = uTime;
-  return reach * (0.5 * sin(x / 170.0 + id * 2.1 + t * 0.035)
-    + 0.55 * (noise(vec2(x / 95.0 + id * 7.3 - t * 0.02, id * 3.1 + t * 0.01)) - 0.5) * 2.0
-    + 0.22 * sin(x / 38.0 - t * 0.09 + id * 4.0 + 1.25 * wobble(x / 60.0 + id * 11.0)));
+  float t = uTime, n = uShape.w * 40.0;
+  return reach * (0.5 * sin(x / 170.0 + id * 2.1 + n + t * 0.07)
+    + 0.55 * (noise(vec2(x / 95.0 + id * 7.3 + n - t * 0.045, id * 3.1 + t * 0.022)) - 0.5) * 2.0
+    + 0.22 * sin(x / 38.0 - t * 0.21 + id * 4.0 + 1.25 * wobble(x / 60.0 + id * 11.0))
+    + uShape.y * (0.13 * sin(x / 61.0 + t * 0.52 + id * 5.0) + 0.05 * sin(x / 24.0 - t * 1.1 + id * 9.0)));
 }
 
 // The look, and the sheet it is followed across.
@@ -52,9 +56,11 @@ const int MOST = 16;
 /** Picks sheet k of those spread from near to far. */
 void sheet(float k, float near, float far) {
   sid = k;
-  float at = (k + 0.35 + 0.5 * hash(vec2(k, 7.0))) / 5.0;
+  // The few arcs of a quiet night are spread over the ring, not all at its near edge.
+  float at = (k + 0.35 + 0.5 * hash(vec2(k, 7.0))) / clamp(smany + 0.6, 2.0, 5.0);
   sbase = mix(near, far, at * at);
-  sreach = min(sbase * 0.32, 150.0) * (0.7 + 0.6 * uOval.z);
+  // A quiet arc lies nearly straight along the ring. A breakup throws it into folds.
+  sreach = min(sbase * 0.32, 150.0) * (0.7 + 0.6 * uOval.z) * mix(0.1, 1.0, uShape.y);
 }
 
 /** The sheet seen g km over the ground along the look: less than 0 before it, more than 0 past it. */
@@ -70,26 +76,33 @@ vec3 crossing(float g) {
   float slope = (fold(x + 2.0, id, sreach) - fold(x - 2.0, id, sreach)) / 4.0;
   float square = abs(lu.x * slope - lu.y) / sqrt(1.0 + slope * slope);
   float through = 1.0 / sqrt(square * square + 0.012);
-  float s = x + id * 413.0;
+  float s = x + id * 413.0 + uShape.w * 5000.0;
   // How far along the sheet one pixel reaches, to keep rays finer than that from flickering.
   float px = g * lpa / max(square, 0.04) + 0.02;
   float soft = max(1.6, g * lpa * 1.4);
   float ring = (g * lu.y - uOval.x) / uOval.y, within = exp(-ring * ring * ring * ring);
   // The lower edge rises and falls a little along the sheet, with a fine ripple where it is near.
   float floorH = 100.0 + 7.0 * noise(vec2(s * 0.008 - t * 0.04, id)) + 2.5 * noise(vec2(s * 0.07 + t * 0.3, id + 2.0))
-    + 1.2 * noise(vec2(s * 0.3 - t * 0.6, id + 5.0)) * smoothstep(1.5, 0.3, px * 0.3);
+    + 1.2 * noise(vec2(s * 0.3 - t * 0.6, id + 5.0)) * smoothstep(1.5, 0.3, px * 0.3) * uShape.x;
   float bundle = smoothstep(0.3, 0.85, noise(vec2(s * 0.028 + t * 0.12, id * 5.0)));
   float fine = 0.6 * noise(vec2(s * 0.38 - t * 0.55, id * 9.0)) * smoothstep(2.6, 0.9, px * 0.38)
     + 0.4 * noise(vec2(s * 1.5 + t * 0.9, id * 3.0)) * smoothstep(1.0, 0.3, px * 1.5);
-  float ray = bundle * (0.35 + 0.65 * fine) + 0.12 * fine;
+  // A quiet arc is even along its length. Rays come when the storm picks up.
+  float ray = mix(0.6, bundle * (0.35 + 0.65 * fine) + 0.12 * fine, uShape.x);
   // Each sheet comes and goes along its length, so no two run side by side across the sky.
-  float lively = 0.2 + 2.0 * smoothstep(0.32, 0.8, noise(vec2(s * 0.0035 - t * 0.09, id * 3.0 + t * 0.05)));
-  float tall = mix(16.0, 62.0, ray) * (0.6 + 0.8 * uOval.z);
+  float lively = mix(0.9, 0.2 + 2.0 * smoothstep(0.32, 0.8, noise(vec2(s * 0.0035 - t * 0.09, id * 3.0 + t * 0.05))), 0.25 + 0.75 * uShape.x);
+  // The even arc is a low ribbon, some tens of km from its lower edge to where it fades. Rays reach hundreds.
+  float tall = mix(17.0, mix(16.0, 62.0, ray) * (0.6 + 0.8 * uOval.z), uShape.x);
   float rise = h - floorH, edge = smoothstep(-soft, soft, rise);
   // Bright knots along the lower edge, which come and go.
-  float border = 0.3 + 1.7 * smoothstep(0.25, 0.85, noise(vec2(s * 0.012 + t * 0.07, id * 4.0 + 1.0))) * (0.6 + 0.8 * fine);
-  float seen = smoothstep(stop, stop * 0.75, h) * within * lively * (0.2 + 0.5 * through) * (1.0 - 0.1 * id) * clamp(smany - id, 0.0, 1.0);
-  float red = smoothstep(0.45, 1.05, uOval.z);
+  float border = mix(1.1, 0.3 + 1.7 * smoothstep(0.25, 0.85, noise(vec2(s * 0.012 + t * 0.07, id * 4.0 + 1.0))) * (0.6 + 0.8 * fine), uShape.x);
+  // A quiet arc seldom reaches from one side of the sky to the other: it is a length of light that
+  // thins out at both ends, and it drifts along. In a storm the sky is full.
+  float span = 0.12 + 0.88 * smoothstep(0.33, 0.55, noise(vec2(s * 0.0031 + t * 0.008, id * 6.0 + 2.0)));
+  // Brighter stretches run along the curtain, faster the more it is stirred up.
+  float surge = 1.0 + uShape.x * (0.55 * sin(s * 0.011 - t * 0.9 + id * 2.0) * sin(s * 0.0043 + t * 0.31) + 0.25 * sin(s * 0.05 + t * 2.3 + id));
+  float seen = smoothstep(stop, stop * 0.75, h) * within * lively * mix(span, 1.0, smoothstep(0.15, 0.75, uShape.x)) * surge * (0.2 + 0.5 * through) * (1.0 - 0.1 * id) * clamp(smany - id, 0.0, 1.0);
+  float red = smoothstep(0.45, 1.05, uOval.z) * (0.45 + 0.55 * uShape.x);
   // Brightest along the lower border, where the sheet is lit most, and fading up the rays.
   float above = max(rise, 0.0);
   // Brightest in a thin rim right at the lower edge, then the rays, which keep their stripes down to it.
@@ -141,7 +154,7 @@ vec3 curtains(vec2 p) {
     hi = min(hi, over(stop));
     if (lo >= hi) continue;
     float dg = (hi - lo) / 16.0, g0 = lo, f0 = past(lo), fb = f0;
-    for (int i = 1; i <= 16; i++) {
+    for (int i = 1; i < 17; i++) {
       float g1 = lo + dg * float(i), f1 = past(g1);
       if (f0 * f1 <= 0.0 && f0 != f1) {
         if (hits < MOST) { hitK[hits] = float(k); hitA[hits] = g0; hitB[hits] = g1; hitS[hits] = 0.0; hits++; }
@@ -156,7 +169,7 @@ vec3 curtains(vec2 p) {
       fb = f0; g0 = g1; f0 = f1;
     }
   }
-  for (int i = 0; i < MOST; i++) {
+  for (int i = 0; i < 16; i++) {
     if (i >= hits) break;
     sheet(hitK[i], near, far);
     float ga = hitA[i], gb = hitB[i], g = ga, w = 1.0;
@@ -197,10 +210,23 @@ vec3 curtains(vec2 p) {
     }
     if (w > 0.0) sum += crossing(g) * w;
   }
+  // After a breakup the curtains fade and leave dim patches, each going on and off by itself every
+  // few seconds. They lie flat, some hundred km up, toward the equator's side of the ring.
+  sum *= 1.0 - 0.75 * uShape.z;
+  if (uShape.z > 0.01) {
+    float gp = over(102.0);
+    vec2 at = vec2(gp * lu.x, gp * lu.y);
+    float ring = (at.y - uOval.x + uOval.y * 0.3) / (uOval.y * 1.1);
+    float patch_ = smoothstep(0.46, 0.74, noise(at / vec2(120.0, 60.0) + vec2(t * 0.012, 3.0)) * 0.75 + noise(at / vec2(47.0, 26.0) + 8.0) * 0.25) * exp(-ring * ring * ring * ring);
+    float beat = noise(at / vec2(190.0, 120.0) + 11.0) * 6.283 * 3.0, pace = 0.5 + 0.9 * noise(at / vec2(260.0, 170.0) + 5.0);
+    float pulse = 0.25 + 0.75 * smoothstep(-0.2, 0.5, sin(t * pace + beat));
+    // Looked at from the side there is more of the layer to look through, until the air puts it out.
+    sum += vec3(0.30, 0.78, 0.50) * patch_ * pulse * uShape.z * 0.55 * min(2.2, gp / 260.0 + 0.6) * exp(-gp / 1500.0);
+  }
   // Far parts of the ring that cannot be told apart make a soft glow low in the sky.
   sum += vec3(0.06, 0.55, 0.28) * 0.16 * exp(-e * 5.0) * exp(-max(uOval.x - uOval.y, 0.0) / 900.0);
   // Right overhead in a strong storm, the rays seem to meet in a crown, where the field points.
-  float over = exp(-pow(uOval.x / max(uOval.y, 1.0), 2.0)) * smoothstep(0.55, 1.0, uOval.z);
+  float over = exp(-pow(uOval.x / max(uOval.y, 1.0), 2.0)) * smoothstep(0.55, 1.0, uOval.z) * uShape.x;
   vec2 q = vec2((p.x - 0.5) * uWide, p.y - onPicture(vec3(0.0, -LEAN, 1.0)).y);
   float spin = atan(q.x, -q.y);
   float spoke = noise(vec2(spin * 46.0 + t * 0.25, t * 0.1)) * smoothstep(0.3, 0.8, noise(vec2(spin * 9.0 - t * 0.12, 4.0)));
