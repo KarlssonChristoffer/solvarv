@@ -181,6 +181,7 @@ export class SolvarvClock extends SolvarvPicture {
       if (this.#grip?.id !== e.pointerId) return;
       this.#grip = null;
       rim.classList.remove("held");
+      if (this.#turned !== null) this.#turn(this.#turned, false);
       this.#settle();
     };
     ring.addEventListener("pointerup", drop);

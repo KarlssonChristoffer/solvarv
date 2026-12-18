@@ -202,7 +202,7 @@ void main() {
     if (uFigures > 0.5) {
       float fine = log2(max(1.0, px / ${FIGURES} * float(textureSize(uSheet, 0).x) * 0.5));
       vec2 light = normalize(lamp - floor_ + vec2(0.0, 0.0001));
-      float thrown = figure(floor_ + light * (DEEP - UNDER) * 0.13, fine + 3.0);
+      float thrown = figure(floor_ + light * (DEEP - UNDER) * 0.075, fine + 3.5);
       float strength = clamp(dot(shine, vec3(0.3)), 0.12, 0.34);
       s *= 1.0 - strength * smoothstep(0.0, 0.6, thrown);
       vec2 spot = p + slide * UNDER;
