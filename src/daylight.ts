@@ -418,7 +418,8 @@ export class SolvarvDaylight extends SolvarvElement {
       const name = dateText(at, this.locale, { month: "narrow", timeZone: "UTC" });
       if (el.textContent !== name) el.textContent = name;
       el.style.left = `${(x * 100).toFixed(2)}%`;
-      el.style.opacity = String(clamp((Math.min(x, 1 - x) - 0.005) * 60, 0, 1));
+      // A letter at the very edge would be cut in half, so it is gone before it gets there.
+      el.style.opacity = String(clamp((Math.min(x, 1 - x) - 0.016) * 60, 0, 1));
       el.dataset.to = String(next / DAY);
     });
     this.#turns.forEach((el, i) => {

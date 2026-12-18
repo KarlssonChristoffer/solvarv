@@ -287,11 +287,13 @@ export class SolvarvYear extends SolvarvElement {
       .hours, .months, .line, .turns { transition: opacity .5s 1s; }
       .orbit .hours, .orbit .months, .orbit .line { opacity: 0; transition: opacity .15s; }
       .orbit .names { opacity: 1; transition: opacity .6s .8s; }
+      /* Before the first picture there is nothing for the names, the hours and the label to stand on. */
+      .wait .hours, .wait .months, .wait .names, .wait .turns, .wait .line, .wait .tip { opacity: 0; transition: none; }
       .orbit .plot { cursor: grab; }
       .orbit .plot:active { cursor: grabbing; }
       @media (prefers-reduced-motion: reduce) { .frame * { transition: none !important; } }
     </style>
-    <div class="frame" part="frame">
+    <div class="frame wait" part="frame">
       <canvas part="canvas"></canvas>
       <div class="hours" aria-hidden="true">${[0, 6, 12, 18, 24].map((h) => `<span style="top:${(h / 24) * 100}%">${String(h % 24).padStart(2, "0")}</span>`).join("")}</div>
       <div class="plot" part="plot" role="slider" tabindex="0"><div class="turns" part="months" aria-hidden="true"></div><div class="line" part="line"></div></div>
@@ -559,6 +561,7 @@ export class SolvarvYear extends SolvarvElement {
       this.#tip.replaceChildren(bold, rest);
     }
     if (this.view !== "orbit") {
+      this.#tip.style.opacity = "";
       const tip = this.#tip.offsetWidth;
       const x = Math.max(0, Math.min(width - tip, middle - tip / 2));
       this.#tip.style.transform = `translate(${this.#plot.offsetLeft + x}px, ${this.#plot.offsetTop - this.#tip.offsetHeight - 9}px)`;
@@ -753,7 +756,9 @@ export class SolvarvYear extends SolvarvElement {
     this.#span = this.#span.map((v, i) => { const x = toward(v, span[i]!, 6); return Math.abs(x - span[i]!) < 0.02 ? span[i]! : x; }) as [number, number];
 
     // The sun is lit first. Then its ray sweeps the year, and what happened flies out to its hour.
-    this.#age = quiet ? 99 : this.#age + passed;
+    // A calm one is there to be read, so it opens three times as fast.
+    const calm = this.hasAttribute("calm");
+    this.#age = quiet ? 99 : this.#age + passed * (calm ? 3 : 1);
     const shown = clamp((this.#age - 0.75) / 2.8, 0, 2);
     const opened = settle((this.#age - 0.3) / 4.2);
     const lit = quiet ? 1 : clamp(this.#age / 0.6, 0, 1) ** 2 + 1.5 * Math.exp(-(((this.#age - 0.6) / 0.28) ** 2));
@@ -777,7 +782,7 @@ export class SolvarvYear extends SolvarvElement {
       const left = turnTo(this.#yaw, this.#facing);
       this.#yaw += quiet ? left : left * (1 - Math.exp(-passed * 5));
     } else if (!this.#drag) {
-      const idle = quiet || this.hasAttribute("calm") || this.#inside || view !== "orbit" ? 0 : spin * this.#way;
+      const idle = quiet || calm || this.#inside || view !== "orbit" ? 0 : spin * this.#way;
       this.#speed = idle + (this.#speed - idle) * Math.exp(-passed * 1.15);
       this.#yaw += this.#speed * passed;
     }
@@ -787,9 +792,9 @@ export class SolvarvYear extends SolvarvElement {
       // Tipped too far, it swings back.
       this.#pitch = toward(this.#pitch, clamp(this.#pitch, 0.36, 1.3), 5);
     }
+    if (!this.#drawn) this.#frame.classList.remove("wait");
     this.#drawn = true;
 
-    const calm = this.hasAttribute("calm");
     const beat = (now - this.#picks) / 1000;
     const scale = fit(this.#canvas);
     const { width: w, height: h } = size(this.#canvas);
@@ -860,13 +865,15 @@ export class SolvarvYear extends SolvarvElement {
       const half = this.#half(el);
       const reach = gap + Math.min(half[0] / (Math.abs(way[0] / far) + 0.01), half[1] / (Math.abs(way[1] / far) + 0.01));
       const x = edge[0] + (way[0] / far) * reach, y = edge[1] + (way[1] / far) * reach;
-      return this.#place(el, clamp(x, left + half[0] + 4, w - right - half[0] - 4), clamp(y, half[1], h - half[1]), half, at[2]);
+      return this.#place(el, clamp(x, left + half[0] + 8, w - right - half[0] - 8), clamp(y, half[1], h - half[1]), half, at[2]);
     };
     // There is no room for the label beside the ring on a phone, so there it stays put at the top.
     const half = this.#half(this.#tip);
+    // The label comes in with the names, not before the ring has opened.
+    this.#tip.style.opacity = opened < 1 ? opened.toFixed(2) : "";
     const tip = small ? this.#place(this.#tip, w / 2, half[1], half, 0) : put(this.#tip, ((this.#open ? this.#hand : this.#day - this.#first + 0.5) / YEAR) * TAU, 26);
     for (const { label, turn } of this.#marks) {
-      const at = put(label, turn, small ? 5 : 20);
+      const at = put(label, turn, small ? 5 : 28);
       const apart = Math.max(Math.abs(at.x - tip.x) - at.half[0] - tip.half[0], Math.abs(at.y - tip.y) - at.half[1] - tip.half[1]);
       label.style.opacity = String(clamp(apart / 10, 0, 1) * clamp(1.5 - (at.far - 3.8) / 4.5, 0.6, 1) * opened);
     }
@@ -885,6 +892,7 @@ export class SolvarvYear extends SolvarvElement {
   }
 
   #drawFlat(w: number, h: number, from: DayNumber, to: DayNumber) {
+    this.#frame.classList.remove("wait");
     const scale = fit(this.#canvas);
     const pen = this.#canvas.getContext("2d")!;
     pen.setTransform(scale, 0, 0, scale, 0, 0);
