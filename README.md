@@ -1,6 +1,6 @@
 # solvarv
 
-Twenty-two web components that put your timestamps against the light that was outside. Six large ones drawn with WebGL 2, sixteen small ones in plain HTML and SVG. No dependencies, about 103 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
+Twenty-two web components that put your timestamps against the light that was outside. Six large ones drawn with WebGL 2, sixteen lines and panels in plain HTML and SVG. No dependencies, about 103 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
 
 See them move, and try them with your own dates, at [solvarv.xyz](https://solvarv.xyz).
 

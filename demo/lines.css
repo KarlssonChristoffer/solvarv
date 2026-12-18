@@ -1,0 +1,138 @@
+/* ---- The lines and panels, on a page of their own ---- */
+/* No lift here, so nothing keeps a lane for it. */
+:root { --right: var(--edge); }
+html.sub { scrollbar-width: thin; scrollbar-color: #8884 transparent; transition: background .6s; }
+main { background: none; }
+/* One set of colours for the whole part. The components mix all their own from the same three. */
+.pieces {
+  --card: #fff; --solvarv-surface: var(--card);
+  --line: color-mix(in srgb, var(--text) 9%, transparent);
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px;
+  padding: 88px max(var(--right), (100% - 1680px) / 2 + var(--right)) 88px max(var(--edge), (100% - 1680px) / 2 + var(--edge));
+  min-height: 100svh; align-content: start;
+  background: var(--space); color: var(--text); transition: background .6s, color .6s;
+}
+.pieces > nav, .pieces > footer { grid-column: 1 / -1; }
+.pieces > nav { margin: -52px 0 44px; }
+.pieces > nav strong a { padding: 0; }
+.pieces > nav a:focus-visible { outline-offset: 6px; }
+.pieces > footer { margin: 0; padding: 40px 0 0; max-width: none; }
+.pieces > footer a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.pieces-head h1 { font-size: clamp(32px, 3.5vw, 54px); line-height: 1; letter-spacing: -0.035em; }
+.pieces-head h1 + p { margin-top: 20px; }
+.pieces[data-tint="dusk"], .pieces[data-tint="kelp"], .pieces[data-tint="frost"], .pieces[data-tint="slate"] { color-scheme: dark; }
+.pieces[data-tint="dusk"] { --space: #0a0b15; --card: #12142080; --solvarv-surface: #0f111c; --raised: #1d2032; --lift: #2a2e46; --text: #f3f2f8; --soft: #a7a9c0; --string: #f5d391; --ember: #f0976c; }
+.pieces[data-tint="kelp"] { --space: #03110e; --card: #071c17; --raised: #0f2f27; --lift: #174338; --text: #f1f6ec; --soft: #9dbdb1; --string: #d8e04a; --ember: #d8e04a; --solvarv-night: #2fb89a; --solvarv-dusk: #d8e04a; --solvarv-day: #f6f7d8; }
+.pieces[data-tint="frost"] { --space: #08111b; --card: #0e1b29; --raised: #182a3d; --lift: #223a53; --text: #eaf4fb; --soft: #9db3c6; --string: #e58fb8; --ember: #e58fb8; --solvarv-night: #4f8fe0; --solvarv-dusk: #e58fb8; --solvarv-day: #d9f0ff; }
+.pieces[data-tint="rowan"] { --space: #e9eef2; --card: #f8fafb; --raised: #d9e1e9; --lift: #c9d4df; --text: #101a3c; --soft: #465173; --string: #b3220f; --ember: #e2331f; --solvarv-night: #1f3fc4; --solvarv-dusk: #e2331f; --solvarv-day: #e08a00; }
+/* For work: greys and one blue. Their cards have tighter corners. */
+.pieces[data-tint="slate"] { --space: #0e1013; --card: #16191e; --raised: #20242b; --lift: #2b3039; --text: #eef0f3; --soft: #9ca4b1; --string: #c4a27a; --ember: #5f8fe6; --solvarv-night: #5f8fe6; --solvarv-dusk: #c4a27a; --solvarv-day: #e9edf2; }
+.pieces[data-tint="steel"] { --space: #eef1f5; --card: #ffffff; --raised: #e0e5ec; --lift: #d1d8e2; --text: #111827; --soft: #4b5565; --string: #1c4fb8; --ember: #1c4fb8; --solvarv-night: #1c4fb8; --solvarv-dusk: #0e7f86; --solvarv-day: #5d6b7e; }
+.pieces[data-tint="ink"] { --space: #f3f3f2; --card: #ffffff; --raised: #e4e4e2; --lift: #d5d5d3; --text: #111214; --soft: #50545b; --string: #111214; --ember: #111214; --solvarv-night: #23272e; --solvarv-dusk: #5c626c; --solvarv-day: #8a9099; }
+.pieces:is([data-tint="slate"], [data-tint="steel"], [data-tint="ink"]) .piece { border-radius: 8px; }
+.pieces-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 24px 48px; margin-bottom: 12px; }
+.pieces-head p { max-width: 32em; color: var(--soft); transition: color .6s; }
+.looks { display: flex; flex-wrap: wrap; gap: 6px; }
+.looks-rule { align-self: center; width: 1px; height: 44px; margin: 0 6px; background: var(--line); }
+.looks button { display: grid; justify-items: center; gap: 8px; width: 78px; min-height: 0; padding: 8px 6px 7px; border-radius: 14px; background: none; font-size: 14px; line-height: 1.2; color: var(--soft); }
+.looks button:hover { background: var(--raised); color: var(--text); }
+.looks i { width: 56px; height: 34px; border-radius: 17px; box-shadow: 0 0 0 3px var(--space), 0 0 0 5px transparent; transition: box-shadow .25s; }
+.looks [aria-pressed="true"] { color: var(--text); font-weight: 600; }
+.looks [aria-pressed="true"] i { box-shadow: 0 0 0 3px var(--space), 0 0 0 5px var(--ember); }
+.piece { grid-column: span 6; display: flex; flex-direction: column; min-width: 0; padding: 28px 30px 30px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); transition: background .6s, border-color .6s; }
+.piece header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.piece h3 { margin: 0; font-size: 25px; line-height: 1.15; font-weight: 600; letter-spacing: -0.025em; text-wrap: balance; }
+.piece header + p { margin: 6px 0 22px; max-width: 36em; font-size: 17px; line-height: 1.45; color: var(--soft); transition: color .6s; }
+.piece [data-get] { flex: none; min-height: 36px; padding: 0 15px; font-size: 15px; }
+.piece solvarv-team { font-size: 15px; }
+/* Three groups, each under its own heading. */
+.group { grid-column: 1 / -1; margin: 44px 0 0; }
+.pieces-head + .group { margin-top: 20px; }
+.group h2 { font-size: clamp(26px, 2.4vw, 36px); }
+.group h2 + p { margin-top: 8px; max-width: 36em; color: var(--soft); transition: color .6s; }
+.s-daylight, .s-team, .s-card { grid-column: span 7; }
+.s-month, .s-theme { grid-column: span 5; }
+/* The month is as tall as the two beside it together. */
+.s-month { grid-row: span 2; }
+.log, .chips { list-style: none; margin: 0; padding: 0; display: grid; font-size: 17px; line-height: 1.35; }
+.log li { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; padding: 13px 0; border-top: 1px solid var(--line); }
+.log time { color: var(--soft); }
+/* The picture is as large as the page wants it, through its part. */
+.log solvarv-when::part(glyph) { width: 1.75em; height: 1.75em; vertical-align: -.52em; margin-inline-end: .65em; }
+.s-when .log { flex: 1; align-content: space-between; }
+.chips { gap: 16px; }
+.chips li { display: grid; justify-items: start; gap: 6px; }
+.s-wide { grid-column: 1 / -1; }
+.s-wide .chips { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19em), 1fr)); gap: 18px 24px; }
+.chips small { font-size: 15px; color: var(--soft); }
+.piece .read { margin-top: 16px; font-size: 15px; line-height: 1.45; color: var(--soft); }
+/* The picture has the top of its card, and the words about it come under. */
+.s-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; padding: 28px 30px 30px; }
+.card { aspect-ratio: 1200 / 630; display: grid; border-radius: 12px; overflow: hidden; }
+.card svg { grid-area: 1 / 1; display: block; width: 100%; height: 100%; }
+.card svg + svg { animation: card .6s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes card { from { opacity: 0; } }
+.s-card .seg { display: flex; width: max-content; max-width: 100%; margin-bottom: 14px; }
+.s-card .seg button { padding: 0 14px; font-size: 16px; }
+/* A small site in the light of any hour. All its colours are the --sun- ones, set on .dim-site. */
+.dim { container-type: inline-size; flex: 1; display: flex; flex-direction: column; }
+.dim p { margin: 0; }
+.dim-site { flex: 1; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: var(--sun-page); color: var(--sun-ink); }
+
+/* The script sets --x and --y, 0 to 1 across the sky and up from the ground. */
+.dim-sky { position: relative; flex: 1; min-height: clamp(150px, 38cqw, 190px); overflow: hidden; background: linear-gradient(var(--sun-sky) 8%, var(--sun-horizon) 88%); }
+.dim-sky > * { position: absolute; }
+.dim-stars { inset: 0; width: 100%; height: 100%; fill: color-mix(in oklab, var(--sun-horizon) 15%, white); opacity: calc(1 - 2.6 * var(--sun-light)); }
+.dim-sun, .dim-moon { left: calc(100% * var(--x)); top: calc(86% - 68% * var(--y)); translate: -50% -50%; }
+.dim-sun { width: 34px; height: 34px; border-radius: 50%; background: color-mix(in oklab, var(--sun-horizon) 4%, white); }
+/* The glow is white round a sun that is up, and the colour of the sky that is left when it is down. */
+.dim-sun::before { content: ""; position: absolute; inset: -120px; z-index: -1; --glow: color-mix(in oklab, white calc(12% + 48% * var(--sun-light)), var(--sun-horizon)); background: radial-gradient(closest-side, var(--glow), color-mix(in oklab, var(--glow) 42%, transparent) 38%, color-mix(in oklab, var(--glow) 11%, transparent) 72%, transparent); opacity: calc(.35 + .4 * var(--sun-light)); }
+.dim-moon { width: 34px; height: 34px; overflow: visible; }
+.dim-ridge { inset: auto 0 -1px; width: 100%; height: 60px; }
+.dim-far { fill: color-mix(in oklab, var(--sun-page) 48%, var(--sun-horizon)); }
+.dim-near { fill: var(--sun-page); }
+
+.dim-text { padding: 6px 24px 24px; }
+.dim-title { font-size: clamp(25px, 6.4cqw, 33px); line-height: 1.1; font-weight: 600; letter-spacing: -.03em; }
+.dim-soft { margin-top: 8px !important; max-width: 40ch; color: var(--sun-soft); text-wrap: pretty; }
+.dim-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-top: 20px; }
+.dim-site .dim-book { min-height: 48px; padding: 0 22px; border: 0; border-radius: 24px; background: var(--sun-accent); color: var(--sun-page); font: inherit; font-weight: 600; cursor: pointer; }
+.dim-site .dim-book:hover { background: color-mix(in oklab, var(--sun-accent) 88%, var(--sun-ink)); }
+.dim-site .dim-book:focus-visible { outline: 2px solid var(--sun-ink); outline-offset: 3px; }
+.dim-card { flex: 1 1 200px; box-sizing: border-box; padding: 7px 16px; border-radius: 10px; background: var(--sun-card); color: var(--sun-soft); font-size: 15px; line-height: 1.3; white-space: nowrap; }
+.dim-card b { display: block; color: var(--sun-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.dim-controls { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.dim-controls input { flex: 1; min-width: 0; height: 44px; margin: 0; }
+@media (max-width: 1080px) {
+  .pieces { gap: 16px; }
+  .pieces .piece { grid-column: 1 / -1; grid-row: auto; }
+  .s-card { gap: 20px; }
+}
+@media (max-width: 640px) {
+  .pieces { padding-block: 40px 48px; gap: 12px; }
+  .pieces-head { gap: 10px; margin-bottom: 4px; }
+  .pieces-head h1 { font-size: 28px; }
+  .pieces > nav { margin: -16px 0 20px; gap: 0 20px; font-size: 16px; overflow-x: auto; scrollbar-width: none; }
+  .pieces > nav strong { font-size: 26px; }
+  .pieces > footer { padding-top: 28px; }
+  .pieces-head h1 + p { margin-top: 8px; font-size: 16px; }
+  .group { margin-top: 26px; }
+  .group h2 { font-size: 24px; }
+  .group h2 + p { margin-top: 4px; font-size: 15px; }
+  .piece { padding: 16px 16px 18px; border-radius: 18px; }
+  .piece h3 { font-size: 21px; }
+  .piece header + p { margin: 4px 0 14px; font-size: 15px; }
+  .piece [data-get] { min-height: 32px; padding: 0 12px; font-size: 14px; }
+  .s-card { padding: 16px 16px 18px; }
+  /* The colours keep to one row, and go on past the edge. */
+  .looks { flex-wrap: nowrap; gap: 0; width: 100vw; margin-inline: calc(var(--edge) * -1); padding: 4px calc(var(--edge) - 6px); overflow-x: auto; scrollbar-width: none; }
+  .looks::-webkit-scrollbar { display: none; }
+  .looks button { flex: none; width: 64px; }
+  .looks-rule { flex: none; }
+  .looks i { width: 48px; height: 30px; }
+  .log li { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 0; }
+  .log li:nth-child(n + 4) { display: none; }
+  .chips { gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .pieces, .pieces *, .card svg + svg { transition: none; animation: none; } }
