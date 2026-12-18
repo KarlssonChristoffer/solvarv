@@ -7,7 +7,7 @@ import { pageTones, wear } from "../src/theme";
 import { fromHex } from "../src/tone";
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
-const PLACE: Place = { lat: 57.78, lon: 14.16, timeZone: "Europe/Stockholm" };
+const PLACE: Place = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" };
 let inks = { night: fromHex("#7d83ee"), dusk: fromHex("#f0976c"), day: fromHex("#f5d391") };
 const site = $("dim-site"), hour = $<HTMLInputElement>("dim-hour"), button = $("dim-play");
 const sun = site.querySelector<HTMLElement>(".dim-sun")!, moon = $<SVGElement>("dim-moon");

@@ -15,7 +15,7 @@ import { sample as made } from "./sample";
 import { holdSun } from "./sun";
 
 const PLACES = [
-  { name: "Jönköping", lat: 57.78, lon: 14.16, zone: "Europe/Stockholm" },
+  { name: "Stockholm", lat: 59.33, lon: 18.07, zone: "Europe/Stockholm" },
   { name: "Kiruna", lat: 67.86, lon: 20.23, zone: "Europe/Stockholm" },
   { name: "Longyearbyen", lat: 78.22, lon: 15.64, zone: "Arctic/Longyearbyen" },
   { name: "Reykjavík", lat: 64.15, lon: -21.94, zone: "Atlantic/Reykjavik" },
@@ -797,7 +797,7 @@ const CODE: Record<string, Parameters<typeof codeBlock>[1]> = {
   clock: () => ({ tag: "solvarv-clock", attributes: [["lat", String(clockAt.lat)], ["lon", String(clockAt.lon)], ["timezone", clockAt.zone]], css: ["width: 320px;"] }),
   kelp: () => rule("solvarv-year", SETS.kelp!.map(([k, v]) => `${k}: ${v};`)),
   print: () => rule("solvarv-year", SETS.print!.map(([k, v]) => `${k}: ${v};`)),
-  when: () => `<li>\n  <solvarv-when time="2026-12-14T23:41:07+01:00" lat="57.78" lon="14.16" timezone="Europe/Stockholm">\n    14 Dec, 23:41\n  </solvarv-when>\n  Fix the ring at the poles\n</li>\n\n<script type="module">\n  import "solvarv";\n</script>`,
+  when: () => `<li>\n  <solvarv-when time="2026-12-14T23:41:07+01:00" lat="59.33" lon="18.07" timezone="Europe/Stockholm">\n    14 Dec, 23:41\n  </solvarv-when>\n  Fix the ring at the poles\n</li>\n\n<script type="module">\n  import "solvarv";\n</script>`,
   daylight: () => ({ tag: "solvarv-daylight", attributes: where(), css: lookCss() }),
   team: () => ({ tag: "solvarv-team", attributes: [["hours", "8-18"]], css: lookCss(), people: true }),
   month: () => ({ tag: "solvarv-month", attributes: where(), css: lookCss() }),
@@ -805,7 +805,7 @@ const CODE: Record<string, Parameters<typeof codeBlock>[1]> = {
   weather: () => `<solvarv-weather-chip live lat="57.78" lon="14.16" timezone="Europe/Stockholm"></solvarv-weather-chip>\n<solvarv-gap live></solvarv-gap>\n<solvarv-sunset-chip live></solvarv-sunset-chip>\n<solvarv-stars-chip live></solvarv-stars-chip>\n<solvarv-uv live></solvarv-uv>\n<solvarv-wind live unit="ms"></solvarv-wind>\n\n<script type="module">\n  import "solvarv";\n\n  // Or without live, with weather you already have:\n  document.querySelector("solvarv-wind").weather = { wind: 9, gust: 14, direction: 315 };\n</script>`,
   lines: () => `<solvarv-moon-chip lat="57.78" lon="14.16" timezone="Europe/Stockholm"></solvarv-moon-chip>\n<solvarv-golden></solvarv-golden>\n<solvarv-shadow height="1.8"></solvarv-shadow>\n<solvarv-solstice></solvarv-solstice>\n<solvarv-since time="2026-12-14T23:41:07+01:00"></solvarv-since>\n<solvarv-zone-chip timezone="Australia/Sydney"></solvarv-zone-chip>\n<solvarv-noon></solvarv-noon>\n\n<script type="module">\n  import "solvarv";\n</script>`,
   theme: () => `<solvarv-theme scheme glide></solvarv-theme>\n<solvarv-favicon></solvarv-favicon>\n\n<style>\n  body { background: var(--sun-page); color: var(--sun-ink); }\n  header { background: linear-gradient(var(--sun-sky), var(--sun-horizon)); }\n  .card { background: var(--sun-card); color: var(--sun-soft); }\n  button { background: var(--sun-accent); color: var(--sun-page); }\n  /* data-sun is day, dawn, dusk or night */\n  html[data-sun="night"] .stars { opacity: 1; }\n</style>`,
-  card: () => `import { dayCard } from "solvarv/card";\n\nconst svg = dayCard({\n  time: post.date,\n  title: post.title,\n  where: "Jönköping",\n  lat: 57.78, lon: 14.16, timeZone: "Europe/Stockholm",\n});\n// Write it as og.svg, or make a PNG of it with resvg or sharp.`,
+  card: () => `import { dayCard } from "solvarv/card";\n\nconst svg = dayCard({\n  time: post.date,\n  title: post.title,\n  where: "Stockholm",\n  lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm",\n});\n// Write it as og.svg, or make a PNG of it with resvg or sharp.`,
   install: () => "npm install solvarv\n\n// in your page\nimport \"solvarv\";",
 };
 
@@ -1109,7 +1109,7 @@ function build(target: Element) {
     if (target.querySelector("#clock")) showClock();
     const team = target.querySelector<SolvarvTeam>("#team");
     if (team) team.people = [
-      { name: "Ada", lat: 57.78, lon: 14.16, timezone: "Europe/Stockholm" },
+      { name: "Ada", lat: 59.33, lon: 18.07, timezone: "Europe/Stockholm" },
       { name: "Kenji", lat: 35.68, lon: 139.69, timezone: "Asia/Tokyo" },
       { name: "Priya", lat: 12.97, lon: 77.59, timezone: "Asia/Kolkata" },
       { name: "Jonas", lat: 52.52, lon: 13.4, timezone: "Europe/Berlin" },
