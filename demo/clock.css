@@ -47,6 +47,8 @@
 /* The dial in the photo is a circle 95 of its 1280 pixels in radius. The clock's own edge is laid on the dial's,
    and it is turned as the watch is on the wrist: its crown and lugs put twelve o'clock 12 degrees left of straight up. */
 .plate solvarv-clock { position: absolute; left: 71.29%; top: 47.89%; width: 17.4%; translate: -50% -50%; rotate: -12deg; pointer-events: none; }
+/* A screen sheds no light past its own edge, and in a dim room it is turned down to suit. The glass over it is the photo's, so it gets a little of the room's dusk back. */
+.plate solvarv-clock { clip-path: circle(43.2%); filter: brightness(.72) saturate(.85) contrast(.96); }
 .worn::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 22%; background: linear-gradient(var(--space), transparent); pointer-events: none; }
 .worn-text { position: absolute; z-index: 2; left: var(--edge); top: clamp(48px, 16cqh, 160px); width: var(--column); }
 .worn-text h2 { font-size: clamp(28px, 2.7vw, 42px); line-height: 1.05; font-weight: 600; letter-spacing: -0.03em; }
