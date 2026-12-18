@@ -78,7 +78,7 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 
 `kp` is the strength of the solar storm, 0 to 9, or `live` for the last one NOAA measured. Without it the storm is made up from the date, as the clouds are. When the sun is far enough down, the northern lights stand where that storm puts them over the place, and `sight` and `solvarv-aurora` are as on `<solvarv-aurora>`.
 
-With `live`, today is drawn with the clouds, the snow and the storm that are there now; other dates keep the weather that is made up from the date. Or set `weather` from script, such as `{ cloud: 0.8, snow: 0.2 }`, and every date is drawn with it. `solvarv-weather` fires when there is new weather. Rain and falling snow are not drawn yet.
+With `live`, today is drawn with the weather that is there now: the clouds, low, middle and high, the rain or snow that falls, the wind on the water, the snow on the ground, and the storm. Other dates keep the weather that is made up from the date, which is dry. Or set `weather` from script, such as `{ cloud: 0.8, rain: 2, wind: 9, direction: 270 }`, and every date is drawn with it. A full cover of low clouds leaves the sun as a pale spot. `solvarv-weather` fires when there is new weather.
 
 **`<solvarv-clock>`** takes `time`, a date and time, to hold it still. The light glides to a new time. It takes `calm`, as `<solvarv-day>` does.
 

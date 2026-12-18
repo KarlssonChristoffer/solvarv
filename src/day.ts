@@ -1,5 +1,5 @@
 import { css, still } from "./element.js";
-import { Feed, stormNow, type Weather } from "./live.js";
+import { Feed, gave, stormNow, type Weather } from "./live.js";
 import { turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
 import { moonAt, moonLight } from "./luna.js";
@@ -38,7 +38,7 @@ export type DayTime = {
  * @attr {string} date - The day, such as `2026-12-14`. Default today at the place.
  * @attr {string} time - `17:30`, or `noon` for when the sun is highest. Default a little before sunset.
  * @attr {boolean} now - Follows the clock.
- * @attr {boolean} live - Today gets the clouds and the snow that are there now, from Open-Meteo, and the storm NOAA measured last.
+ * @attr {boolean} live - Today gets the clouds, the rain or snow, the wind and the snow on the ground that are there now, from Open-Meteo, and the storm NOAA measured last.
  * @attr {string} kp - Strength of the solar storm, 0 to 9, or `live` for the one NOAA measured last. Default made up from the date.
  * @attr {number} ceiling - How high in the picture the midsummer sun goes, 0.5 to 0.97. Default 0.93.
  *
@@ -74,6 +74,9 @@ export class SolvarvDay extends SolvarvPicture {
   #real = 0;
   #told: Weather | null = null;
   #snow = 0;
+  #fall = [0, 0, 0.3, -1]; // rain, falling snow and wind, 0 to 1, and which way the wind goes across the picture
+  #deck = [NaN, 0, 0]; // low, middle and high clouds, 0 to 1
+  #drift = 0;
   #left = 0;
   #storm: number | null = null;
   #asked = false;
@@ -93,7 +96,7 @@ export class SolvarvDay extends SolvarvPicture {
     else this.setAttribute("date", v);
   }
 
-  /** The weather it draws: clouds and snow on the ground. Set it to your own, `{ cloud: 0.8, snow: 0.2 }`,
+  /** The weather it draws: clouds, rain, falling snow, wind, and snow on the ground. Set it to your own, `{ cloud: 0.8, rain: 2 }`,
    *  and every date is drawn with it. With `live` it is what Open-Meteo says, and only today is drawn
    *  with it. Null when the weather is made up from the date. */
   get weather(): Weather | null { return this.#feed.own ?? (this.#today ? this.#feed.read() : null); }
@@ -314,6 +317,14 @@ export class SolvarvDay extends SolvarvPicture {
     const rush = ramp(0.4, 6, Math.abs(goalDay - this.#day));
     const ease = quiet || Number.isNaN(this.#cloud) ? 1 : 1 - Math.exp(-passed * 4);
     if (ease === 1) this.#cloud = cloud;
+    const air = this.#air(weather, cloud);
+    if (ease === 1 || Number.isNaN(this.#deck[0]!)) [this.#fall, this.#deck] = [air.fall, air.deck];
+    for (const [is, goal] of [[this.#fall, air.fall], [this.#deck, air.deck]] as [number[], number[]][]) goal.forEach((to, i) => {
+      if (Math.abs(to - is[i]!) > 0.004) moving = true;
+      is[i]! += (to - is[i]!) * ease;
+    });
+    // The clouds and the waves go with the wind, faster the harder it blows.
+    this.#drift = quiet ? 20 : this.#drift - passed * this.#fall[3]! * (0.4 + 2 * this.#fall[2]!);
     this.#real += (real - this.#real) * ease;
     this.#cloud += (cloud - this.#cloud) * ease;
     this.#rush += (rush - this.#rush) * ease;
@@ -345,6 +356,22 @@ export class SolvarvDay extends SolvarvPicture {
     this.#label(day, sun, curve, ahead);
     if (!this.works) this.#plain(curve);
     return { day: this.#day, minute: this.#shown, moving };
+  }
+
+  /** What falls and blows, and the clouds by their height. Weather that says nothing of the heights
+   *  gets them from how much is covered: a full cover is a low one. Made-up weather is dry, with a light wind. */
+  #air(weather: Weather | null, cloud: number): { fall: number[]; deck: number[] } {
+    if (!weather) {
+      const kind = dice(this.#day, 3);
+      return { fall: [0, 0, 0.3, -1], deck: [cloud * cloud * (1 - kind), cloud * 0.5, cloud * (0.4 + 0.6 * kind)] };
+    }
+    const hour = weather.ahead.filter((h) => h.low !== undefined && h.mid !== undefined && h.high !== undefined)
+      .sort((a, b) => Math.abs(a.at - weather.at) - Math.abs(b.at - weather.at))[0];
+    const deck = hour && Math.abs(hour.at - weather.at) < 5_400_000 ? [hour.low!, hour.mid!, hour.high!] : [cloud * cloud, cloud * 0.6, cloud * 0.7];
+    // The picture looks toward the sun at noon: south in the north, with east to the left.
+    const across = Number.isFinite(weather.direction) ? Math.sin((weather.direction * Math.PI) / 180) * (this.lat < 0 ? -1 : 1) : -1;
+    const wind = gave(weather, "wind") ? ramp(0.5, 14, Math.max(weather.wind, (weather.gust || 0) * 0.6)) : 0.3;
+    return { fall: [Math.min(1, Math.sqrt(weather.rain / 5)), Math.min(1, Math.sqrt(weather.snowfall / 2)), wind, across], deck };
   }
 
   /** How much of the sky is covered on a day when no weather is known, 0 to 1. */
@@ -391,6 +418,8 @@ export class SolvarvDay extends SolvarvPicture {
     const reach = needs > 9 ? 0 : ramp(needs - 1.2, needs, kp);
     gl.uniform4f(p.at("uLand"), Math.max(ice, ramp(78, 84, north)), 1 - ramp(70, 74, north), reach, 1 - ramp(35, 37, north));
     gl.uniform4f(p.at("uAir"), this.#cloud, sway(day, 365) * 60, sway(day, 97) * 7, this.#rush);
+    gl.uniform4f(p.at("uFall"), this.#fall[0]! * (1 - this.#rush), this.#fall[1]! * (1 - this.#rush), this.#fall[2]!, this.#fall[3]!);
+    gl.uniform4f(p.at("uDeck"), this.#deck[0]!, this.#deck[1]!, this.#deck[2]!, this.#drift);
 
     // The moon stands where the sun will be in as many months as the moon is weeks past new.
     const moon = moonAt(day * DAY + this.#shown * 60_000);

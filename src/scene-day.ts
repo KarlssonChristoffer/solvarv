@@ -5,17 +5,18 @@ import { REACH } from "./scene-moon.js";
 /** uYear: snow, autumn, bare trees, fresh leaves. uLand: ice, how tall trees grow, how much of the northern lights gets here,
  *  and 1 where it is warm all year, for broadleaves and palms.
  *  uAir: cloud, where the clouds are (two values), how fast the days go by. uLuna: the moon across,
- *  up, its light and its age. uGround is the moon's ground, once uLunar.w says it is painted, uTurn how
+ *  up, its light and its age. uFall: rain, falling snow and wind, 0 to 1, and which way the wind goes
+ *  across. uDeck: low, middle and high clouds, and how far the wind has carried them. uGround is the moon's ground, once uLunar.w says it is painted, uTurn how
  *  its near side is turned and uLunar.xyz the way from it to the sun. `row` is a line of spruces
  *  against the sky, as a height. */
 const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
-uniform vec4 uYear, uAir, uLuna, uLand, uLunar;
+uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck;
 uniform sampler2D uGround; uniform mat3 uTurn;
 const float SHORE = 0.36, BASE = 0.325;
 vec3 top, low, amb, key, leaf, white;
-float a, day, dark, lights, K, edge;
+float a, day, dark, lights, K, edge, veil;
 vec2 sun;
 
 float heightOf(float a) { return SHORE + (a + 0.833) / uTop * (uCeil - SHORE); }
@@ -44,6 +45,7 @@ const BEYOND = `vec3 sky(vec2 p, float soft) {
   vec2 l = (p - uLuna.xy) * vec2(uWide, 1.0);
   float lr = length(l), face = 0.03;
   float on = (1.0 - smoothstep(face - uPixel * 1.4, face, lr)) * smoothstep(0.0, 0.02, p.y - SHORE) * (1.0 - uAir.w);
+  float thin = 1.0 - veil;
   if (dark > 0.0) {
     float milk = fbm(q * 2.6 + 3.0) * bell((q.y - 0.36 - q.x * 0.22) * 3.6);
     vec3 far = uNight * milk * 0.34;
@@ -51,12 +53,12 @@ const BEYOND = `vec3 sky(vec2 p, float soft) {
     // The northern lights, where the ring of them can be seen from here. They put out the stars behind them.
     vec3 glow = lights > 0.0 ? curtains(p) * lights : vec3(0.0);
     far *= 1.0 - clamp(glow.g, 0.0, 0.8);
-    c += far * dark * (1.0 - 0.55 * uLuna.z) + glow * (1.0 - 0.3 * uLuna.z);
+    c += (far * dark * (1.0 - 0.55 * uLuna.z) + glow * (1.0 - 0.3 * uLuna.z)) * thin;
   }
   // Its light in the air lies round the part that is lit, not round the whole disc.
   float share = 0.5 + 0.5 * uLunar.z;
   float gr = length(l - uLunar.xy / max(1e-4, length(uLunar.xy)) * face * 0.85 * (1.0 - share));
-  c += (uNight * 0.5 + 0.28) * uLuna.z * (exp(-gr * 16.0) * 0.36 + exp(-gr * 3.4) * 0.22) * (1.0 - day);
+  c += (uNight * 0.5 + 0.28) * uLuna.z * (exp(-gr * mix(16.0, 7.0, veil)) * 0.36 + exp(-gr * 3.4) * 0.22) * (1.0 - day);
   if (on > 0.0) {
     vec2 s = l / face;
     float r = length(s);
@@ -81,28 +83,45 @@ const BEYOND = `vec3 sky(vec2 p, float soft) {
     float shine = smoothstep(0.42, 0.0, share) * (1.0 - smoothstep(-0.12, 0.10, flat_));
     lamp += stone * vec3(0.62, 0.68, 0.80) * 0.07 * shine * shine * (0.55 + 0.45 * n.z) * (1.0 - day);
     // Its light is laid on the sky's. By night the part in shadow is sky, by day the seas are too.
-    c = mix(c, mix(1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(lamp, 1.0)), c + lamp * 0.5, day), on);
+    c = mix(c, mix(1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(lamp, 1.0)), c + lamp * 0.5, day), on * (1.0 - 0.8 * veil));
   }
-  vec2 w = vec2(q.x * 0.9 + uTime * 0.006, pow(e, 0.75) * 4.6) + uAir.yz;
+  // High clouds are thin streaks, and the middle ones fill them out to a sheet.
+  float sheet = max(uDeck.z, uDeck.y * 0.8);
+  vec2 w = vec2(q.x * 0.9 + uDeck.w * 0.006, pow(e, 0.75) * 4.6) + uAir.yz;
   float thick = fbm(w * vec2(1.3, 1.6) + (noise(w * vec2(2.0, 3.0) + 4.0) * 0.66 + noise(w * vec2(4.1, 6.2)) * 0.3) * 0.8);
-  float from = mix(0.7, 0.33, uAir.x);
-  float cloud = smoothstep(from, from + 0.3, thick) * smoothstep(0.0, 0.16, e) * (1.0 - smoothstep(0.55, 1.0, e) * (1.0 - uAir.x));
+  float from = mix(0.7, 0.33, sheet);
+  float cloud = smoothstep(from, from + 0.3, thick) * smoothstep(0.0, 0.16, e) * (1.0 - smoothstep(0.55, 1.0, e) * (1.0 - sheet));
   cloud = mix(cloud, uAir.x * 0.5, uAir.w);
   float core = smoothstep(from + 0.12, from + 0.46, thick);
   vec3 fire = mix(mix(top, low, 0.4) * 0.8, mix(uDusk * vec3(1.15, 0.72, 0.62), uDay, smoothstep(0.0, 12.0, a)), golden * (0.35 + 0.65 * side));
-  vec3 plain = mix(mix(near, top, 0.35), vec3(1.0, 0.99, 0.97), smoothstep(6.0, 25.0, a) * 0.85);
-  vec3 wool = mix(plain, fire, golden);
-  wool = mix(wool, mix(top, low, 0.45) * mix(0.62, 0.86, smoothstep(5.0, 30.0, a)), core * (0.35 + 0.5 * uAir.x));
-  c = mix(c, wool, cloud * mix(0.74, 0.92, uAir.x) * mix(0.3, 1.0, smoothstep(-12.0, -2.0, a)));
+  vec3 plain = mix(mix(near, top, 0.35), vec3(1.0, 0.99, 0.97), smoothstep(6.0, 25.0, a) * 0.85 * thin);
+  vec3 wool = mix(plain, fire, golden * thin);
+  vec3 under_ = mix(top, low, 0.45) * mix(mix(0.62, 0.86, smoothstep(5.0, 30.0, a)), 0.9, veil);
+  wool = mix(wool, under_, core * (0.35 + 0.5 * sheet));
+  float lit_ = mix(0.3, 1.0, smoothstep(-12.0, -2.0, a));
+  c = mix(c, wool, cloud * mix(0.74, 0.92, sheet) * lit_);
+  // Low clouds are heaps with flat, dark undersides, seen from below: smaller and closer toward the horizon.
+  if (uDeck.x > 0.02 && uAir.w < 0.99) {
+    float off = 1.0 / (e + 0.17);
+    vec2 h = vec2((p.x - 0.5) * uWide * off * 1.1 + uDeck.w * 0.014, off * 2.1) + uAir.zy;
+    float heap = fbm(h + (noise(h * 2.6 + 9.0) - 0.5) * 0.5);
+    float base = mix(0.76, 0.24, uDeck.x);
+    float body = smoothstep(base, base + 0.09, heap) * smoothstep(0.0, 0.05, e) * (1.0 - uAir.w);
+    float belly = smoothstep(base + 0.03, base + 0.36, heap);
+    vec3 puff = mix(mix(plain, fire, golden * 0.7 * thin), mix(under_, vec3(dot(under_, vec3(0.34))), 0.45) * mix(0.9, 1.0, veil), belly * mix(0.62, 0.7, veil));
+    c = mix(c, puff, body * mix(0.55, 0.96, lit_));
+  }
   float r = length(d), size = mix(0.034, 0.027, smoothstep(0.0, 20.0, a));
   // Low down the air squeezes the sun flat, reddens it, and its edge is darker than its middle.
   float flat_ = length(d * vec2(1.0, mix(1.22, 1.0, smoothstep(0.0, 5.0, a)))) / size;
-  float disc = (1.0 - smoothstep(-soft, soft, flat_ - 1.0)) * smoothstep(-2.5, -0.5, a);
+  // Behind a low cover it is a pale spot with no edge.
+  float blur = soft + veil * 0.9;
+  float disc = (1.0 - smoothstep(-blur, blur, flat_ - 1.0)) * smoothstep(-2.5, -0.5, a) * (1.0 - 0.45 * veil);
   vec3 hot = mix(mix(uDusk, vec3(1.0, 0.58, 0.26), 0.45) * 1.12, vec3(1.0, 0.95, 0.80), smoothstep(0.5, 7.0, a));
   hot = mix(hot, vec3(1.0, 0.995, 0.97), smoothstep(7.0, 24.0, a)) * (1.0 - 0.14 * flat_ * flat_ * (1.0 - smoothstep(2.0, 8.0, a)));
   vec3 halo = mix(mix(uDusk, uDay, 0.6), vec3(1.0, 0.97, 0.88), smoothstep(0.0, 18.0, a));
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, r - size) * 17.0) * mix(0.4, 0.62, smoothstep(0.0, 14.0, a)) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a));
-  c = min(mix(c, hot, disc), 1.0);
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, r - size) * 17.0) * mix(0.4, 0.62, smoothstep(0.0, 14.0, a)) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a) * (1.0 - 0.6 * veil));
+  c = min(mix(c, mix(hot, vec3(1.0, 0.985, 0.96), veil * 0.7), disc), 1.0);
   float y = p.y - SHORE;
   if (y < 0.14) {
     edge = uPixel * (1.0 + soft * 4.0);
@@ -215,7 +234,7 @@ const REEDS = `vec4 reeds(vec2 p) {
       float tall = (0.07 + 0.15 * h) * (1.0 - smoothstep(0.12, 0.6, cell / many + 0.16 * h)) * (0.72 + 0.14 * n) * uLand.y;
       float t = y / max(tall, 0.001);
       if (t > 1.0 || tall < 0.025) continue;
-      float lean = (h - 0.45) * 1.1 + 0.16 * sin(uTime * 0.7 + cell * 0.35 + h * 3.0) * (1.0 - uYear.x * 0.6);
+      float lean = (h - 0.45) * 1.1 - uFall.w * uFall.z * 0.7 + (0.1 + 0.2 * uFall.z) * sin(uTime * (0.6 + 1.6 * uFall.z) + cell * 0.35 + h * 3.0) * (1.0 - uYear.x * 0.6);
       float off = abs(x - cell - 0.5 - lean * t * t) / many;
       float head = step(0.62, h) * smoothstep(0.74, 0.78, t) * (1.0 - smoothstep(0.93, 0.97, t)) * 0.0022;
       float on = 1.0 - smoothstep(0.0, uPixel / K * 1.3, off - 0.0013 * (1.0 - t) - head);
@@ -240,6 +259,13 @@ const ALL = `void main() {
   low = rim(a) + vec3(-0.02, 0.0, 0.05) * uYear.x * day + uNight * 0.09 * dark;
   key = mix(uDusk * vec3(1.15, 0.8, 0.62), vec3(1.0, 0.97, 0.88), smoothstep(0.0, 22.0, a)) * smoothstep(-3.0, 12.0, a) * (1.0 - 0.45 * uAir.x);
   amb = mix(top, low, 0.4) * 0.72 + (uNight * (0.07 + 0.24 * uLuna.z) + green * 0.5) * dark;
+  // Under a low cover the light comes from everywhere and has little colour.
+  veil = smoothstep(0.6, 1.0, uDeck.x);
+  vec3 lead = mix(dot(mix(top, low, 0.5), vec3(0.34)) * vec3(0.90, 0.98, 1.14), vec3(0.50, 0.58, 0.70) * (0.12 + 0.88 * day), 0.5) * (1.0 - 0.18 * max(uFall.x, uFall.y));
+  top = mix(top, lead * 0.92, veil * 0.85);
+  low = mix(low, lead * 1.1, veil * 0.75);
+  key *= 1.0 - 0.65 * veil;
+  amb = mix(amb, lead * 0.72 + uNight * 0.07 * dark, veil * 0.8);
   white = lit(vec3(1.25), 0.45);
   white = mix(vec3(dot(white, vec3(0.34))), white, mix(0.62, 0.85, dark)) * vec3(0.97, 1.0, 1.05);
   leaf = mix(mix(mix(vec3(0.15, 0.27, 0.09), vec3(0.34, 0.46, 0.12), uYear.w), vec3(0.86, 0.4, 0.07), uYear.y), vec3(0.22, 0.17, 0.15), uYear.z);
@@ -252,11 +278,11 @@ const ALL = `void main() {
   // a second or more for the second copy alone.
   bool water = p.y < SHORE;
   vec2 eye = p;
-  float soft = 0.06, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, open = 1.0 - uLand.x;
+  float soft = 0.06, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, open = 1.0 - uLand.x, chop_ = 1.0;
   if (water) {
     deep = (SHORE - p.y) / SHORE;
-    float fine = mix(150.0, 26.0, sqrt(deep));
-    wave = noise(vec2(p.x * uWide * fine * 0.16 + uTime * 0.12, p.y * fine * 2.6 + uTime * 0.7)) - 0.5;
+    float fine = mix(150.0, 26.0, sqrt(deep)) * (0.85 + 0.5 * uFall.z);
+    wave = noise(vec2(p.x * uWide * fine * 0.16 + uDeck.w * 0.12, p.y * fine * 2.6 + uTime * 0.7)) - 0.5;
     swell = noise(vec2(p.x * uWide * 3.0 - uTime * 0.1, p.y * 34.0 + uTime * 0.35)) - 0.5;
     wind = smoothstep(0.35, 0.7, noise(vec2(p.x * uWide * 1.4 + uTime * 0.02, deep * 5.0 + 3.0))) * mix(0.4, 1.0, day);
     float far = 1.0 / (deep + 0.09);
@@ -268,7 +294,8 @@ const ALL = `void main() {
       crust = smoothstep(0.8, 0.83, crust + uLand.x * 0.68 + 0.2 * exp(-deep * 9.0));
     }
     mirror = 1.0 - smoothstep(0.0, 0.7, crust);
-    float rough = (0.45 + 0.9 * wind) * open;
+    // A calm lake is a mirror. Wind and rain break it up.
+    float chop = chop_ = 0.4 + 2.0 * uFall.z + 0.6 * uFall.x, rough = (0.45 + 0.9 * wind) * chop * open;
     eye = vec2(p.x + (wave * 0.014 + swell * 0.01) * (0.3 + deep * 1.6) * rough / uWide, SHORE + (SHORE - p.y) * 1.2 + wave * 0.05 * (0.2 + deep) * rough);
     soft = 0.5;
   }
@@ -277,11 +304,13 @@ const ALL = `void main() {
     c *= mix(0.86, 0.6, deep);
     vec3 body = mix(top * 0.45, vec3(0.05, 0.2, 0.3) * (0.4 + key), 0.4 * day);
     c = mix(c, body, (0.14 + 0.34 * deep) * (0.7 + 0.5 * wind));
-    float road = bell((p.x - sun.x) * uWide / (0.035 + deep * 0.16 + 0.1 * smoothstep(0.0, 40.0, a))) * smoothstep(-4.0, 0.5, a);
+    float road = bell((p.x - sun.x) * uWide / ((0.035 + deep * 0.16 + 0.1 * smoothstep(0.0, 40.0, a)) * (0.6 + 0.4 * chop_))) * smoothstep(-4.0, 0.5, a);
     float pale = bell((p.x - uLuna.x) * uWide / (0.03 + deep * 0.12)) * uLuna.z * (1.0 - day);
-    vec3 shine = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * road * (1.0 - 0.35 * uAir.x) + (uNight * 0.4 + 0.45) * pale * 0.8;
-    c += shine * (0.5 + open * (1.15 * smoothstep(0.1, 0.4, wave + swell * 0.5) - 0.4)) * (1.0 - 0.5 * deep);
+    vec3 shine = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * road * (1.0 - 0.35 * uAir.x) * (1.0 - 0.7 * veil) + (uNight * 0.4 + 0.45) * pale * 0.8;
+    c += shine * (0.5 + open * (1.15 * smoothstep(0.1, 0.4, wave + swell * 0.5) - 0.4) * min(1.25, chop_)) * (1.0 - 0.5 * deep);
     c += key * day * open * smoothstep(0.36, 0.5, wave) * wind * 0.4 * smoothstep(8.0, 30.0, a);
+    // In a hard wind the waves break white.
+    c = mix(c, white * 0.9, open * smoothstep(0.30, 0.42, wave + swell * 0.4) * (0.4 + 0.6 * wind) * smoothstep(0.5, 0.9, uFall.z) * 0.75 * (0.3 + 0.7 * deep));
     float lane = (0.36 * K + 0.5 * pow(deep, 1.25) + 0.03 * sin(deep * 8.0) * deep - p.x * uWide) / (0.004 + 0.03 * deep);
     float track = bell((abs(lane) - 0.45) * 5.0) * smoothstep(0.1, 0.16, deep) * step(0.5, uLand.x);
     float facing = exp(-abs(p.x - sun.x) * uWide * 1.5) * smoothstep(-5.0, 1.0, a) * (1.0 - smoothstep(14.0, 30.0, a));
@@ -311,6 +340,39 @@ const ALL = `void main() {
   line = max(line * smoothstep(SHORE - 0.002, SHORE + 0.004, h), (1.0 - smoothstep(1.3, 2.3, ring)) * 0.85 * smoothstep(SHORE, SHORE + 0.004, bead));
   c = mix(c, mix(vec3(1.0), uDay + 0.1, 0.35 * trail), line * clear * uPath);
 
+  float falls = max(uFall.x, uFall.y);
+  if (falls > 0.001) {
+    // What falls hides the far shore first, and greys the rest a little.
+    vec3 grey = mix(top, low, 0.5);
+    c = mix(c, grey, falls * (0.1 + 0.6 * exp(-abs(vAt.y - SHORE) * 10.0)));
+    vec2 g = vec2(vAt.x * uWide, vAt.y);
+    vec3 drop = mix(grey, vec3(1.0), 0.45) * (0.35 + 0.65 * day);
+    for (int i = 0; i < 3; i++) {
+      // Three depths. What is near is larger and falls faster.
+      float n = float(i), near = 1.0 + n * 0.8;
+      if (uFall.x > 0.0) {
+        // Rain falls in streaks that lean with the wind.
+        vec2 r = vec2((g.x + g.y * uFall.w * (0.08 + 0.5 * uFall.z)) * 80.0 / near, g.y * 8.0 / near + uTime * (7.0 + 2.0 * n));
+        float col = floor(r.x), h = hash(vec2(col, n + 3.0)), along = r.y + h * 7.0;
+        float there = step(1.0 - (0.12 + 0.6 * uFall.x), hash(vec2(col + n * 31.0, floor(along))));
+        float line = 1.0 - smoothstep(0.02, 0.07, abs(fract(r.x) - 0.5));
+        float long_ = smoothstep(0.0, 0.08, fract(along)) * (1.0 - smoothstep(0.3, 0.62, fract(along)));
+        c = mix(c, drop, line * long_ * there * (0.10 + 0.05 * n));
+      }
+      if (uFall.y > 0.0) {
+        // Snow falls slowly, and sways.
+        vec2 f = g * 30.0 / near;
+        f.y += uTime * (0.5 + 0.28 * n);
+        f.x += sin(uTime * 0.7 + f.y * 0.8 + n * 2.0) * 0.22 - uFall.w * uFall.z * uTime * (0.6 + 0.3 * n);
+        vec2 id = floor(f);
+        float h = hash(id + n * 17.0), k = hash(id.yx + n * 5.3 + 2.0);
+        float there = step(1.0 - (0.18 + 0.75 * uFall.y), hash(id * 1.7 + n + 0.5));
+        float wide = 0.05 + 0.07 * h;
+        float flake = 1.0 - smoothstep(wide * 0.35, wide, length(fract(f) - 0.5 - (vec2(h, k) - 0.5) * 0.6));
+        c = mix(c, min(white * 1.08, vec3(1.0)), flake * there * (0.5 + 0.16 * n));
+      }
+    }
+  }
   vec2 v = vAt - 0.5;
   c *= 1.0 - dot(v, v) * 0.32;
   c += (hash(vAt * 771.0 + fract(uTime)) - 0.5) / 170.0;
