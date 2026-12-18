@@ -1,7 +1,7 @@
 // The sky at one moment, in words and as a small picture. Shared by the small components and the cards.
 // Runs anywhere, also on a server.
 import { moonAt, moonName } from "./luna.js";
-import { DAY, HORIZON, clockTime, duration, lightAt, solarDay, sunAltitude, sunDay, wallClock, type Place } from "./sun.js";
+import { DAY, HORIZON, clockTime, duration, lightAt, sunAltitude, sunDay, wallClock, type Place } from "./sun.js";
 import { blend, fromHex, toHex, tones } from "./tone.js";
 
 export type SkyPart = "day" | "dawn" | "dusk" | "night";
@@ -27,8 +27,8 @@ export type Sky = {
 export function skyAt(ms: number, place: Place): Sky {
   const altitude = sunAltitude(ms, place.lat, place.lon);
   const { day, minute } = wallClock(ms, place.timeZone);
-  const noon = solarDay(day, place).noon;
-  const part: SkyPart = altitude > 6 ? "day" : altitude < -6 ? "night" : minute < noon ? "dawn" : "dusk";
+  // Dawn while the sun climbs. By the clock it would be dawn from midnight, when at the midnight sun it still sinks.
+  const part: SkyPart = altitude > 6 ? "day" : altitude < -6 ? "night" : sunAltitude(ms + 60_000, place.lat, place.lon) > altitude ? "dawn" : "dusk";
   const m = moonAt(ms);
   return { moment: ms, altitude, light: lightAt(altitude), part, moon: { age: m.age, lit: m.lit, name: moonName(m.age) }, time: clockTime(Math.floor(minute)), text: lightText(day, minute, place) };
 }
@@ -181,6 +181,9 @@ const CITIES: Record<string, [number, number]> = {
   "America/Argentina/Buenos_Aires": [-34.6, -58.38], "America/Buenos_Aires": [-34.6, -58.38], "America/Montevideo": [-34.9, -56.16],
   "America/Havana": [23.11, -82.37], "America/Panama": [8.98, -79.52], "America/Puerto_Rico": [18.47, -66.11],
 };
+
+/** True when the list has a place for a time zone, so that `zonePlace` does not guess. */
+export const zoneKnown = (timeZone: string) => timeZone in CITIES;
 
 /** About where someone in a time zone is. A zone not in the list gets the longitude of its clock and
  *  a middling latitude, on the side of the equator its name suggests. */

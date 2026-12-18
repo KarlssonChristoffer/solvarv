@@ -26,7 +26,7 @@ const CLOUDS = [[4, 13, 11, 4.2], [15, 10.5, 9, 5], [27, 13.5, 12, 4.6], [39, 11
 const COVERED = 0.8;
 
 /** What is drawn: one of the four answers, or that there is none: not yet, or not to be had. */
-type Look = AuroraChance["chance"] | "wait" | "lost";
+type Look = AuroraChance["chance"] | "wait" | "lost" | "open";
 
 const n = (v: number) => +v.toFixed(2);
 
@@ -86,7 +86,7 @@ export class SolvarvAuroraChip extends SolvarvElement {
   set kp(v: number) { this.setAttribute("kp", String(v)); }
 
   get moment(): number {
-    const at = Date.parse(this.getAttribute("time") ?? "");
+    const at = this.stamp();
     return Number.isFinite(at) ? at : Date.now();
   }
 
@@ -107,7 +107,7 @@ export class SolvarvAuroraChip extends SolvarvElement {
     if (dark(deepest) && !dark(moment) && deepest > moment) {
       let a = moment, b = deepest;
       for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (dark(m)) b = m; else a = m; }
-      when = wallClock(b, this.timezone).minute;
+      when = Math.round(wallClock(b, this.timezone).minute);
       at = b;
     }
     const weather = this.weather;
@@ -141,9 +141,9 @@ export class SolvarvAuroraChip extends SolvarvElement {
       .covered.now .glow { opacity: 0.45; }
       .covered .stars { opacity: 0.15; }
       .clouds { fill: color-mix(in oklab, var(--t-violet) 30%, var(--hill)); }
-      .wait .stars { opacity: 0.6; }
+      .wait .stars, .open .stars { opacity: 0.6; }
       .lost .stars { opacity: 0.25; }
-      .wait .is-wait { opacity: 0.8; }
+      .wait .is-wait, .open .is-wait { opacity: 0.8; }
       .stars { fill: var(--t-star); }
       .lights { position: absolute; inset: 0; transform: translateY(calc(var(--rise) * -44%)) scale(calc(0.72 + var(--rise) * 0.8)); transform-origin: 50% 80%; }
       .lights div { position: absolute; inset: 0; opacity: var(--power); }
@@ -230,12 +230,14 @@ export class SolvarvAuroraChip extends SolvarvElement {
   protected draw() {
     const unset = Number.isNaN(this.number("kp", NaN, 9));
     if (unset && this.hasAttribute("live")) this.#ask();
-    const known = !unset || !this.hasAttribute("live") || this.#live !== null;
+    // Without a storm set, and without one asked for, there is none to speak of.
+    const given = !unset || this.hasAttribute("live");
+    const known = given && (!unset || this.#live !== null);
     const { chance: c, where, low, bright } = this.#look();
     const never = where.needs > 9;
     // Where the sum says a bit over 9 it can still be wrong by a step, so it does not say never.
     // Too far away or too light a night is so in any storm, and needs no answer.
-    const look: Look = known ? c.chance : never ? "no" : bright ? "light" : this.#lost ? "lost" : "wait";
+    const look: Look = known ? c.chance : never ? "no" : bright ? "light" : !given ? "open" : this.#lost ? "lost" : "wait";
     const chip = this.root.querySelector<HTMLElement>(".chip")!;
     const covered = (c.cloud ?? 0) >= COVERED && (look === "now" || look === "later");
     this.#paint(chip, look, known, where, low);
@@ -252,6 +254,7 @@ export class SolvarvAuroraChip extends SolvarvElement {
       light: `<b>Too light</b> for ${small} tonight.${kp}`,
       no: never ? `<b>No ${small}</b> here, ${where.needs > 11 ? "too far from the pole" : "only in rare storms"}.${kp}` : `<b>No ${small}</b> here tonight.${kp}, it&nbsp;takes&nbsp;${c.needs}.`,
       wait: `<b>Looking for ${small}</b> tonight. <span class="kp">Kp …</span>`,
+      open: c.needs ? `<b>${lights} here</b> take a storm of <span class="kp">Kp&nbsp;${c.needs}</span>.` : `<b>${lights} here</b> most dark nights.`,
       lost: `<b>${lights} unknown</b>, no word from NOAA. ${c.needs ? `It&nbsp;takes <span class="kp">Kp&nbsp;${c.needs}</span>.` : "Most nights have them here."}`,
     }[look]);
 
@@ -279,7 +282,7 @@ export class SolvarvAuroraChip extends SolvarvElement {
     chip.querySelector(".mark")!.classList.toggle("on", where.needs > 0 && where.needs <= 9);
     // The sun is there only when it does not set at all.
     chip.querySelector(".sun")!.setAttribute("cy", String(low > -0.8 ? n(29 - Math.min(16, low * 1.2)) : 60));
-    for (const one of ["now", "later", "light", "no", "wait", "lost"]) chip.classList.toggle(one, one === look);
+    for (const one of ["now", "later", "light", "no", "wait", "lost", "open"]) chip.classList.toggle(one, one === look);
   }
 
   /** New words come in as the old ones fade, and the pill glides to its new size. The same words are

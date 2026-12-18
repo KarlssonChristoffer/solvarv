@@ -40,31 +40,56 @@ export type Weather = {
   snow: number;
   /** Wind, in metres a second. */
   wind: number;
+  /** The strongest gusts, in metres a second. NaN when not known. */
+  gust: number;
+  /** Where the wind comes from, in degrees: 0 north, 90 east. NaN when not known. */
+  direction: number;
+  /** The UV index. NaN when not known. */
+  uv: number;
   /** The clouds of the hours that come, a day ahead. */
-  ahead: { at: number; cloud: number }[];
+  ahead: Hour[];
+  /** The names of what was handed in. The rest is filled in, and is not known. */
+  given: string[];
 };
+/** One hour ahead: all the clouds, and where the source says so the low, middle and high ones, 0 to 1, and the UV index. */
+export type Hour = { at: number; cloud: number; low?: number; mid?: number; high?: number; uv?: number };
 export type WeatherSource = (place: { lat: number; lon: number }) => Promise<Partial<Weather>>;
 
 const share = (v: unknown) => Math.min(1, Math.max(0, Number(v) || 0));
 const some = (v: unknown) => Math.max(0, Number(v) || 0);
+/** A number that may be left out: NaN then, and never under 0. */
+const maybe = (v: unknown) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? NaN : Math.max(0, Number(v)));
+function asHour(h: Partial<Hour>): Hour {
+  const hour: Hour = { at: Number(h.at), cloud: share(h.cloud) };
+  for (const layer of ["low", "mid", "high"] as const) if (Number.isFinite(maybe(h[layer]))) hour[layer] = share(h[layer]);
+  if (Number.isFinite(maybe(h.uv))) hour.uv = maybe(h.uv);
+  return hour;
+}
 /** Anything handed in as weather, with what is missing filled in as a clear and dry moment. */
 export function asWeather(w: Partial<Weather> | null | undefined): Weather | null {
   if (!w || typeof w !== "object") return null;
   const at = Number(w.at);
   const temperature = Number(w.temperature);
+  const all = w as Record<string, unknown>;
+  const given = ["cloud", "temperature", "rain", "snowfall", "snow", "wind", "gust", "direction", "uv"].filter((name) => all[name] !== null && all[name] !== undefined && Number.isFinite(Number(all[name])));
   return {
+    given,
     at: Number.isFinite(at) ? at : Date.now(),
     cloud: share(w.cloud),
     temperature: Number.isFinite(temperature) ? temperature : NaN,
     rain: some(w.rain), snowfall: some(w.snowfall), snow: some(w.snow), wind: some(w.wind),
-    ahead: Array.isArray(w.ahead) ? w.ahead.map((h) => ({ at: Number(h.at), cloud: share(h.cloud) })).filter((h) => Number.isFinite(h.at)) : [],
+    gust: maybe(w.gust), direction: w.direction === null || w.direction === undefined ? NaN : ((Number(w.direction) % 360) + 360) % 360, uv: maybe(w.uv),
+    ahead: Array.isArray(w.ahead) ? w.ahead.map(asHour).filter((h) => Number.isFinite(h.at)) : [],
   };
 }
 
+/** True when one of these was handed in with the weather, and not filled in. The clouds are also known from the hours ahead. */
+export const gave = (w: Weather, ...names: string[]) => names.some((name) => w.given.includes(name) || (name === "cloud" && w.ahead.length > 0));
+
 /** From Open-Meteo. The place is rounded to about a kilometre, which is as fine as the weather is known. */
 const openMeteo: WeatherSource = async ({ lat, lon }) => {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&current=temperature_2m,cloud_cover,rain,showers,snowfall,snow_depth,wind_speed_10m&hourly=cloud_cover&forecast_hours=24&wind_speed_unit=ms&timeformat=unixtime`;
-  const { current: now, hourly } = (await ask(url)) as { current?: Record<string, number>; hourly?: { time: number[]; cloud_cover: number[] } };
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&current=temperature_2m,cloud_cover,rain,showers,snowfall,snow_depth,wind_speed_10m,wind_gusts_10m,wind_direction_10m,uv_index&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,uv_index&forecast_hours=24&wind_speed_unit=ms&timeformat=unixtime`;
+  const { current: now, hourly } = (await ask(url)) as { current?: Record<string, number>; hourly?: { time: number[] } & Record<string, (number | null)[]> };
   if (!now || !Number.isFinite(now.cloud_cover)) throw new Error("solvarv: no weather in the answer from Open-Meteo");
   // What fell is for the last quarter or so. An hour of the same is easier to think of.
   const hour = 3600 / (now.interval || 900);
@@ -76,7 +101,14 @@ const openMeteo: WeatherSource = async ({ lat, lon }) => {
     snowfall: (now.snowfall ?? 0) * hour,
     snow: now.snow_depth ?? 0,
     wind: now.wind_speed_10m ?? 0,
-    ahead: (hourly?.time ?? []).map((t, i) => ({ at: t * 1000, cloud: (hourly!.cloud_cover[i] ?? 0) / 100 })),
+    gust: now.wind_gusts_10m,
+    direction: now.wind_direction_10m,
+    uv: now.uv_index,
+    ahead: (hourly?.time ?? []).map((t, i) => {
+      const of = (name: string) => { const v = hourly![name]?.[i]; return typeof v === "number" ? v / 100 : undefined; };
+      const uv = hourly!.uv_index?.[i];
+      return { at: t * 1000, cloud: of("cloud_cover") ?? 0, low: of("cloud_cover_low"), mid: of("cloud_cover_mid"), high: of("cloud_cover_high"), uv: typeof uv === "number" ? uv : undefined };
+    }),
   };
 };
 
@@ -91,8 +123,10 @@ export function weatherFrom(from?: WeatherSource | null) {
 
 /** The weather right now at a place. The same place within ten minutes is only asked for once. */
 export function weatherNow(place: { lat: number; lon: number }): Promise<Weather> {
-  const lat = Number(place.lat), lon = Number(place.lon);
-  if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 360)) return Promise.reject(new Error("solvarv: weatherNow needs a lat and a lon"));
+  const lat = Number(place.lat), east = Number(place.lon);
+  // 350 east is 10 west: the same place, and the only way a source takes it.
+  const lon = ((((east + 180) % 360) + 360) % 360) - 180;
+  if (!(Math.abs(lat) <= 90) || !(Math.abs(east) <= 360)) return Promise.reject(new Error("solvarv: weatherNow needs a lat and a lon"));
   const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
   const old = weathers.get(key);
   if (old && Date.now() - old.at < 600_000) return old.what;
@@ -125,6 +159,7 @@ export class Feed {
   #own: Weather | null = null;
   #got: { key: string; weather: Weather } | null = null;
   #asked = "";
+  #lost = "";
   #timer: ReturnType<typeof setTimeout> | undefined;
   constructor(host: HTMLElement & { lat: number; lon: number; refresh(): void }, place: () => { lat: number; lon: number } = () => host) {
     this.#host = host;
@@ -138,6 +173,9 @@ export class Feed {
     this.#host.refresh();
   }
 
+  /** True when the weather was asked for and no answer came. It is asked for again within the quarter. */
+  get lost(): boolean { return this.#lost !== "" && this.#lost === this.#asked; }
+
   /** The weather to draw, or null when there is none, or none yet. */
   read(): Weather | null {
     if (this.#own) return this.#own;
@@ -150,8 +188,14 @@ export class Feed {
       weatherNow({ lat, lon }).then((weather) => {
         if (this.#asked !== key) return;
         this.#got = { key, weather };
+        this.#lost = "";
         host.refresh();
-      }, (error) => console.warn(error));
+      }, (error) => {
+        console.warn(error);
+        if (this.#asked !== key) return;
+        this.#lost = key;
+        host.refresh();
+      });
       clearTimeout(this.#timer);
       this.#timer = setTimeout(() => {
         this.#asked = "";

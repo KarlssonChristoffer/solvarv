@@ -154,6 +154,7 @@ export class SolvarvTheme extends SolvarvElement {
   // Weather is asked for where the sky is, which without `lat` and `lon` is the visitor's.
   #feed = new Feed(this, () => this.place);
   #weather: Weather | null = null;
+  #schemed = false;
 
   /** The weather it tells the page of. Set your own, `{ cloud: 0.9, temperature: 3 }`, or use `live`. */
   get weather(): Weather | null { return this.#feed.own ?? this.#feed.read(); }
@@ -165,7 +166,7 @@ export class SolvarvTheme extends SolvarvElement {
 
   /** The moment it goes by, in ms: now, or `time` to try a moment out. */
   get moment(): number {
-    const at = Date.parse(this.getAttribute("time") ?? "");
+    const at = this.stamp();
     return Number.isFinite(at) ? at : Date.now();
   }
 
@@ -202,6 +203,9 @@ export class SolvarvTheme extends SolvarvElement {
     // `scheme` turns it dark when the sky is mostly dark, `scheme="dusk"` already as the sun sets.
     const dark = isDark(sky.light, scheme === "dusk");
     if (scheme !== null) html.style.colorScheme = dark ? "dark" : "light";
+    // Without `scheme` any more, the page has the scheme it had before.
+    else if (this.#schemed) html.style.setProperty("color-scheme", before.style[2]!);
+    this.#schemed = scheme !== null;
     wear(html, pageTones(sky.altitude, this.inks, dark), this.hasAttribute("glide") ? GLIDE : 0);
     const weather = this.weather;
     if (weather) {

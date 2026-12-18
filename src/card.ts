@@ -388,7 +388,8 @@ export function dayCard(o: CardOptions): string {
   if (alt < -3) {
     const r = beside ? Math.min(U * 0.105, horizon * 0.31) : Math.min(U * 0.105, (horizon - textBottom) * 0.3);
     const moon = { x: beside ? (textRight + W) / 2 + r * 0.1 : W * 0.7, y: beside ? Math.max(textTop + r * 1.02, horizon * 0.45) : (textBottom + horizon) / 2 };
-    const full = alt < -6 ? 1 : 0;
+    // The moon comes as the last light of the sun goes, so that it does not stand over the afterglow.
+    const full = ramp(alt, -6, -10);
     // Stars where the sky is dark, fewer by a bright moon, and none behind the text.
     const count = Math.round(130 * ramp(alt, -3, -12) * (1 - 0.45 * sky.moon.lit) * clamp((W * horizon) / 610000, 0.4, 1.2));
     const sizes = ["", "", ""];
@@ -400,7 +401,7 @@ export function dayCard(o: CardOptions): string {
     light += sizes.map((d, i) => (d ? `<path d="${d}" stroke="${toHex(t.star)}" stroke-width="${f(U * [0.0025, 0.0036, 0.0055][i]!)}" stroke-linecap="round" opacity="${[0.55, 0.8, 1][i]}"/>` : "")).join("");
     if (full) {
       const lit = sky.moon.lit;
-      light += radial("h", moon.x, moon.y, r * 2.5, r * 2.5, stop(0.38, t.moon, 0.06 + 0.3 * lit) + stop(0.55, t.star, 0.02 + 0.12 * lit) + stop(1, t.star, 0));
+      light += radial("h", moon.x, moon.y, r * 2.5, r * 2.5, stop(0.38, t.moon, (0.06 + 0.3 * lit) * full) + stop(0.55, t.star, (0.02 + 0.12 * lit) * full) + stop(1, t.star, 0));
       // A ball and not a plate: the light falls off toward the edge.
       defs += `<radialGradient id="${id("m")}">${stop(0.55, t.shade, 0)}${stop(1, t.shade, 0.32)}</radialGradient>`;
       // As large as here the moon needs more than its seas: softer shores, and a few bright craters.
@@ -413,9 +414,9 @@ export function dayCard(o: CardOptions): string {
       };
       // The dark side is nearly the sky. At new moon the whole of it is only just to be seen.
       const shade = blend(t.shade, skyAlong(along(moon.x, moon.y)), 0.6);
-      const seen = clamp(0.5 + lit * 9);
+      const seen = clamp(0.5 + lit * 9) * full;
       light += `<g transform="translate(${f(moon.x)} ${f(moon.y)})"${seen < 1 ? ` opacity="${f(seen * 10) / 10}"` : ""}>${moonArt(sky.moon.age, r, { moon: toHex(t.moon), sea: toHex(t.sea), shade: toHex(shade) }, south)}${moonFace(lit)}<circle r="${f(r * 1.01)}" fill="url(#${id("m")})"${lit < 0.03 ? ` stroke="${toHex(t.star)}" stroke-opacity=".35"` : ""}/></g>`;
-      shine = waves(moon.x, r * 0.8, t.moon, 0.06 + 0.5 * lit);
+      shine = waves(moon.x, r * 0.8, t.moon, (0.06 + 0.5 * lit) * full);
     }
   }
 

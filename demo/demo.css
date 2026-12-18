@@ -611,6 +611,8 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
 .s-when .log { flex: 1; align-content: space-between; }
 .chips { gap: 16px; }
 .chips li { display: grid; justify-items: start; gap: 6px; }
+.s-weather { grid-column: 1 / -1; }
+.s-weather .chips { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19em), 1fr)); gap: 18px 24px; }
 .chips small { font-size: 15px; color: var(--soft); }
 .small .read { margin-top: 16px; font-size: 15px; line-height: 1.45; color: var(--soft); }
 .s-card { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 36px; align-items: center; padding: 22px; }

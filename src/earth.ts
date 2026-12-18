@@ -121,7 +121,7 @@ export class SolvarvEarth extends SolvarvPicture {
 
   /** The moment it rests on, in ms: `time` if that is set, else now. */
   get moment(): number {
-    const held = Date.parse(this.getAttribute("time") ?? "");
+    const held = this.stamp();
     return Number.isFinite(held) ? held : Date.now();
   }
 

@@ -36,7 +36,7 @@ export class SolvarvAurora extends SolvarvDay {
 
   /** The moment it shows, in ms. */
   get moment(): number {
-    const held = Date.parse(this.getAttribute("time") ?? "");
+    const held = this.stamp();
     if (Number.isFinite(held)) return held;
     const { day, minute } = wallClock(Date.now(), this.timezone);
     // The night that is, or the one that comes.

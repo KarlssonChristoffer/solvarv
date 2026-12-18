@@ -125,6 +125,9 @@ export class SolvarvMonth extends SolvarvElement {
   /** What is on its way in. */
   #coming: Animation[] = [];
 
+  /** Today moves on at midnight, and the month with it. */
+  override get follows() { return "day" as const; }
+
   /** The first day of the month shown. `month` is "2026-12"; without it, this month. */
   get first(): DayNumber {
     const set = parseDay(`${this.getAttribute("month") ?? ""}-01`);
@@ -186,7 +189,7 @@ export class SolvarvMonth extends SolvarvElement {
       .ring { position: absolute; top: 0; inset-inline-start: 0; width: calc((100% - 12px) / 7); height: var(--row); pointer-events: none; transform: translate(calc(var(--x, 0) * var(--way) * (100% + 2px)), calc(var(--y, 0) * (100% + var(--gap)))); }
       .ring::after { content: ""; position: absolute; inset: -3px; border: 2px solid var(--_dusk); border-radius: 12px; }
       .info { margin: 12px 3px 0; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--_muted) 20%, transparent); display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; font-size: 0.875em; line-height: 1.45; color: var(--_muted); }
-      .info span { white-space: nowrap; min-height: 1.45em; }
+      .info span { min-height: 1.45em; }
       .phase, .times { text-align: end; }
       .info b { color: var(--_ink); font-weight: 600; }
       @container (min-width: 760px) { .cal { --sky: 4em; --moon: 1.8em; --num: 1.7em; --sun: 1.35em; } .sun, .name { font-size: 0.78em; } }

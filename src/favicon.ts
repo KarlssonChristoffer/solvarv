@@ -11,13 +11,14 @@ export class SolvarvFavicon extends SolvarvElement {
   #tick: ReturnType<typeof setInterval> | undefined;
   #link: HTMLLinkElement | null = null;
   #old: string | null = null;
+  #type: string | null = null;
 
   override get place(): Place {
     return this.hasAttribute("lat") && this.hasAttribute("lon") ? super.place : visitorPlace();
   }
 
   get moment(): number {
-    const at = Date.parse(this.getAttribute("time") ?? "");
+    const at = this.stamp();
     return Number.isFinite(at) ? at : Date.now();
   }
 
@@ -32,7 +33,11 @@ export class SolvarvFavicon extends SolvarvElement {
     // The page gets its own icon back.
     if (this.#link) {
       if (this.#old === null) this.#link.remove();
-      else this.#link.href = this.#old;
+      else {
+        this.#link.href = this.#old;
+        if (this.#type) this.#link.type = this.#type;
+        else this.#link.removeAttribute("type");
+      }
       this.#link = null;
     }
     super.disconnectedCallback();
@@ -42,6 +47,7 @@ export class SolvarvFavicon extends SolvarvElement {
     if (!this.#link) {
       this.#link = document.head.querySelector<HTMLLinkElement>('link[rel~="icon"]');
       this.#old = this.#link?.getAttribute("href") ?? null;
+      this.#type = this.#link?.getAttribute("type") ?? null;
       if (!this.#link) this.#link = document.head.appendChild(Object.assign(document.createElement("link"), { rel: "icon" }));
     }
     // A tab is light or dark whatever the page is, so the icon always has the lighter skies: they show on both.

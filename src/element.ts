@@ -1,4 +1,4 @@
-import { zoneOffset, type Place } from "./sun.js";
+import { wallClock, zoneOffset, type Place } from "./sun.js";
 
 export type RGB = [number, number, number];
 export type Inks = { night: RGB; dusk: RGB; day: RGB; ink: RGB; muted: RGB; surface: RGB };
@@ -76,6 +76,22 @@ function isZone(name: string): boolean {
   return zones.get(name)!;
 }
 
+/** Those that show today, or now, without a time of their own. One clock for all of them. */
+const following = new Map<{ follows: "minute" | "day" | null; timezone: string; refresh(): void }, number>();
+let follower: ReturnType<typeof setInterval> | undefined;
+const today = (zone: string) => wallClock(Date.now(), zone).day;
+function minutely() {
+  for (const [one, day] of following) {
+    const now = today(one.timezone);
+    // A new minute for those that show the time, a new day for those that show the day.
+    if (one.follows === "minute" || (one.follows === "day" && now !== day)) one.refresh();
+    following.set(one, now);
+  }
+}
+
+/** The last days a date can hold leave no room to count on from them. */
+const LAST = 8.64e15 - 800 * 86_400_000;
+
 /** What the components share: where they are, their colours, and drawing at most once a frame.
  *
  * @attr {number} lat - Latitude of the place, -90 to 90. Default 59.33 (Stockholm).
@@ -107,6 +123,19 @@ export abstract class SolvarvElement extends Base {
 
   protected abstract template(): string;
   protected abstract draw(): void;
+
+  /** What it follows on its own: each new minute, or each new day at the place. Null for those that stand still. */
+  get follows(): "minute" | "day" | null { return null; }
+
+  /** An attribute as a moment, in ms. NaN when it is left out, or cannot be used, which it warns of. */
+  protected stamp(name = "time"): number {
+    const raw = this.getAttribute(name);
+    if (!raw?.trim()) return NaN;
+    const at = Date.parse(raw);
+    if (Math.abs(at) <= LAST) return at;
+    warn(name, raw);
+    return NaN;
+  }
 
   get lat() { return this.number("lat", 59.33, 90); }
   set lat(v: number) { this.setAttribute("lat", String(v)); }
@@ -153,11 +182,15 @@ export abstract class SolvarvElement extends Base {
     this.#size.observe(this);
     this.#media = ["(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)"].map((q) => matchMedia(q));
     for (const m of this.#media) m.addEventListener("change", this.#again);
+    following.set(this, today(this.timezone));
+    follower ??= setInterval(minutely, 60_000);
     this.refresh();
   }
 
   disconnectedCallback() {
     this.#size?.disconnect();
+    following.delete(this);
+    if (!following.size) follower = void clearInterval(follower);
     for (const m of this.#media) m.removeEventListener("change", this.#again);
     if (this.unseen) clearTimeout(this.#frame);
     else cancelAnimationFrame(this.#frame);

@@ -29,7 +29,7 @@ export class SolvarvClock extends SolvarvPicture {
     return this.#held ?? Date.now();
   }
   get #held(): number | null {
-    const held = Date.parse(this.getAttribute("time") ?? "");
+    const held = this.stamp();
     return Number.isFinite(held) ? held : null;
   }
 
