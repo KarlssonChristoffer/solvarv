@@ -6,7 +6,7 @@ import { SolvarvDaylight } from "./daylight.js";
 import { define } from "./element.js";
 import { SolvarvEarth } from "./earth.js";
 import { SolvarvFavicon } from "./favicon.js";
-import { SolvarvGolden, SolvarvMoonChip, SolvarvNoon, SolvarvShadow, SolvarvSince, SolvarvSolstice, SolvarvZoneChip } from "./lines.js";
+import { SolvarvGolden, SolvarvMoonChip, SolvarvZoneChip } from "./lines.js";
 import { SolvarvMonth } from "./month.js";
 import { SolvarvMoon } from "./moon.js";
 import { SolvarvTeam } from "./team.js";
@@ -36,11 +36,7 @@ define("solvarv-uv", SolvarvUv);
 define("solvarv-wind", SolvarvWind);
 define("solvarv-moon-chip", SolvarvMoonChip);
 define("solvarv-golden", SolvarvGolden);
-define("solvarv-shadow", SolvarvShadow);
-define("solvarv-solstice", SolvarvSolstice);
-define("solvarv-since", SolvarvSince);
 define("solvarv-zone-chip", SolvarvZoneChip);
-define("solvarv-noon", SolvarvNoon);
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -65,11 +61,7 @@ declare global {
     "solvarv-wind": SolvarvWind;
     "solvarv-moon-chip": SolvarvMoonChip;
     "solvarv-golden": SolvarvGolden;
-    "solvarv-shadow": SolvarvShadow;
-    "solvarv-solstice": SolvarvSolstice;
-    "solvarv-since": SolvarvSince;
     "solvarv-zone-chip": SolvarvZoneChip;
-    "solvarv-noon": SolvarvNoon;
   }
 }
 
@@ -77,7 +69,7 @@ export {
   SolvarvAurora, SolvarvAuroraChip, SolvarvClock, SolvarvDay, SolvarvDaylight, SolvarvEarth, SolvarvFavicon,
   SolvarvGap, SolvarvMonth, SolvarvMoon, SolvarvStarsChip, SolvarvSunsetChip, SolvarvTeam, SolvarvTheme, SolvarvUv,
   SolvarvWeatherChip, SolvarvWhen, SolvarvWind, SolvarvYear,
-  SolvarvGolden, SolvarvMoonChip, SolvarvNoon, SolvarvShadow, SolvarvSince, SolvarvSolstice, SolvarvZoneChip,
+  SolvarvGolden, SolvarvMoonChip, SolvarvZoneChip,
 };
 export type { AuroraChance } from "./chip.js";
 export { change, daylightOn, type Daylight } from "./daylight.js";

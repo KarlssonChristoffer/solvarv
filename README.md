@@ -1,6 +1,6 @@
 # solvarv
 
-Twenty-six web components that put your timestamps against the light that was outside. Six large ones drawn with WebGL 2, twenty small ones in plain HTML and SVG. No dependencies, about 105 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
+Twenty-two web components that put your timestamps against the light that was outside. Six large ones drawn with WebGL 2, sixteen small ones in plain HTML and SVG. No dependencies, about 103 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
 
 | Component | What it shows |
 | --- | --- |
@@ -28,11 +28,7 @@ The small ones:
 | `<solvarv-wind>` | One line: the wind by name, side and speed, with an arrow the way it blows. |
 | `<solvarv-moon-chip>` | One line: the moon's name, how much of it is lit, if it is up, and when it is next full or new. |
 | `<solvarv-golden>` | One line: the golden hour that is or comes next, and the blue hour next to it. |
-| `<solvarv-shadow>` | One line: how long your shadow is right now, and which way it falls. |
-| `<solvarv-solstice>` | One line: the days left to the longest or shortest day, and how much light it has. |
-| `<solvarv-since>` | One line: how long ago a moment was, in sunsets, full moons or winters. |
 | `<solvarv-zone-chip>` | One line: the time at another place, the light there, and how far its clock is from yours. |
-| `<solvarv-noon>` | One line: when the sun is highest today, against twelve on the clock. |
 | `<solvarv-theme>` | Draws nothing. Writes the light outside, and a set of page colours that go with it, onto `<html>`, so the page can dim at dusk. |
 | `<solvarv-favicon>` | Draws nothing. Makes the tab's icon the sky right now. |
 
@@ -115,25 +111,20 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 - `<solvarv-uv>` takes the index from the weather. An index given for now holds for the line, and the rest of the day follows it. Without one it is worked out from the sun's height and the latitude, and the line says so: "if it is clear" without weather, "by the sun and the clouds" with only clouds. It is a rule of thumb, not advice on health.
 - `<solvarv-wind>` takes `unit`: `ms` (default), `kmh`, `mph` or `kn`. `wind.force` is the step on Beaufort's scale, 0 to 12.
 
-**The seven lines about the sun and the moon** fetch nothing and take `time` (default now). Each has its answer to read, fires an event with it when it changes, and has the same sums as a function that runs anywhere:
+**The three lines about the sun and the moon** fetch nothing and take `time` (default now). Each has its answer to read, fires an event with it when it changes, and two have the same sums as a function that runs anywhere:
 
 | Tag | Reads as | Event | Function |
 | --- | --- | --- | --- |
 | `<solvarv-moon-chip>` | `moon` | `solvarv-phase` | `moonNow(ms, place)` |
 | `<solvarv-golden>` | `golden` | `solvarv-golden` | `goldenHour(ms, place)` |
-| `<solvarv-shadow>` | `shadow` | `solvarv-shadow` | `shadowAt(ms, place)` |
-| `<solvarv-solstice>` | `solstice` | `solvarv-solstice` | `solsticeAhead(ms, place)` |
-| `<solvarv-since>` | `since` | `solvarv-since` | `lightSince(moment, now, place)` |
 | `<solvarv-zone-chip>` | `zone` | `solvarv-zone` | |
-| `<solvarv-noon>` | `noon` | `solvarv-noon` | `solarNoon(ms, place)` |
 
-- `<solvarv-solstice>` gives `solstice.swing`, the minutes the longest day is longer than the shortest. Where that is under ten, by the equator, the line says that the days are all as long.
 - `<solvarv-golden>` counts the golden hour with the sun from 4 degrees under the horizon to 6 over it, and the blue hour from 6 under to 4 under. A day when the sun never comes over the horizon has no golden hour.
-- `<solvarv-shadow>` takes `height` in metres, and then tells the length in metres. Without it, the length is in times your height.
-- `<solvarv-since>` takes the moment as `time` and counts to now: sunsets up to two months, then full moons, then winters. A moment to come reads "In 3 sunsets".
 - `<solvarv-zone-chip>` takes the other place's `timezone`, and `name` for what to call it (default the city in the zone's name). `from` is your own zone, default the browser's. Without `lat` and `lon` the light is for about where the zone is. For a zone the list of places does not have, the light is not named and `zone.part` is null. A `timezone` that is none reads "Unknown time zone".
 
-All thirteen lines share one clock that ticks once a minute, and only those on screen work anything out: one that was off screen catches up when it is seen. They are not live regions, so a screen reader reads them where they stand and is not told of each change.
+Four more sums have no line of their own, and run anywhere: `solarNoon(ms, place)` is when the sun is highest and how far that is from twelve, `shadowAt(ms, place)` how long a shadow is and which way it falls, `solsticeAhead(ms, place)` the days to the next longest or shortest day (`swing` is the minutes between the two, near 0 by the equator), and `lightSince(moment, now, place)` the sunsets, full moons and winters between two moments.
+
+All nine lines share one clock that ticks once a minute, and only those on screen work anything out: one that was off screen catches up when it is seen. They are not live regions, so a screen reader reads them where they stand and is not told of each change.
 
 **`<solvarv-theme>`** sets `data-sun` (`day`, `dawn`, `dusk` or `night`), `--sun-altitude` (degrees) and `--sun-light` (0 to 1) on `<html>`, and checks again every minute. With `scheme` it also sets `color-scheme` to dark when the sky is mostly dark, or with `scheme="dusk"` already as the sun sets. `solvarv-sun` fires when the part of the day changes. With `live`, or a `weather` set from script, it also sets `data-weather` (`clear`, `cloudy`, `rain` or `snow`), `--sun-cloud` (0 to 1) and `--sun-temperature` (degrees Celsius), and `solvarv-weather` fires when the weather is new.
 

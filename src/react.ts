@@ -4,7 +4,7 @@ import type {
   AuroraChance, AuroraSight, DayTime, MonthDay, MoonPhase, Person, Sky, SolvarvAurora, SolvarvAuroraChip, SolvarvClock, SolvarvDay,
   SolvarvDaylight, SolvarvEarth, SolvarvFavicon, SolvarvGap, SolvarvMonth, SolvarvMoon, SolvarvStarsChip, SolvarvSunsetChip, SolvarvTeam,
   SolvarvTheme, SolvarvUv, SolvarvWeatherChip, SolvarvWhen, SolvarvWind, SolvarvYear, StarNight, SunGap, SunsetLook, UvDay, Weather, Wind,
-  GoldenHour, LightSince, MoonNow, Shadow, SolarNoon, SolsticeAhead, SolvarvGolden, SolvarvMoonChip, SolvarvNoon, SolvarvShadow, SolvarvSince, SolvarvSolstice, SolvarvZoneChip, ZoneTime,
+  GoldenHour, MoonNow, SolvarvGolden, SolvarvMoonChip, SolvarvZoneChip, ZoneTime,
 } from "./index.js";
 import type { Moment, Selection } from "./year.js";
 
@@ -52,11 +52,7 @@ declare module "react" {
       "solvarv-wind": Props<SolvarvWind, Pill & { unit?: "ms" | "kmh" | "mph" | "kn"; "onsolvarv-wind"?: (e: CustomEvent<Wind>) => void }>;
       "solvarv-moon-chip": Props<SolvarvMoonChip, { time?: string; "onsolvarv-phase"?: (e: CustomEvent<MoonNow>) => void }>;
       "solvarv-golden": Props<SolvarvGolden, { time?: string; "onsolvarv-golden"?: (e: CustomEvent<GoldenHour>) => void }>;
-      "solvarv-shadow": Props<SolvarvShadow, { time?: string; height?: number; "onsolvarv-shadow"?: (e: CustomEvent<Shadow>) => void }>;
-      "solvarv-solstice": Props<SolvarvSolstice, { time?: string; "onsolvarv-solstice"?: (e: CustomEvent<SolsticeAhead>) => void }>;
-      "solvarv-since": Props<SolvarvSince, { time?: string; "onsolvarv-since"?: (e: CustomEvent<LightSince>) => void }>;
       "solvarv-zone-chip": Props<SolvarvZoneChip, { time?: string; name?: string; from?: string; "onsolvarv-zone"?: (e: CustomEvent<ZoneTime>) => void }>;
-      "solvarv-noon": Props<SolvarvNoon, { time?: string; "onsolvarv-noon"?: (e: CustomEvent<SolarNoon>) => void }>;
       "solvarv-moon": Props<SolvarvMoon, { time?: string; view?: "moon" | "year"; calm?: boolean; "onsolvarv-moon"?: (e: CustomEvent<MoonPhase>) => void }>;
     }
   }
