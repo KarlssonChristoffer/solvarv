@@ -1160,21 +1160,19 @@ function ahead(deadline: IdleDeadline) {
 }
 addEventListener("load", () => setTimeout(() => spare(ahead), 500), { once: true });
 
-// On a phone the pictures come first: the longer notes wait behind one button for each group of them.
+// On a phone the pictures come first: the longer notes wait behind one link for each group of them.
 const folds = new Map<HTMLElement, HTMLElement>();
 for (const note of all(".fold")) folds.set(note.closest<HTMLElement>("[data-folds]") ?? note.parentElement!, note);
 for (const [group, last] of folds) {
-  const name = last.dataset.fold;
   const button = document.createElement("button");
   button.type = "button";
-  button.className = name ? "fold-toggle round" : "fold-toggle";
+  button.className = "fold-toggle";
   button.setAttribute("aria-expanded", "false");
-  if (name) button.setAttribute("aria-label", name);
-  button.textContent = name ? "?" : "More";
+  button.textContent = "More";
   button.addEventListener("click", () => {
     const open = group.classList.toggle("unfolded");
     button.setAttribute("aria-expanded", String(open));
-    button.textContent = name ? (open ? "×" : "?") : open ? "Less" : "More";
+    button.textContent = open ? "Less" : "More";
   });
   last.after(button);
 }

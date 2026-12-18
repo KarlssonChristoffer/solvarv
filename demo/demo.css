@@ -385,6 +385,11 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
 /* ---- One column: the picture keeps the top half of the screen, the text and the settings pass under it ---- */
 @media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
   :root { font-size: 17px; --column: 100%; }
+  /* Every part is built the same way here: what changes the picture is a row across the top, then the picture,
+     a heading with the code button beside it, a line of words, and the settings in rows of one height. */
+  button, select { min-height: 38px; padding: 0 14px; border-radius: 19px; font-size: 15px; }
+  .seg { padding: 3px; border-radius: 22px; }
+  .seg button { min-height: 32px; padding: 0 14px; }
   .year { display: block; }
   .stage { z-index: 2; height: auto; background: linear-gradient(var(--space) 94%, transparent); padding-bottom: 14px; }
   .year { display: flex; flex-direction: column; }
@@ -400,18 +405,23 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .year[data-view="orbit"] .ring { margin: 0 -11vw; }
   .lead { height: auto; width: auto; padding: 0 0 28px; }
   .lead .buttons { margin-top: 10px; }
-  .steps .step { min-height: 46svh; justify-content: flex-start; padding: 14px 0 48px; scroll-margin-top: min(50svh, 100vw); }
-  .bench h2 { font-size: 25px; }
-  .bench > .seg { margin-top: 12px; }
-  :where(.bench) .tabs { margin: 10px 0 10px; }
-  .bench .get { margin-top: 12px; }
+  /* The settings do not catch the page as it goes by: so near the top they would pull it down from the headline.
+     They are as tall as the screen under the ring, so the page can rest with them level with it. */
+  .steps .step { scroll-snap-align: none; position: relative; min-height: calc(100svh - min(50svh, 100vw) - 30px); justify-content: flex-start; padding: 8px 0 40px; scroll-margin-top: calc(min(50svh, 100vw) + 30px); }
+  .bench > .seg { order: -1; display: flex; align-self: stretch; margin: 0 0 14px; }
+  .bench > .seg button, .scene-tabs button, .around .tools .seg button { flex: 1; }
+  .bench h2, .around h2 { min-height: 38px; padding-right: 104px; align-content: center; font-size: 22px; line-height: 1.12; }
+  .bench [data-get] { position: absolute; right: 0; top: 60px; }
+  :where(.bench) .tabs { margin: 8px 0 12px; }
+  :where(.bench) .tabs button { min-height: 36px; font-size: 16px; }
+  .bench .get { margin-top: 10px; }
 
-  /* The longer notes wait behind a button. */
+  /* The longer notes wait behind a link. */
   .fold { display: none; }
   .unfolded .fold { display: revert; }
-  .fold-toggle { display: inline-block; min-height: 32px; margin-top: 6px; padding: 0 12px; font-size: 15px; color: var(--soft); }
-  span.fold + .fold-toggle { margin: 0 0 0 6px; }
-  .fold-toggle.round { position: absolute; right: 0; top: -62px; width: 44px; min-height: 44px; margin: 0; padding: 0; background: #10111dd9; color: #fff; font-size: 18px; text-shadow: none; pointer-events: auto; }
+  .fold-toggle { display: inline-block; min-height: 0; padding: 6px 0; border-radius: 0; background: none; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+  .fold-toggle:hover { background: none; color: var(--text); }
+  span.fold + .fold-toggle { margin-left: 6px; padding: 0; }
   pre { padding: 18px; font-size: 14px; }
   .sheet { padding: 20px 16px 24px; }
   .pane { min-height: 0; }
@@ -420,7 +430,7 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .boxed .lake { --edge: 16px; --right: 16px; }
   /* The place and its buttons share one row at the top, and the date comes under them. */
   .lake-set { left: var(--edge); top: 12px; flex-wrap: nowrap; justify-content: flex-start; gap: 6px; }
-  .lake-set button, .lake-set select { min-height: 40px; padding: 0 12px; font-size: 15px; }
+  .lake-set button, .lake-set select { padding: 0 12px; }
   .lake-set select { flex: 0 1 150px; min-width: 0; }
   .lake-head { top: 66px; }
   /* One row at a time: the tabs say what each is at, and the one that is picked has its rail under them. */
@@ -446,27 +456,31 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .marks { font-size: 11px; line-height: 16px; }
   #months span:nth-child(even), [data-jump="noon"], [data-jump="sunrise"], [data-jump="sunset"] { display: none; }
 
-  .around-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; gap: 8px; padding: max(10px, env(safe-area-inset-top)) var(--right) max(18px, env(safe-area-inset-bottom)) var(--edge); }
+  /* The switch is a row across the top, the disc has the middle, and the text of the one on show is under it. */
+  .around-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-items: stretch; gap: 10px; padding: max(12px, env(safe-area-inset-top)) var(--right) max(18px, env(safe-area-inset-bottom)) var(--edge); }
+  .around-text { display: contents; }
+  .scene-tabs { order: -2; position: relative; z-index: 3; display: flex; justify-self: stretch; margin: 0; }
+  .around .scene { grid-area: 3 / 1; position: relative; z-index: 3; }
+  .around .scene [data-get] { position: absolute; right: 0; top: 0; }
   /* The Earth has all of the room over the text. The moon's name and date hang under it, so the moon leaves them room. */
   .orb { order: -1; --d: min(84cqw, 86cqh); --cy: 50cqh; }
   .orb solvarv-moon { --d: min(84cqw, 88cqh - 112px); --cy: calc(50cqh - var(--d) * .0625 - 57px); }
   .orb[data-view="year"] .layer { overflow-y: auto; }
   .orb[data-view="year"] solvarv-moon { --w: 100cqw; top: 0; translate: -50% 0; }
-  .scene-tabs { margin-bottom: 12px; }
-  .around h2 { font-size: 26px; }
   .around .scene p { font-size: 15.5px; line-height: 1.45; }
   .around h2 + p { margin-top: 6px; }
   .around .roomy { display: none; }
   .around .more { margin-top: 6px; }
-  .around .tools, .around .scene .seg.wrap { margin-top: 12px; }
-  .around .tools { gap: 8px; }
-  /* The Earth's three buttons share one row, down to the narrowest phone. */
-  .around .scene[data-scene="0"] .tools > button { flex: 1 1 auto; padding: 0 10px; }
+  .around .tools, .around .scene .seg.wrap { display: flex; gap: 8px; margin-top: 10px; }
+  .around .tools > * { flex: 1; }
+  .around .tools .seg { display: flex; }
+  .around .tools:not(:has(> :not([data-get]))) { display: contents; }
+  .seg.wrap button { flex: 1 1 auto; }
   /* A small moon keeps its text as wide as the words need, not as narrow as itself. */
   .orb:not([data-view="year"]) solvarv-moon::part(text) { width: max(100%, 260px); margin-left: calc((100% - max(100%, 260px)) / 2); }
   .around .turn { grid-template-columns: auto 1fr auto; grid-template-rows: 34px auto; gap: 0 10px; margin-top: 8px; min-height: 0; }
   .around .turn output { grid-area: auto; color: var(--soft); }
-  .around .turn button { grid-area: auto; min-height: 34px; padding: 0 12px; font-size: 14.5px; }
+  .around .turn button { grid-area: auto; min-height: 32px; padding: 0 12px; }
   .around .seg button { padding: 0 13px; }
 
   html { scroll-snap-type: y proximity; }
@@ -481,7 +495,6 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .set-text h2 { font-size: 25px; }
   .set-text p { grid-area: 2 / 1 / auto / -1; margin: 0; font-size: 16px; }
   .set-text .buttons { grid-area: 1 / 2; }
-  .set-text [data-get] { min-height: 36px; padding: 0 15px; font-size: 15px; }
   /* On paper the heading comes first, then the example, then the words about it. */
   .plain-row, .install { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .plain-row { min-height: 0; padding-block: 44px 28px; }
