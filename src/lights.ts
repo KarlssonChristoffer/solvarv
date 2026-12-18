@@ -95,7 +95,9 @@ vec3 crossing(float g) {
   // Brightest in a thin rim right at the lower edge, then the rays, which keep their stripes down to it.
   return tint(h) * edge * (exp(-above / tall) * (0.1 + 1.9 * ray * ray) * (1.0 + 1.3 * border * exp(-above / 6.0))
       + border * (0.25 + 0.75 * ray) * 1.1 * exp(-above / max(1.8, soft * 1.2))) * seen
-    + vec3(0.85, 0.06, 0.14) * red * red * edge * smoothstep(165.0, 220.0, h) * exp(-max(h - 240.0, 0.0) / 100.0) * (0.15 + 0.85 * bundle * (0.4 + 0.6 * fine)) * seen * 0.85;
+    + vec3(0.78, 0.07, 0.12) * red * red * edge * smoothstep(150.0, 230.0, h) * exp(-max(h - 240.0, 0.0) / 100.0) * (0.55 + 0.45 * bundle) * seen * 0.3
+      // The red is thin air glowing far up, too faint to flare where a fold is seen edge on.
+      * (0.2 + 0.5 * min(through, 1.6)) / (0.2 + 0.5 * through);
 }
 
 /** Each curtain is a thin folded sheet a few hundred km tall, standing on a round Earth. The look is

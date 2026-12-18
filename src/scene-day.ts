@@ -15,7 +15,7 @@ uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck;
 uniform sampler2D uGround; uniform mat3 uTurn;
 const float SHORE = 0.36, BASE = 0.325;
-vec3 top, low, amb, key, leaf, white;
+vec3 top, low, amb, key, leaf, white, shimmer;
 float a, day, dark, lights, K, edge, veil;
 vec2 sun;
 
@@ -52,13 +52,15 @@ const BEYOND = `vec3 sky(vec2 p, float soft) {
   float lr = length(l), face = 0.03;
   float on = (1.0 - smoothstep(face - uPixel * 1.4, face, lr)) * smoothstep(0.0, 0.02, p.y - SHORE) * (1.0 - uAir.w);
   float thin = 1.0 - veil;
+  shimmer = vec3(0.0);
   if (dark > 0.0) {
     float milk = fbm(q * 2.6 + 3.0) * bell((q.y - 0.36 - q.x * 0.22) * 3.6);
     vec3 far = uNight * milk * 0.34;
     far += (stars(q, 26.0, uTime) * 0.9 + stars(q + 5.0, 46.0, uTime) * 0.6 + stars(q + 9.0, 80.0, uTime) * 0.35) * smoothstep(0.02, 0.3, e) * mix(vec3(1.0), uNight + 0.35, 0.4) * (1.0 - soft) * (1.0 - on);
     // The northern lights, where the ring of them can be seen from here. They put out the stars behind them.
     vec3 glow = lights > 0.0 ? curtains(p) * lights : vec3(0.0);
-    far *= 1.0 - clamp(glow.g, 0.0, 0.8);
+    shimmer = glow * thin;
+    far *= 1.0 - clamp(max(glow.g, glow.r) * 1.3, 0.0, 0.85);
     c += (far * dark * (1.0 - 0.55 * uLuna.z) + glow * (1.0 - 0.3 * uLuna.z)) * thin;
   }
   // Its light in the air lies round the part that is lit, not round the whole disc.
@@ -345,6 +347,12 @@ const ALL = `void main() {
     // Bare ice is dark glass: it mirrors the sky far off, and close by one sees down into it.
     vec3 ice = mix(c * mix(1.0, 0.78, uLand.x), vec3(0.20, 0.40, 0.54) * dot(amb * 1.5 + key * 0.3, vec3(0.34)), uLand.x * (0.4 + 0.45 * deep));
     ice = mix(ice, mix(shadow, white, 0.4), min(1.0, crack * 0.6 + dust * 0.6) * uLand.x);
+    // The lights are bright enough to show in the lake: clear in water and ice, a wash of colour on snow.
+    ice += shimmer * (0.45 - 0.2 * deep);
+    // Snow mirrors nothing, but it takes the colour of what stands over it, most where one looks
+    // along it toward the lights, and the glow moves slowly as they do.
+    vec3 wash = mix(vec3(0.08, 0.72, 0.42), vec3(0.55, 0.22, 0.36), smoothstep(0.45, 1.05, uOval.z) * 0.3) * uOval.z * uOval.z * 1.3 * uOval.w * lights * (1.0 - veil);
+    snow += wash * (0.07 + 0.42 * exp(-deep * 3.2)) * (0.65 + 0.7 * noise(vec2(p.x * uWide * 2.4 + uTime * 0.04, deep * 3.0 - uTime * 0.02)));
     c = mix(ice, snow, crust * 0.96);
   }
   float up = (p.y - BASE) / K;
