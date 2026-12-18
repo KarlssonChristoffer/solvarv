@@ -116,13 +116,24 @@ export function turn(host: Element, make: () => void) {
   turns.set(host, make);
   pumping ||= requestAnimationFrame(pump);
 }
+/** Nobody gets a turn while something fills the screen and moves, as each turn would be a pause in it. Returns what
+ *  ends that. */
+export function alone(): () => void {
+  let over = false;
+  shows++;
+  return () => {
+    if (!over) shows--;
+    over = true;
+  };
+}
+let shows = 0;
 /** The component is off the page and no longer waits for its turn. */
 export const leave = (host: Element) => { turns.delete(host); };
 
 function pump() {
   pumping = turns.size ? requestAnimationFrame(pump) : 0;
   if (!pumping) return;
-  if (preparing()) {
+  if (preparing() || shows) {
     rested = 0;
     return;
   }

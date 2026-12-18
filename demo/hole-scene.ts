@@ -73,18 +73,20 @@ void main() {
   put(p, pre, aFrom.w * clamp(pow(near, 1.9), 0.3, 3.0), uThings, 2.8);
 }`;
 const FALL_F = `${SPACE}${NOISE}
-in vec2 vUv, vFrom, vNow; in float vGo; uniform sampler2D uImage; uniform float uThings, uSheet, uFront, uAmbient, uFeed, uOld, uFlat, uDent, uHeart, uOut; out vec4 oColour;
+in vec2 vUv, vFrom, vNow; in float vGo; uniform sampler2D uImage; uniform float uThings, uSheet, uFront, uAmbient, uFeed, uOld, uFlat, uDent, uShrink, uCool, uDark, uOut; out vec4 oColour;
 void main() {
-  // The sun in the page's own picture, measured in its own radii.
+  // The sun in the page's own picture, measured in its own radii. It falls in on itself and what is around it
+  // follows, so this is seen where it is, and was is where it came from.
   vec2 off = (vFrom - uAt) / uOld;
-  float sr = length(off), disc = (1.0 - smoothstep(0.98, 1.015, sr)) * uFlat;
+  float sr = length(off), pull = mix(1.0, mix(uShrink, 1.0, smoothstep(uShrink, 2.4, sr)), uFlat), was = sr / pull;
+  float disc = (1.0 - smoothstep(0.98, 1.015, was)) * uFlat;
   // At the first touch its corona gives a little and is drawn in towards it.
   float dent = uDent * uFlat * smoothstep(1.0, 1.3, sr) * (1.0 - smoothstep(1.4, 2.6, sr));
-  vec4 c = texture(uImage, vUv + off / max(sr, 0.01) * uOld * 0.045 * dent / uSize);
+  vec4 c = texture(uImage, vUv + (off * (1.0 / pull - 1.0) + off / max(sr, 0.01) * 0.045 * dent) * uOld / uSize);
   c.rgb *= 1.0 - 0.12 * dent;
   // Letters are drawn out so far that one look for each pixel gives their edges teeth.
   vec2 dx = dFdx(vUv), dy = dFdy(vUv);
-  if (uFlat < 0.5 && uThings > 0.0) {
+  if (uFlat < 0.5 && vGo > -0.3) {
     c = vec4(0.0);
     for (int i = 0; i < 8; i++) {
       vec2 o = vec2(float(i) + 0.5, float((i * 3) & 7) + 0.5) / 8.0 - 0.5;
@@ -93,23 +95,17 @@ void main() {
   }
   vec2 rim = min(vUv, 1.0 - vUv) / max(fwidth(vUv), 1e-5);
   c *= mix(1.0, clamp(min(rim.x, rim.y), 0.0, 1.0), uFlat * step(0.001, uSheet));
-  // Its face goes dark from the middle. It cools as embers do, by its own green: yellow, orange, deep red, black,
-  // and what was dimmest goes first. The red channel is burnt out all over it and says nothing.
-  // It begins as a soft shade like the edge of a spot. The dark has an uneven edge from the start, and a band of
-  // embers outside it that is squeezed against the sun's own edge.
-  float born = smoothstep(0.0, 0.08, uHeart), even = born * (1.0 - 0.7 * smoothstep(0.6, 1.0, uHeart));
-  float dark = uHeart + even * (0.10 * (noise(off * 3.1 + 7.0) - 0.5) + 0.06 * (noise(off * 9.0 + uTime * 0.2) - 0.5) + 0.12 * (0.85 - c.g));
-  float band = min(0.12 + 1.2 * uHeart, clamp(0.45 * (1.04 - uHeart), 0.02, 0.3));
-  float deep = (dark + band - sr) / band + even * 0.25 * (noise(off * 13.0 + 3.0) - 0.5);
-  float cool = 0.3 * min(1.0, uHeart) + 14.0 * born * pow(clamp(deep, 0.0, 1.0), 1.6);
-  vec3 ember = pow(vec3(min(c.g, 0.9) + 0.001), cool * vec3(0.5, 1.5, 3.0)) * (1.0 - born * smoothstep(0.7, 1.6, deep));
-  // The less there is left of the face, the whiter it shines. The last of it is the ring of light.
-  float last = smoothstep(0.62, 1.0, uHeart) * (1.0 - smoothstep(0.0, 0.7, deep));
-  c.rgb = mix(c.rgb, mix(c.rgb, mix(DAY, vec3(1.0), 0.5) * c.a, last) * ember, disc);
+  // Squeezed, it is hotter: whiter and brighter. At the last its light is stretched red, and then there is none.
+  if (disc > 0.0) {
+    float hot = 1.0 / uShrink - 1.0;
+    vec3 face = mix(c.rgb, vec3(0.93, 0.96, 1.0) * c.a, min(0.7, 0.5 * hot)) * (1.0 + 0.35 * min(hot, 2.0)) * (1.0 - 0.5 * uCool * was * was);
+    face *= pow(vec3(0.8), uCool * 14.0 * vec3(0.5, 1.5, 3.0)) * (1.0 - smoothstep(0.5, 1.0, uCool));
+    c.rgb = mix(c.rgb, face, disc);
+  }
   // Its corona and the ray to today go out after it.
-  c.rgb *= mix(1.0, smoothstep(1.0, 3.0, sr), (uFlat - disc) * uOut);
-  // The day ends from the edges in, through the same colours as on the ring: day, dusk, night.
-  float r = length(vNow - uAt), h = clamp((uFront - r / uFar) / 0.5, 0.0, 1.0);
+  c.rgb *= mix(1.0, smoothstep(1.0, 3.0, was), (uFlat - disc) * uOut);
+  // The day ends from the sun and out, through the same colours as on the ring: day, dusk, night.
+  float r = length(vNow - uAt), h = max(clamp((uFront - r / uFar) / 0.5, 0.0, 1.0), clamp((r / uFar - uDark) / 0.45, 0.0, 1.0));
   vec3 light = mix(NIGHT * uAmbient, DUSK * 0.8, smoothstep(0.0, 0.42, h));
   light = mix(light, DAY, smoothstep(0.3, 0.72, h));
   light = mix(light, vec3(1.0), max(disc, smoothstep(0.65, 1.0, h))); // the sun is not lit by the evening
@@ -181,7 +177,7 @@ void main() {
 
 const SKY_F = `${SPACE}${NOISE} in vec2 vAt; out vec4 oColour;
 uniform sampler2D uImage, uDisk;
-uniform float uStream, uStar, uRed, uStarOn, uMoved, uRing, uBend, uFeed, uWave, uSwell, uPage, uStars, uShow, uOld;
+uniform float uStream, uFlash, uRing, uBend, uFeed, uWave, uSwell, uPage, uStars, uShow, uOld;
 vec3 stars(vec2 p) {
   vec2 g = p / 34.0, i = floor(g);
   float h = hash(i + 4.0), size = fract(h * 91.7);
@@ -190,17 +186,6 @@ vec3 stars(vec2 p) {
   return mix(NIGHT, vec3(1.0, 0.95, 0.88), fract(h * 37.3)) * step(0.8, h) * (0.18 + 0.82 * size * size) * exp(-d * d * 1.3);
 }
 vec4 page(vec2 p) { return texture(uImage, vec2(p.x, uSize.y - p.y) / uSize); }
-/** The star of the first morning. */
-vec3 sun(vec2 d, float edge) {
-  float bulge = sqrt(max(0.0, 1.0 - edge * edge));
-  vec2 skin = d / uStar * (1.6 - 0.6 * bulge);
-  float boil = fbm(skin * 5.0 + vec2(uTime * 0.06, -uTime * 0.04) + fbm(skin * 12.0 - uTime * 0.05) * 1.1);
-  float thread = 1.0 - abs(2.0 * noise(skin * 13.0 + boil * 5.0 + uTime * 0.1) - 1.0);
-  // As it grows young again it is paler and smoother, like the sun on the page.
-  float heat = clamp(bulge * 0.62 + ((boil - 0.5) * 0.9 + (thread - 0.6) * 0.34) * (0.35 + 0.65 * uRed) + 0.15 - uRed * 0.37, 0.0, 1.0);
-  vec3 body = mix(DUSK * vec3(0.95, 0.36, 0.12), mix(DUSK, DAY, 0.5) * vec3(1.14, 0.88, 0.48), smoothstep(0.0, 0.55, heat));
-  return mix(body, mix(DAY, vec3(1.0), 0.4) * 1.1, smoothstep(0.45, 1.0, heat));
-}
 void main() {
   vec2 p = vec2(vAt.x, 1.0 - vAt.y) * uSize, d = p - uAt;
   float r = max(0.5, length(d));
@@ -209,7 +194,7 @@ void main() {
   float from = r - 3.6 * uBend / r * (1.0 - smoothstep(0.6 * uFar, uFar, r));
   // Right by the shadow the light comes from just outside where the sun's edge was. Without this the dead sun is
   // seen enlarged there, as a black plate with a hard edge.
-  float least = uOld + 0.5 * (r - uHole);
+  float least = uHole + 0.5 * (r - uHole);
   from = mix(from, 0.5 * (from + least + sqrt((from - least) * (from - least) + 100.0)), smoothstep(0.0, 0.02 * uOld * uOld, uBend));
   from += uSwell * exp(-pow((r - uWave) / 70.0, 2.0)) * sin((r - uWave) / 26.0);
   vec2 seen = uAt + way * from;
@@ -233,22 +218,10 @@ void main() {
     }
   }
 
-  vec2 shadowAt = roll(vec2(-0.75, 0.66)) * uMoved;
-  float shadowR = length(d - shadowAt), px = fwidth(r), lit = max(smoothstep(uHole - px, uHole + px * 0.5, shadowR), smoothstep(1.8, 2.3, uMoved / max(uHole, 1.0)));
-  if (uStarOn > 0.0) {
-    float edge = r / max(uStar, 0.01), gap = max(0.0, r - uStar) / max(uStar, 1.0);
-    float rays = fbm(way * 4.5 + uTime * 0.03) * 0.65 + noise(way * 15.0 - uTime * 0.05 + gap) * 0.35;
-    float lick = noise(way * 9.0 + vec2(gap * 1.6 - uTime * 0.5));
-    float air = exp(-gap * 4.5) * (0.35 + 0.65 * lick) + exp(-gap * 1.1) * 0.75 * rays * rays + exp(-gap * 0.42) * 0.07;
-    vec3 glow = mix(mix(DAY, DUSK, uRed * 0.7), DUSK, smoothstep(0.0, 2.2, gap)) * air;
-    vec3 behind = c;
-    c = mix(1.0 - (1.0 - c) * (1.0 - min(glow, 1.0) * uStarOn), sun(d, min(edge, 1.0)), (1.0 - smoothstep(1.0 - 1.5 * px / max(uStar, 1.0), 1.0, edge)) * uStarOn);
-    // The shadow passes over the star like the moon at the end of an eclipse.
-    if (uMoved > 0.0) c = mix(behind, c, lit);
-  }
+  float px = fwidth(r), lit = smoothstep(uHole - px, uHole + px * 0.5, r);
   if (uHole > 0.3) {
-    float unit = uHole / 2.6, ring = shadowR / uHole;
-    if (uMoved <= 0.0) c *= mix(1.0, lit, smoothstep(0.9, 1.0, uRing)); // by now the sun's face is as dark as this
+    float unit = uHole / 2.6, ring = r / uHole;
+    c *= mix(1.0, lit, smoothstep(0.9, 1.0, uRing)); // by now the sun's face is as dark as this
     vec2 q = roll(d) / unit;
     vec4 disk = texture(uDisk, vec2(q.x, -q.y) / vec2(20.0, 12.0) + 0.5) * step(abs(q.x), 10.0) * step(abs(q.y), 6.0);
     c = disk.rgb + c * (1.0 - disk.a);
@@ -258,8 +231,11 @@ void main() {
     float thin = max(0.011, 0.75 * px / uHole) * (0.75 + 0.5 * uneven), lean = (1.0 - 0.38 * roll(way).x) * uneven;
     float line = exp(-pow((ring - 1.018) / thin, 2.0)) + (0.16 + 0.2 * uneven) * exp(-max(0.0, ring - 1.018) * 9.0) * step(1.018, ring);
     c += mix(DAY, vec3(1.0), 0.5) * line * lean * uRing;
-    if (uMoved <= 0.0) c += DUSK * uFeed * 0.13 * exp(-length(vec2(q.x, q.y * 1.7)) / 5.0) * step(1.0, ring);
+    c += DUSK * uFeed * 0.13 * exp(-length(vec2(q.x, q.y * 1.7)) / 5.0) * step(1.0, ring);
   }
+  // When the sun lights again it is too bright to look at, for a moment.
+  float glare = uFlash * (exp(-pow(r / (1.5 * uOld), 2.0)) + 0.45 * exp(-r / (2.4 * uOld)) * (0.6 + 0.8 * noise(way * 7.0 + uTime * 0.3)));
+  c = 1.0 - (1.0 - c) * (1.0 - min(mix(DAY, vec3(1.0), 0.6) * glare, 1.0));
   c += (hash(p) - 0.5) / 255.0;
   oColour = vec4(clamp(c, 0.0, 1.0), 1.0) * uShow;
 }`;
@@ -299,7 +275,7 @@ export class Scene {
     this.#sheet = this.#texture();
     this.#things = this.#texture();
     this.#view = this.#target(1, 1);
-    this.#disk = this.#target(640, 384);
+    this.#disk = this.#target(400, 240);
     this.#boxes = gl.createVertexArray()!;
     this.#bare = gl.createVertexArray()!;
     this.#words = gl.createBuffer()!;
@@ -411,7 +387,7 @@ export class Scene {
     gl.bindVertexArray(this.#bare);
     if (m.uFeed > 0 || this.#fed) {
       this.#fed = m.uFeed > 0; // once more when it is empty, so that nothing of it is left
-      onto(this.#disk.frame, 640, 384);
+      onto(this.#disk.frame, 400, 240);
       use(disk);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
