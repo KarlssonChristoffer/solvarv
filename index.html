@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#07080f" />
     <title>solvarv: a year around the sun</title>
-    <meta name="description" content="Nineteen web components that show what you did against the light outside." />
+    <meta name="description" content="Twenty-six web components that show what you did against the light outside." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='none' stroke='%237d83ee' stroke-width='5'/%3E%3Ccircle cx='16' cy='15' r='5' fill='%23f5d391'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/demo/demo.css" />
     <script type="module" src="/demo/demo.ts"></script>
@@ -34,7 +34,7 @@
 
         <div class="steps">
           <div class="lead">
-            <p>solvarv is nineteen web components that set your dates against the light outside.<span class="roomy"> About 95 kB gzipped, and no dependencies.</span></p>
+            <p>solvarv is twenty-six web components that set your dates against the light outside.<span class="roomy"> About 95 kB gzipped, and no dependencies.</span></p>
             <p class="buttons"><button type="button" id="play" class="strong">Play the year</button> <span class="soft">Or drag the ring.</span></p>
           </div>
 
@@ -281,7 +281,7 @@
         <div class="smalls" id="smalls" data-stop="Small ones" aria-labelledby="small-title">
           <div class="smalls-head">
             <div>
-              <h2 id="small-title">Thirteen small ones</h2>
+              <h2 id="small-title">Twenty small ones</h2>
               <p>Plain HTML and SVG, no WebGL, so a page can hold hundreds of them.</p>
             </div>
             <div class="looks" id="looks" role="group" aria-label="Colours for the small ones"></div>
@@ -352,6 +352,12 @@
             <header><h3>The weather, in a line</h3><button type="button" data-get="weather" data-title="The weather, in a line" data-note="With live, they ask Open-Meteo for the weather at the place. Or set weather from script, for weather you already have.">Get code</button></header>
             <p>Six lines about the sky over Jönköping right now. The weather comes from Open-Meteo.</p>
             <ul class="chips" id="weathers"></ul>
+          </article>
+
+          <article class="small s-weather">
+            <header><h3>The sun and the moon, in a line</h3><button type="button" data-get="lines" data-title="The sun and the moon, in a line" data-note="Nothing is fetched for these: they are worked out from the place and the time.">Get code</button></header>
+            <p>Seven lines worked out from the place and the time alone. Nothing is fetched.</p>
+            <ul class="chips" id="lines"></ul>
           </article>
 
           <article class="small s-card">

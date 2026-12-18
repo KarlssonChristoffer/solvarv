@@ -214,6 +214,9 @@ const STEPS = [0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7];
 const NAMES = ["Calm", "Light air", "Light breeze", "Gentle breeze", "Moderate breeze", "Fresh breeze", "Strong breeze", "Near gale", "Gale", "Strong gale", "Storm", "Violent storm", "Hurricane"];
 const SIDES = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
 
+/** A side of the compass in a word, from degrees: 0 north, 90 east. */
+export const sideOf = (degrees: number) => SIDES[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]!;
+
 /** The wind of some weather, with its step on Beaufort's scale and the side it comes from. */
 export function windOf(w: Weather): Wind {
   const force = STEPS.filter((least) => w.wind >= least).length;
@@ -222,7 +225,7 @@ export function windOf(w: Weather): Wind {
     speed: w.wind,
     gust: Number.isFinite(w.gust) && w.gust > w.wind ? w.gust : null,
     from,
-    side: from === null ? null : SIDES[Math.round(from / 45) % 8]!,
+    side: from === null ? null : sideOf(from),
     force,
     name: NAMES[force]!,
   };

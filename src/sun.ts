@@ -35,6 +35,14 @@ export function sunAltitude(ms: number, lat: number, lon: number): number {
   );
 }
 
+/** The side the sun is on, in degrees from north toward east: 90 east, 180 south. */
+export function sunAzimuth(ms: number, lat: number, lon: number): number {
+  const { declination, hourAngle } = sunPosition(ms, lon);
+  const phi = lat * RAD;
+  const fromSouth = Math.atan2(Math.sin(hourAngle), Math.cos(hourAngle) * Math.sin(phi) - Math.tan(declination) * Math.cos(phi));
+  return (((fromSouth / RAD + 180) % 360) + 360) % 360;
+}
+
 /** Where the sun stands that day, in radians, and the minute it is highest. From these two the
  *  whole day can be drawn without asking for the sun again. */
 export function solarDay(day: DayNumber, place: Place): { declination: number; noon: number } {

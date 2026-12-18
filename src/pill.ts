@@ -4,7 +4,7 @@ import { SolvarvElement, css, mix, still, type Inks, type RGB } from "./element.
 import { EASE, whileSeen } from "./glide.js";
 import { Feed, type Weather } from "./live.js";
 import { moonArt, skyEnds } from "./sky.js";
-import { lightAt } from "./sun.js";
+import { clockTime, lightAt, wallClock } from "./sun.js";
 import { toneVars, tones, type Tones } from "./tone.js";
 
 /** What a pill shows: its words, the picture as the inside of an SVG of 54 by 38, what it tells in
@@ -64,16 +64,14 @@ export function skyArt(t: Tones, inks: Inks, o: {
   return `${out}<path d="${HILL}" fill="${css((o.snow ?? 0) > 0.01 ? mix(t.moon, t.sky(low), 0.2 + (1 - light) * 0.45) : hill(t, inks))}"/>`;
 }
 
-/** What the pills have in common.
+/** What the pills have in common: a line the size of the text with a small picture in front of it.
  *
- * @attr {boolean} live - Asks Open-Meteo, or your own source set with `weatherFrom`, for the weather at the place.
  * @attr {string} time - The moment it is about. Default now.
  * @csspart chip - The whole pill.
  * @csspart sky - The small picture.
  */
 export abstract class SolvarvPill<D> extends SolvarvElement {
-  static override observedAttributes = [...SolvarvElement.observedAttributes, "live", "time"];
-  #feed = new Feed(this);
+  static override observedAttributes = [...SolvarvElement.observedAttributes, "time"];
   #tick: ReturnType<typeof setInterval> | undefined;
   #rest: (() => void) | undefined;
   #text = "";
@@ -82,27 +80,21 @@ export abstract class SolvarvPill<D> extends SolvarvElement {
 
   /** The name of the event that tells what it shows. */
   protected abstract readonly tells: string;
-  /** What to show. `w` is the weather, or null with the reason why there is none. */
-  protected abstract line(w: Weather | null, t: Tones, why: Missing): Line<D>;
+  /** What to show. */
+  protected abstract say(t: Tones): Line<D>;
   /** More CSS for the picture. */
   protected readonly look: string = "";
-
-  /** The weather it shows. Set your own, such as `{ cloud: 0.9, temperature: 3 }`, or use `live`. */
-  get weather(): Weather | null {
-    // What is asked for is of now, and says nothing of another day.
-    return this.#feed.own ?? (this.#near ? this.#feed.read() : null);
-  }
-  set weather(w: Partial<Weather> | null) { this.#feed.own = w; }
 
   get moment(): number {
     const at = Date.parse(this.getAttribute("time") ?? "");
     return Number.isFinite(at) ? at : Date.now();
   }
-  get #near() { return Math.abs(this.moment - Date.now()) < 86_400_000; }
 
-  /** The words for when it cannot say anything without the weather. */
-  protected unknown(why: Missing): string {
-    return why === "wait" ? "<b>Looking at the sky</b> …" : `<b>Weather unknown</b>${why === "lost" ? ", no word from the source" : ""}.`;
+  /** "at 15:12", or "tomorrow at 08:40" when that is another day than the moment. With `about`, to the ten minutes. */
+  protected at(ms: number, about = false): string {
+    const then = wallClock(ms, this.timezone), now = wallClock(this.moment, this.timezone);
+    const minute = about ? Math.round(then.minute / 10) * 10 : then.minute;
+    return `${then.day > now.day ? "tomorrow " : ""}${about ? "around" : "at"} ${clockTime(minute)}`;
   }
 
   protected template() {
@@ -122,7 +114,6 @@ export abstract class SolvarvPill<D> extends SolvarvElement {
   }
 
   override connectedCallback() {
-    this.adopt("weather");
     super.connectedCallback();
     this.#rest = whileSeen(this.root.querySelector<HTMLElement>(".chip")!);
     // The sun moves on, and so do the words about it.
@@ -136,10 +127,8 @@ export abstract class SolvarvPill<D> extends SolvarvElement {
   }
 
   protected draw() {
-    const w = this.weather;
-    const why: Missing = this.hasAttribute("live") && this.#near ? (this.#feed.lost ? "lost" : "wait") : "none";
     const t = tones(this.inks);
-    const { text, art, detail, vars } = this.line(w, t, why);
+    const { text, art, detail, vars } = this.say(t);
     const chip = this.root.querySelector<HTMLElement>(".chip")!;
     for (const one of toneVars(t).split(";")) {
       const at = one.indexOf(":");
@@ -178,5 +167,40 @@ export abstract class SolvarvPill<D> extends SolvarvElement {
     // The words keep the place they will have, so they do not wrap anew on the way.
     line.animate([{ minWidth: `${is}px` }, { minWidth: `${is}px` }], move);
     chip.animate([{ width: `${from.width}px`, height: `${from.height}px` }, { width: `${to.width}px`, height: `${to.height}px` }], move);
+  }
+}
+
+/** A pill about the weather.
+ *
+ * @attr {boolean} live - Asks Open-Meteo, or your own source set with `weatherFrom`, for the weather at the place.
+ */
+export abstract class WeatherPill<D> extends SolvarvPill<D> {
+  static override observedAttributes = [...SolvarvPill.observedAttributes, "live"];
+  #feed = new Feed(this);
+
+  /** What to show. `w` is the weather, or null with the reason why there is none. */
+  protected abstract line(w: Weather | null, t: Tones, why: Missing): Line<D>;
+
+  /** The weather it shows. Set your own, such as `{ cloud: 0.9, temperature: 3 }`, or use `live`. */
+  get weather(): Weather | null {
+    // What is asked for is of now, and says nothing of another day.
+    return this.#feed.own ?? (this.#near ? this.#feed.read() : null);
+  }
+  set weather(w: Partial<Weather> | null) { this.#feed.own = w; }
+  get #near() { return Math.abs(this.moment - Date.now()) < 86_400_000; }
+
+  /** The words for when it cannot say anything without the weather. */
+  protected unknown(why: Missing): string {
+    return why === "wait" ? "<b>Looking at the sky</b> …" : `<b>Weather unknown</b>${why === "lost" ? ", no word from the source" : ""}.`;
+  }
+
+  override connectedCallback() {
+    this.adopt("weather");
+    super.connectedCallback();
+  }
+
+  protected say(t: Tones): Line<D> {
+    const w = this.weather;
+    return this.line(w, t, this.hasAttribute("live") && this.#near ? (this.#feed.lost ? "lost" : "wait") : "none");
   }
 }

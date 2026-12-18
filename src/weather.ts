@@ -5,7 +5,7 @@ import { EASE } from "./glide.js";
 import type { Weather } from "./live.js";
 import { moonAt, moonHeight } from "./luna.js";
 import { clearUv, nextSun, starNight, sunGap, sunsetLook, uvDay, uvOn, windOf, type StarNight, type SunGap, type SunsetLook, type UvDay, type Wind } from "./outlook.js";
-import { HILL, SolvarvPill, backdrop, hill, skyArt, type Line, type Missing } from "./pill.js";
+import { HILL, WeatherPill, backdrop, hill, skyArt, type Line, type Missing } from "./pill.js";
 import { DAY, clockTime, dayStart, duration, sunAltitude, wallClock } from "./sun.js";
 import type { Tones } from "./tone.js";
 
@@ -21,14 +21,7 @@ function soon(ms: number): string {
   return m < 180 ? duration(Math.round(m / 10) * 10) : `${Math.round(m / 60)} h`;
 }
 
-abstract class Outlook<D> extends SolvarvPill<D> {
-  /** "at 15:12", or "tomorrow at 08:40" when that is another day than the moment. */
-  protected at(ms: number, about = false): string {
-    const then = wallClock(ms, this.timezone), now = wallClock(this.moment, this.timezone);
-    // The hours ahead are known by the hour, so their times are told to the ten minutes.
-    const minute = about ? Math.round(then.minute / 10) * 10 : then.minute;
-    return `${then.day > now.day ? "tomorrow " : ""}${about ? "around" : "at"} ${clockTime(minute)}`;
-  }
+abstract class Outlook<D> extends WeatherPill<D> {
   /** The sky as it is at a moment, with the weather when there is some. */
   protected sky(t: Tones, w: Weather | null, at = this.moment, more: { cloud?: number; stars?: number; rain?: number; snowfall?: number } = {}): string {
     const { lat, lon } = this;
@@ -189,13 +182,14 @@ export class SolvarvUv extends Outlook<UvDay> {
 
     // The whole day from midnight to midnight, a point each half hour. 11 and more reaches the top.
     const start = dayStart(wallClock(moment, place.timeZone).day, place.timeZone);
-    const x = (at: number) => n(((at - start) / DAY) * 54), y = (uv: number) => n(33 - (Math.min(uv, 11) / 11) * 27);
+    // Only the middle of the picture is sure to show when the line wraps, so the day is drawn there.
+    const x = (at: number) => n(14 + ((at - start) / DAY) * 26), y = (uv: number) => n(33 - (Math.min(uv, 11) / 11) * 27);
     const times = Array.from({ length: 49 }, (_, i) => start + (i * DAY) / 48);
     const clear = times.map((at) => `${x(at)} ${y(clearUv(sunAltitude(at, lat, lon)))}`).join("L");
     const rest = [moment, ...times.filter((at) => at > moment)];
-    const filled = `M${x(moment)} 33L${rest.map((at) => `${x(at)} ${y(at === moment ? u.uv : uvOn(w, at, place))}`).join("L")}L54 33Z`;
+    const filled = `M${x(moment)} 33L${rest.map((at) => `${x(at)} ${y(at === moment ? u.uv : uvOn(w, at, place))}`).join("L")}L40 33Z`;
     const ink = { low: t.sun, moderate: t.gold, high: t.dusk, "very high": mix(t.dusk, t.crown, 0.55), extreme: t.crown }[u.level];
-    const art = `${backdrop(t, rough(altitude), w?.cloud)}<path d="M0 33L${clear}L54 33Z" fill="${css(t.sun, 0.16)}"/><path d="${filled}" fill="${css(ink, 0.9)}"/><path d="M${clear}" fill="none" stroke="${css(t.sun, 0.7)}" stroke-width=".9" stroke-linejoin="round"/>
+    const art = `${backdrop(t, rough(altitude), w?.cloud)}<path d="M14 33L${clear}L40 33Z" fill="${css(t.sun, 0.16)}"/><path d="${filled}" fill="${css(ink, 0.9)}"/><path d="M${clear}" fill="none" stroke="${css(t.sun, 0.7)}" stroke-width=".9" stroke-linejoin="round"/>
       <path d="M0 33H54V38H0Z" fill="${css(hill(t, this.inks))}"/><circle cx="${x(moment)}" cy="${y(u.uv)}" r="2.3" fill="${css(t.sun)}" stroke="${css(hill(t, this.inks))}" stroke-width="1"/>`;
     return { text, art, detail: u };
   }
@@ -210,7 +204,7 @@ const UNITS = { ms: [1, "m/s"], kmh: [3.6, "km/h"], mph: [2.23694, "mph"], kn: [
  * @fires {CustomEvent<Wind>} solvarv-wind - When the wind is known, and when it changes.
  */
 export class SolvarvWind extends Outlook<Wind> {
-  static override observedAttributes = [...SolvarvPill.observedAttributes, "unit"];
+  static override observedAttributes = [...WeatherPill.observedAttributes, "unit"];
   protected readonly tells = "solvarv-wind";
   #turn = 0;
   protected override readonly look = `

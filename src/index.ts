@@ -6,6 +6,7 @@ import { SolvarvDaylight } from "./daylight.js";
 import { define } from "./element.js";
 import { SolvarvEarth } from "./earth.js";
 import { SolvarvFavicon } from "./favicon.js";
+import { SolvarvGolden, SolvarvMoonChip, SolvarvNoon, SolvarvShadow, SolvarvSince, SolvarvSolstice, SolvarvZoneChip } from "./lines.js";
 import { SolvarvMonth } from "./month.js";
 import { SolvarvMoon } from "./moon.js";
 import { SolvarvTeam } from "./team.js";
@@ -33,6 +34,13 @@ define("solvarv-sunset-chip", SolvarvSunsetChip);
 define("solvarv-stars-chip", SolvarvStarsChip);
 define("solvarv-uv", SolvarvUv);
 define("solvarv-wind", SolvarvWind);
+define("solvarv-moon-chip", SolvarvMoonChip);
+define("solvarv-golden", SolvarvGolden);
+define("solvarv-shadow", SolvarvShadow);
+define("solvarv-solstice", SolvarvSolstice);
+define("solvarv-since", SolvarvSince);
+define("solvarv-zone-chip", SolvarvZoneChip);
+define("solvarv-noon", SolvarvNoon);
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -55,6 +63,13 @@ declare global {
     "solvarv-stars-chip": SolvarvStarsChip;
     "solvarv-uv": SolvarvUv;
     "solvarv-wind": SolvarvWind;
+    "solvarv-moon-chip": SolvarvMoonChip;
+    "solvarv-golden": SolvarvGolden;
+    "solvarv-shadow": SolvarvShadow;
+    "solvarv-solstice": SolvarvSolstice;
+    "solvarv-since": SolvarvSince;
+    "solvarv-zone-chip": SolvarvZoneChip;
+    "solvarv-noon": SolvarvNoon;
   }
 }
 
@@ -62,9 +77,12 @@ export {
   SolvarvAurora, SolvarvAuroraChip, SolvarvClock, SolvarvDay, SolvarvDaylight, SolvarvEarth, SolvarvFavicon,
   SolvarvGap, SolvarvMonth, SolvarvMoon, SolvarvStarsChip, SolvarvSunsetChip, SolvarvTeam, SolvarvTheme, SolvarvUv,
   SolvarvWeatherChip, SolvarvWhen, SolvarvWind, SolvarvYear,
+  SolvarvGolden, SolvarvMoonChip, SolvarvNoon, SolvarvShadow, SolvarvSince, SolvarvSolstice, SolvarvZoneChip,
 };
 export type { AuroraChance } from "./chip.js";
 export { change, daylightOn, type Daylight } from "./daylight.js";
+export { goldenHour, lightSince, moonNow, shadowAt, solarNoon, solsticeAhead, type GoldenHour, type LightSince, type MoonNow, type Shadow, type SolarNoon, type SolsticeAhead, type Span } from "./almanac.js";
+export type { ZoneTime } from "./lines.js";
 export type { MonthDay } from "./month.js";
 export type { Overlap } from "./team.js";
 export { moonPath, nextSolstice, skyAt, skyGlyph, visitorPlace, zonePlace, type Sky, type SkyPart } from "./sky.js";
@@ -72,7 +90,7 @@ export { pageTones, weatherWord, type PageTones } from "./theme.js";
 export type { AuroraSight } from "./aurora.js";
 export type { DayTime } from "./day.js";
 export { cloudAt, stormNow, weatherFrom, weatherNow, type Hour, type Weather, type WeatherSource } from "./live.js";
-export { clearUv, nextSun, starNight, sunGap, sunsetLook, uvDay, uvLevel, windOf, type StarNight, type SunGap, type SunsetLook, type UvDay, type UvLevel, type Wind } from "./outlook.js";
+export { clearUv, nextSun, starNight, sideOf, sunGap, sunsetLook, uvDay, uvLevel, windOf, type StarNight, type SunGap, type SunsetLook, type UvDay, type UvLevel, type Wind } from "./outlook.js";
 export { auroraAt, type Aurora } from "./oval.js";
 export type { Person } from "./earth.js";
 export type { MoonPhase } from "./moon.js";
