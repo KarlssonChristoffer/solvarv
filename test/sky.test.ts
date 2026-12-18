@@ -60,3 +60,49 @@ test("a card is SVG, with its text made safe", () => {
   expect(svg).toContain("after sunset");
   expect(() => dayCard({ time: "not a time" })).toThrow();
 });
+
+const moment = "2026-06-01T12:00:00Z";
+
+test("a card takes its measures as numbers or as text, and nothing else", () => {
+  expect(dayCard({ time: moment, width: "800" as never, height: "400" as never })).toContain('width="800" height="400"');
+  for (const bad of ["abc", '1200" onload="alert(1)', "", NaN, Infinity, 0, -5, 1e9, {}, true]) {
+    expect(() => dayCard({ time: moment, width: bad as never }), `width ${String(bad)}`).toThrow(/width/);
+    expect(() => dayCard({ time: moment, height: bad as never }), `height ${String(bad)}`).toThrow(/height/);
+  }
+  expect(() => dayCard({ time: moment, lat: NaN })).toThrow(/lat/);
+  expect(() => dayCard({ time: moment, lat: 91 })).toThrow(/lat/);
+  expect(() => dayCard({ time: moment, lon: 1e9 })).toThrow(/lon/);
+  expect(dayCard({ time: moment, lat: "59" as never, lon: 350 })).not.toMatch(/NaN|Infinity/);
+});
+
+test("a card of any size has no number that is none", () => {
+  for (const [width, height] of [[1, 1], [5, 5], [16384, 1], [1, 16384], [300, 2000], [16384, 16384]]) {
+    expect(dayCard({ time: moment, width, height, title: "A title", where: "Stockholm" }), `${width} by ${height}`).not.toMatch(/NaN|Infinity|undefined/);
+  }
+});
+
+test("a card is made at once, however long its text is", () => {
+  const start = performance.now();
+  for (const long of ["a".repeat(1_000_000), "ab ".repeat(300_000), "界".repeat(200_000), "👩‍👩‍👧‍👦".repeat(50_000)]) {
+    const svg = dayCard({ time: moment, title: long, where: long });
+    expect(svg.length).toBeLessThan(20_000);
+    expect(svg).toContain("…");
+  }
+  // Only spaces is no text.
+  const words = (svg: string) => svg.match(/<text[^>]*>[^<]*/g)!.map((t) => t.replace(/^[^>]*>/, ""));
+  expect(words(dayCard({ time: moment, title: " ".repeat(500_000), where: " ".repeat(500_000) }))).toEqual(words(dayCard({ time: moment })));
+  expect(performance.now() - start).toBeLessThan(2000);
+});
+
+test("a card takes text that is no text, and a font with signs in it", () => {
+  const svg = dayCard({ time: moment, title: 42 as never, where: ["Umeå"] as never, font: 'x" onload="alert(1)' });
+  expect(svg).toContain(">42</text>");
+  expect(svg).toContain("Umeå");
+  expect(svg).toContain('font-family="x&quot; onload=&quot;alert(1)"');
+  expect(svg).not.toContain('" onload="');
+});
+
+test("the same card is the same text every time", () => {
+  const o = { time: moment, title: "  Fish  ", where: "Stockholm" };
+  expect(dayCard(o)).toBe(dayCard({ ...o }));
+});

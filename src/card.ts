@@ -35,6 +35,21 @@ const ramp = (x: number, a: number, b: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** The longest a title and the name of a place are read. More than this is never shown: the title has three lines. */
+const LONGEST = { title: 600, where: 200 };
+/** The largest side of a card, in pixels. */
+const WIDEST = 16384;
+
+/** A number that was handed in, also as text: "1200" from an address is 1200. */
+function readNumber(name: string, value: unknown, fallback: number, low: number, high: number): number {
+  if (value === undefined || value === null) return fallback;
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+  if (!(n >= low && n <= high)) throw new Error(`solvarv: the ${name} ${JSON.stringify(String(value).slice(0, 40))} cannot be used, it is a number from ${low} to ${high}`);
+  return n;
+}
+/** Text that was handed in, no longer than it can be shown. */
+const readText = (value: unknown, most: number) => (value === undefined || value === null ? undefined : String(value).slice(0, most));
+
 function readColour(name: string, text: string): RGB {
   const m = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(String(text).trim());
   if (!m) throw new Error(`solvarv: the colour ${name} "${String(text)}" cannot be read, write it as #rrggbb`);
@@ -125,9 +140,13 @@ function fill(all: Piece[], width: number, cut: boolean): string[] | null {
 /** Cuts a line so that it ends with "…" within a width, after a whole word when there is one. */
 function shorten(text: string, width: number, always = false): string {
   if (!always && widthOf(text) <= width) return text;
-  let all = split(text);
-  while (all.length && widthOf(all.join("")) + 1.14 > width) all = all.slice(0, -1);
-  const kept = all.join("");
+  // One pass over the letters: a long text is not measured again for each letter that is cut.
+  let kept = "", used = 1.14;
+  for (const g of split(text)) {
+    used += widthOf(g);
+    if (used > width) break;
+    kept += g;
+  }
   const whole = kept.length < text.length && !/^\s/.test(text.slice(kept.length)) ? kept.replace(/\s+\S*$/, "") : kept;
   return `${(whole.length > kept.length * 0.5 ? whole : kept).replace(/[\s\p{P}]+$/u, "")}…`;
 }
@@ -136,7 +155,8 @@ function shorten(text: string, width: number, always = false): string {
 function setTitle(text: string, width: number, height: number, large: number, small: number, most: number): { lines: string[]; size: number } {
   const all = pieces(text);
   for (let size = large; ; size = Math.max(small, size * 0.96)) {
-    const last = size <= small;
+    // Also when the size is no number at all, so that it always ends.
+    const last = !(size > small);
     const room = width / size;
     const lines = fill(all, room, last);
     const count = Math.max(1, Math.min(most, Math.floor(height / (size * LEADING) + 0.01)));
@@ -227,13 +247,16 @@ const LIGHT_FROM = 2;
 export function dayCard(o: CardOptions): string {
   const ms = o.time instanceof Date ? o.time.getTime() : typeof o.time === "number" ? o.time : Date.parse(o.time);
   if (!Number.isFinite(ms)) throw new Error(`solvarv: the time ${String(o.time)} cannot be read`);
-  const place: Place = { lat: o.lat ?? 59.33, lon: o.lon ?? 18.07, timeZone: o.timeZone ?? "Europe/Stockholm" };
-  const W = o.width ?? 1200, H = o.height ?? 630;
+  // All of it may come straight from the address of a page, so nothing is taken as it is.
+  const place: Place = { lat: readNumber("lat", o.lat, 59.33, -90, 90), lon: readNumber("lon", o.lon, 18.07, -360, 360), timeZone: o.timeZone ?? "Europe/Stockholm" };
+  const W = readNumber("width", o.width, 1200, 1, WIDEST), H = readNumber("height", o.height, 630, 1, WIDEST);
+  const title0 = readText(o.title, LONGEST.title), where0 = readText(o.where, LONGEST.where);
+  const titled = title0?.trim(), where = where0?.trim();
   const given = o.colours ?? {};
   const colour = (name: keyof typeof COLOURS) => readColour(name, given[name] ?? COLOURS[name]);
   const ground = colour("ground"), ink = colour("ink");
   const t = tones({ night: colour("night"), dusk: colour("dusk"), day: colour("day"), surface: ground });
-  const font = o.font ?? "system-ui, -apple-system, 'Segoe UI', sans-serif";
+  const font = String(o.font ?? "system-ui, -apple-system, 'Segoe UI', sans-serif").slice(0, 300);
 
   const { day, minute } = wallClock(ms, place.timeZone);
   const heights = altitudes(day, place, 96);
@@ -241,7 +264,7 @@ export function dayCard(o: CardOptions): string {
   const alt = sky.altitude;
 
   // Several cards in one page share their ids, so each has its own, the same every time.
-  const seed = hash(JSON.stringify([ms, place, W, H, given, font, o.title, o.where, o.locale]));
+  const seed = hash(JSON.stringify([ms, place, W, H, given, font, title0, where0, o.locale]));
   const id = (name: string) => `sv${seed.toString(36)}${name}`;
 
   // The measures follow the area, so that a square and a banner have text of the same weight.
@@ -258,12 +281,11 @@ export function dayCard(o: CardOptions): string {
   const textRight = beside ? W * 0.63 : W - pad;
   const textTop = Math.min(pad * 1.05, H * 0.1);
   const textRoom = (beside ? horizon - H * 0.075 : H * 0.42) - textTop;
-  const big = o.title?.trim() || sky.text.replace(/^./, (c) => c.toUpperCase());
+  const big = titled || sky.text.replace(/^./, (c) => c.toUpperCase());
   const date = new Intl.DateTimeFormat(o.locale ?? "en", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(day * DAY);
   const wide = textRight - pad;
   const sub = U * 0.031, subLead = sub * 1.42;
-  const where = o.where?.trim();
-  const words = o.title?.trim() ? `${sky.time} · ${sky.text}` : sky.time;
+  const words = titled ? `${sky.time} · ${sky.text}` : sky.time;
   const wideSub = (line: string) => widthOf(line) * 0.9; // not bold, so narrower
   const under = [words, ...(where && wideSub(`${where} · ${date}`) * sub * 0.9 > wide ? [where, date] : [[where, date].filter(Boolean).join(" · ")])];
   const gap = sub * 0.75;
