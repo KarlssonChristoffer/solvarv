@@ -21,6 +21,7 @@ uniform float uFigures;      // 1 when the figures are on the sheet
 uniform vec4 uMoonAt;        // the moon on the floor of the window, where the window's edge is at 1: x, y, its height in degrees, how much of it is lit
 uniform vec3 uMoonSun;       // the way from the moon to the sun, with z toward the eye
 uniform vec3 uGalaxy, uCore; // the pole of the Milky Way and its middle: x west, y north, z up
+uniform float uFlare;        // how much the sun spills over what is near it: 1 as the eye sees it, 0 for none
 uniform vec2 uCloud;         // how much of the sky is covered, and how sure that is: 0 when it is made up from the date
 const float EDGE = 0.97, PANE = ${PANE}, TRACK = 0.862;
 const float DEEP = ${DEEP}, UNDER = 0.05, THICK = 0.17, MOON = 0.105;
@@ -247,7 +248,7 @@ void main() {
   float disc = coat(away - SIZE, px) * onFace;
   vec3 heat = mix(D, Y, smoothstep(-1.0, 12.0, a));
   c = mix(c, heat * 0.55, up * 0.5 * exp(-pow(max(0.0, away - SIZE) / 0.022, 2.0)));
-  c = add(c, heat * up * (1.6 * exp(-max(0.0, away - SIZE) * 34.0) + 0.45 * exp(-away * 7.0)) + up * 0.7 * exp(-away * 13.0) * smoothstep(2.0, 14.0, a));
+  c = add(c, heat * up * (mix(0.7, 1.6, uFlare) * exp(-max(0.0, away - SIZE) * mix(70.0, 34.0, uFlare)) + 0.45 * uFlare * exp(-away * 7.0)) + up * 0.7 * uFlare * exp(-away * 13.0) * smoothstep(2.0, 14.0, a));
   vec3 star = mix(heat, vec3(1.0, 0.99, 0.95), mix(smoothstep(1.2, 0.2, md) * 0.8, 1.0, smoothstep(1.0, 12.0, a)));
   float ring = exp(-pow((md - 0.86) / 0.10, 2.0));
   vec3 ember = N * 0.045 + 0.008 + mix(N * 0.5, D, smoothstep(-40.0, -4.0, a)) * (0.10 + 0.55 * ring);
@@ -268,13 +269,13 @@ void main() {
   // What lies outside: light on a dark wall, a shadow on a light one.
   float solid = max(body, disc), fade = smoothstep(1.12, 0.99, r);
   float fall = smoothstep(0.10, -0.06, length(p + way * 0.035 - uTilt * 0.10) - EDGE);
-  vec3 wall = (spill * 0.9 + shine * up * 0.42 * exp(-far * 7.0)) * fade * uDark;
+  vec3 wall = (spill * 0.9 + shine * up * 0.42 * exp(-far * 7.0)) * fade * uDark * uFlare;
   float shadow = fall * fall * fade * mix(0.34, 0.0, uDark);
   c = mix(wall, c, solid);
   // The sun is too bright for the eye: it spills over all that is near it, in a haze and six thin rays.
   float high = up * smoothstep(1.0, 16.0, a);
   float rays = pow(abs(cos(atan(toSun.y, toSun.x) * 3.0 + 0.5)), 90.0) * exp(-away * 6.5) * 0.30;
-  c += heat * (0.10 * up * exp(-away * 2.6) + high * rays) * mix(uDark * fade, 1.0, solid);
+  c += heat * (0.10 * up * exp(-away * 2.6) + high * rays) * mix(uDark * fade, 1.0, solid) * uFlare;
   c += (hash(gl_FragCoord.xy * 0.37) - 0.5) / 255.0 * solid;
   oColour = vec4(clamp(c, 0.0, 1.0), max(solid, shadow));
 }`;

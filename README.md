@@ -80,7 +80,7 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 
 With `live`, today is drawn with the clouds, the snow and the storm that are there now; other dates keep the weather that is made up from the date. Or set `weather` from script, such as `{ cloud: 0.8, snow: 0.2 }`, and every date is drawn with it. `solvarv-weather` fires when there is new weather. Rain and falling snow are not drawn yet.
 
-**`<solvarv-clock>`** takes `time`, a date and time, to hold it still. The light glides to a new time. It takes `calm`, as `<solvarv-day>` does, and then it does not lean either.
+**`<solvarv-clock>`** takes `time`, a date and time, to hold it still. The light glides to a new time. It takes `calm`, as `<solvarv-day>` does, and then it does not lean either. `flare`, 0 to 1, is how much the sun spills its light over what is near it: lower it where the clock is small or sits in a picture.
 
 The window is the whole sky over the place, with the horizon at its edge, north at the top and east to the left. The moon is where it is, lit as it is, by day too. The stars down to about magnitude 2.9 are real, 170 of them, and turn around the pole of the sky; the faint ones between them are made up. The sun is not in the window: it is the lamp on the rim, which shows the hour. With `live` the clouds are those over the place now, and those forecast for the hours ahead when the day is turned; `weather` takes your own, as on `<solvarv-day>`.
 

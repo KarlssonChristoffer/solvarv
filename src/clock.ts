@@ -80,6 +80,7 @@ function watch() {
  *
  * @attr {string} time - A date and time to hold it still at. The light glides there.
  * @attr {boolean} live - The clouds are those that are there now, from Open-Meteo.
+ * @attr {number} flare - How much the sun spills its light over what is near it, 0 to 1. Default 1. Lower it where the clock is small, or is to sit in a picture.
  *
  * @fires {CustomEvent<Turn>} solvarv-turn - The sun was taken round the rim. `detail.time` is where to, or null for back to now. Set `time` to it and the clock stays there.
  *
@@ -88,7 +89,7 @@ function watch() {
  * @csspart next - How long there is to the next sunrise or sunset.
  */
 export class SolvarvClock extends SolvarvPicture {
-  static override observedAttributes = [...SolvarvPicture.observedAttributes, "time", "live"];
+  static override observedAttributes = [...SolvarvPicture.observedAttributes, "time", "live", "flare"];
   protected readonly scene = DIAL;
   protected readonly sharpest = 2;
 
@@ -450,6 +451,8 @@ export class SolvarvClock extends SolvarvPicture {
     const runs = this.#turned === null && this.#fixed === null && !still() && !this.hasAttribute("calm");
     gl.uniform1f(p.at("uSecond"), runs ? (this.#shown / 60_000) % 1 : -1);
     gl.uniform2f(p.at("uTilt"), this.#tilt[0], this.#tilt[1]);
+    const flare = Number(this.getAttribute("flare") ?? 1);
+    gl.uniform1f(p.at("uFlare"), Number.isFinite(flare) ? Math.min(1, Math.max(0, flare)) : 1);
     gl.uniform2f(p.at("uCloud"), this.#cloud, this.#sure);
 
     const sky = this.#over();
