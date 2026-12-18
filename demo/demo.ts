@@ -1,36 +1,18 @@
 import "@fontsource-variable/familjen-grotesk";
 import {
   altitudes, clockTime, duration, isoDay, lightAt, parseDay, solarDay, summerTime, sunDay, wallClock, zoneOffset,
-  type AuroraSight, type DayNumber, type DayTime, type Place, type Selection, type SolvarvClock, type SolvarvDay, type SolvarvEarth, type SolvarvMoon, type SolvarvYear, type SunDay,
+  type AuroraSight, type DayNumber, type DayTime, type Place, type Selection, type SolvarvDay, type SolvarvEarth, type SolvarvMoon, type SolvarvYear, type SunDay,
 } from "../src/index";
-import { dayCard } from "../src/card";
-import { fromHex, toHex, tones } from "../src/tone";
-import { weatherWord, type SolvarvTeam, type Weather } from "../src/index";
-import { codeBlock, refreshCode, rule } from "./code";
+import { weatherWord, type Weather } from "../src/index";
+import { codeBlock, codeSheets, refreshCode, rule } from "./code";
 import { fly } from "./flight";
 import { disturbs } from "../src/gl";
-import { tintSite } from "./dim";
 import { paintSwatches, pickers } from "./picker";
+import { AROUND, PLACES } from "./places";
 import { sample as made } from "./sample";
 import { holdSun } from "./sun";
+import { turner } from "./turn";
 
-const PLACES = [
-  { name: "Stockholm", lat: 59.33, lon: 18.07, zone: "Europe/Stockholm" },
-  { name: "Kiruna", lat: 67.86, lon: 20.23, zone: "Europe/Stockholm" },
-  { name: "Longyearbyen", lat: 78.22, lon: 15.64, zone: "Arctic/Longyearbyen" },
-  { name: "Reykjavík", lat: 64.15, lon: -21.94, zone: "Atlantic/Reykjavik" },
-  { name: "New York", lat: 40.71, lon: -74.01, zone: "America/New_York" },
-  { name: "Quito", lat: -0.18, lon: -78.47, zone: "America/Guayaquil" },
-  { name: "Sydney", lat: -33.87, lon: 151.21, zone: "Australia/Sydney" },
-];
-// About a fifth of a turn apart, so that some have day while others have night.
-const CLOCKS = [
-  { name: "Longyearbyen", lat: 78.22, lon: 15.64, zone: "Arctic/Longyearbyen" },
-  { name: "San Francisco", lat: 37.77, lon: -122.42, zone: "America/Los_Angeles" },
-  { name: "Delhi", lat: 28.61, lon: 77.21, zone: "Asia/Kolkata" },
-  { name: "São Paulo", lat: -23.55, lon: -46.63, zone: "America/Sao_Paulo" },
-  { name: "Sydney", lat: -33.87, lon: 151.21, zone: "Australia/Sydney" },
-];
 const INKS = {
   dark: { night: "#7d83ee", dusk: "#f0976c", noon: "#f5d391" },
   light: { night: "#5157bd", dusk: "#bf5a2c", noon: "#8f6508" },
@@ -592,7 +574,7 @@ for (const b of all("[data-moon]")) b.addEventListener("click", () => {
   showMoon();
 });
 
-// ---- The moon, the Earth and a clock: one screen that stays, and what is in it changes ----
+// ---- The Earth and the moon: one screen that stays, and what is in it changes ----
 
 const aroundPart = $<HTMLElement>("around-part");
 const aroundStage = aroundPart.querySelector<HTMLElement>(".around-stage")!;
@@ -624,153 +606,19 @@ const sceneAt = (y: number) => Math.max(0, Math.min(marks.length - 1, Math.round
 const sceneNow = () => sceneAt(scrollY);
 for (const b of all("[data-go]")) b.addEventListener("click", () => glide(top(marks[Number(b.dataset.go)]!)));
 
-// ---- The clock ----
+// ---- Turning the Earth ----
 
-let clockAt = CLOCKS[0]!;
-function showClock() {
-  const el = document.querySelector<SolvarvClock>("#clock");
-  if (el) for (const [k, v] of [["lat", clockAt.lat], ["lon", clockAt.lon], ["timezone", clockAt.zone]] as const) el.setAttribute(k, String(v));
-  for (const b of all("[data-clock]")) b.ariaPressed = String(b.dataset.clock === clockAt.name);
-  refreshCode();
-}
-$("clock-places").append(...CLOCKS.map((c) => {
-  const b = Object.assign(document.createElement("button"), { type: "button", textContent: c.name });
-  b.dataset.clock = c.name;
-  b.addEventListener("click", () => {
-    clockAt = c;
-    showClock();
-  });
-  return b;
-}));
-
-function turn() {
-  const ahead = Number($("ahead").value);
-  const time = new Date(Date.now() + ahead * 60_000).toISOString();
-  for (const el of document.querySelectorAll<SolvarvClock>("#clock")) {
-    if (ahead) el.setAttribute("time", time);
-    else el.removeAttribute("time");
-  }
+const turn = turner((time) => {
   const earth = document.querySelector<SolvarvEarth>("#earth");
-  if (ahead) earth?.setAttribute("time", time);
+  if (time) earth?.setAttribute("time", time);
   else earth?.removeAttribute("time");
-  $("ahead-out").textContent = ahead ? `${duration(ahead)} from now` : "Now";
-  $("now").hidden = !ahead;
-}
-$("ahead").addEventListener("input", turn);
+});
 $("play-earth").hidden = still.matches;
 $("play-earth").addEventListener("click", () => document.querySelector<SolvarvEarth>("#earth")?.play());
-$("now").addEventListener("click", () => {
-  $("ahead").value = "0";
-  turn();
-  $("ahead").focus();
-});
 
 // ---- Colours ----
 
 for (const box of all("[data-set]")) for (const [k, v] of SETS[box.dataset.set!]!) box.style.setProperty(k, v);
-
-// ---- The small ones ----
-
-const HOUR = 3_600_000;
-const LOG: [number, string][] = [
-  [-0.6 * HOUR, "Fix the moon's shadow south of the equator"],
-  [-7.2 * HOUR, "Label days of polar night"],
-  [-27.5 * HOUR, "Shrink the coastline map"],
-  [-52.3 * HOUR, "Turn the clock the short way round"],
-  [-131 * HOUR, "First draft of the team view"],
-];
-const DARK = { night: "#7d83ee", dusk: "#f0976c", day: "#f5d391" };
-/** The sets of colours to try on all seven. The same three inks stand in demo.css. */
-const LOOKS: Record<string, { name: string; dark: boolean; ground: string; inks: { night: string; dusk: string; day: string } }> = {
-  dusk: { name: "Dusk", dark: true, ground: "#0f111c", inks: DARK },
-  paper: { name: "Paper", dark: false, ground: "#ffffff", inks: { night: "#5157bd", dusk: "#bf5a2c", day: "#8f6508" } },
-  kelp: { name: "Kelp", dark: true, ground: "#071c17", inks: { night: "#2fb89a", dusk: "#d8e04a", day: "#f6f7d8" } },
-  rowan: { name: "Rowan", dark: false, ground: "#f8fafb", inks: { night: "#1f3fc4", dusk: "#e2331f", day: "#e08a00" } },
-  frost: { name: "Frost", dark: true, ground: "#0e1b29", inks: { night: "#4f8fe0", dusk: "#e58fb8", day: "#d9f0ff" } },
-  // Three for dashboards and tools at work: greys, one blue, and corners that are less round.
-  slate: { name: "Slate", dark: true, ground: "#16191e", inks: { night: "#5f8fe6", dusk: "#c4a27a", day: "#e9edf2" } },
-  steel: { name: "Steel", dark: false, ground: "#ffffff", inks: { night: "#1c4fb8", dusk: "#0e7f86", day: "#5d6b7e" } },
-  ink: { name: "Ink", dark: false, ground: "#ffffff", inks: { night: "#23272e", dusk: "#5c626c", day: "#8a9099" } },
-};
-/** The first of those for work. A line stands before it. */
-const AT_WORK = "slate";
-let colours = "dusk";
-/** The chosen colours as CSS, for the code. The standard ones need only the scheme. */
-const lookCss = () => {
-  const { dark, inks } = LOOKS[colours]!;
-  const own = colours === "dusk" || colours === "paper" ? [] : [`--solvarv-night: ${inks.night};`, `--solvarv-dusk: ${inks.dusk};`, `--solvarv-day: ${inks.day};`];
-  return [`color-scheme: ${dark ? "dark" : "light"};`, ...own];
-};
-{
-  const rgb = (h: string) => fromHex(h);
-  for (const [key, { name, inks, ground }] of Object.entries(LOOKS)) {
-    const t = tones({ night: rgb(inks.night), dusk: rgb(inks.dusk), day: rgb(inks.day), surface: rgb(ground) });
-    const b = Object.assign(document.createElement("button"), { type: "button", textContent: name });
-    const swatch = document.createElement("i");
-    swatch.style.background = `linear-gradient(90deg, ${Array.from({ length: 9 }, (_, i) => toHex(t.sky(i / 8))).join()})`;
-    b.prepend(swatch);
-    b.dataset.tint = key;
-    if (key === AT_WORK) $("looks").append(Object.assign(document.createElement("span"), { className: "looks-rule", ariaHidden: "true" }));
-    b.addEventListener("click", () => recolour(key));
-    $("looks").append(b);
-  }
-}
-function recolour(key: string) {
-  colours = key;
-  $("smalls").dataset.tint = key;
-  for (const b of $("looks").querySelectorAll("button")) b.setAttribute("aria-pressed", String((b as HTMLElement).dataset.tint === key));
-  tintSite(LOOKS[key]!.inks);
-  showCard();
-  refreshCode();
-}
-
-function fillLog() {
-  const write = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: PLACES[0]!.zone });
-  $("log").innerHTML = LOG.map(([ago, text]) => {
-    const at = new Date(Math.round((Date.now() + ago) / 60_000) * 60_000);
-    return `<li><solvarv-when time="${at.toISOString()}"><time datetime="${at.toISOString()}">${write.format(at)}</time></solvarv-when><span>${text}</span></li>`;
-  }).join("");
-}
-
-/** The moments the picture can show, all real ones this year. */
-const thisYear = new Date().getUTCFullYear();
-const MOMENTS: [string, () => number, string][] = [
-  ["Night", () => Date.parse(`${thisYear}-12-24T22:10:00+01:00`), "Turn the clock the short way round"],
-  ["Dusk", () => Date.parse(`${thisYear}-10-04T18:40:00+02:00`), "Label days of polar night"],
-  ["Day", () => Date.parse(`${thisYear}-06-21T15:30:00+02:00`), "Shrink the coastline map"],
-  ["Now", () => Date.now(), LOG[0]![1]],
-];
-let shot = 0;
-function showCard() {
-  const [, time, title] = MOMENTS[shot]!;
-  // The last picture stays under the new one while it fades in.
-  const box = $("card");
-  while (box.childElementCount > 1) box.firstElementChild!.remove();
-  box.insertAdjacentHTML("beforeend", dayCard({ time: time(), title, where: PLACES[0]!.name, font: "'Familjen Grotesk Variable', system-ui, sans-serif", colours: colours === "paper" || colours === "dusk" ? {} : LOOKS[colours]!.inks }));
-  [...$("card-set").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === shot)));
-}
-MOMENTS.forEach(([name], i) => {
-  const b = Object.assign(document.createElement("button"), { type: "button", textContent: name });
-  b.addEventListener("click", () => {
-    shot = i;
-    showCard();
-  });
-  $("card-set").append(b);
-});
-
-$("chips").innerHTML = [PLACES[1]!, PLACES[0]!, PLACES[4]!].map((p) => `<li><small>${p.name}</small><solvarv-aurora-chip live lat="${p.lat}" lon="${p.lon}" timezone="${p.zone}"></solvarv-aurora-chip></li>`).join("");
-const WEATHERS = [["Right now", "weather-chip"], ["The next sun", "gap"], ["The sunset", "sunset-chip"], ["The stars", "stars-chip"], ["UV index", "uv"], ["The wind", "wind"]];
-$("weathers").innerHTML = WEATHERS.map(([name, tag]) => `<li><small>${name}</small><solvarv-${tag} live lat="${PLACES[0]!.lat}" lon="${PLACES[0]!.lon}" timezone="${PLACES[0]!.zone}"></solvarv-${tag}></li>`).join("");
-const home = `lat="${PLACES[0]!.lat}" lon="${PLACES[0]!.lon}" timezone="${PLACES[0]!.zone}"`;
-const LINES = [["The moon", `moon-chip ${home}`], ["Golden hour", `golden ${home}`], ["Somewhere else", `zone-chip timezone="${PLACES[6]!.zone}" lat="${PLACES[6]!.lat}" lon="${PLACES[6]!.lon}"`]];
-$("lines").innerHTML = LINES.map(([name, tag]) => `<li><small>${name}</small><solvarv-${tag}></solvarv-${tag!.split(" ")[0]}></li>`).join("");
-const readTheme = () => {
-  const html = document.documentElement;
-  $("theme-read").textContent = `Right now: data-sun="${html.dataset.sun}", --sun-light: ${html.style.getPropertyValue("--sun-light")}.`;
-};
-document.addEventListener("solvarv-sun", readTheme);
-fillLog();
-recolour("dusk");
 
 // ---- Code ----
 
@@ -794,18 +642,8 @@ const CODE: Record<string, Parameters<typeof codeBlock>[1]> = {
   },
   moon: () => ({ tag: "solvarv-moon", attributes: [...where(), ...(moons === "year" ? [["view", "year"] as [string, string]] : [])], css: [moons === "year" ? "width: 100%;" : "width: 420px;"] }),
   earth: () => ({ tag: "solvarv-earth", attributes: [["awake", "7-23"]], css: ["width: min(100%, 640px);"], people: true }),
-  clock: () => ({ tag: "solvarv-clock", attributes: [["lat", String(clockAt.lat)], ["lon", String(clockAt.lon)], ["timezone", clockAt.zone]], css: ["width: 320px;"] }),
   kelp: () => rule("solvarv-year", SETS.kelp!.map(([k, v]) => `${k}: ${v};`)),
   print: () => rule("solvarv-year", SETS.print!.map(([k, v]) => `${k}: ${v};`)),
-  when: () => `<li>\n  <solvarv-when time="2026-12-14T23:41:07+01:00" lat="59.33" lon="18.07" timezone="Europe/Stockholm">\n    14 Dec, 23:41\n  </solvarv-when>\n  Fix the ring at the poles\n</li>\n\n<script type="module">\n  import "solvarv";\n</script>`,
-  daylight: () => ({ tag: "solvarv-daylight", attributes: where(), css: lookCss() }),
-  team: () => ({ tag: "solvarv-team", attributes: [["hours", "8-18"]], css: lookCss(), people: true }),
-  month: () => ({ tag: "solvarv-month", attributes: where(), css: lookCss() }),
-  chip: () => ({ tag: "solvarv-aurora-chip", attributes: [["lat", "67.86"], ["lon", "20.23"], ["timezone", "Europe/Stockholm"], ["live", ""]], css: lookCss() }),
-  weather: () => `<solvarv-weather-chip live lat="59.33" lon="18.07" timezone="Europe/Stockholm"></solvarv-weather-chip>\n<solvarv-gap live></solvarv-gap>\n<solvarv-sunset-chip live></solvarv-sunset-chip>\n<solvarv-stars-chip live></solvarv-stars-chip>\n<solvarv-uv live></solvarv-uv>\n<solvarv-wind live unit="ms"></solvarv-wind>\n\n<script type="module">\n  import "solvarv";\n\n  // Or without live, with weather you already have:\n  document.querySelector("solvarv-wind").weather = { wind: 9, gust: 14, direction: 315 };\n</script>`,
-  lines: () => `<solvarv-moon-chip lat="59.33" lon="18.07" timezone="Europe/Stockholm"></solvarv-moon-chip>\n<solvarv-golden></solvarv-golden>\n<solvarv-zone-chip timezone="Australia/Sydney"></solvarv-zone-chip>\n\n<script type="module">\n  import "solvarv";\n</script>`,
-  theme: () => `<solvarv-theme scheme glide></solvarv-theme>\n<solvarv-favicon></solvarv-favicon>\n\n<style>\n  body { background: var(--sun-page); color: var(--sun-ink); }\n  header { background: linear-gradient(var(--sun-sky), var(--sun-horizon)); }\n  .card { background: var(--sun-card); color: var(--sun-soft); }\n  button { background: var(--sun-accent); color: var(--sun-page); }\n  /* data-sun is day, dawn, dusk or night */\n  html[data-sun="night"] .stars { opacity: 1; }\n</style>`,
-  card: () => `import { dayCard } from "solvarv/card";\n\nconst svg = dayCard({\n  time: post.date,\n  title: post.title,\n  where: "Stockholm",\n  lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm",\n});\n// Write it as og.svg, or make a PNG of it with resvg or sharp.`,
   install: () => "npm install solvarv\n\n// in your page\nimport \"solvarv\";",
 };
 
@@ -833,8 +671,7 @@ let prebuilding: ReturnType<typeof setTimeout> | undefined;
 /** Rides to a floor in a fixed time, however far, and stops level with it. The browser's snap waits meanwhile, or it would pull each step back. */
 function ride(i: number, target?: HTMLElement) {
   const aim = Math.max(0, Math.min(stops.length - 1, i));
-  // A card is landed on with room above it, as the steps inside a floor do.
-  const goal = () => (target ? Math.min(top(target) - (target.classList.contains("small") ? 28 : 0), Math.max(top(stops[aim]!), top(stops[aim]!) + stops[aim]!.offsetHeight - innerHeight)) : top(stops[aim]!));
+  const goal = () => (target ? Math.min(top(target), Math.max(top(stops[aim]!), top(stops[aim]!) + stops[aim]!.offsetHeight - innerHeight)) : top(stops[aim]!));
   // The lift knows where it is going, so a push during the ride goes on from there.
   const was = floorAt(scrollY);
   mark(aim);
@@ -914,7 +751,7 @@ function whereAmI() {
   // Over paper the lift turns dark, so it can be seen.
   const lift = $("lift");
   const under = document.elementsFromPoint(lift.getBoundingClientRect().left + 16, innerHeight / 2).find((el) => !lift.contains(el));
-  const light = !!under?.closest(".paper, .light, [data-set='print']") && !LOOKS[under.closest<HTMLElement>(".smalls")?.dataset.tint ?? ""]?.dark;
+  const light = !!under?.closest(".paper, .light, [data-set='print']");
   lift.classList.toggle("on-light", light);
   document.documentElement.classList.toggle("on-paper", light);
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = light ? "#f7f8fa" : "#07080f";
@@ -941,11 +778,10 @@ function page(by: number) {
   const next = stops[floor + 1];
   const bottom = Math.min(end, next ? top(next) : end);
   const last = bottom - innerHeight;
-  // Inside, it stops at the top of each card, so a push never leaves one cut in half.
-  // A card taller than the screen is read a screen at a time.
-  const lands = [start, ...[...here.querySelectorAll<HTMLElement>(".small, .scene-mark")].map((el) => top(el) - (el.classList.contains("small") ? 28 : 0)), last]
+  // Inside, it stops at each scene.
+  const lands = [start, ...[...here.querySelectorAll<HTMLElement>(".scene-mark")].map((el) => top(el)), last]
     .map((y) => Math.max(start, Math.min(last, y)));
-  // A card top within a screen is reached at once. A farther one in even steps, so the last lands on it exactly.
+  // A stop within a screen is reached at once. A farther one in even steps, so the last lands on it exactly.
   const reach = innerHeight * 0.85;
   const go = (to: number) => {
     const d = to - scrollY;
@@ -955,7 +791,7 @@ function page(by: number) {
   if (by > 0 && scrollY < last - 2) return go(Math.min(...lands.filter((y) => y > scrollY + 2)));
   if (by < 0 && scrollY > start + 2) return go(Math.max(...lands.filter((y) => y < scrollY - 2)));
   // Back up into a floor of scenes, and it shows its last one, as if the scrolling went on backwards.
-  const back = by < 0 ? [...(stops[floor - 1]?.querySelectorAll<HTMLElement>(".scene-mark, .small") ?? [])].at(-1) : undefined;
+  const back = by < 0 ? [...(stops[floor - 1]?.querySelectorAll<HTMLElement>(".scene-mark") ?? [])].at(-1) : undefined;
   ride(floor + by, back);
 }
 /** Moves within one floor, without changing it, in a set time. The browser's snap waits meanwhile, or it would pull back. */
@@ -1009,7 +845,7 @@ addEventListener("keydown", (e) => {
   if (!by || !paging.matches || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   const t = e.target as HTMLElement;
   // Keys typed into a field, or meant for a picture, stay there.
-  if (t.closest("input, select, textarea, [contenteditable], dialog, solvarv-year, solvarv-day, solvarv-moon, solvarv-earth, solvarv-aurora, solvarv-clock")) return;
+  if (t.closest("input, select, textarea, [contenteditable], dialog, solvarv-year, solvarv-day, solvarv-moon, solvarv-earth, solvarv-aurora")) return;
   if (e.key === " " && t.closest("button, a, summary")) return;
   e.preventDefault();
   if (Math.abs(by) > 1) ride(by > 0 ? stops.length - 1 : 0);
@@ -1040,40 +876,8 @@ whereAmI();
 reset();
 at(0);
 $("play").hidden = still.matches;
-for (const box of all("[data-code]")) codeBlock(box, CODE[box.dataset.code!]!);
-
-// The code waits behind a button, in a sheet made the first time it is asked for.
-const sheets = new Map<string, HTMLDialogElement>();
-function sheet(button: HTMLElement) {
-  const key = button.dataset.get!;
-  let d = sheets.get(key);
-  if (!d) {
-    d = document.createElement("dialog");
-    d.className = "sheet";
-    d.innerHTML = `<div class="sheet-head"><h2></h2><form method="dialog"><button>Close</button></form></div><p class="soft"></p><div class="code"></div>`;
-    d.querySelector("h2")!.textContent = button.dataset.title ?? "Code";
-    d.querySelector("p")!.textContent = button.dataset.note ?? "";
-    d.setAttribute("aria-label", d.querySelector("h2")!.textContent!);
-    // It sits in its part of the page, so it takes that part's colours.
-    (button.closest(".set, .smalls, section") ?? document.body).append(d);
-    codeBlock(d.querySelector(".code")!, CODE[key]!);
-    sheets.set(key, d);
-  }
-  refreshCode();
-  d.showModal();
-}
-for (const b of all("[data-get]")) b.addEventListener("click", () => sheet(b));
-// A click on the dimmed page around a sheet closes it.
-document.addEventListener("click", (e) => {
-  const d = e.target;
-  if (d instanceof HTMLDialogElement && d.open) {
-    const box = d.getBoundingClientRect();
-    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) d.close();
-  }
-});
+codeSheets(CODE);
 $("when").addEventListener("change", refreshCode);
-turn();
-showClock();
 setScene(sceneNow());
 
 // Components further down are made when they are nearly in sight, to keep the start light.
@@ -1096,7 +900,7 @@ function build(target: Element) {
       showWeather();
     }
     const earth = target.querySelector<SolvarvEarth>("#earth");
-    if (earth) earth.people = CLOCKS.map(({ name, lat, lon, zone }) => ({ name, lat, lon, timezone: zone }));
+    if (earth) earth.people = AROUND.map(({ name, lat, lon, zone }) => ({ name, lat, lon, timezone: zone }));
     if (target.querySelector("#day")) {
       fitLake();
       showStorm();
@@ -1106,15 +910,6 @@ function build(target: Element) {
       }
       showTime();
     }
-    if (target.querySelector("#clock")) showClock();
-    const team = target.querySelector<SolvarvTeam>("#team");
-    if (team) team.people = [
-      { name: "Ada", lat: 59.33, lon: 18.07, timezone: "Europe/Stockholm" },
-      { name: "Kenji", lat: 35.68, lon: 139.69, timezone: "Asia/Tokyo" },
-      { name: "Priya", lat: 12.97, lon: 77.59, timezone: "Asia/Kolkata" },
-      { name: "Jonas", lat: 52.52, lon: 13.4, timezone: "Europe/Berlin" },
-    ];
-    for (const el of target.querySelectorAll("#daylight, #month")) for (const [k, v] of where()) el.setAttribute(k, v);
     if (target.querySelector("#moon")) {
       show();
       showMoon();

@@ -25,10 +25,10 @@
             <a href="#aurora-part">Aurora</a>
             <a href="#earth-part">Earth</a>
             <a href="#moon-part">Moon</a>
-            <a href="#clock-part">Clock</a>
-            <a href="#small-title">Small ones</a>
-            <a href="#install">Use it</a>
-            <a href="https://github.com/KarlssonChristoffer/solvarv">GitHub</a>
+            <a href="./clock/">Clock</a>
+            <a href="./lines/">More</a>
+            <a class="get" href="#install">Install</a>
+            <a class="gh" href="https://github.com/KarlssonChristoffer/solvarv" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
           </nav>
           <h1>One lap around the sun, with everything you did on it.</h1>
         </header>
@@ -178,17 +178,15 @@
         </div>
       </section>
 
-      <section id="around-part" class="around" data-stop="Earth, moon, clock" aria-label="The Earth, the moon and a clock">
+      <section id="around-part" class="around" data-stop="Earth and moon" aria-label="The Earth and the moon">
         <span class="scene-mark" id="earth-part" data-scene="0" aria-hidden="true"></span>
         <span class="scene-mark" id="moon-part" data-scene="1" aria-hidden="true"></span>
-        <span class="scene-mark" id="clock-part" data-scene="2" aria-hidden="true"></span>
         <div class="around-stage" data-scene="0">
           <canvas class="stars" aria-hidden="true"></canvas>
           <div class="around-text">
             <div class="seg scene-tabs" role="group" aria-label="Show">
               <button type="button" data-go="0" aria-pressed="true">Earth</button>
               <button type="button" data-go="1" aria-pressed="false">Moon</button>
-              <button type="button" data-go="2" aria-pressed="false">Clock</button>
             </div>
 
             <div class="scene" data-scene="0">
@@ -219,22 +217,11 @@
                 <button type="button" class="strong" data-get="moon" data-title="A moon of its own" data-note="The seas and the largest craters are where they are on the real one. The small craters are made up.">Get code</button>
               </div>
             </div>
-
-            <div class="scene" data-scene="2">
-              <h2 id="clock-title">The sky over one of those five</h2>
-              <p>The rim is the light of that place's whole day, with noon at the top. The glass is its sky at this minute.</p>
-              <p class="more fold">It follows the Earth: turn the globe two scenes back, and the clock goes along.</p>
-              <div class="seg wrap" role="group" aria-label="Clock place" id="clock-places"></div>
-              <div class="buttons tools">
-                <button type="button" class="strong" data-get="clock" data-title="One clock, one place" data-note="It keeps time by itself. Set time to hold it still at any moment, as the slider by the globe does.">Get code</button>
-              </div>
-            </div>
           </div>
 
           <div class="orb" data-view="moon">
             <div class="later layer" data-layer="0"><template><solvarv-earth id="earth"></solvarv-earth></template></div>
             <div class="later layer" data-layer="1"><template><solvarv-moon id="moon"></solvarv-moon></template></div>
-            <div class="later layer" data-layer="2"><template><solvarv-clock id="clock"></solvarv-clock></template></div>
           </div>
         </div>
       </section>
@@ -275,102 +262,10 @@
             <h2 id="use-title">It fits in small places</h2>
             <p>The components follow the width they are given and the light or dark of the page.<span class="fold"> They stop drawing when they are off screen. Visitors who have asked for less motion get still pictures.</span></p>
             <p>The tags are the same in plain HTML, Astro, Svelte, Vue and React 19.</p>
+            <p class="buttons tools"><a class="button" href="./lines/">See the lines and panels</a></p>
           </div>
         </div>
 
-
-        <div class="smalls" id="smalls" data-stop="Small ones" aria-labelledby="small-title">
-          <div class="smalls-head">
-            <div>
-              <h2 id="small-title">Sixteen small ones</h2>
-              <p>Plain HTML and SVG, no WebGL, so a page can hold hundreds of them.</p>
-            </div>
-            <div class="looks" id="looks" role="group" aria-label="Colours for the small ones"></div>
-          </div>
-
-          <article class="small s-daylight">
-            <header><h3>How long the day is</h3><button type="button" data-get="daylight" data-title="How long the day is" data-note="It counts the light to the second, against yesterday and the year.">Get code</button></header>
-            <p>A whole year of light. Drag along it to read another day.</p>
-            <div class="later"><template><solvarv-daylight id="daylight"></solvarv-daylight></template></div>
-          </article>
-
-          <article class="small s-when">
-            <header><h3>Times with their sky</h3><button type="button" data-get="when" data-title="Times with their sky" data-note="It puts the sky at a moment next to its text. Use it in logs, comments and commit lists.">Get code</button></header>
-            <p>Sun by day, moon by night. Point at one to read it.</p>
-            <ul class="log" id="log"></ul>
-          </article>
-
-          <article class="small s-team">
-            <header><h3>When everybody works</h3><button type="button" data-get="team" data-title="When everybody works" data-note="It lays each person's day on the clock of whoever is looking.">Get code</button></header>
-            <p>Each person's day, laid on your clock. The band swells where they are at work.</p>
-            <div class="later"><template><solvarv-team id="team" hours="8-18"></solvarv-team></template></div>
-          </article>
-
-          <article class="small s-chip">
-            <header><h3>Northern lights, in a line</h3><button type="button" data-get="chip" data-title="Northern lights, in a line" data-note="With live, it asks NOAA for the storm right now, and Open-Meteo for the clouds over the place.">Get code</button></header>
-            <p>Tonight, place by place. The storm comes from NOAA, the clouds from Open-Meteo.</p>
-            <ul class="chips" id="chips"></ul>
-          </article>
-
-          <article class="small s-month">
-            <header><h3>A month of light</h3><button type="button" data-get="month" data-title="A month of light" data-note="Each day has its 24 hours of light, its sunrise and sunset, and its moon.">Get code</button></header>
-            <p>Each day with its 24 hours of light, and its moon.</p>
-            <div class="later"><template><solvarv-month id="month"></solvarv-month></template></div>
-          </article>
-
-          <article class="small s-theme">
-            <header><h3>A page that dims at dusk</h3><button type="button" data-get="theme" data-title="A page that dims at dusk" data-note="Neither draws anything itself.">Get code</button></header>
-            <p><code>&lt;solvarv-theme&gt;</code> gives a page the colours of the light outside. <code>&lt;solvarv-favicon&gt;</code> makes the tab's icon the sky.</p>
-            <div class="dim">
-              <div class="dim-site" id="dim-site">
-                <div class="dim-sky" aria-hidden="true">
-                  <svg class="dim-stars" id="dim-stars"></svg>
-                  <i class="dim-sun"></i>
-                  <svg class="dim-moon" id="dim-moon" viewBox="-12 -12 24 24"></svg>
-                  <svg class="dim-ridge" viewBox="0 0 520 60" preserveAspectRatio="none">
-                    <path class="dim-far" d="M0 34C40 30 66 18 104 17S168 31 206 30 268 12 312 11 388 27 424 25 486 15 520 18V60H0Z" />
-                    <path class="dim-near" d="M0 46C52 41 92 33 142 35S238 50 296 48 398 31 446 33 500 41 520 41V61H0Z" />
-                  </svg>
-                </div>
-                <div class="dim-text">
-                  <p class="dim-title">Any page</p>
-                  <p class="dim-soft">Text, a button and a card, in the colours of the hour.</p>
-                  <div class="dim-row">
-                    <button type="button" class="dim-book" id="dim-book">A button</button>
-                    <p class="dim-card"><b id="dim-time"></b> <span id="dim-words"></span></p>
-                  </div>
-                </div>
-              </div>
-              <div class="dim-controls">
-                <input type="range" id="dim-hour" min="0" max="1439" step="1" aria-label="Time of day" />
-                <button type="button" id="dim-play">Play the day</button>
-              </div>
-            </div>
-            <p id="theme-read" class="read"></p>
-          </article>
-
-          <article class="small s-weather">
-            <header><h3>The weather, in a line</h3><button type="button" data-get="weather" data-title="The weather, in a line" data-note="With live, they ask Open-Meteo for the weather at the place. Or set weather from script, for weather you already have.">Get code</button></header>
-            <p>Six lines about the sky over Stockholm right now. The weather comes from Open-Meteo.</p>
-            <ul class="chips" id="weathers"></ul>
-          </article>
-
-          <article class="small s-weather">
-            <header><h3>The sun and the moon, in a line</h3><button type="button" data-get="lines" data-title="The sun and the moon, in a line" data-note="Nothing is fetched for these: they are worked out from the place and the time.">Get code</button></header>
-            <p>Three lines worked out from the place and the time alone. Nothing is fetched.</p>
-            <ul class="chips" id="lines"></ul>
-          </article>
-
-          <article class="small s-card">
-            <div class="card" id="card"></div>
-            <div>
-              <header><h3>A picture for each post</h3></header>
-              <p><code>dayCard()</code> writes the sky of a moment as SVG, on a server or in a build: for the picture a link shows when it is shared.</p>
-              <div class="seg" id="card-set" role="group" aria-label="Moment in the picture"></div>
-              <button type="button" data-get="card" data-title="A picture for each post" data-note="It needs no browser, so it can run where your pages are built.">Get code</button>
-            </div>
-          </article>
-        </div>
 
         <div class="last" id="install" data-stop="Use it">
         <div class="install">

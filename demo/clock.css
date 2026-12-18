@@ -1,0 +1,30 @@
+/* ---- The clock, on a page of its own ---- */
+/* No lift here, so nothing keeps a lane for it. */
+:root { --right: var(--edge); }
+.clock-page { min-height: 100svh; display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 28px var(--edge) 0; --solvarv-surface: var(--space); }
+.clock-page nav strong a { padding: 0; }
+.clock-stage { display: grid; grid-template-columns: var(--column) minmax(0, 1fr); align-items: center; gap: 4vw; min-height: 0; }
+.clock-text h1 { font-size: clamp(32px, 3.5vw, 54px); line-height: 1; letter-spacing: -0.035em; }
+.clock-text h1 + p { margin-top: 20px; }
+.clock-text .seg.wrap, .clock-text .tools { margin-top: 24px; }
+.clock-text .turn { margin: 26px 0 0; padding: 0; }
+/* More choices than one row holds are buttons of their own, so a short last row leaves no empty corner. */
+.seg.wrap { flex-wrap: wrap; gap: 6px; padding: 0; border-radius: 0; background: none; }
+.seg.wrap button:not([aria-pressed="true"]) { background: var(--raised); }
+.seg.wrap button:not([aria-pressed="true"]):hover { background: var(--lift); }
+.clock-orb { height: 100%; min-height: 320px; display: grid; place-items: center; container-type: size; }
+.clock-orb solvarv-clock { width: min(88cqw, 88cqh); }
+
+/* One column: the clock has the top, and its words and settings come under it. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  .clock-page { padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+  .clock-page nav { gap: 0 20px; font-size: 16px; overflow-x: auto; scrollbar-width: none; }
+  .clock-page nav strong { font-size: 26px; }
+  .clock-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
+  .clock-orb { order: -1; min-height: 240px; }
+  .clock-text h1 { font-size: 22px; line-height: 1.12; }
+  .clock-text h1 + p { margin-top: 6px; font-size: 15.5px; line-height: 1.45; }
+  .clock-text .seg.wrap, .clock-text .tools { margin-top: 10px; }
+  .seg.wrap button { min-height: 38px; }
+  .clock-text .turn { margin-top: 8px; min-height: 0; }
+}
