@@ -225,42 +225,101 @@ th { color: var(--soft); font-weight: 400; }
 
 /* The time, the date and the storm: one row each, and the same parts in the same place in every row. */
 .dock {
+  --top: 22px;
   position: absolute; left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; gap: 2px 14px;
-  padding: 10px 16px 6px 20px; border-radius: 22px; font-size: 16px;
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 0 14px;
+  padding: 8px 20px 4px 20px; border-radius: 22px; font-size: 16px;
   background: rgb(11 12 26 / .5); backdrop-filter: blur(12px) saturate(1.25); -webkit-backdrop-filter: blur(12px) saturate(1.25);
   box-shadow: 0 0 0 1px rgb(255 255 255 / .09);
 }
 .row { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: start; }
-.row > * { min-height: 36px; align-content: center; }
-.row-name { font-weight: 600; line-height: 36px; }
-.row output { width: 9.6em; line-height: 36px; color: #d3d6e6; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row-name { margin-top: var(--top); font-weight: 600; line-height: 30px; }
+.row .rail { grid-column: 3; }
 .dock button { min-height: 0; height: 32px; margin-top: 2px; padding: 0 12px; font-size: 14px; background: rgb(255 255 255 / .13); }
 .dock button:hover { background: rgb(255 255 255 / .22); }
-.dock button:disabled { opacity: .38; cursor: default; }
-.dock button:disabled:hover { background: rgb(255 255 255 / .13); }
-.dock .round { display: grid; place-items: center; width: 32px; padding: 0; border-radius: 50%; }
-.dock .round.word { width: auto; padding: 0 12px; border-radius: 16px; }
+.dock .round { display: grid; place-items: center; width: 30px; height: 30px; margin-top: var(--top); padding: 0; border-radius: 50%; }
 .round svg { width: 14px; height: 14px; fill: currentColor; }
 .round .halt, .round[aria-pressed="true"] .go { display: none; }
 .round[aria-pressed="true"] .halt { display: inline; }
 .dock .round[aria-pressed="true"], .dock .round[aria-pressed="true"]:hover { background: #f3f2f8; color: #07080f; }
-.jumps { display: flex; gap: 6px; }
 .dock .tabs { display: none; }
 
-.rail { position: relative; height: 36px; margin-bottom: 18px; }
-.rail canvas { position: absolute; inset: 7px 0; width: 100%; height: calc(100% - 14px); border-radius: 6px; background: #0b0c1c8c; image-rendering: auto; }
+/* A rail: the names of its places on top, the strip to drag along, and its scale under. What is on the rail
+   stands at --at, 0 to 1, as far along as the slider's own thumb would be. */
+.rail { --strip: 30px; --thumb: 6px; position: relative; height: calc(var(--top) + var(--strip)); margin-bottom: 17px; }
+.rail canvas { position: absolute; inset: calc(var(--top) + 5px) 0 5px; width: 100%; height: calc(var(--strip) - 10px); border-radius: 6px; background: #0b0c1c8c; image-rendering: auto; }
 .rail input { position: absolute; inset: 0; width: 100%; height: 100%; }
 .rail:not(.storm-slide) input { background: none; appearance: none; -webkit-appearance: none; cursor: ew-resize; touch-action: pan-y; }
 .rail:not(.storm-slide) input::-webkit-slider-runnable-track { height: 100%; }
-.rail:not(.storm-slide) input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 5px; height: 100%; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px #10111dcc, 0 0 14px #fff; }
-.rail:not(.storm-slide) input::-moz-range-thumb { width: 5px; height: 100%; border: 0; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px #10111dcc; }
-.rail.scrub { height: clamp(36px, 5.4svh, 52px); }
-.rail.scrub canvas { inset: 4px 0; height: calc(100% - 8px); border-radius: 8px; }
+/* The slider keeps its own thumb for the hand, and the page draws the one that is seen. */
+.rail:not(.storm-slide) input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: var(--thumb); height: 100%; opacity: 0; }
+.rail:not(.storm-slide) input::-moz-range-thumb { width: var(--thumb); height: 100%; border: 0; opacity: 0; }
+.rail.scrub { --strip: clamp(34px, 4.8svh, 52px); }
+.rail.scrub canvas { inset: calc(var(--top) + 4px) 0 4px; height: calc(var(--strip) - 8px); border-radius: 8px; }
+.rail.storm-slide { --thumb: 18px; }
+.rail.storm-slide input { inset: var(--top) 0 0; height: var(--strip); }
+.head, .ghost, .rail output, .ghost-says, .tick { position: absolute; left: calc(var(--thumb) / 2 + var(--at, 0) * (100% - var(--thumb))); pointer-events: none; }
+.head { top: calc(var(--top) - 3px); bottom: 0; width: 6px; margin-left: -3px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px #10111dcc, 0 0 14px #fff; }
+/* What the slider is at, on its thumb. It keeps inside the rail at both ends. */
+.rail output {
+  --w: 58px; z-index: 3; top: 0; left: clamp(var(--w) / 2, var(--thumb) / 2 + var(--at, 0) * (100% - var(--thumb)), 100% - var(--w) / 2);
+  width: var(--w); translate: -50% 0; border-radius: 11px; background: #f3f2f8; color: #07080f; box-shadow: 0 2px 10px rgb(5 6 20 / .45);
+  font-size: 13px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap;
+}
+#date-out { --w: 66px; }
+/* The storm's words are as wide as they are, and lean inwards near the ends. */
+#kp-out { left: calc(var(--thumb) / 2 + var(--at, 0) * (100% - var(--thumb))); width: auto; padding: 0 11px; translate: calc(-50% + (.5 - var(--at, 0)) * 60%) 0; }
+.rail:active .head, .rail:active output { background: #fff; }
+/* Where the pointer is, before it is pressed: a thinner line and a darker word, so it is not taken for the thumb. */
+.ghost, .ghost-says { --at: var(--peek, 0); opacity: 0; transition: opacity .12s; }
+.ghost { top: var(--top); bottom: 0; width: 1px; background: rgb(255 255 255 / .75); }
+.ghost-says { z-index: 4; top: 0; translate: calc(var(--peek, 0) * -100%) 0; padding: 0 9px; border-radius: 11px; background: rgb(11 12 26 / .92); box-shadow: 0 0 0 1px rgb(255 255 255 / .16); color: #f3f2f8; font-size: 13px; line-height: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rail.peek .ghost, .rail.peek .ghost-says { opacity: 1; }
+/* The places on a rail that have a name. Pressing one goes there. */
+.dock .rail .tick {
+  z-index: 2; top: 0; height: 22px; min-height: 0; margin: 0; padding: 0 7px; translate: -50% 0; border-radius: 11px;
+  background: none; color: #c3c6d8; font-size: 12px; line-height: 22px; pointer-events: auto;
+}
+.dock .rail button.tick:hover { background: rgb(255 255 255 / .16); color: #fff; }
+.tick::after { content: ""; position: absolute; left: calc(50% - .5px); top: 100%; width: 1px; height: 9px; background: currentColor; opacity: .7; }
+/* Two names that would stand on each other: one keeps its mark and gives up its word. */
+.dock .rail .tick.bare { width: 14px; padding: 0; overflow: visible; color: transparent; }
+.dock .rail .tick.bare::after { background: #c3c6d8; }
+.dock .rail .tick[aria-pressed="true"] { color: #fff; font-weight: 600; }
 .marks { position: absolute; inset: 100% 0 auto; height: 16px; font-size: 12px; line-height: 16px; color: #c3c6d8; }
-.marks span { position: absolute; translate: -50% 0; }
+.marks span { position: absolute; translate: -50% 0; white-space: nowrap; }
 #months span { translate: 0; }
 #kp-marks { inset-inline: 9px; }
+/* The storm: the part of the line where the lights reach this place is green. */
+.storm-slide { --lights: #7fe3b4; --seen: 2; }
+.storm-slide input { --from: calc(9px + var(--seen) * (100% - 18px)); }
+.storm-slide input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient(to right, rgb(255 255 255 / .24) var(--from), var(--lights) var(--from)); }
+.storm-slide input[type="range"]::-moz-range-track { background: linear-gradient(to right, rgb(255 255 255 / .24) var(--from), var(--lights) var(--from)); }
+.storm-slide input[type="range"]::-moz-range-progress { background: none; }
+.dock .rail .seen { translate: 0; padding: 0; color: var(--lights); pointer-events: none; }
+.seen::after { left: 0; }
+
+/* A low screen: the rows are thinner, so the dock stays under the horizon. */
+@media (max-height: 860px) {
+  .dock { --top: 20px; padding-block: 6px 2px; }
+  .rail, .rail.scrub { --strip: 24px; margin-bottom: 15px; }
+  .rail.scrub { --strip: 28px; }
+  .rail canvas, .rail.scrub canvas { inset: calc(var(--top) + 3px) 0 3px; height: calc(var(--strip) - 6px); }
+  .row-name { line-height: 24px; }
+  .dock .round { width: 26px; height: 26px; margin-top: calc(var(--top) - 1px); }
+  .rail output, .ghost-says, .dock .rail .tick { line-height: 20px; height: 20px; }
+}
+
+/* The way in that nobody is told about: the picture itself can be dragged. */
+.hint {
+  position: absolute; z-index: 1; left: 0; top: 0; margin: 0; padding: 0 12px; border-radius: 14px; pointer-events: none;
+  background: rgb(11 12 26 / .62); box-shadow: 0 0 0 1px rgb(255 255 255 / .14); color: #fff; font-size: 14px; line-height: 28px; font-weight: 600; white-space: nowrap;
+  transition: opacity .4s; animation: hint 2.4s ease-in-out infinite;
+}
+.hint::before { content: "\2194"; margin-right: 7px; font-weight: 400; }
+.hint.gone, .hint.away { opacity: 0; }
+@keyframes hint { 50% { margin-left: 10px; } }
+@media (prefers-reduced-motion: reduce) { .hint { animation: none; } }
 
 /* ---- Trying out: the picture in a box instead of edge to edge ---- */
 /* One screen, with the picture in a box inside it. The lift keeps its own lane on the right. */
@@ -457,20 +516,17 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .tabs span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .dock .tabs [aria-pressed="true"] { background: rgb(255 255 255 / .14); }
   .dock .tabs [aria-pressed="true"] b { color: #d9dbe8; }
-  .row { display: none; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 8px 8px 4px; }
+  .dock { --top: 24px; }
+  .row { display: none; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 0 10px; padding: 4px 8px 4px; }
   .dock[data-tab="time"] [data-row="time"], .dock[data-tab="date"] [data-row="date"], .dock[data-tab="aurora"] [data-row="aurora"] { display: grid; }
-  .row-name, .row output { display: none; }
+  .row-name { display: none; }
   .row .round { grid-area: 1 / 1; }
   .row .rail { grid-area: 1 / 2; }
-  .row .jumps { grid-area: 1 / 3; }
-  .row > * { min-height: 0; }
-  .dock .row button { height: 36px; margin: 0 0 16px; padding: 0 12px; font-size: 14px; }
-  .dock .row .round { width: 36px; }
-  .dock .row .round.word { width: auto; padding: 0 14px; border-radius: 18px; }
-  .jumps { gap: 4px; }
-  .rail, .rail.scrub { height: 36px; margin-bottom: 16px; }
+  [data-row="aurora"] .rail { grid-column: 1 / -1; }
+  .dock .row .round { width: 36px; height: 36px; margin: 0 0 16px; }
+  .rail, .rail.scrub { --strip: 36px; margin-bottom: 16px; }
   .marks { font-size: 11px; line-height: 16px; }
-  #months span:nth-child(even), [data-jump="noon"], [data-jump="sunrise"], [data-jump="sunset"] { display: none; }
+  #months span:nth-child(even) { display: none; }
 
   /* The switch is a row across the top, the disc has the middle, and the text of the one on show is under it. */
   .around-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-items: stretch; gap: 10px; padding: max(12px, env(safe-area-inset-top)) var(--right) max(18px, env(safe-area-inset-bottom)) var(--edge); }

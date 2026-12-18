@@ -116,6 +116,7 @@
         <span id="aurora-part" class="anchor" aria-hidden="true"></span>
         <div class="lake">
           <div class="later layer"><template><solvarv-day id="day"></solvarv-day></template></div>
+          <p class="hint" id="sun-hint" aria-hidden="true" hidden>Drag the sun</p>
 
           <div class="lake-head">
             <h2 class="date"><span id="date"></span><small id="sun"></small><small id="kp-text" aria-live="polite"></small></h2>
@@ -136,42 +137,47 @@
             <div class="row" data-row="time">
               <label class="row-name" for="time">Time</label>
               <button type="button" class="round" id="play-hours" aria-label="Play the day" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M4.5 2.6v10.8L13.4 8z"/><path class="halt" d="M3.6 2.8h3.2v10.4H3.6zM9.2 2.8h3.2v10.4H9.2z"/></svg></button>
-              <div class="rail">
+              <div class="rail" id="time-rail">
                 <canvas id="hours" width="288" height="1" aria-hidden="true"></canvas>
                 <input id="time" type="range" min="0" max="1439" step="1" />
+                <div class="ticks" role="group" aria-label="Go to a time">
+                  <button type="button" class="tick" data-jump="sunrise">Sunrise</button>
+                  <button type="button" class="tick" data-jump="noon">Noon</button>
+                  <button type="button" class="tick" data-jump="sunset">Sunset</button>
+                  <button type="button" class="tick" data-jump="night">Night</button>
+                  <button type="button" class="tick" data-jump="now">Now</button>
+                </div>
+                <i class="ghost" aria-hidden="true"></i><span class="ghost-says" aria-hidden="true"></span>
+                <i class="head" aria-hidden="true"></i>
+                <output id="time-out" for="time"></output>
                 <div class="marks" id="hour-marks" aria-hidden="true"></div>
-              </div>
-              <output id="time-out" for="time"></output>
-              <div class="jumps" role="group" aria-label="Go to a time">
-                <button type="button" data-jump="sunrise">Sunrise</button>
-                <button type="button" data-jump="noon">Noon</button>
-                <button type="button" data-jump="sunset">Sunset</button>
-                <button type="button" data-jump="now">Now</button>
               </div>
             </div>
             <div class="row" data-row="date">
               <label class="row-name" for="when">Date</label>
               <button type="button" class="round" id="play-days" aria-label="Play the year" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M4.5 2.6v10.8L13.4 8z"/><path class="halt" d="M3.6 2.8h3.2v10.4H3.6zM9.2 2.8h3.2v10.4H9.2z"/></svg></button>
-              <div class="rail scrub">
+              <div class="rail scrub" id="date-rail">
                 <canvas id="lit" width="365" height="72" aria-hidden="true"></canvas>
                 <input id="when" type="range" min="0" max="364" step="1" />
+                <div class="ticks">
+                  <button type="button" class="tick" id="to-today">Today</button>
+                </div>
+                <i class="ghost" aria-hidden="true"></i><span class="ghost-says" aria-hidden="true"></span>
+                <i class="head" aria-hidden="true"></i>
+                <output id="date-out" for="when"></output>
                 <div class="marks" id="months" aria-hidden="true"></div>
-              </div>
-              <output id="date-out" for="when"></output>
-              <div class="jumps">
-                <button type="button" id="to-today">Today</button>
               </div>
             </div>
             <div class="row" data-row="aurora">
               <label class="row-name" for="kp">Aurora</label>
-              <button type="button" class="round word" id="kp-now" aria-pressed="true" title="The storm NOAA measured last">Live</button>
-              <div class="rail storm-slide">
+              <div class="rail storm-slide" id="kp-rail">
                 <input id="kp" type="range" min="0" max="9" step="1" value="4" />
+                <div class="ticks">
+                  <button type="button" class="tick" id="kp-now" aria-pressed="true" title="The storm NOAA measured last">Live</button>
+                  <span class="tick seen" id="kp-seen" hidden>Seen here</span>
+                </div>
+                <output id="kp-out" for="kp"></output>
                 <div class="marks" id="kp-marks" aria-hidden="true"></div>
-              </div>
-              <output id="kp-out" for="kp"></output>
-              <div class="jumps">
-                <button type="button" id="to-night">Tonight</button>
               </div>
             </div>
           </div>
