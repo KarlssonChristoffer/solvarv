@@ -2,6 +2,8 @@
 
 Twenty-two web components that put your timestamps against the light that was outside. Six large ones drawn with WebGL 2, sixteen small ones in plain HTML and SVG. No dependencies, about 103 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
 
+See them move, and try them with your own dates, at [solvarv.xyz](https://solvarv.xyz).
+
 | Component | What it shows |
 | --- | --- |
 | `<solvarv-year>` | Your year as a ring around the sun: noon faces in, midnight faces out, and every moment is a spark on it. The solstices and equinoxes are marked. Drag to turn it. `view="sky"` unrolls it into a flat map, `view="cells"` sums it up by week and hour. |
@@ -54,7 +56,7 @@ They are ordinary HTML elements, so the same tags go in Astro, Svelte, Vue and R
 
 ## Settings
 
-All of them take `lat`, `lon` and `timezone` (an IANA name). Without them they show Stockholm. One that cannot be used, such as `lat="200"`, counts as left out, and the console says so once. The same goes for a `time` that is not a date. Those that show today or now without a `date` or `time` of their own follow the clock, over midnight too.
+All of them take `lat`, `lon` and `timezone` (an IANA name). Without them they show Stockholm. A value that cannot be used, such as `lat="200"`, counts as left out, and the console says so once. The same goes for a `time` that is not a date. Those that show today or now without a `date` or `time` of their own follow the clock, over midnight too.
 
 **`<solvarv-year>`**
 
@@ -72,7 +74,13 @@ All of them take `lat`, `lon` and `timezone` (an IANA name). Without them they s
 
 Set `moments` from script: dates, ms or ISO strings. `describe` takes a function that writes the label. `selection`, `summary` (`total` and `sunDown`) and `weeks` are there to read. `play(ms)` runs through the year and `stop()` stops it. `solvarv-select` fires when the picked day changes, with the day's sun and count in `event.detail`.
 
-**`<solvarv-day>`** takes `date` (default today) and `time` ("17:30", or "noon" for when the sun is highest), or `now` to follow the clock. Without a time it rests a little before sunset. Drag across the picture, or use the arrow keys, to set the time: it stays where it is let go, until `time` is set again. `minute` is the minute on show, and `solvarv-time` fires with it (`minute`, `playing`, `held`) when it changes. `play(seconds, rounds)` runs through the day from the time on show, once around in `seconds`, and ends where it began; give `Infinity` rounds to go on until `pause()`. `kp` is the strength of the solar storm, 0 to 9, or `live` for the last one NOAA measured. Without it the storm is made up from the date, as the clouds are. When the sun is far enough down, the northern lights stand where that storm puts them over the place, and `sight` and `solvarv-aurora` are as on `<solvarv-aurora>`. `ceiling` is how high in the picture the midsummer sun goes, 0.5 to 0.97 (default 0.93): lower it when there is text at the top. With `live`, today is drawn with the clouds, the snow and the storm that are there now; other dates keep the weather that is made up from the date. Or set `weather` from script, such as `{ cloud: 0.8, snow: 0.2 }`, and every date is drawn with it. `solvarv-weather` fires when there is new weather. Rain and falling snow are not drawn yet. **`<solvarv-clock>`** takes `time`, a date and time, to hold it still. The light glides to a new time. Both take `calm`.
+**`<solvarv-day>`** takes `date` (default today) and `time` ("17:30", or "noon" for when the sun is highest), or `now` to follow the clock. Without a time it rests a little before sunset. Drag across the picture, or use the arrow keys, to set the time: it stays where it is let go, until `time` is set again. `minute` is the minute on show, and `solvarv-time` fires with it (`minute`, `playing`, `held`) when it changes. `play(seconds, rounds)` runs through the day from the time on show, once around in `seconds`, and ends where it began; give `Infinity` rounds to go on until `pause()`. `ceiling` is how high in the picture the midsummer sun goes, 0.5 to 0.97 (default 0.93): lower it when there is text at the top.
+
+`kp` is the strength of the solar storm, 0 to 9, or `live` for the last one NOAA measured. Without it the storm is made up from the date, as the clouds are. When the sun is far enough down, the northern lights stand where that storm puts them over the place, and `sight` and `solvarv-aurora` are as on `<solvarv-aurora>`.
+
+With `live`, today is drawn with the clouds, the snow and the storm that are there now; other dates keep the weather that is made up from the date. Or set `weather` from script, such as `{ cloud: 0.8, snow: 0.2 }`, and every date is drawn with it. `solvarv-weather` fires when there is new weather. Rain and falling snow are not drawn yet.
+
+**`<solvarv-clock>`** takes `time`, a date and time, to hold it still. The light glides to a new time. It takes `calm`, as `<solvarv-day>` does.
 
 **`<solvarv-earth>`** takes `people` from script, a list of `{ name, lat, lon, timezone }`. Those with a time zone count as awake from 7 to 23, or the hours in `awake="8-18"`; the rest while the sun is up. `.awake` is the list of them. `time` holds it still at a moment, `spin` is degrees per second (default 3), and `lat` and `lon` say where it looks first (without them, where there is both day and night). `face(lat, lon)` turns to a place and `play(seconds)` runs through a day. The coasts, lakes and cities come from Natural Earth (public domain) and are a file of their own, 21 kB gzipped, that only loads where there is a globe. The colour of the ground, the clouds, the suburbs and the roads are made up. `tools/map.mjs` makes the file.
 
@@ -120,14 +128,13 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 | `<solvarv-zone-chip>` | `zone` | `solvarv-zone` | |
 
 - `<solvarv-golden>` counts the golden hour with the sun from 4 degrees under the horizon to 6 over it, and the blue hour from 6 under to 4 under. A day when the sun never comes over the horizon has no golden hour.
-- `<solvarv-zone-chip>` takes the other place's `timezone`, and `name` for what to call it (default the city in the zone's name). `from` is your own zone, default the browser's. Without `lat` and `lon` the light is for about where the zone is. For a zone the list of places does not have, the light is not named and `zone.part` is null. A `timezone` that is none reads "Unknown time zone".
+- `<solvarv-zone-chip>` takes the other place's `timezone`, and `name` for what to call it (default the city in the zone's name). `from` is your own zone, default the browser's. Without `lat` and `lon` the light is for about where the zone is. For a zone the list of places does not have, the light is not named and `zone.part` is null. A `timezone` that does not exist reads "Unknown time zone".
 
 Four more sums have no line of their own, and run anywhere: `solarNoon(ms, place)` is when the sun is highest and how far that is from twelve, `shadowAt(ms, place)` how long a shadow is and which way it falls, `solsticeAhead(ms, place)` the days to the next longest or shortest day (`swing` is the minutes between the two, near 0 by the equator), and `lightSince(moment, now, place)` the sunsets, full moons and winters between two moments.
 
 All nine lines share one clock that ticks once a minute, and only those on screen work anything out: one that was off screen catches up when it is seen. They are not live regions, so a screen reader reads them where they stand and is not told of each change.
 
 **`<solvarv-theme>`** sets `data-sun` (`day`, `dawn`, `dusk` or `night`), `--sun-altitude` (degrees) and `--sun-light` (0 to 1) on `<html>`, and checks again every minute. With `scheme` it also sets `color-scheme` to dark when the sky is mostly dark, or with `scheme="dusk"` already as the sun sets. `solvarv-sun` fires when the part of the day changes. With `live`, or a `weather` set from script, it also sets `data-weather` (`clear`, `cloudy`, `rain` or `snow`), `--sun-cloud` (0 to 1) and `--sun-temperature` (degrees Celsius), and `solvarv-weather` fires when the weather is new.
-
 
 It also writes colours for the page, made from your night, dusk and day and the height of the sun right now: `--sun-page`, `--sun-card`, `--sun-ink`, `--sun-soft` and `--sun-accent`, and `--sun-sky` and `--sun-horizon` for a sky. Text in ink reads at 7:1 or better on page and card, soft and accent at 4.5:1, at every height of the sun. With `glide` they change softly. `pageTones(altitude, inks)` gives the same colours from script.
 
@@ -160,7 +167,7 @@ Visitors who have asked for less motion get still pictures. Without WebGL 2 each
 
 ## Styling
 
-The components draw in six colours. Set them as CSS custom properties on the components or anywhere above them. Any CSS colour works, and the light and the drawing follow when they change. Without them the colours follow the page's light or dark scheme.
+The components draw in six colours. Set them as CSS custom properties on the components or anywhere above them. Any CSS colour works, and the light and the drawing follow when they change. Without them the colours follow the page's light or dark scheme, or the `color-scheme` you set on a component. `refresh()` draws again by hand.
 
 ```css
 solvarv-year, solvarv-day {
@@ -180,6 +187,14 @@ solvarv-year, solvarv-day {
 | `--solvarv-height` | | Height of the picture, on `<solvarv-year>`, `<solvarv-day>` and `<solvarv-aurora>`. Without it, the width sets it |
 | `--solvarv-radius` | `14px` | Corner radius, on `<solvarv-day>` and `<solvarv-aurora>` |
 | `--solvarv-clear-right` | `0px` | Room at the right edge of the window that the names around `<solvarv-year>` keep out of, for something fixed there |
+
+Three inks are enough for a look of its own: the small components mix every other colour from them. [The showcase](https://solvarv.xyz) has eight sets to try. These three are made for dashboards and tools at work:
+
+| | scheme | `--solvarv-night` | `--solvarv-dusk` | `--solvarv-day` | `--solvarv-surface` |
+| --- | --- | --- | --- | --- | --- |
+| Slate | dark | `#5f8fe6` | `#c4a27a` | `#e9edf2` | `#16191e` |
+| Steel | light | `#1c4fb8` | `#0e7f86` | `#5d6b7e` | `#ffffff` |
+| Ink | light | `#23272e` | `#5c626c` | `#8a9099` | `#ffffff` |
 
 Size a component as any block: give it a `width`, or let it fill its container.
 
@@ -243,32 +258,6 @@ Or skip `live` and set `weather` on each component, for weather you already have
 - When a device cannot keep up, the picture gets fewer pixels, in steps, down to half as sharp. It gets them back when there is room. Only the time the graphics card spends counts: a busy page, or a screen that has slowed down to save power, changes nothing.
 - A page can hold many days and clocks at once. After the first six they share one graphics context, as browsers allow about 16. Each `<solvarv-year>` needs its own, so keep to eight or fewer of those on a page.
 - A component that is taken off the page gives its graphics memory back after two seconds, and can be put back at any time.
-
-## Colours
-
-```css
-solvarv-year {
-  color-scheme: dark; /* or light */
-  --solvarv-night: #7d83ee;
-  --solvarv-dusk: #f0976c;
-  --solvarv-day: #f5d391;
-  --solvarv-surface: #14161f; /* what it lies on */
-  --solvarv-ink: #f1f1f6;
-  --solvarv-muted: #a3a6ba;
-  --solvarv-height: 400px; /* year and day */
-  --solvarv-radius: 14px; /* the day's corners */
-}
-```
-
-They can be set on the component or on anything around it, and changed at any time. The components notice by themselves. `refresh()` draws again by hand.
-
-Three inks are enough for a look of its own: the small components mix every other colour from them. The showcase has eight sets to try. These three are made for dashboards and tools at work:
-
-| | scheme | `--solvarv-night` | `--solvarv-dusk` | `--solvarv-day` | `--solvarv-surface` |
-| --- | --- | --- | --- | --- | --- |
-| Slate | dark | `#5f8fe6` | `#c4a27a` | `#e9edf2` | `#16191e` |
-| Steel | light | `#1c4fb8` | `#0e7f86` | `#5d6b7e` | `#ffffff` |
-| Ink | light | `#23272e` | `#5c626c` | `#8a9099` | `#ffffff` |
 
 ## Only the sun
 
