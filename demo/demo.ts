@@ -283,15 +283,62 @@ function writeDay() {
   $("date-out").textContent = text({ day: "numeric", month: "short" });
   $("sun").textContent = sunText(sun);
   $("when").setAttribute("aria-valuetext", `${$("date").textContent}, ${$("sun").textContent}`);
-  const up = sunDay(date, steady());
-  for (const b of all("[data-jump]")) {
-    const to = b.dataset.jump as "sunrise" | "sunset" | "noon" | "now";
-    (b as HTMLButtonElement).disabled = (to === "sunrise" || to === "sunset") && up[to] === null;
-  }
-  $<HTMLButtonElement>("to-today").disabled = date === today();
+  $("date-rail").style.setProperty("--at", String(Number($("when").value) / 364));
+  $("to-today").style.setProperty("--at", String((today() - january()) / 364));
+  placeSpots();
   drawHours();
   writeLights();
 }
+/** The minutes of the day on show that have a name, as on the wall. Null is a day without one. */
+type Spot = "sunrise" | "noon" | "sunset" | "night" | "now";
+let spots: Record<Spot, number | null> = { sunrise: null, noon: null, sunset: null, night: null, now: null };
+const SPOT_NAMES: Record<Spot, string> = { sunrise: "Sunrise", noon: "Noon", sunset: "Sunset", night: "Night", now: "Now" };
+/** Puts each name on the time rail where its minute is. */
+function placeSpots() {
+  const up = sunDay(date, steady());
+  const dark = night();
+  const walled = (m: number | null) => (m === null ? null : wall(m));
+  spots = {
+    sunrise: walled(up.sunrise), noon: wall(solarDay(date, steady()).noon), sunset: walled(up.sunset),
+    night: dark.ever ? dark.darkest : null, now: Math.floor(wallClock(Date.now(), place.zone).minute),
+  };
+  for (const b of all("[data-jump]")) {
+    const at = spots[b.dataset.jump as Spot];
+    b.hidden = at === null;
+    if (at !== null) b.style.setProperty("--at", String(at / 1439));
+  }
+  fitSoon();
+}
+setInterval(placeSpots, 30_000);
+/** A minute close to one with a name becomes that minute, so a hand that is nearly there is there. */
+function snapped(m: number) {
+  let reach = (5 / Math.max(1, $("time").clientWidth)) * 1440;
+  let best = m;
+  for (const at of Object.values(spots)) if (at !== null && Math.abs(at - m) <= reach) [best, reach] = [at, Math.abs(at - m)];
+  return best;
+}
+/** Names that would stand on each other: the one that matters less keeps its mark and gives up its word. */
+const RANK = ["sunrise", "sunset", "now", "noon", "night"];
+let fitting = 0;
+function fitSoon() {
+  fitting ||= requestAnimationFrame(() => {
+    fitting = 0;
+    for (const box of all(".ticks")) {
+      const rail = box.parentElement!.getBoundingClientRect();
+      if (!rail.width) continue;
+      const ticks = ([...box.children] as HTMLElement[]).filter((t) => !t.hidden);
+      for (const t of ticks) t.classList.remove("bare");
+      const kept: DOMRect[] = [];
+      for (const t of ticks.sort((a, b) => RANK.indexOf(a.dataset.jump ?? "") - RANK.indexOf(b.dataset.jump ?? ""))) {
+        const r = t.getBoundingClientRect();
+        if (r.right > rail.right + 18 || kept.some((k) => r.left < k.right + 4 && r.right > k.left - 4)) t.classList.add("bare");
+        else kept.push(r);
+      }
+    }
+  });
+}
+for (const rail of all(".rail")) new ResizeObserver(fitSoon).observe(rail);
+
 function setDate(day: DayNumber) {
   date = day;
   const el = lake();
@@ -315,8 +362,17 @@ function showTime() {
 function setTime(to: number | null) {
   stopDays();
   clearTimeout(resting);
+  sweeping = false;
   minute = to;
+  if (to !== null) writeTime(to);
   showTime();
+}
+/** The time on the rail: its thumb, and the words on it. */
+function writeTime(m: number) {
+  $("time").value = String(m);
+  $("time-out").textContent = clockTime(m);
+  $("time").setAttribute("aria-valuetext", clockTime(m));
+  $("time-rail").style.setProperty("--at", String(m / 1439));
 }
 let resting: ReturnType<typeof setTimeout>;
 /** While the year goes by the sun stands where it is highest, so it climbs and sinks with its path.
@@ -369,35 +425,126 @@ for (let month = 0; month < 12; month++) {
   label($("months"), start.toLocaleDateString("en", { month: "short", timeZone: "UTC" }), (start.getTime() - Date.UTC(2026, 0, 1)) / 86_400_000 / 365);
 }
 for (let hour = 0; hour <= 24; hour += 3) label($("hour-marks"), String(hour).padStart(2, "0"), hour / 24);
-for (let kp = 0; kp <= 9; kp++) label($("kp-marks"), String(kp), kp / 9);
+for (const [name, kp] of [["Quiet", 1], ["Restless", 3.5], ["Storm", 5.5], ["Strong storm", 8]] as const) label($("kp-marks"), name, kp / 9);
 
 // The lake says what time it shows, whoever set it: the rail, the picture, a jump or the play button.
 document.addEventListener("solvarv-time", (e) => {
   if ((e.target as Element).id !== "day") return;
   const t = (e as CustomEvent<DayTime>).detail;
+  // The day that plays by itself on the first visit ends where it began: at the hour with the best light.
+  if (sweeping && !t.playing && t.held) {
+    sweeping = false;
+    lake()?.setAttribute("time", "-");
+    lake()?.removeAttribute("time");
+    return showHint();
+  }
   if (t.held && !t.playing) minute = t.minute;
-  $("time").value = String(t.minute);
-  $("time-out").textContent = clockTime(t.minute);
-  $("time").setAttribute("aria-valuetext", clockTime(t.minute));
+  // A time that was chosen on the rail is there at once, while the sun is still on its way to it.
+  writeTime(t.playing || t.held || minute === null ? t.minute : minute);
+  requestAnimationFrame(placeHint);
   $("play-hours").ariaPressed = String(t.playing);
   $("play-hours").setAttribute("aria-label", t.playing ? "Stop the day" : "Play the day");
   writeLights();
 });
-$("time").addEventListener("input", () => setTime(Number($("time").value)));
+let pressed = false;
+$("time").addEventListener("pointerdown", () => { pressed = true; });
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => { pressed = false; }, true);
+// By hand the rail catches on its names. The keys go minute by minute.
+$("time").addEventListener("input", () => setTime(pressed ? snapped(Number($("time").value)) : Number($("time").value)));
 for (const b of all("[data-jump]")) b.addEventListener("click", () => {
-  const to = b.dataset.jump as "sunrise" | "sunset" | "noon" | "now";
+  const to = b.dataset.jump as Spot;
   if (to === "now") {
     $("when").value = String(today() - january());
     setDate(today());
     return setTime(Math.floor(wallClock(Date.now(), place.zone).minute));
   }
-  const at = to === "noon" ? solarDay(date, steady()).noon : sunDay(date, steady())[to];
-  if (at !== null) setTime(wall(at));
+  const at = spots[to];
+  if (at !== null) setTime(at);
 });
+
+// Where the pointer is on a rail, before it is pressed: what a press there would give.
+const along = (e: PointerEvent, strip: HTMLInputElement) => {
+  const box = strip.getBoundingClientRect();
+  return Math.round(Math.min(1, Math.max(0, (e.clientX - box.left - 3) / (box.width - 6))) * Number(strip.max));
+};
+function peeks(rail: HTMLElement, strip: HTMLInputElement, say: (value: number) => string, near = (value: number) => value) {
+  const says = rail.querySelector(".ghost-says")!;
+  rail.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse" || e.buttons || (e.target as Element).closest(".tick")) return void rail.classList.remove("peek");
+    const value = near(along(e, strip));
+    rail.style.setProperty("--peek", String(value / Number(strip.max)));
+    says.textContent = say(value);
+    rail.classList.toggle("peek", value !== Number(strip.value));
+  });
+  for (const type of ["pointerleave", "pointerdown"]) rail.addEventListener(type, () => rail.classList.remove("peek"));
+}
+peeks($("time-rail"), $("time"), (m) => {
+  const name = (Object.keys(spots) as Spot[]).find((spot) => spots[spot] === m);
+  return name ? `${clockTime(m)} ${SPOT_NAMES[name]}` : clockTime(m);
+}, snapped);
+peeks($("date-rail"), $("when"), (day) => {
+  const on = january() + day;
+  return `${new Date(on * 86_400_000).toLocaleDateString("en", { day: "numeric", month: "short", timeZone: "UTC" })}: ${sunText(sunDay(on, here())).toLowerCase()}`;
+});
+
+// ---- The way in: the picture can be dragged, and on the first visit a day goes by to show it ----
+
+let sweeping = false;
+let shown = false;
+const hint = $<HTMLElement>("sun-hint");
+function showHint() {
+  if (shown) return;
+  shown = true;
+  hint.hidden = false;
+  placeHint();
+}
+/** Beside the sun, on the side that has room. */
+function placeHint() {
+  if (hint.hidden) return;
+  const box = hint.parentElement!.getBoundingClientRect();
+  const sun = lake()?.shadowRoot?.querySelector(".at")?.getBoundingClientRect();
+  const wide = hint.offsetWidth;
+  let x = box.width / 2 - wide / 2, y = box.height * 0.36;
+  if (sun?.width) {
+    x = sun.right - box.left + 14;
+    if (x + wide > box.width - 24) x = sun.left - box.left - 24 - wide;
+    y = sun.top - box.top + sun.height / 2 - 14;
+  }
+  hint.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  // It points at the sun, so it waits while the sun is down.
+  const m = Number($("time").value);
+  hint.classList.toggle("away", spots.sunrise === null || spots.sunset === null || m < spots.sunrise || m > spots.sunset);
+}
+addEventListener("resize", placeHint);
+// Once the picture has been taken hold of, the hint has done its work.
+for (const type of ["pointerdown", "keydown"]) document.querySelector(".lake")!.addEventListener(type, (e) => {
+  sweeping = false;
+  if ((e.target as Element).closest("solvarv-day")) hint.classList.add("gone");
+}, true);
+let inView = false;
+/** The first time the lake is on screen, one day goes by. Then the hint says the sun can be dragged. */
+function firstLook() {
+  const el = lake();
+  if (!inView || !el || shown || sweeping) return;
+  let swept = true;
+  try {
+    swept = sessionStorage.getItem("solvarv-swept") !== null;
+    sessionStorage.setItem("solvarv-swept", "1");
+  } catch { /* no storage: no day goes by */ }
+  if (swept || still.matches || minute !== null || running) return showHint();
+  sweeping = true;
+  el.play(7, 1);
+}
+new IntersectionObserver(([entry], watch) => {
+  if (!entry!.isIntersecting) return;
+  watch.disconnect();
+  setTimeout(() => { inView = true; firstLook(); }, 900);
+}, { threshold: 0.6 }).observe(document.querySelector(".lake")!);
 $("play-hours").addEventListener("click", () => {
   const el = lake();
   if (!el) return;
   if (el.playing) return el.pause();
+  sweeping = false;
   stopDays();
   clearTimeout(resting);
   showTime();
@@ -498,10 +645,19 @@ year.addEventListener("solvarv-select", (e) => {
 
 // ---- The northern lights ----
 
-const SCALE = ["quiet", "quiet", "quiet", "stirring", "restless", "a small storm", "a storm", "a strong storm", "a severe storm", "the strongest"];
+const SCALE = ["Quiet", "Quiet", "Quiet", "Stirring", "Restless", "Small storm", "Storm", "Strong storm", "Severe storm", "Strongest storm"];
+/** The storm in words, on the slider's thumb. */
+function writeStorm() {
+  if (!sight) return;
+  const level = Math.round(storm === null ? sight.kp : Number(storm));
+  $("kp-out").textContent = `${storm === null ? "Live: " : ""}${SCALE[level]}, Kp ${level}`;
+  $("kp").setAttribute("aria-valuetext", $("kp-out").textContent!);
+  $("kp-rail").style.setProperty("--at", String(level / 9));
+}
 function showStorm() {
   lake()?.setAttribute("kp", storm ?? "live");
   $("kp-now").ariaPressed = String(storm === null);
+  writeStorm();
   refreshCode();
 }
 /** If the lights can be seen tonight, in a line under the date. */
@@ -517,20 +673,30 @@ function writeLights() {
     : !ever ? `${lights}, but the night is too light`
     : dark ? `${lights}${way}, where the sky is clear`
     : `${lights} after ${from === null ? "dark" : clockTime(from)}`;
-  $<HTMLButtonElement>("to-night").disabled = !ever;
 }
 document.addEventListener("solvarv-aurora", (e) => {
   if ((e.target as Element).id !== "day") return;
   sight = (e as CustomEvent<AuroraSight>).detail;
   const level = Math.round(sight.kp);
-  if (storm === null) $("kp").value = String(level);
-  $("kp-out").textContent = `Kp ${level}, ${SCALE[level]}`;
-  $("kp").setAttribute("aria-valuetext", $("kp-out").textContent!);
+  // The storm that was measured keeps its place on the line while another one is tried.
+  if (storm === null) {
+    $("kp").value = String(level);
+    $("kp-now").style.setProperty("--at", String(level / 9));
+  }
+  writeStorm();
+  // From here and up the lights reach this place.
+  const from = Math.max(0, Math.ceil(sight.needs));
+  $("kp-seen").hidden = from > 9;
+  $("kp-seen").style.setProperty("--at", String(from / 9));
+  $("kp-rail").style.setProperty("--seen", from > 9 ? "2" : String(from / 9));
+  fitSoon();
   writeLights();
 });
 $("kp").addEventListener("input", () => {
   storm = $("kp").value;
   showStorm();
+  // A storm that is tried in daylight shows nothing, so the night comes with it.
+  if (sight && !sight.dark) toNight();
 });
 $("kp-now").addEventListener("click", () => {
   storm = null;
@@ -552,11 +718,10 @@ for (const b of all(".tabs button")) b.addEventListener("click", () => setTab(b.
 for (const says of all("[data-says]")) {
   const from = $(says.dataset.says!);
   // The storm in a word or two: its number is enough here.
-  const write = () => { says.textContent = from.textContent!.split(",")[0]!; };
+  const write = () => { says.textContent = from.textContent!.split(",")[0]!.replace("Live: ", ""); };
   new MutationObserver(write).observe(from, { childList: true, characterData: true, subtree: true });
   write();
 }
-$("to-night").addEventListener("click", toNight);
 
 // ---- The moon ----
 
@@ -909,6 +1074,7 @@ function build(target: Element) {
         setTab("aurora");
       }
       showTime();
+      firstLook();
     }
     if (target.querySelector("#moon")) {
       show();
