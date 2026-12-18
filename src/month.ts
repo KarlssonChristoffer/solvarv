@@ -125,6 +125,9 @@ export class SolvarvMonth extends SolvarvElement {
   /** What is on its way in. */
   #coming: Animation[] = [];
 
+  /** Today moves on at midnight, and the month with it. */
+  override get follows() { return "day" as const; }
+
   /** The first day of the month shown. `month` is "2026-12"; without it, this month. */
   get first(): DayNumber {
     const set = parseDay(`${this.getAttribute("month") ?? ""}-01`);

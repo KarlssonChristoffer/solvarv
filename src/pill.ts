@@ -41,6 +41,8 @@ export function skyArt(t: Tones, inks: Inks, o: {
   /** How many of the stars there are, 0 to 1. */
   stars?: number;
   south?: boolean;
+  /** Where across the picture the sun stands. Default 36, a bit to the right. */
+  x?: number;
 }): string {
   const cloud = clamp(o.cloud ?? 0), light = lightAt(o.altitude);
   const low = skyEnds(o.altitude)[1];
@@ -56,7 +58,7 @@ export function skyArt(t: Tones, inks: Inks, o: {
   const clouds = !shown ? "" : `<g fill="${fill}">${CLOUDS.slice(0, shown).map(([x, cy, w, h], i) => `<ellipse cx="${x}" cy="${cy}" rx="${w}" ry="${h}" opacity="${i < 5 ? 0.88 : 0.7}"/>`).join("")}</g>`;
   // With half the sky or less covered, the sun or the moon stands free of the clouds. Else it is behind them.
   let disc = "";
-  if (o.altitude > -4) disc = `<g opacity="${through}"><circle cx="36" cy="${y}" r="12" fill="url(#glow)"/><circle cx="36" cy="${y}" r="4.3" fill="${css(t.sun)}"/></g>`;
+  if (o.altitude > -4) disc = `<g opacity="${through}"><circle cx="${o.x ?? 36}" cy="${y}" r="12" fill="url(#glow)"/><circle cx="${o.x ?? 36}" cy="${y}" r="4.3" fill="${css(t.sun)}"/></g>`;
   else if (typeof o.moon === "number") disc = `<g transform="translate(36 13)" opacity="${through}">${moonArt(o.moon, 5.4, { moon: css(t.moon), sea: css(t.sea), shade: css(t.shade) }, o.south, false)}</g>`;
   out += cloud <= 0.5 ? clouds + disc : disc + clouds;
   if ((o.snowfall ?? 0) > 0.05) out += `<g fill="${css(t.sun)}">${[[8, 22], [17, 27], [25, 20.5], [33, 26], [41, 21.5], [48, 27], [13, 31.5], [37, 31]].map(([x, sy]) => `<circle cx="${x}" cy="${sy}" r="1"/>`).join("")}</g>`;
@@ -94,7 +96,7 @@ export abstract class SolvarvPill<D> extends SolvarvElement {
   protected readonly look: string = "";
 
   get moment(): number {
-    const at = Date.parse(this.getAttribute("time") ?? "");
+    const at = this.stamp();
     return Number.isFinite(at) ? at : Date.now();
   }
 

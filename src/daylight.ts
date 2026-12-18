@@ -126,6 +126,9 @@ export class SolvarvDaylight extends SolvarvElement {
   /** Minutes: the length, the sunrise, the sunset. */
   #count = new Follow([0, 0, 0], () => this.#figures(), 240);
 
+  /** Today is another day after midnight, also when it is only marked. */
+  override get follows() { return "day" as const; }
+
   get day(): DayNumber {
     const set = parseDay(this.getAttribute("date") ?? "");
     return Number.isNaN(set) ? wallClock(Date.now(), this.timezone).day : set;

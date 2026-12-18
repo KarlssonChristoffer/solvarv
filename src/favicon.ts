@@ -18,7 +18,7 @@ export class SolvarvFavicon extends SolvarvElement {
   }
 
   get moment(): number {
-    const at = Date.parse(this.getAttribute("time") ?? "");
+    const at = this.stamp();
     return Number.isFinite(at) ? at : Date.now();
   }
 

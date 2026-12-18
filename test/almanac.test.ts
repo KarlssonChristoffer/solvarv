@@ -44,6 +44,14 @@ describe("the golden hour", () => {
   });
 });
 
+describe("the solstice by the equator", () => {
+  it("knows that the days are all as long there", () => {
+    const at = Date.parse("2026-12-18T12:00:00Z");
+    expect(solsticeAhead(at, { lat: 0, lon: -78.5, timeZone: "America/Guayaquil" }).swing).toBeLessThan(10);
+    expect(solsticeAhead(at, { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" }).swing).toBeGreaterThan(600);
+  });
+});
+
 describe("the shadow", () => {
   it("is as long as the sun is low, and falls away from it", () => {
     const noon = at("2026-06-18T12:49:00+02:00");

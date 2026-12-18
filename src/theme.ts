@@ -166,7 +166,7 @@ export class SolvarvTheme extends SolvarvElement {
 
   /** The moment it goes by, in ms: now, or `time` to try a moment out. */
   get moment(): number {
-    const at = Date.parse(this.getAttribute("time") ?? "");
+    const at = this.stamp();
     return Number.isFinite(at) ? at : Date.now();
   }
 

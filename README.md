@@ -1,6 +1,6 @@
 # solvarv
 
-Twenty-six web components that put your timestamps against the light that was outside. Six large ones drawn with WebGL 2, twenty small ones in plain HTML and SVG. No dependencies, about 104 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
+Twenty-six web components that put your timestamps against the light that was outside. Six large ones drawn with WebGL 2, twenty small ones in plain HTML and SVG. No dependencies, about 105 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
 
 | Component | What it shows |
 | --- | --- |
@@ -58,7 +58,7 @@ They are ordinary HTML elements, so the same tags go in Astro, Svelte, Vue and R
 
 ## Settings
 
-All of them take `lat`, `lon` and `timezone` (an IANA name). Without them they show Stockholm. One that cannot be used, such as `lat="200"`, counts as left out, and the console says so once.
+All of them take `lat`, `lon` and `timezone` (an IANA name). Without them they show Stockholm. One that cannot be used, such as `lat="200"`, counts as left out, and the console says so once. The same goes for a `time` that is not a date. Those that show today or now without a `date` or `time` of their own follow the clock, over midnight too.
 
 **`<solvarv-year>`**
 
@@ -96,7 +96,7 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 
 **`<solvarv-month>`** takes `month`, such as `2026-12` (default this month), and `selected`, a day. The week starts on the day the page's language starts it. `turn(n)` steps n months. `solvarv-select` fires when a day is picked, with its light and moon in `event.detail`. In the calendar the arrow keys move by day and week, Page Up and Page Down by month, and with Shift by year.
 
-**`<solvarv-aurora-chip>`** takes `kp` or `live`, as `<solvarv-aurora>` does, and `time`. `chance` is there to read: `now`, `later` (after `dark`, a minute of the day), `light` (it never gets dark enough tonight) or `no` (the storm is too weak; `needs` is the Kp it takes). `solvarv-chance` fires with it when the answer is known or changes. Until NOAA has answered, the line says that it is looking, and `kp` reads 4. With `live` it also counts the clouds: under a sky that is four fifths covered or more the lights are "behind clouds". `chance.cloud` is how much is covered, 0 to 1, or null when it is not known. Set `weather` from script, `{ cloud: 0.9 }`, to give the clouds yourself.
+**`<solvarv-aurora-chip>`** takes `kp` or `live`, as `<solvarv-aurora>` does, and `time`. `chance` is there to read: `now`, `later` (after `dark`, a minute of the day), `light` (it never gets dark enough tonight) or `no` (the storm is too weak; `needs` is the Kp it takes). `solvarv-chance` fires with it when the answer is known or changes. Until NOAA has answered, the line says that it is looking, and `kp` reads 4. Without `kp` and without `live` there is no storm to speak of: the line only says what Kp it takes here, and no event fires. With `live` it also counts the clouds: under a sky that is four fifths covered or more the lights are "behind clouds". `chance.cloud` is how much is covered, 0 to 1, or null when it is not known. Set `weather` from script, `{ cloud: 0.9 }`, to give the clouds yourself.
 
 **The six weather lines** all take `live`, which asks for the weather at the place, and `time`. Or set `weather` from script, with as much as you have: `{ cloud: 0.4, temperature: 3, wind: 9, gust: 14, direction: 315, uv: 2 }`. Until the weather has come they say that they are looking at the sky. What you leave out is not made up: a line that needs the clouds or the wind says "Weather unknown" without them, and `weather.given` lists what was handed in. Each has its answer to read, fires an event with it when it is known or changes, and has the same sums as a function that runs anywhere:
 
@@ -127,6 +127,7 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 | `<solvarv-zone-chip>` | `zone` | `solvarv-zone` | |
 | `<solvarv-noon>` | `noon` | `solvarv-noon` | `solarNoon(ms, place)` |
 
+- `<solvarv-solstice>` gives `solstice.swing`, the minutes the longest day is longer than the shortest. Where that is under ten, by the equator, the line says that the days are all as long.
 - `<solvarv-golden>` counts the golden hour with the sun from 4 degrees under the horizon to 6 over it, and the blue hour from 6 under to 4 under. A day when the sun never comes over the horizon has no golden hour.
 - `<solvarv-shadow>` takes `height` in metres, and then tells the length in metres. Without it, the length is in times your height.
 - `<solvarv-since>` takes the moment as `time` and counts to now: sunsets up to two months, then full moons, then winters. A moment to come reads "In 3 sunsets".

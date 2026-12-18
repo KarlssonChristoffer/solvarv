@@ -125,9 +125,12 @@ export class SolvarvWhen extends SolvarvElement {
   #holder: Element | null = null;
   #touch = false;
 
+  /** Without a `time` it shows the sky now, so it follows the clock. */
+  override get follows() { return this.hasAttribute("time") ? null : "minute" as const; }
+
   /** The moment, in ms. Without a `time` it is now. */
   get moment(): number {
-    const at = Date.parse(this.getAttribute("time") ?? "");
+    const at = this.stamp();
     return Number.isFinite(at) ? at : Date.now();
   }
 

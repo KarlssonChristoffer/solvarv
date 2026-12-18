@@ -117,6 +117,8 @@ export type SolsticeAhead = {
   days: number;
   /** Minutes of daylight that day. */
   daylight: number;
+  /** How many minutes the longest day of the year is longer than the shortest. Near 0 by the equator. */
+  swing: number;
 };
 
 /** The next longest or shortest day at a place, counted in the days of the place. */
@@ -126,7 +128,8 @@ export function solsticeAhead(ms: number, place: Place): SolsticeAhead {
   const year = new Date(today * DAY).getUTCFullYear();
   const turns = [[year, 5], [year, 11], [year + 1, 5]].map(([y, month]) => ({ day: Math.floor(new Date(0).setUTCFullYear(y!, month, 21) / DAY), june: month === 5 }));
   const next = turns.find((turn) => turn.day >= today)!;
-  return { day: next.day, longest: next.june === place.lat >= 0, days: next.day - today, daylight: Math.round(sunDay(next.day, place).daylight) };
+  const daylight = Math.round(sunDay(next.day, place).daylight);
+  return { day: next.day, longest: next.june === place.lat >= 0, days: next.day - today, daylight, swing: Math.abs(daylight - Math.round(sunDay(next.day + 183, place).daylight)) };
 }
 
 export type LightSince = {

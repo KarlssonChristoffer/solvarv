@@ -72,8 +72,9 @@ export class SolvarvGolden extends Almanac<GoldenHour> {
       : !golden ? `<b>No golden hour</b> today, the sun stays ${altitude > 0 ? "up" : "down"}.`
       : g.now === "golden" ? `<b>Golden hour now</b>, until ${this.clock(golden.to)}${blue && g.evening ? `, then blue until ${this.clock(blue.to)}` : ""}.`
       : `<b>Golden hour</b> ${when(golden.from)} to ${this.clock(golden.to)}${!blue ? "" : g.evening ? `, then blue until ${this.clock(blue.to)}` : `, blue from ${this.clock(blue.from)}`}.`;
-    // The picture is of the light it speaks of: the low sun, or the sky after it.
-    const art = skyArt(t, this.inks, { altitude: g.now === "blue" ? -5 : golden ? 2.5 : rough(altitude), stars: 0 });
+    // The picture is of the light it speaks of: the low sun, or the sky after it. The sun is as low
+    // as it is when the hour is on, and it stands to the left in the morning and to the right in the evening.
+    const art = skyArt(t, this.inks, { altitude: g.now === "blue" ? -5 : g.now === "golden" ? rough(Math.max(-2, altitude)) : golden ? 2.5 : rough(altitude), stars: 0, x: golden && !g.evening ? 19 : 36 });
     const minute = (s: typeof golden) => s && { from: Math.round(s.from / 60_000) * 60_000, to: Math.round(s.to / 60_000) * 60_000 };
     return { text, art, detail: { ...g, golden: minute(golden), blue: minute(blue) } };
   }
@@ -131,7 +132,9 @@ export class SolvarvSolstice extends Almanac<SolsticeAhead> {
     const s = this.solstice, { place } = this;
     const which = s.longest ? "longest" : "shortest";
     const light = s.daylight <= 0 ? "no daylight" : s.daylight >= 1440 ? "light all day" : `${duration(s.daylight).replaceAll(" ", "&nbsp;")} of light`;
-    const text = `<b>${s.days === 0 ? `The ${which} day is today` : s.days === 1 ? `The ${which} day is tomorrow` : `${s.days} days to the ${which} day`}</b>, ${light}.`;
+    // By the equator no day is longer than another to speak of.
+    const text = s.swing < 10 ? `<b>${s.days === 0 ? "The solstice is today" : s.days === 1 ? "The solstice is tomorrow" : `${s.days} days to the solstice`}</b>, but the days are all as long here, ${light.replace(" of light", "")}.`
+      : `<b>${s.days === 0 ? `The ${which} day is today` : s.days === 1 ? `The ${which} day is tomorrow` : `${s.days} days to the ${which} day`}</b>, ${light}.`;
 
     // The light of each fortnight of the year, from January to December. Worked out once a year and place.
     const today = wallClock(this.moment, place.timeZone).day;
