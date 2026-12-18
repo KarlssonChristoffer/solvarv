@@ -39,6 +39,19 @@
 .clock-orb { height: 100%; min-height: 320px; display: grid; place-items: center; container-type: size; }
 .clock-orb solvarv-clock { width: min(88cqw, 88cqh); }
 
+/* ---- In use: the same clock on a wrist ---- */
+/* The photo is kept whole in width or in height, whichever is the larger, and slid so the watch stays in view. */
+.worn { position: relative; height: min(56.25vw, 100svh); min-height: 460px; overflow: hidden; container-type: size; background: #050608; --x: .7129; --solvarv-surface: #111315; }
+.plate { --w: max(100cqw, 177.78cqh); position: absolute; width: var(--w); aspect-ratio: 16 / 9; left: clamp(100cqw - var(--w), var(--x) * 100cqw - .7129 * var(--w), 0px); top: clamp(100cqh - .5625 * var(--w), 50cqh - .2694 * var(--w), 0px); }
+.plate img { display: block; width: 100%; height: 100%; }
+/* The dial in the photo is a circle 95 of its 1280 pixels in radius. The clock's own edge is laid on the dial's. */
+.plate solvarv-clock { position: absolute; left: 71.29%; top: 47.89%; width: 17.4%; translate: -50% -50%; pointer-events: none; }
+.worn::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 22%; background: linear-gradient(var(--space), transparent); pointer-events: none; }
+.worn-text { position: absolute; z-index: 2; left: var(--edge); top: clamp(48px, 16cqh, 160px); width: var(--column); }
+.worn-text h2 { font-size: clamp(28px, 2.7vw, 42px); line-height: 1.05; font-weight: 600; letter-spacing: -0.03em; }
+.worn-text p { margin-top: 16px; }
+.worn-text .aside { margin-top: 12px; color: var(--soft); font-size: 16px; }
+
 /* One column: the clock has the top, and its words and settings come under it. */
 @media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
   .clock-page { padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
@@ -54,4 +67,10 @@
   .reading { margin-top: 8px; min-height: 2.9em; font-size: 15.5px; line-height: 1.45; }
   .key { gap: 4px; margin-top: 12px; padding-top: 12px; font-size: 15px; }
   .onsite { margin-top: 12px; }
+  .worn { height: 82svh; --x: .5; }
+  .worn::before { height: 46%; background: linear-gradient(var(--space) 10%, color-mix(in srgb, var(--space) 70%, transparent) 60%, transparent); }
+  .worn-text { top: 32px; width: auto; right: var(--edge); }
+  .worn-text h2 { font-size: 24px; }
+  .worn-text p { margin-top: 8px; font-size: 15.5px; line-height: 1.45; }
+  .worn-text .aside { font-size: 15px; }
 }

@@ -32,6 +32,20 @@ function show() {
   read();
 }
 
+// The clock on the wrist further down is the same clock: it follows this one's place and time.
+const worn = document.querySelector<SolvarvClock>("#worn");
+if (worn) {
+  const follow = () => {
+    for (const name of ["lat", "lon", "timezone", "time"]) {
+      const value = clock.getAttribute(name);
+      if (value === null) worn.removeAttribute(name);
+      else worn.setAttribute(name, value);
+    }
+  };
+  new MutationObserver(follow).observe(clock, { attributes: true, attributeFilter: ["lat", "lon", "timezone", "time"] });
+  follow();
+}
+
 // ---- The place, chosen in the headline ----
 let asked = 0, wait = 0;
 type Hit = { name: string; admin1?: string; country?: string; latitude: number; longitude: number; timezone?: string };
