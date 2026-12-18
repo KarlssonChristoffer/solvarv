@@ -115,13 +115,17 @@ const BEYOND = `vec3 sky(vec2 p, float soft) {
   // Low down the air squeezes the sun flat, reddens it, and its edge is darker than its middle.
   float flat_ = length(d * vec2(1.0, mix(1.22, 1.0, smoothstep(0.0, 5.0, a)))) / size;
   // Behind a low cover it is a pale spot with no edge.
-  float blur = soft + veil * 0.9;
+  // High up it is too bright to have an edge: a white middle that goes over into its glare.
+  float high = smoothstep(4.0, 26.0, a) * thin;
+  float blur = soft + veil * 0.9 + high * 0.3;
   float disc = (1.0 - smoothstep(-blur, blur, flat_ - 1.0)) * smoothstep(-2.5, -0.5, a) * (1.0 - 0.45 * veil);
   vec3 hot = mix(mix(uDusk, vec3(1.0, 0.58, 0.26), 0.45) * 1.12, vec3(1.0, 0.95, 0.80), smoothstep(0.5, 7.0, a));
   hot = mix(hot, vec3(1.0, 0.995, 0.97), smoothstep(7.0, 24.0, a)) * (1.0 - 0.14 * flat_ * flat_ * (1.0 - smoothstep(2.0, 8.0, a)));
   vec3 halo = mix(mix(uDusk, uDay, 0.6), vec3(1.0, 0.97, 0.88), smoothstep(0.0, 18.0, a));
   c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, r - size) * 17.0) * mix(0.4, 0.62, smoothstep(0.0, 14.0, a)) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a) * (1.0 - 0.6 * veil));
-  c = min(mix(c, mix(hot, vec3(1.0, 0.985, 0.96), veil * 0.7), disc), 1.0);
+  float out_ = max(0.0, r - size * 0.8);
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - vec3(1.0, 0.99, 0.96) * (exp(-out_ * 55.0) * 0.9 + exp(-out_ * 16.0) * 0.3) * high);
+  c = min(mix(c, mix(hot, vec3(1.0, 0.985, 0.96), max(veil * 0.7, high)), disc), 1.0);
   float y = p.y - SHORE;
   if (y < 0.14) {
     edge = uPixel * (1.0 + soft * 4.0);
