@@ -90,15 +90,15 @@ test("January is cold in the north and warm in the south", () => {
 
 // The places the showcase offers, and the ends of its latitude slider.
 const places: [string, number, number, string][] = [
-  ["Jönköping", 57.78, 14.16, "Europe/Stockholm"],
+  ["Stockholm", 59.33, 18.07, "Europe/Stockholm"],
   ["Kiruna", 67.86, 20.23, "Europe/Stockholm"],
   ["Longyearbyen", 78.22, 15.64, "Arctic/Longyearbyen"],
   ["Reykjavík", 64.15, -21.94, "Atlantic/Reykjavik"],
   ["New York", 40.71, -74.01, "America/New_York"],
   ["Quito", -0.18, -78.47, "America/Guayaquil"],
   ["Sydney", -33.87, 151.21, "Australia/Sydney"],
-  ["89° north", 89, 14.16, "Europe/Stockholm"],
-  ["89° south", -89, 14.16, "Europe/Stockholm"],
+  ["89° north", 89, 18.07, "Europe/Stockholm"],
+  ["89° south", -89, 18.07, "Europe/Stockholm"],
 ];
 const changes = ["2026-03-08", "2026-03-29", "2026-04-05", "2026-10-04", "2026-10-25", "2026-11-01"].map(parseDay);
 
@@ -135,7 +135,7 @@ test("the sun stays right for a lifetime and works for any year", () => {
   for (const date of ["1926-06-21", "1975-03-01", "2060-10-10", "2099-12-21"]) {
     const ms = parseDay(date) * DAY;
     for (let h = 0; h < 24; h++) {
-      expect(Math.abs(sunAltitude(ms + h * 3_600_000, 57.78, 14.16) - height(ms + h * 3_600_000, 57.78, 14.16)), date).toBeLessThan(0.05);
+      expect(Math.abs(sunAltitude(ms + h * 3_600_000, 59.33, 18.07) - height(ms + h * 3_600_000, 59.33, 18.07)), date).toBeLessThan(0.05);
     }
   }
   for (const iso of ["0001-01-01", "0099-06-21", "1500-06-21", "9999-12-31", "+012026-06-21", "-000300-06-21"]) {
@@ -172,7 +172,7 @@ test("the moon goes round evenly and the season turns once a year", () => {
 
 test("in winter time all year the light has no jump, and is still true", () => {
   const places: Place[] = [
-    { lat: 57.78, lon: 14.16, timeZone: "Europe/Stockholm" }, { lat: -33.87, lon: 151.21, timeZone: "Australia/Sydney" },
+    { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" }, { lat: -33.87, lon: 151.21, timeZone: "Australia/Sydney" },
     { lat: 53.35, lon: -6.26, timeZone: "Europe/Dublin" }, { lat: 28.61, lon: 77.21, timeZone: "Asia/Kolkata" },
   ];
   for (const place of places) {

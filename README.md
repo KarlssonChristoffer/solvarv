@@ -45,8 +45,8 @@ npm install solvarv
 ```
 
 ```html
-<solvarv-year id="year" for="day" lat="57.78" lon="14.16" timezone="Europe/Stockholm"></solvarv-year>
-<solvarv-day id="day" lat="57.78" lon="14.16" timezone="Europe/Stockholm"></solvarv-day>
+<solvarv-year id="year" for="day" lat="59.33" lon="18.07" timezone="Europe/Stockholm"></solvarv-year>
+<solvarv-day id="day" lat="59.33" lon="18.07" timezone="Europe/Stockholm"></solvarv-day>
 
 <script type="module">
   import "solvarv";
@@ -58,7 +58,7 @@ They are ordinary HTML elements, so the same tags go in Astro, Svelte, Vue and R
 
 ## Settings
 
-All of them take `lat`, `lon` and `timezone` (an IANA name). Without them they show Jönköping. One that cannot be used, such as `lat="200"`, counts as left out, and the console says so once.
+All of them take `lat`, `lon` and `timezone` (an IANA name). Without them they show Stockholm. One that cannot be used, such as `lat="200"`, counts as left out, and the console says so once.
 
 **`<solvarv-year>`**
 
@@ -157,8 +157,8 @@ import { dayCard } from "solvarv/card";
 const svg = dayCard({
   time: post.date,
   title: post.title,
-  where: "Jönköping",
-  lat: 57.78, lon: 14.16, timeZone: "Europe/Stockholm",
+  where: "Stockholm",
+  lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm",
 });
 ```
 
@@ -225,7 +225,7 @@ Nothing, unless you write `live`. Then the visitor's browser asks these directly
 
 ```js
 import { weatherNow } from "solvarv";
-const w = await weatherNow({ lat: 57.78, lon: 14.16 });
+const w = await weatherNow({ lat: 59.33, lon: 18.07 });
 // { at, cloud: 0.88, temperature: 3.5, rain: 0, snowfall: 0, snow: 0, wind: 1.4, gust: 3.9, direction: 225, uv: 0.4,
 //   ahead: [{ at, cloud, low, mid, high, uv }, ...] }
 ```
@@ -284,8 +284,8 @@ Three inks are enough for a look of its own: the small components mix every othe
 
 ```js
 import { sunDay, parseDay } from "solvarv/sun";
-sunDay(parseDay("2026-12-14"), { lat: 57.78, lon: 14.16, timeZone: "Europe/Stockholm" });
-// { sunrise: 520.4, sunset: 915.4, daylight: 395 }, in minutes
+sunDay(parseDay("2026-12-14"), { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" });
+// { sunrise: 517.5, sunset: 886.9, daylight: 369.4 }, in minutes
 ```
 
 For the places in the showcase, and for 89° north and south, sunrise and sunset are within three minutes of NOAA's equations. The tests check it on every third day of 2026. Mountains and weather are not counted in.

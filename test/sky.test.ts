@@ -4,18 +4,18 @@ import { change, daylightOn } from "../src/daylight";
 import { moonPath, nextSolstice, skyAt, zonePlace } from "../src/sky";
 import { parseDay } from "../src/sun";
 
-const JKPG = { lat: 57.78, lon: 14.16, timeZone: "Europe/Stockholm" };
+const STHLM = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" };
 
 test("the sky is day at noon, night at midnight, and dawn or dusk between", () => {
-  expect(skyAt(Date.parse("2026-06-21T12:00:00+02:00"), JKPG).part).toBe("day");
-  expect(skyAt(Date.parse("2026-12-21T00:30:00+01:00"), JKPG).part).toBe("night");
-  expect(skyAt(Date.parse("2026-12-21T08:30:00+01:00"), JKPG).part).toBe("dawn");
-  expect(skyAt(Date.parse("2026-12-21T15:30:00+01:00"), JKPG).part).toBe("dusk");
+  expect(skyAt(Date.parse("2026-06-21T12:00:00+02:00"), STHLM).part).toBe("day");
+  expect(skyAt(Date.parse("2026-12-21T00:30:00+01:00"), STHLM).part).toBe("night");
+  expect(skyAt(Date.parse("2026-12-21T08:30:00+01:00"), STHLM).part).toBe("dawn");
+  expect(skyAt(Date.parse("2026-12-21T15:30:00+01:00"), STHLM).part).toBe("dusk");
 });
 
 test("the words say how far it is from sunset or sunrise", () => {
-  expect(skyAt(Date.parse("2026-12-14T23:41:07+01:00"), JKPG).text).toMatch(/after sunset$/);
-  expect(skyAt(Date.parse("2026-12-15T06:30:00+01:00"), JKPG).text).toMatch(/before sunrise$/);
+  expect(skyAt(Date.parse("2026-12-14T23:41:07+01:00"), STHLM).text).toMatch(/after sunset$/);
+  expect(skyAt(Date.parse("2026-12-15T06:30:00+01:00"), STHLM).text).toMatch(/before sunrise$/);
   expect(skyAt(Date.parse("2026-12-21T12:00:00+01:00"), { lat: 78.22, lon: 15.64, timeZone: "Arctic/Longyearbyen" }).text).toBe("polar night");
 });
 
@@ -37,12 +37,12 @@ test("a time zone gives about the place", () => {
 });
 
 test("the days grow longer after the shortest and shorter after the longest", () => {
-  const before = daylightOn(parseDay("2026-12-15"), JKPG);
-  const after = daylightOn(parseDay("2026-12-28"), JKPG);
+  const before = daylightOn(parseDay("2026-12-15"), STHLM);
+  const after = daylightOn(parseDay("2026-12-28"), STHLM);
   expect(before.change).toBeLessThan(0);
   expect(after.change).toBeGreaterThan(0);
   expect(before.solstice).toEqual({ days: 6, longest: false });
-  expect(daylightOn(parseDay("2026-03-20"), JKPG).change).toBeGreaterThan(300); // about 5.5 minutes a day
+  expect(daylightOn(parseDay("2026-03-20"), STHLM).change).toBeGreaterThan(300); // about 5.5 minutes a day
   expect(nextSolstice(Date.UTC(2026, 11, 15), -33).longest).toBe(true);
 });
 
@@ -54,7 +54,7 @@ test("seconds are written as minutes and seconds", () => {
 });
 
 test("a card is SVG, with its text made safe", () => {
-  const svg = dayCard({ time: "2026-12-14T23:41:07+01:00", title: "Fish & <chips> at night", where: "Jönköping" });
+  const svg = dayCard({ time: "2026-12-14T23:41:07+01:00", title: "Fish & <chips> at night", where: "Stockholm" });
   expect(svg.startsWith("<svg")).toBe(true);
   expect(svg).toContain("Fish &amp; &lt;chips&gt;");
   expect(svg).toContain("after sunset");

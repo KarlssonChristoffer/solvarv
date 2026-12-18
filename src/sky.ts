@@ -199,7 +199,7 @@ export function zonePlace(timeZone: string): Place {
       return sign ? (sign === "-" ? -1 : 1) * (Number(h) * 60 + Number(min)) : 0;
     }));
   } catch {
-    return { lat: 57.78, lon: 14.16, timeZone: "Europe/Stockholm" };
+    return { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" };
   }
   const south = /^(Australia|Antarctica|America\/(Argentina|Sao_Paulo|Santiago|Montevideo|Lima|La_Paz|Asuncion)|Pacific\/(Auckland|Fiji|Tongatapu|Chatham)|Indian\/(Mauritius|Reunion)|Africa\/(Johannesburg|Maputo|Harare|Lusaka|Windhoek|Gaborone))/.test(timeZone);
   return { lat: south ? -30 : 40, lon: Math.max(-180, Math.min(180, offset / 4)), timeZone };
