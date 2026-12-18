@@ -75,6 +75,8 @@ export function goldenHour(ms: number, place: Place): GoldenHour {
     if (part.band !== "golden") continue;
     let risen = false;
     for (let at = part.from; at <= part.to && !risen; at += 4 * MIN) risen = sunAltitude(at, place.lat, place.lon) > 0;
+    // The one that is on began before now: the sun may have been up in it, and have set since.
+    if (part.from === ms) for (let at = ms - 4 * MIN; at >= ms - 24 * 60 * MIN && !risen && band(at) === "golden"; at -= 4 * MIN) risen = sunAltitude(at, place.lat, place.lon) > 0;
     if (!risen && sunAltitude(part.to, place.lat, place.lon) <= 0) part.band = "dim";
   }
   const now = parts[0]!.band === "golden" || parts[0]!.band === "blue" ? parts[0]!.band : null;
