@@ -521,13 +521,14 @@ function outline(all: Stretch[], soft: number[], w: number): string {
 }
 
 /** A person's time zone. Without a good one, the hour of their longitude. */
-function zoneOf(p: Person): string {
+export function zoneOf(p: Person): string {
   if (p.timezone) {
     try {
       wallClock(0, p.timezone);
       return p.timezone;
     } catch { /* falls through */ }
   }
-  const hours = Math.round(p.lon / 15);
+  // 350 east is 10 west: there are only zones for half a turn each way.
+  const hours = Math.round((((((p.lon + 180) % 360) + 360) % 360) - 180) / 15);
   return hours ? `Etc/GMT${hours > 0 ? "-" : "+"}${Math.abs(hours)}` : "UTC";
 }

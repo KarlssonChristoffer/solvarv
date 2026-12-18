@@ -141,7 +141,7 @@ html[data-sun="night"] .stars { opacity: 1; }
 
 Without `lat` and `lon`, the theme and the favicon show the visitor's sky. Where that is, is guessed from the time zone of their browser: no permission is asked, and nothing is sent. For the larger time zones it is the city they are named for. For the rest it is the longitude of the clock.
 
-**`dayCard()`** runs anywhere, also on a server or in a build step, and returns SVG text, 1200 by 630 unless you give `width` and `height`. Turn it into a PNG with any SVG tool, such as resvg or sharp.
+**`dayCard()`** runs anywhere, also on a server or in a build step, and returns SVG text, 1200 by 630 unless you give `width` and `height`. Turn it into a PNG with any SVG tool, such as resvg or sharp. What it is handed may come straight from the address of a page: `width`, `height`, `lat` and `lon` are read as numbers, also when they are text, and it throws when one is none or out of range. A `title` is read to 600 letters and a `where` to 200.
 
 ```js
 import { dayCard } from "solvarv/card";
