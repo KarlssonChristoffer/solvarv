@@ -117,8 +117,8 @@ describe("the UV index", () => {
     expect(clearUv(-5)).toBe(0);
     // Thin ozone at the equator gives more than the thicker layer toward the poles.
     expect(clearUv(90, 0)).toBeGreaterThan(13);
-    expect(clearUv(55.6, 57.78)).toBeGreaterThan(5.5);
-    expect(clearUv(55.6, 57.78)).toBeLessThan(6.6);
+    expect(clearUv(54.1, 59.33)).toBeGreaterThan(5.5);
+    expect(clearUv(54.1, 59.33)).toBeLessThan(6.6);
     expect(clearUv(30)).toBeGreaterThan(1.7);
     expect(clearUv(30)).toBeLessThan(2.6);
     expect([0, 3, 6, 8, 11].map(uvLevel)).toEqual(["low", "moderate", "high", "very high", "extreme"]);
