@@ -105,7 +105,7 @@ export function codeSheets(code: Record<string, () => Piece | string>) {
       d.querySelector("p")!.textContent = button.dataset.note ?? "";
       d.setAttribute("aria-label", d.querySelector("h2")!.textContent!);
       // It sits in its part of the page, so it takes that part's colours.
-      (button.closest(".set, .smalls, section") ?? document.body).append(d);
+      (button.closest(".set, .pieces, section") ?? document.body).append(d);
       codeBlock(d.querySelector(".code")!, code[key]!);
       sheets.set(key, d);
     }

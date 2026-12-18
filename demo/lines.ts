@@ -1,4 +1,4 @@
-// The page of the small ones: sixteen of them in plain HTML and SVG, and the colours to try them in.
+// The page of the lines and panels: sixteen in plain HTML and SVG, and the colours to try them in.
 import "@fontsource-variable/familjen-grotesk";
 import "../src/index";
 import type { SolvarvTeam } from "../src/index";
@@ -21,7 +21,7 @@ const LOG: [number, string][] = [
   [-131 * HOUR, "First draft of the team view"],
 ];
 const DARK = { night: "#7d83ee", dusk: "#f0976c", day: "#f5d391" };
-/** The sets of colours to try on all of them. The same three inks stand in small.css. */
+/** The sets of colours to try on all of them. The same three inks stand in lines.css. */
 const LOOKS: Record<string, { name: string; dark: boolean; ground: string; inks: { night: string; dusk: string; day: string } }> = {
   dusk: { name: "Dusk", dark: true, ground: "#0f111c", inks: DARK },
   paper: { name: "Paper", dark: false, ground: "#ffffff", inks: { night: "#5157bd", dusk: "#bf5a2c", day: "#8f6508" } },
@@ -55,10 +55,10 @@ for (const [key, { name, inks, ground }] of Object.entries(LOOKS)) {
 }
 function recolour(key: string) {
   colours = key;
-  $("smalls").dataset.tint = key;
+  $("pieces").dataset.tint = key;
   for (const b of $("looks").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.tint === key));
   // The page around takes the ground of the set: the strips a phone paints, and what shows past the ends.
-  const ground = getComputedStyle($("smalls")).getPropertyValue("--space").trim();
+  const ground = getComputedStyle($("pieces")).getPropertyValue("--space").trim();
   const root = document.documentElement;
   root.style.background = ground;
   root.style.colorScheme = LOOKS[key]!.dark ? "dark" : "light";

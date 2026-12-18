@@ -4,18 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0a0b15" />
-    <title>solvarv: sixteen small ones</title>
-    <meta name="description" content="Sixteen small web components in plain HTML and SVG: daylight, a month of light, a team's hours, the weather and the northern lights in a line." />
+    <title>solvarv: lines and panels</title>
+    <meta name="description" content="Sixteen web components in plain HTML and SVG: the weather, the sun and the northern lights in a line of text, and daylight, a month and a team's hours in a panel." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='none' stroke='%237d83ee' stroke-width='5'/%3E%3Ccircle cx='16' cy='15' r='5' fill='%23f5d391'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/demo/demo.css" />
-    <link rel="stylesheet" href="/demo/small.css" />
-    <script type="module" src="/demo/small.ts"></script>
+    <link rel="stylesheet" href="/demo/lines.css" />
+    <script type="module" src="/demo/lines.ts"></script>
   </head>
   <body>
     <solvarv-theme></solvarv-theme>
     <solvarv-favicon></solvarv-favicon>
     <main>
-      <div class="smalls" id="smalls" aria-labelledby="small-title">
+      <div class="pieces" id="pieces" aria-labelledby="lines-title">
         <nav aria-label="solvarv">
           <strong><a href="../">solvarv</a></strong>
           <a href="../">The year</a>
@@ -24,45 +24,72 @@
           <a href="https://github.com/KarlssonChristoffer/solvarv">GitHub</a>
         </nav>
 
-        <div class="smalls-head">
+        <div class="pieces-head">
           <div>
-            <h1 id="small-title">Sixteen small ones</h1>
-            <p>Plain HTML and SVG, no WebGL, so a page can hold hundreds of them.</p>
+            <h1 id="lines-title">Lines and panels</h1>
+            <p>Sixteen in plain HTML and SVG, no WebGL, so a page can hold hundreds of them.</p>
           </div>
-          <div class="looks" id="looks" role="group" aria-label="Colours for the small ones"></div>
+          <div class="looks" id="looks" role="group" aria-label="Colours to try them in"></div>
         </div>
 
-        <article class="small s-daylight">
-          <header><h3>How long the day is</h3><button type="button" data-get="daylight" data-title="How long the day is" data-note="It counts the light to the second, against yesterday and the year.">Get code</button></header>
-          <p>A whole year of light. Drag along it to read another day.</p>
-          <div><solvarv-daylight id="daylight"></solvarv-daylight></div>
-        </article>
+        <div class="group">
+          <h2 id="in-a-line">In a line</h2>
+          <p>Eleven that sit beside the words, in a sentence, a list or a table.</p>
+        </div>
 
-        <article class="small s-when">
+        <article class="piece s-when">
           <header><h3>Times with their sky</h3><button type="button" data-get="when" data-title="Times with their sky" data-note="It puts the sky at a moment next to its text. Use it in logs, comments and commit lists.">Get code</button></header>
           <p>Sun by day, moon by night. Point at one to read it.</p>
           <ul class="log" id="log"></ul>
         </article>
 
-        <article class="small s-team">
-          <header><h3>When everybody works</h3><button type="button" data-get="team" data-title="When everybody works" data-note="It lays each person's day on the clock of whoever is looking.">Get code</button></header>
-          <p>Each person's day, laid on your clock. The band swells where they are at work.</p>
-          <div><solvarv-team id="team" hours="8-18"></solvarv-team></div>
-        </article>
-
-        <article class="small s-chip">
+        <article class="piece s-chip">
           <header><h3>Northern lights, in a line</h3><button type="button" data-get="chip" data-title="Northern lights, in a line" data-note="With live, it asks NOAA for the storm right now, and Open-Meteo for the clouds over the place.">Get code</button></header>
           <p>Tonight, place by place. The storm comes from NOAA, the clouds from Open-Meteo.</p>
           <ul class="chips" id="chips"></ul>
         </article>
 
-        <article class="small s-month">
+        <article class="piece s-wide">
+          <header><h3>The weather, in a line</h3><button type="button" data-get="weather" data-title="The weather, in a line" data-note="With live, they ask Open-Meteo for the weather at the place. Or set weather from script, for weather you already have.">Get code</button></header>
+          <p>Six lines about the sky over Stockholm right now. The weather comes from Open-Meteo.</p>
+          <ul class="chips" id="weathers"></ul>
+        </article>
+
+        <article class="piece s-wide">
+          <header><h3>The sun and the moon, in a line</h3><button type="button" data-get="lines" data-title="The sun and the moon, in a line" data-note="Nothing is fetched for these: they are worked out from the place and the time.">Get code</button></header>
+          <p>Three lines worked out from the place and the time alone. Nothing is fetched.</p>
+          <ul class="chips" id="lines"></ul>
+        </article>
+
+        <div class="group">
+          <h2 id="in-a-panel">In a panel</h2>
+          <p>Three that take a card's worth of room, in a dashboard or a sidebar.</p>
+        </div>
+
+        <article class="piece s-daylight">
+          <header><h3>How long the day is</h3><button type="button" data-get="daylight" data-title="How long the day is" data-note="It counts the light to the second, against yesterday and the year.">Get code</button></header>
+          <p>A whole year of light. Drag along it to read another day.</p>
+          <div><solvarv-daylight id="daylight"></solvarv-daylight></div>
+        </article>
+
+        <article class="piece s-month">
           <header><h3>A month of light</h3><button type="button" data-get="month" data-title="A month of light" data-note="Each day has its 24 hours of light, its sunrise and sunset, and its moon.">Get code</button></header>
           <p>Each day with its 24 hours of light, and its moon.</p>
           <div><solvarv-month id="month"></solvarv-month></div>
         </article>
 
-        <article class="small s-theme">
+        <article class="piece s-team">
+          <header><h3>When everybody works</h3><button type="button" data-get="team" data-title="When everybody works" data-note="It lays each person's day on the clock of whoever is looking.">Get code</button></header>
+          <p>Each person's day, laid on your clock. The band swells where they are at work.</p>
+          <div><solvarv-team id="team" hours="8-18"></solvarv-team></div>
+        </article>
+
+        <div class="group">
+          <h2 id="for-the-page">For the whole page</h2>
+          <p>Two tags that draw nothing where they stand, and a function that draws the picture a page is shared with.</p>
+        </div>
+
+        <article class="piece s-theme">
           <header><h3>A page that dims at dusk</h3><button type="button" data-get="theme" data-title="A page that dims at dusk" data-note="Neither draws anything itself.">Get code</button></header>
           <p><code>&lt;solvarv-theme&gt;</code> gives a page the colours of the light outside. <code>&lt;solvarv-favicon&gt;</code> makes the tab's icon the sky.</p>
           <div class="dim">
@@ -93,19 +120,7 @@
           <p id="theme-read" class="read"></p>
         </article>
 
-        <article class="small s-weather">
-          <header><h3>The weather, in a line</h3><button type="button" data-get="weather" data-title="The weather, in a line" data-note="With live, they ask Open-Meteo for the weather at the place. Or set weather from script, for weather you already have.">Get code</button></header>
-          <p>Six lines about the sky over Stockholm right now. The weather comes from Open-Meteo.</p>
-          <ul class="chips" id="weathers"></ul>
-        </article>
-
-        <article class="small s-weather">
-          <header><h3>The sun and the moon, in a line</h3><button type="button" data-get="lines" data-title="The sun and the moon, in a line" data-note="Nothing is fetched for these: they are worked out from the place and the time.">Get code</button></header>
-          <p>Three lines worked out from the place and the time alone. Nothing is fetched.</p>
-          <ul class="chips" id="lines"></ul>
-        </article>
-
-        <article class="small s-card">
+        <article class="piece s-card">
           <div class="card" id="card"></div>
           <div>
             <header><h3>A picture for each post</h3></header>
