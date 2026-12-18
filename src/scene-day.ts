@@ -282,7 +282,7 @@ const ALL = `void main() {
   // a second or more for the second copy alone.
   bool water = p.y < SHORE;
   vec2 eye = p;
-  float soft = 0.06, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, open = 1.0 - uLand.x, chop_ = 1.0;
+  float soft = 0.06, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x, chop_ = 1.0;
   if (water) {
     deep = (SHORE - p.y) / SHORE;
     float fine = mix(150.0, 26.0, sqrt(deep)) * (0.85 + 0.5 * uFall.z);
@@ -295,7 +295,13 @@ const ALL = `void main() {
       floe = mat2(0.94, -0.34, 0.34, 0.94) * floe;
       drift = noise(floe * vec2(2.6, 6.5));
       crust = noise(floe * 1.3 + 3.0) * 0.48 + drift * 0.34 + noise(floe * vec2(9.0, 24.0)) * 0.18;
-      crust = smoothstep(0.8, 0.83, crust + uLand.x * 0.68 + 0.2 * exp(-deep * 9.0));
+      float cover = crust + uLand.x * 0.68 + 0.2 * exp(-deep * 9.0);
+      crust = smoothstep(0.795, 0.835, cover);
+      // Round the snow lies a thin dusting, and the wind has drawn streaks of it over the bare ice.
+      dust = max(smoothstep(0.72, 0.80, cover) * 0.55, smoothstep(0.5, 0.85, noise(floe * vec2(0.9, 13.0) + 5.0)) * 0.3);
+      // Cracks run through the ice, a pixel or two wide wherever they are.
+      float one_ = noise(floe * vec2(1.3, 2.6) + 11.0) - 0.5, two = noise(floe * vec2(3.1, 6.4) + 3.0) - 0.47;
+      crack = max(1.0 - smoothstep(0.0, fwidth(one_) * 2.2, abs(one_)), 0.55 * (1.0 - smoothstep(0.0, fwidth(two) * 1.6, abs(two)))) * smoothstep(0.02, 0.2, deep);
     }
     mirror = 1.0 - smoothstep(0.0, 0.7, crust);
     // A calm lake is a mirror. Wind and rain break it up.
@@ -321,7 +327,10 @@ const ALL = `void main() {
     vec3 shadow = mix(white, top * 1.15, 0.55);
     vec3 snow = mix(mix(shadow, white, smoothstep(0.15, 0.75, drift) * (1.0 - 0.35 * deep)), low * 1.06, facing * (0.55 - 0.35 * deep));
     snow = mix(snow, shadow * 0.82, track * 0.6);
-    c = mix(c * mix(1.0, 0.78, uLand.x), snow, crust * 0.96);
+    // Bare ice is dark glass: it mirrors the sky far off, and close by one sees down into it.
+    vec3 ice = mix(c * mix(1.0, 0.78, uLand.x), vec3(0.20, 0.40, 0.54) * dot(amb * 1.5 + key * 0.3, vec3(0.34)), uLand.x * (0.4 + 0.45 * deep));
+    ice = mix(ice, mix(shadow, white, 0.4), min(1.0, crack * 0.6 + dust * 0.6) * uLand.x);
+    c = mix(ice, snow, crust * 0.96);
   }
   float up = (p.y - BASE) / K;
   vec2 s = vec2(p.x * uWide / K, abs(up));
