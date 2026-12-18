@@ -227,7 +227,7 @@ const LIGHT_FROM = 2;
 export function dayCard(o: CardOptions): string {
   const ms = o.time instanceof Date ? o.time.getTime() : typeof o.time === "number" ? o.time : Date.parse(o.time);
   if (!Number.isFinite(ms)) throw new Error(`solvarv: the time ${String(o.time)} cannot be read`);
-  const place: Place = { lat: o.lat ?? 57.78, lon: o.lon ?? 14.16, timeZone: o.timeZone ?? "Europe/Stockholm" };
+  const place: Place = { lat: o.lat ?? 59.33, lon: o.lon ?? 18.07, timeZone: o.timeZone ?? "Europe/Stockholm" };
   const W = o.width ?? 1200, H = o.height ?? 630;
   const given = o.colours ?? {};
   const colour = (name: keyof typeof COLOURS) => readColour(name, given[name] ?? COLOURS[name]);

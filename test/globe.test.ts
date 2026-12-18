@@ -39,7 +39,7 @@ function inside(text: string, lon: number, lat: number) {
 }
 
 test("the map has land, sea and lakes where they are", () => {
-  for (const [lon, lat] of [[14.16, 57.5], [-100, 40], [134, -25], [25, 0], [0, -85], [-42, 72]] as const) expect(inside(LAND, lon, lat)).toBe(true);
+  for (const [lon, lat] of [[15, 60], [-100, 40], [134, -25], [25, 0], [0, -85], [-42, 72]] as const) expect(inside(LAND, lon, lat)).toBe(true);
   for (const [lon, lat] of [[-30, 30], [-150, 0], [80, -30], [19.5, 58.5], [5, 40]] as const) expect(inside(LAND, lon, lat)).toBe(false);
   expect(inside(LAKES, -87, 43.5)).toBe(true); // Lake Michigan
   expect(inside(LAKES, 13.3, 58.9)).toBe(true); // Vänern

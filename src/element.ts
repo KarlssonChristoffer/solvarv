@@ -78,8 +78,8 @@ function isZone(name: string): boolean {
 
 /** What the components share: where they are, their colours, and drawing at most once a frame.
  *
- * @attr {number} lat - Latitude of the place, -90 to 90. Default 57.78 (Jönköping).
- * @attr {number} lon - Longitude of the place, -360 to 360. Default 14.16.
+ * @attr {number} lat - Latitude of the place, -90 to 90. Default 59.33 (Stockholm).
+ * @attr {number} lon - Longitude of the place, -360 to 360. Default 18.07.
  * @attr {string} timezone - IANA time zone, such as `Europe/Stockholm`. Default `Europe/Stockholm`.
  * @attr {string} lang - Language for dates and names. Default the nearest `lang` on the page, else `en`.
  *
@@ -108,9 +108,9 @@ export abstract class SolvarvElement extends Base {
   protected abstract template(): string;
   protected abstract draw(): void;
 
-  get lat() { return this.number("lat", 57.78, 90); }
+  get lat() { return this.number("lat", 59.33, 90); }
   set lat(v: number) { this.setAttribute("lat", String(v)); }
-  get lon() { return this.number("lon", 14.16, 360); }
+  get lon() { return this.number("lon", 18.07, 360); }
   set lon(v: number) { this.setAttribute("lon", String(v)); }
   get timezone() {
     const name = this.getAttribute("timezone");

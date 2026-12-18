@@ -6,14 +6,14 @@ describe("northern lights", () => {
     expect(magneticLatitude(67.86, 20.23)).toBeCloseTo(65, -0.5);
     expect(magneticLatitude(-33.87, 151.21)).toBeLessThan(-38);
   });
-  it("puts them above Kiruna, north of Jönköping and nowhere near Quito", () => {
+  it("puts them above Kiruna, north of Stockholm and nowhere near Quito", () => {
     for (const kp of [3, 5, 7, 9]) expect(auroraAt(67.86, 20.23, kp).above, `Kp ${kp}`).toBe(true);
     expect(auroraAt(67.86, 20.23, 2).needs).toBe(0);
-    const home = auroraAt(57.78, 14.16, 4);
-    expect(home.facing).toBe("north");
-    expect(home.above).toBe(false);
-    expect(home.needs).toBeGreaterThan(2);
-    expect(home.needs).toBeLessThan(5);
+    const south = auroraAt(59.33, 18.07, 4);
+    expect(south.facing).toBe("north");
+    expect(south.above).toBe(false);
+    expect(south.needs).toBeGreaterThan(2);
+    expect(south.needs).toBeLessThan(5);
     expect(auroraAt(-0.18, -78.47, 9).needs).toBeGreaterThan(9);
   });
   it("turns south of the equator and north of the ring", () => {
