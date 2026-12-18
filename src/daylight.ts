@@ -97,7 +97,10 @@ function paletteOf(t: Tones): Uint32Array {
 const mark = (up: boolean) => `<svg viewBox="0 0 20 20" aria-hidden="true"><path class="disc" d="M4.5 15a5.5 5.5 0 0 1 11 0Z"/><path d="M1.5 15h17M${up ? "7.5 5 10 2.5 12.5 5" : "7.5 3 10 5.5 12.5 3"}"/></svg>`;
 
 /** The length of the day: in figures, against yesterday, and in a picture of the light of the whole year.
- *  Point along the picture, or use the arrow keys, to read any other day. */
+ *  Point along the picture, or use the arrow keys, to read any other day.
+ *
+ * @tag solvarv-daylight
+ */
 export class SolvarvDaylight extends SolvarvElement {
   static override observedAttributes = [...SolvarvElement.observedAttributes, "date"];
 

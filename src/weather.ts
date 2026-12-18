@@ -45,6 +45,7 @@ const degrees = (c: number) => `${Math.round(c) < 0 ? "−" : ""}${Math.abs(Math
  *  how long until it is back. `live` asks for the weather, or set `weather` from script.
  *
  * @fires {CustomEvent<Weather>} solvarv-weather - When the weather is known, and when it is new.
+ * @tag solvarv-weather-chip
  */
 export class SolvarvWeatherChip extends Outlook<Weather> {
   protected readonly tells = "solvarv-weather";
@@ -64,6 +65,7 @@ export class SolvarvWeatherChip extends Outlook<Weather> {
  *  counts the sun as through with half the sky or less covered.
  *
  * @fires {CustomEvent<SunGap>} solvarv-gap - When the answer is known, and when it changes.
+ * @tag solvarv-gap
  */
 export class SolvarvGap extends Outlook<SunGap> {
   protected readonly tells = "solvarv-gap";
@@ -109,6 +111,7 @@ function sunsetArt(t: Tones, inks: Inks, s: Pick<SunsetLook, "look" | "score" | 
  *  the light, low ones hide it. Without weather it only says when the sun sets.
  *
  * @fires {CustomEvent<SunsetLook>} solvarv-sunset - When the answer is known, and when it changes.
+ * @tag solvarv-sunset-chip
  */
 export class SolvarvSunsetChip extends Outlook<SunsetLook> {
   protected readonly tells = "solvarv-sunset";
@@ -139,6 +142,7 @@ export class SolvarvSunsetChip extends Outlook<SunsetLook> {
  *  clouds then, and the moon. Without weather it answers for a clear sky.
  *
  * @fires {CustomEvent<StarNight>} solvarv-stars - When the answer is known, and when it changes.
+ * @tag solvarv-stars-chip
  */
 export class SolvarvStarsChip extends Outlook<StarNight> {
   protected readonly tells = "solvarv-stars";
@@ -170,6 +174,7 @@ export class SolvarvStarsChip extends Outlook<StarNight> {
  *  Without weather it is worked out from the sun's height alone, for a clear sky.
  *
  * @fires {CustomEvent<UvDay>} solvarv-uv - When the answer is known, and when it changes.
+ * @tag solvarv-uv
  */
 export class SolvarvUv extends Outlook<UvDay> {
   protected readonly tells = "solvarv-uv";
@@ -211,6 +216,7 @@ const UNITS = { ms: [1, "m/s"], kmh: [3.6, "km/h"], mph: [2.23694, "mph"], kn: [
  *
  * @attr {"ms" | "kmh" | "mph" | "kn"} unit - What the speed is written in. Default `ms`, metres a second.
  * @fires {CustomEvent<Wind>} solvarv-wind - When the wind is known, and when it changes.
+ * @tag solvarv-wind
  */
 export class SolvarvWind extends Outlook<Wind> {
   static override observedAttributes = [...WeatherPill.observedAttributes, "unit"];

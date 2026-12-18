@@ -4,7 +4,10 @@ import type { Place } from "./sun.js";
 import { glyphInks } from "./when.js";
 
 /** Draws nothing on the page. Makes the page's icon the sky right now: the sun on its way by day,
- *  the moon as it is lit by night. Without `lat` and `lon` it is the visitor's sky. */
+ *  the moon as it is lit by night. Without `lat` and `lon` it is the visitor's sky.
+ *
+ * @tag solvarv-favicon
+ */
 export class SolvarvFavicon extends SolvarvElement {
   static override observedAttributes = [...SolvarvElement.observedAttributes, "time"];
   protected override readonly unseen = true;

@@ -145,7 +145,10 @@ let before: { sun: string | undefined; weather: string | undefined; style: strin
  *  With `glide` the colours change softly. Or write your own: `html { transition: --sun-page 1s }`.
  *  Without `lat` and `lon` it is the visitor's sky, guessed from the time zone of their browser.
  *  With `live`, or a `weather` of your own, it also tells of the weather: `data-weather="clear|cloudy|rain|snow"`,
- *  `--sun-cloud` from 0 to 1 and `--sun-temperature` in degrees. `solvarv-weather` fires when it is new. */
+ *  `--sun-cloud` from 0 to 1 and `--sun-temperature` in degrees. `solvarv-weather` fires when it is new.
+ *
+ * @tag solvarv-theme
+ */
 export class SolvarvTheme extends SolvarvElement {
   static override observedAttributes = [...SolvarvElement.observedAttributes, "scheme", "time", "glide", "live"];
   protected override readonly unseen = true;

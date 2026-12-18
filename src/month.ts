@@ -108,6 +108,7 @@ const chevron = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.75 3.5 
  * @csspart grid - The days.
  * @csspart day - One day.
  * @csspart info - The line under the calendar, about the day that is pointed at or selected.
+ * @tag solvarv-month
  */
 export class SolvarvMonth extends SolvarvElement {
   static override observedAttributes = [...SolvarvElement.observedAttributes, "month", "selected"];

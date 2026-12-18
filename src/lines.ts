@@ -33,6 +33,7 @@ abstract class Almanac<D> extends SolvarvPill<D> {
  *  up, and when it is next full or new.
  *
  * @fires {CustomEvent<MoonNow>} solvarv-phase - When it is first known, and when it changes.
+ * @tag solvarv-moon-chip
  */
 export class SolvarvMoonChip extends Almanac<MoonNow> {
   protected readonly tells = "solvarv-phase";
@@ -55,6 +56,7 @@ export class SolvarvMoonChip extends Almanac<MoonNow> {
 /** A line the size of the text: the golden hour that is or comes next, and the blue hour next to it.
  *
  * @fires {CustomEvent<GoldenHour>} solvarv-golden - When it is first known, and when it changes.
+ * @tag solvarv-golden
  */
 export class SolvarvGolden extends Almanac<GoldenHour> {
   protected readonly tells = "solvarv-golden";
@@ -100,6 +102,7 @@ export type ZoneTime = {
  * @attr {string} name - What to call the place. Default the city in the name of the time zone.
  * @attr {string} from - Your own time zone. Default the one of the browser.
  * @fires {CustomEvent<ZoneTime>} solvarv-zone - When it is first known, and when it changes.
+ * @tag solvarv-zone-chip
  */
 export class SolvarvZoneChip extends Almanac<ZoneTime> {
   static override observedAttributes = [...SolvarvPill.observedAttributes, "name", "from"];

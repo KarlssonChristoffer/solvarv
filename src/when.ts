@@ -111,7 +111,10 @@ let closedAt = 0;
  *
  * @csspart glyph - The small picture.
  * @csspart words - The light in words, with the `words` attribute.
- * @csspart card - The card that opens. */
+ * @csspart card - The card that opens.
+ *
+ * @tag solvarv-when
+ */
 export class SolvarvWhen extends SolvarvElement {
   static override observedAttributes = [...SolvarvElement.observedAttributes, "time", "words"];
   #glyph!: HTMLElement;

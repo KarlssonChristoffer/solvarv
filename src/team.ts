@@ -20,7 +20,10 @@ type Stretch = { from: number; to: number; on: boolean };
 const names = new Intl.ListFormat("en-GB");
 
 /** One row per person, each a ribbon with the light of their own day, set on one clock: yours.
- *  The ribbon swells in their working hours, and a column of light marks when everybody has them. */
+ *  The ribbon swells in their working hours, and a column of light marks when everybody has them.
+ *
+ * @tag solvarv-team
+ */
 export class SolvarvTeam extends SolvarvElement {
   static override observedAttributes = [...SolvarvElement.observedAttributes, "hours", "date"];
 

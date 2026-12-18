@@ -60,7 +60,10 @@ function height(km: number): number {
 }
 
 /** A line the size of the text: if the northern lights can be seen from a place tonight. `live` takes
- *  the storm measured last by NOAA and the clouds from Open-Meteo; `kp` sets a storm, `weather` the clouds. */
+ *  the storm measured last by NOAA and the clouds from Open-Meteo; `kp` sets a storm, `weather` the clouds.
+ *
+ * @tag solvarv-aurora-chip
+ */
 export class SolvarvAuroraChip extends SolvarvElement {
   static override observedAttributes = [...SolvarvElement.observedAttributes, "kp", "live", "time"];
   #live: number | null = null;
