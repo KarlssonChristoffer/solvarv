@@ -1,0 +1,71 @@
+{
+  "name": "solvarv",
+  "version": "0.1.0",
+  "description": "Web components that show what you did against the light that was outside.",
+  "license": "MIT",
+  "author": "Christoffer Karlsson",
+  "homepage": "https://solvarv.xyz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KarlssonChristoffer/solvarv.git"
+  },
+  "bugs": {
+    "url": "https://github.com/KarlssonChristoffer/solvarv/issues"
+  },
+  "keywords": ["web-components", "custom-elements", "sun", "sunrise", "sunset", "daylight", "moon", "aurora", "northern-lights", "timestamps", "webgl", "react"],
+  "type": "module",
+  "main": "./dist/solvarv.js",
+  "types": "./dist/index.d.ts",
+  "customElements": "custom-elements.json",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/solvarv.js"
+    },
+    "./sun": {
+      "types": "./dist/sun.d.ts",
+      "default": "./dist/sun.js"
+    },
+    "./card": {
+      "types": "./dist/card.d.ts",
+      "default": "./dist/card.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/solvarv.js"
+    }
+  },
+  "files": [
+    "dist",
+    "custom-elements.json"
+  ],
+  "scripts": {
+    "dev": "vite --port 5186 --strictPort",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build && tsc -p tsconfig.build.json && cem analyze",
+    "build:demo": "vite build --mode demo",
+    "deploy": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/deploy.ps1",
+    "prepack": "npm run build",
+    "manifest": "cem analyze"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@custom-elements-manifest/analyzer": "^0.11.0",
+    "@fontsource-variable/familjen-grotesk": "^5.3.1",
+    "@types/react": "^19.3.4",
+    "@types/three": "^0.187.0",
+    "react": "^19.3.1",
+    "three": "^0.187.0",
+    "typescript": "5.9",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

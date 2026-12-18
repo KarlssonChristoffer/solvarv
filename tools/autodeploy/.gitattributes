@@ -1,0 +1,2 @@
+# These run on Linux: keep them LF on every checkout.
+* text eol=lf

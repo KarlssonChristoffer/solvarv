@@ -1,0 +1,10 @@
+[Unit]
+Description=Deploy solvarv.xyz from GitHub main when it has changed
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/solvarv-autodeploy
+Nice=10
+TimeoutStartSec=15min

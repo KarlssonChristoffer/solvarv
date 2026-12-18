@@ -1,0 +1,8 @@
+node_modules
+dist
+site
+*.tgz
+.checkpoints
+.swarm
+.secrets/
+custom-elements.json

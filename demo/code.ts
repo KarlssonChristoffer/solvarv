@@ -1,0 +1,90 @@
+export type Lang = "html" | "react" | "svelte";
+export type Piece = { tag: string; attributes: [string, string][]; css: string[]; moments?: boolean; people?: boolean };
+
+const LANGS: Record<Lang, string> = { html: "HTML", react: "React", svelte: "Svelte" };
+const DATES = `const dates = ["2026-12-14T23:41:07+01:00", Date.now()];`;
+const PEOPLE = `const people = [
+  { name: "Ada", lat: 57.78, lon: 14.16, timezone: "Europe/Stockholm" },
+  { name: "Kenji", lat: 35.68, lon: 139.69, timezone: "Asia/Tokyo" },
+];`;
+const NUMBER = /^(lat|lon|field|dot|kp)$/;
+
+const indent = (text: string) => text.replace(/^(?=.)/gm, "  ");
+export const rule = (tag: string, lines: string[]) => `${tag} {\n${indent(lines.join("\n"))}\n}`;
+
+function write({ tag, attributes, css, moments, people }: Piece, lang: Lang): string {
+  const props = attributes.map(([k, v]) => (!v ? k : lang === "react" && NUMBER.test(k) ? `${k}={${v}}` : `${k}="${v}"`));
+  const data = moments ? DATES : people ? PEOPLE : "";
+  const [prop, value] = moments ? ["moments", "dates"] : ["people", "people"];
+  if (data && lang !== "html") props.push(`${prop}={${value}}`);
+  const open = `<${tag}\n${indent(props.join("\n"))}\n`;
+  const style = css.length ? rule(tag, css) : "";
+  if (lang === "react") {
+    const name = tag.replace(/^solvarv-(.)/, (_, c: string) => c.toUpperCase());
+    return `import "solvarv/react";\n\n${data && `${data}\n\n`}export const ${name} = () => (\n${indent(`${open}/>`)}\n);${style && `\n\n/* in your CSS */\n${style}`}`;
+  }
+  const load = `import "solvarv";${data && `\n${data}`}`;
+  const sheet = style && `\n\n<style>\n${indent(style)}\n</style>`;
+  if (lang === "svelte") return `<script>\n${indent(load)}\n</script>\n\n${open}></${tag}>${sheet}`;
+  const hand = data && `\ndocument.querySelector("${tag}").${prop} = ${value};`;
+  return `${open}></${tag}>\n\n<script type="module">\n${indent(load + hand)}\n</script>${sheet}`;
+}
+
+const blocks: (() => void)[] = [];
+let lang: Lang = "html";
+
+/** Fills a box with code and a button that copies it. A piece is written in the language of choice, text as it is. */
+export function codeBlock(box: HTMLElement, source: () => Piece | string) {
+  const text = () => {
+    const s = source();
+    return typeof s === "string" ? s : write(s, lang);
+  };
+  const head = document.createElement("div");
+  head.className = "code-head";
+  const buttons = typeof source() === "string" ? [] : (Object.keys(LANGS) as Lang[]).map((l) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: LANGS[l] });
+    b.addEventListener("click", () => {
+      lang = l;
+      refreshCode();
+    });
+    b.dataset.lang = l;
+    return b;
+  });
+  if (buttons.length) {
+    const seg = document.createElement("div");
+    seg.className = "seg";
+    seg.role = "group";
+    seg.ariaLabel = "Language";
+    seg.append(...buttons);
+    head.append(seg);
+  }
+  const copy = Object.assign(document.createElement("button"), { type: "button", className: "copy", textContent: "Copy" });
+  const pre = document.createElement("pre");
+  pre.tabIndex = 0;
+  const code = document.createElement("code");
+  pre.append(code);
+  head.append(copy);
+  box.append(head, pre);
+
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text());
+      copy.textContent = "Copied";
+    } catch {
+      getSelection()!.selectAllChildren(code);
+      copy.textContent = "Selected";
+    }
+    setTimeout(() => (copy.textContent = "Copy"), 1600);
+  });
+  const fill = () => {
+    for (const b of buttons) b.ariaPressed = String(b.dataset.lang === lang);
+    code.replaceChildren(...text().split(/("[^"\n]*")/).map((part, i) => {
+      if (i % 2 === 0) return part;
+      return Object.assign(document.createElement("span"), { textContent: part });
+    }));
+  };
+  blocks.push(fill);
+  fill();
+}
+
+export const refreshCode = () => blocks.forEach((fill) => fill());

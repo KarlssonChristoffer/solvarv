@@ -1,0 +1,239 @@
+import { SolvarvElement, still } from "./element.js";
+import { COVER, Loop, context, contexts, drew, fit, forget, holding, leave, measure, program, setInks, settled, size, turn, veil, type GL, type Program } from "./gl.js";
+import { DAY, moonAge, solarDay, warmth } from "./sun.js";
+
+const OWN = 6;
+type Brush = { gl: GL; program: Program };
+
+// The first pictures on a page draw straight to the screen. The rest share one context and copy
+// from it, as a browser takes back the oldest when there are too many.
+let shared: { gl: GL; programs: Map<string, Program> } | null = null;
+let tried = -Infinity;
+function prepare(gl: GL, scene: string, before: string[]): Program {
+  const p = program(gl, COVER, scene);
+  p.before = before.map((s) => program(gl, COVER, s));
+  return p;
+}
+function borrow(scene: string, before: string[]): Brush | null {
+  if (!shared || shared.gl.isContextLost()) {
+    if (performance.now() - tried < 1000) return null;
+    tried = performance.now();
+    const gl = context(document.createElement("canvas"));
+    shared = gl && { gl, programs: new Map() };
+    if (!shared) return null;
+  }
+  const { gl, programs } = shared;
+  if (!programs.has(scene)) programs.set(scene, prepare(gl, scene, before));
+  return { gl, program: programs.get(scene)! };
+}
+
+/** A component that is one picture of the sky at one minute of one day.
+ *
+ * @attr {boolean} calm - Stands still until it is touched.
+ * @csspart canvas - The WebGL picture.
+ */
+export abstract class SolvarvPicture extends SolvarvElement {
+  static override observedAttributes = [...SolvarvElement.observedAttributes, "calm"];
+
+  #canvas!: HTMLCanvasElement;
+  #own: Brush | null = null;
+  #pen: CanvasRenderingContext2D | null = null; // when it draws with the shared context
+  #penGl: GL | null = null;
+  #works = false;
+  #loop?: Loop;
+  #now = 0;
+  #lost = 0;
+  #prepared: Program | null = null; // the program that `prepare` has finished for
+  #warming = 0;
+  #make: (() => void) | null = null; // what makes its graphics, until it has had its turn
+
+  protected abstract readonly scene: string;
+  protected abstract readonly sharpest: number;
+  /** Scenes that are painted once, for this one to use. */
+  protected readonly paints: string[] = [];
+  /** If it moves by itself, such as clouds and water. */
+  protected readonly lively: boolean = true;
+  /** Sees to what moves. Returns the day and minute to show, and if it is on its way somewhere. */
+  protected abstract step(passed: number, first: boolean): { day: number; minute: number; moving: boolean };
+  /** Values only this picture has. */
+  protected extra(_gl: GL, _p: Program) {}
+  /** Paints what the picture needs before it can be drawn, a little at a time. True when it is done.
+   *  It is called once a frame from when the component is on the page, also while it is out of sight. */
+  protected prepare(_gl: GL, _p: Program): boolean { return true; }
+
+  protected get works() { return this.#works; }
+  protected wake() { this.#loop?.wake(); }
+
+  protected override ready() {
+    this.#canvas = this.root.querySelector("canvas")!;
+    // Where it has to wait for its turn, another picture has been made before, so this one will work too.
+    this.#works = true;
+    this.#ask(() => {
+      this.#works = false;
+      try {
+        if (contexts() >= OWN) this.#share();
+        else this.#build();
+      } catch (error) {
+        console.warn(error);
+      }
+      this.#canvas.hidden = !this.#works;
+    });
+  }
+  #ask(make: () => void) {
+    this.#make = () => {
+      this.#make = null;
+      make();
+    };
+    turn(this, this.#make);
+  }
+
+  #build() {
+    const canvas = this.#canvas;
+    const build = () => {
+      const gl = context(canvas);
+      this.#own = gl && { gl, program: prepare(gl, this.scene, this.paints) };
+    };
+    build();
+    this.#works = !!this.#own;
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      this.wake();
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      if (this.#pen) return;
+      this.#own = null;
+      this.#ask(() => {
+        build();
+        this.wake();
+      });
+    });
+  }
+  #share() {
+    // A canvas that has been used for WebGL cannot draw flat. Start over with a new one.
+    const fresh = this.#canvas.cloneNode() as HTMLCanvasElement;
+    this.#canvas.replaceWith(fresh);
+    this.#canvas = fresh;
+    this.#own = null;
+    // One that has worked keeps trying until the graphics are back.
+    this.#works ||= !!borrow(this.scene, this.paints);
+    fresh.style.visibility = "";
+    if (this.#works) {
+      this.#pen = fresh.getContext("2d");
+      veil(this, fresh);
+    }
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    this.#now = this.#lost = 0;
+    if (this.#make) turn(this, this.#make);
+    this.#loop = new Loop(this, (now) => this.#frame(now), true);
+    this.#warm();
+  }
+  override disconnectedCallback() {
+    this.#loop?.end();
+    leave(this);
+    cancelAnimationFrame(this.#warming);
+    this.#warming = 0;
+    super.disconnectedCallback();
+  }
+
+  /** Gets ready while the component is still out of sight, so that it is there when it is scrolled to. */
+  #warm = () => {
+    this.#warming = 0;
+    if (!this.isConnected || !this.#works) return;
+    const brush = this.#pen ? borrow(this.scene, this.paints) : this.#own;
+    if (!this.#make && !holding() && brush && !brush.gl.isContextLost() && this.#ready() && this.#prepare(brush)) {
+      // The first picture with a program costs the graphics card the most. Out of sight it costs no frame that is seen.
+      if (this.inks && !this.#loop?.seen) {
+        this.#frame(performance.now());
+        drew();
+      }
+      return this.wake();
+    }
+    this.#warming = requestAnimationFrame(this.#warm);
+  };
+  #prepare({ gl, program }: Brush): boolean {
+    if (this.#prepared === program) return true;
+    if (!this.prepare(gl, program)) return false;
+    this.#prepared = program;
+    return true;
+  }
+
+  /** While its programs are being prepared there is nothing to show, but the page can be used. */
+  #ready(): boolean {
+    const p = (this.#pen ? borrow(this.scene, this.paints) : this.#own)?.program;
+    if (!p) return true;
+    try {
+      return [p, ...p.before].every((one) => one.ready());
+    } catch (error) {
+      console.warn(error);
+      this.#own = this.#pen = null;
+      this.#works = false;
+      this.#canvas.hidden = true;
+      return true;
+    }
+  }
+
+  #frame(now: number): boolean | "slow" {
+    const host = size(this);
+    if (!this.inks || !host.width || !host.height) return false;
+    if (this.#make || !this.#ready()) return "slow";
+    const first = !this.#now;
+    const passed = first ? 0 : Math.min(0.1, (now - this.#now) / 1000);
+    this.#now = now;
+    const { day, minute, moving } = this.step(passed, first);
+    const quiet = still() || this.hasAttribute("calm");
+    const more = moving || (!quiet && this.lively && "slow");
+    const canvas = this.#canvas;
+    const pen = this.#pen;
+    const brush = pen ? borrow(this.scene, this.paints) : this.#own;
+    if (!brush) return this.#works ? "slow" : moving;
+    const { gl, program: p } = brush;
+    if (gl.isContextLost()) {
+      // It mostly comes back at once. When it does not, another picture needed it more.
+      this.#lost ||= now;
+      if (now - this.#lost > 1500) {
+        forget(this);
+        this.#share();
+      }
+      return "slow";
+    }
+    this.#lost = 0;
+    if (!this.#prepare(brush)) return true;
+    if (pen && this.#penGl !== gl) measure(canvas, (this.#penGl = gl));
+    const scale = fit(canvas, this.sharpest);
+    const { width: w, height: h } = canvas;
+    if (pen) {
+      const own = gl.canvas as HTMLCanvasElement;
+      if (own.width < w) own.width = w;
+      if (own.height < h) own.height = h;
+    }
+    const { declination, noon } = solarDay(day, this.place);
+    const lat = (this.lat * Math.PI) / 180;
+    gl.viewport(0, 0, w, h);
+    p.use();
+    setInks(gl, p, this.inks);
+    gl.uniform2f(p.at("uLat"), Math.sin(lat), Math.cos(lat));
+    gl.uniform2f(p.at("uDec"), Math.sin(declination), Math.cos(declination));
+    gl.uniform1f(p.at("uNoon"), noon);
+    gl.uniform1f(p.at("uMinute"), minute);
+    const whole = Math.round(day);
+    gl.uniform1f(p.at("uMoon"), moonAge(whole * DAY + minute * 60_000));
+    gl.uniform1f(p.at("uWarm"), warmth(day, this.lat));
+    gl.uniform1f(p.at("uSeed"), ((whole % 997) + 997) % 997);
+    gl.uniform1f(p.at("uTime"), quiet ? 20 : (now / 1000) % 3600);
+    // A CSS pixel, or a canvas pixel when those are larger.
+    const box = size(canvas);
+    gl.uniform1f(p.at("uPixel"), 1 / Math.max(1, box.height * Math.min(1, scale)));
+    gl.uniform1f(p.at("uWide"), box.width / Math.max(1, box.height));
+    this.extra(gl, p);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (pen) {
+      pen.globalCompositeOperation = "copy";
+      pen.drawImage(gl.canvas, 0, gl.canvas.height - h, w, h, 0, 0, w, h);
+    }
+    // A canvas that is waiting for its box to come to rest gets another frame.
+    return more || (!settled(canvas) && "slow");
+  }
+}

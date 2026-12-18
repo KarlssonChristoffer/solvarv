@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07080f" />
+    <title>solvarv: a year around the sun</title>
+    <meta name="description" content="Thirteen web components that show what you did against the light outside." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='none' stroke='%237d83ee' stroke-width='5'/%3E%3Ccircle cx='16' cy='15' r='5' fill='%23f5d391'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/demo/demo.css" />
+    <script type="module" src="/demo/demo.ts"></script>
+  </head>
+  <body>
+    <solvarv-theme></solvarv-theme>
+    <solvarv-favicon></solvarv-favicon>
+    <main>
+      <section class="year" id="year-part" data-stop="The year" data-at="0" aria-label="The year">
+        <div class="stage"><div class="ring"><solvarv-year id="year" for="day" unit="commit|commits" aria-label="Day of the year"></solvarv-year></div></div>
+
+        <header class="step hero" data-view="orbit">
+          <nav aria-label="On this page">
+            <strong>solvarv</strong>
+            <a href="#year-set">Year</a>
+            <a href="#day-part">Day</a>
+            <a href="#aurora-part">Aurora</a>
+            <a href="#earth-part">Earth</a>
+            <a href="#moon-part">Moon</a>
+            <a href="#clock-part">Clock</a>
+            <a href="#small-title">Small ones</a>
+            <a href="#install">Use it</a>
+          </nav>
+          <h1>One lap around the sun, with everything you did on it.</h1>
+        </header>
+
+        <div class="steps">
+          <div class="lead">
+            <p>solvarv is thirteen web components that set your dates against the light outside.<span class="roomy"> About 95 kB gzipped, and no dependencies.</span></p>
+            <p class="buttons"><button type="button" id="play" class="strong">Play the year</button> <span class="soft">Or drag the ring.</span></p>
+          </div>
+
+          <div class="step bench" id="year-set" data-stop="Make it yours">
+            <h2 id="view-title">Noon faces the sun. Midnight faces out.</h2>
+            <div class="seg" role="group" aria-label="View">
+              <button type="button" data-look="orbit" aria-pressed="true">Orbit</button>
+              <button type="button" data-look="sky" aria-pressed="false">Sky</button>
+              <button type="button" data-look="cells" aria-pressed="false">Cells</button>
+            </div>
+            <div class="tabs" role="tablist" aria-label="About the year">
+              <button type="button" role="tab" id="tab-read" data-pane="read" aria-controls="pane-read" aria-selected="true">About</button>
+              <button type="button" role="tab" id="tab-style" data-pane="style" aria-controls="pane-style" aria-selected="false" tabindex="-1">Customize</button>
+              <button type="button" role="tab" id="tab-own" data-pane="own" aria-controls="pane-own" aria-selected="false" tabindex="-1">Your dates</button>
+            </div>
+
+            <div class="pane" id="pane-read" data-folds data-pane="read" role="tabpanel" aria-labelledby="tab-read">
+              <div data-about="orbit">
+                <p>The ring is one year, and each day is a hoop around it. Each spark is one thing you did, at the hour you did it.</p>
+                <p class="fold">The orange edge is sunrise and sunset.<span id="share"></span></p>
+              </div>
+              <div data-about="sky" hidden>
+                <p>The same year, left to right, with noon across the middle.</p>
+                <p id="band" class="fold"></p>
+              </div>
+              <div data-about="cells" hidden>
+                <p>One square is one hour, through one week.</p>
+                <p class="fold">Point at a week to read it. <span class="keys">The arrow keys step through them.</span></p>
+              </div>
+              <p class="soft fold" id="source"></p>
+            </div>
+
+            <form class="pane controls" id="pane-style" data-pane="style" role="tabpanel" aria-labelledby="tab-style" onsubmit="return false" hidden>
+              <label>Place <select class="place"></select></label>
+              <label>Latitude <output id="lat-out"></output><input id="lat" type="range" min="-89" max="89" step="0.01" /></label>
+              <div class="pair">
+                <label>Light <output id="field-out"></output><input id="field" type="range" min="0" max="1" step="0.05" /></label>
+                <label>Dots <output id="dot-out"></output><input id="dot" type="range" min="0.6" max="4" step="0.1" /></label>
+              </div>
+              <fieldset class="inks">
+                <legend>Colours</legend>
+                <div><span>Night</span><button type="button" class="swatch" data-ink="night" aria-label="Night colour"></button><input id="night" type="hidden" /></div>
+                <div><span>Dusk</span><button type="button" class="swatch" data-ink="dusk" aria-label="Dusk colour"></button><input id="dusk" type="hidden" /></div>
+                <div><span>Day</span><button type="button" class="swatch" data-ink="noon" aria-label="Day colour"></button><input id="noon" type="hidden" /></div>
+              </fieldset>
+              <div class="buttons">
+                <label class="pick"><input id="light" type="checkbox" role="switch" /> Light background</label>
+                <button type="button" id="reset">Reset</button>
+              </div>
+            </form>
+
+            <div class="pane" id="pane-own" data-pane="own" role="tabpanel" aria-labelledby="tab-own" hidden>
+              <p>One date and time per line. In a git project, <code>git log --format=%cI</code> prints them. They stay in this page.</p>
+              <textarea id="times" rows="5" spellcheck="false" aria-label="Your dates" placeholder="2026-12-14T23:41:07+01:00"></textarea>
+              <p class="buttons"><button type="button" id="use">Show them</button> <button type="button" id="sample" hidden>Back to the sample</button></p>
+              <p id="read" role="status"></p>
+            </div>
+
+            <p class="buttons get">
+              <button type="button" class="strong" data-get="year" data-title="The year, in your page" data-note="The code has the place, view and colours you chose.">Get code</button>
+              <button type="button" id="open-table">As a table</button>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <dialog class="sheet" id="year-table" aria-labelledby="table-title">
+        <div class="sheet-head"><h2 id="table-title">The year as a table</h2><form method="dialog"><button>Close</button></form></div>
+        <div class="wide" tabindex="0" role="region" aria-labelledby="table-title">
+          <table>
+            <thead><tr><th>Week of</th><th>Sunrise</th><th>Sunset</th><th>Sun</th><th id="counted">Commits</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </dialog>
+
+      <section id="day-part" class="boxed" data-stop="The sky" aria-label="The sky over a lake">
+        <span id="aurora-part" class="anchor" aria-hidden="true"></span>
+        <div class="lake">
+          <div class="later layer"><template><solvarv-day id="day"></solvarv-day></template></div>
+
+          <div class="lake-head">
+            <h2 class="date"><span id="date"></span><small id="sun"></small><small id="kp-text" aria-live="polite"></small></h2>
+          </div>
+
+          <div class="lake-set">
+            <select class="place" aria-label="Place"></select>
+            <button type="button" id="weather-now" aria-pressed="false">Weather now</button>
+            <button type="button" class="strong" data-get="day" data-title="A day over a lake" data-note="The sun is real, and so is where the northern lights stand in a storm of that strength. Their shapes, the clouds and the snow are made up, unless you write live: then today has the weather and the storm that are there now.">Get code</button>
+          </div>
+
+          <div class="dock" data-tab="time">
+            <div class="tabs" role="group" aria-label="What to set">
+              <button type="button" data-tab="time" aria-pressed="true"><b>Time</b><span data-says="time-out"></span></button>
+              <button type="button" data-tab="date" aria-pressed="false"><b>Date</b><span data-says="date-out"></span></button>
+              <button type="button" data-tab="aurora" aria-pressed="false"><b>Aurora</b><span data-says="kp-out"></span></button>
+            </div>
+            <div class="row" data-row="time">
+              <label class="row-name" for="time">Time</label>
+              <button type="button" class="round" id="play-hours" aria-label="Play the day" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M4.5 2.6v10.8L13.4 8z"/><path class="halt" d="M3.6 2.8h3.2v10.4H3.6zM9.2 2.8h3.2v10.4H9.2z"/></svg></button>
+              <div class="rail">
+                <canvas id="hours" width="288" height="1" aria-hidden="true"></canvas>
+                <input id="time" type="range" min="0" max="1439" step="1" />
+                <div class="marks" id="hour-marks" aria-hidden="true"></div>
+              </div>
+              <output id="time-out" for="time"></output>
+              <div class="jumps" role="group" aria-label="Go to a time">
+                <button type="button" data-jump="sunrise">Sunrise</button>
+                <button type="button" data-jump="noon">Noon</button>
+                <button type="button" data-jump="sunset">Sunset</button>
+                <button type="button" data-jump="now">Now</button>
+              </div>
+            </div>
+            <div class="row" data-row="date">
+              <label class="row-name" for="when">Date</label>
+              <button type="button" class="round" id="play-days" aria-label="Play the year" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M4.5 2.6v10.8L13.4 8z"/><path class="halt" d="M3.6 2.8h3.2v10.4H3.6zM9.2 2.8h3.2v10.4H9.2z"/></svg></button>
+              <div class="rail scrub">
+                <canvas id="lit" width="365" height="72" aria-hidden="true"></canvas>
+                <input id="when" type="range" min="0" max="364" step="1" />
+                <div class="marks" id="months" aria-hidden="true"></div>
+              </div>
+              <output id="date-out" for="when"></output>
+              <div class="jumps">
+                <button type="button" id="to-today">Today</button>
+              </div>
+            </div>
+            <div class="row" data-row="aurora">
+              <label class="row-name" for="kp">Aurora</label>
+              <button type="button" class="round word" id="kp-now" aria-pressed="true" title="The storm NOAA measured last">Live</button>
+              <div class="rail storm-slide">
+                <input id="kp" type="range" min="0" max="9" step="1" value="4" />
+                <div class="marks" id="kp-marks" aria-hidden="true"></div>
+              </div>
+              <output id="kp-out" for="kp"></output>
+              <div class="jumps">
+                <button type="button" id="to-night">Tonight</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="around-part" class="around" data-stop="Earth, moon, clock" aria-label="The Earth, the moon and a clock">
+        <span class="scene-mark" id="earth-part" data-scene="0" aria-hidden="true"></span>
+        <span class="scene-mark" id="moon-part" data-scene="1" aria-hidden="true"></span>
+        <span class="scene-mark" id="clock-part" data-scene="2" aria-hidden="true"></span>
+        <div class="around-stage" data-scene="0">
+          <canvas class="stars" aria-hidden="true"></canvas>
+          <div class="around-text">
+            <div class="seg scene-tabs" role="group" aria-label="Show">
+              <button type="button" data-go="0" aria-pressed="true">Earth</button>
+              <button type="button" data-go="1" aria-pressed="false">Moon</button>
+              <button type="button" data-go="2" aria-pressed="false">Clock</button>
+            </div>
+
+            <div class="scene" data-scene="0">
+              <h2 id="earth-title">Who is awake right now?</h2>
+              <p>Put people on it by place and time zone. A warm dot has waking hours, a blue one is probably asleep.<span class="roomy"> The moon is out there too, where it stands right now.</span></p>
+              <p class="more fold">The line between day and night is where it is this minute, and so are the coasts and the cities. The clouds are made up.</p>
+              <div class="turn">
+                <label for="ahead">Turn the Earth</label> <output id="ahead-out" for="ahead"></output>
+                <button type="button" id="now" hidden>Back to now</button>
+                <input id="ahead" type="range" min="0" max="1440" step="5" value="0" />
+              </div>
+              <div class="buttons tools">
+                <button type="button" id="play-earth">Play a day<span class="roomy"> and a night</span></button>
+                <button type="button" id="find-moon">Find the moon</button>
+                <button type="button" class="strong" data-get="earth" data-title="Your team on a globe" data-note="Hand it names and places. It turns by itself until someone takes hold of it. The world map is 21 kB more, and only loads on pages that have a globe.">Get code</button>
+              </div>
+            </div>
+
+            <div class="scene" data-scene="1">
+              <h2 id="moon-title">The moon you have tonight</h2>
+              <p>Its shadow, its tilt and its slow wobble are worked out for this minute. Drag it, and the month rolls by.</p>
+              <p class="more fold">Near new moon the dark side glows a little. That is light from the Earth.<span id="flipped"></span></p>
+              <div class="buttons tools">
+                <div class="seg" role="group" aria-label="Moon view">
+                  <button type="button" data-moon="moon" aria-pressed="true">Tonight</button>
+                  <button type="button" data-moon="year" aria-pressed="false">Every day this year</button>
+                </div>
+                <button type="button" class="strong" data-get="moon" data-title="A moon of its own" data-note="The seas and the largest craters are where they are on the real one. The small craters are made up.">Get code</button>
+              </div>
+            </div>
+
+            <div class="scene" data-scene="2">
+              <h2 id="clock-title">The sky over one of those five</h2>
+              <p>The rim is the light of that place's whole day, with noon at the top. The glass is its sky at this minute.</p>
+              <p class="more fold">It follows the Earth: turn the globe two scenes back, and the clock goes along.</p>
+              <div class="seg wrap" role="group" aria-label="Clock place" id="clock-places"></div>
+              <div class="buttons tools">
+                <button type="button" class="strong" data-get="clock" data-title="One clock, one place" data-note="It keeps time by itself. Set time to hold it still at any moment, as the slider by the globe does.">Get code</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="orb" data-view="moon">
+            <div class="later layer" data-layer="0"><template><solvarv-earth id="earth"></solvarv-earth></template></div>
+            <div class="later layer" data-layer="1"><template><solvarv-moon id="moon"></solvarv-moon></template></div>
+            <div class="later layer" data-layer="2"><template><solvarv-clock id="clock"></solvarv-clock></template></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="colour-part" data-stop="Colours" class="sets" aria-label="Other colours">
+        <div class="set" data-set="kelp">
+          <div class="later"><template><solvarv-year unit="commit|commits" aria-label="Day of the year, in green" data-sample></solvarv-year></template></div>
+          <div class="set-text">
+            <h2>Give it your colours</h2>
+            <p>Night, dusk and day are three CSS variables. The rest is mixed from them.</p>
+            <p class="buttons tools"><button type="button" class="strong" data-get="kelp" data-title="Your colours" data-note="Put these on the element, or on anything around it.">Get code</button></p>
+          </div>
+        </div>
+        <div class="set" data-set="print">
+          <div class="later"><template><solvarv-year unit="commit|commits" aria-label="Day of the year, in red and blue" data-sample></solvarv-year></template></div>
+          <div class="set-text">
+            <h2>Light pages too</h2>
+            <p>On a light surface the glow turns to ink.</p>
+            <p class="buttons tools"><button type="button" class="strong" data-get="print" data-title="Light pages" data-note="Put these on the element, or on anything around it.">Get code</button></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="use-part" class="paper" aria-labelledby="use-title">
+        <div class="plain-row" data-stop="Small places">
+          <article class="plain">
+            <div class="plain-top">
+              <div>
+                <h3>An ordinary page</h3>
+                <p>White background, Georgia, one column. The clock is 172 pixels wide and takes its letters from the page around it.</p>
+              </div>
+              <div class="plain-clock later"><template><solvarv-clock></solvarv-clock></template></div>
+            </div>
+            <p>The same year as at the top of this page, with <code>view="cells"</code> and a height of 150 pixels.</p>
+            <div class="plain-year later"><template><solvarv-year view="cells" calm unit="commit|commits" aria-label="Week of the year" data-sample></solvarv-year></template></div>
+          </article>
+          <div>
+            <h2 id="use-title">It fits in small places</h2>
+            <p>The components follow the width they are given and the light or dark of the page.<span class="fold"> They stop drawing when they are off screen. Visitors who have asked for less motion get still pictures.</span></p>
+            <p>The tags are the same in plain HTML, Astro, Svelte, Vue and React 19.</p>
+          </div>
+        </div>
+
+
+        <div class="smalls" id="smalls" data-stop="Small ones" aria-labelledby="small-title">
+          <div class="smalls-head">
+            <div>
+              <h2 id="small-title">Seven small ones</h2>
+              <p>Plain HTML and SVG, no WebGL, so a page can hold hundreds of them.</p>
+            </div>
+            <div class="looks" id="looks" role="group" aria-label="Colours for the small ones"></div>
+          </div>
+
+          <article class="small s-daylight">
+            <header><h3>How long the day is</h3><button type="button" data-get="daylight" data-title="How long the day is" data-note="It counts the light to the second, against yesterday and the year.">Get code</button></header>
+            <p>A whole year of light. Drag along it to read another day.</p>
+            <div class="later"><template><solvarv-daylight id="daylight"></solvarv-daylight></template></div>
+          </article>
+
+          <article class="small s-when">
+            <header><h3>Times with their sky</h3><button type="button" data-get="when" data-title="Times with their sky" data-note="It puts the sky at a moment next to its text. Use it in logs, comments and commit lists.">Get code</button></header>
+            <p>Sun by day, moon by night. Point at one to read it.</p>
+            <ul class="log" id="log"></ul>
+          </article>
+
+          <article class="small s-team">
+            <header><h3>When everybody works</h3><button type="button" data-get="team" data-title="When everybody works" data-note="It lays each person's day on the clock of whoever is looking.">Get code</button></header>
+            <p>Each person's day, laid on your clock. The band swells where they are at work.</p>
+            <div class="later"><template><solvarv-team id="team" hours="8-18"></solvarv-team></template></div>
+          </article>
+
+          <article class="small s-chip">
+            <header><h3>Northern lights, in a line</h3><button type="button" data-get="chip" data-title="Northern lights, in a line" data-note="With live, it asks NOAA for the storm right now, and Open-Meteo for the clouds over the place.">Get code</button></header>
+            <p>Tonight, place by place. The storm comes from NOAA, the clouds from Open-Meteo.</p>
+            <ul class="chips" id="chips"></ul>
+          </article>
+
+          <article class="small s-month">
+            <header><h3>A month of light</h3><button type="button" data-get="month" data-title="A month of light" data-note="Each day has its 24 hours of light, its sunrise and sunset, and its moon.">Get code</button></header>
+            <p>Each day with its 24 hours of light, and its moon.</p>
+            <div class="later"><template><solvarv-month id="month"></solvarv-month></template></div>
+          </article>
+
+          <article class="small s-theme">
+            <header><h3>A page that dims at dusk</h3><button type="button" data-get="theme" data-title="A page that dims at dusk" data-note="Neither draws anything itself.">Get code</button></header>
+            <p><code>&lt;solvarv-theme&gt;</code> gives a page the colours of the light outside. <code>&lt;solvarv-favicon&gt;</code> makes the tab's icon the sky.</p>
+            <div class="dim">
+              <div class="dim-site" id="dim-site">
+                <div class="dim-sky" aria-hidden="true">
+                  <svg class="dim-stars" id="dim-stars"></svg>
+                  <i class="dim-sun"></i>
+                  <svg class="dim-moon" id="dim-moon" viewBox="-12 -12 24 24"></svg>
+                  <svg class="dim-ridge" viewBox="0 0 520 60" preserveAspectRatio="none">
+                    <path class="dim-far" d="M0 34C40 30 66 18 104 17S168 31 206 30 268 12 312 11 388 27 424 25 486 15 520 18V60H0Z" />
+                    <path class="dim-near" d="M0 46C52 41 92 33 142 35S238 50 296 48 398 31 446 33 500 41 520 41V61H0Z" />
+                  </svg>
+                </div>
+                <div class="dim-text">
+                  <p class="dim-title">Any page</p>
+                  <p class="dim-soft">Text, a button and a card, in the colours of the hour.</p>
+                  <div class="dim-row">
+                    <button type="button" class="dim-book" id="dim-book">A button</button>
+                    <p class="dim-card"><b id="dim-time"></b> <span id="dim-words"></span></p>
+                  </div>
+                </div>
+              </div>
+              <div class="dim-controls">
+                <input type="range" id="dim-hour" min="0" max="1439" step="1" aria-label="Time of day" />
+                <button type="button" id="dim-play">Play the day</button>
+              </div>
+            </div>
+            <p id="theme-read" class="read"></p>
+          </article>
+
+          <article class="small s-card">
+            <div class="card" id="card"></div>
+            <div>
+              <header><h3>A picture for each post</h3></header>
+              <p><code>dayCard()</code> writes the sky of a moment as SVG, on a server or in a build: for the picture a link shows when it is shared.</p>
+              <div class="seg" id="card-set" role="group" aria-label="Moment in the picture"></div>
+              <button type="button" data-get="card" data-title="A picture for each post" data-note="It needs no browser, so it can run where your pages are built.">Get code</button>
+            </div>
+          </article>
+        </div>
+
+        <div class="last" id="install" data-stop="Use it">
+        <div class="install">
+          <div>
+            <h2>Use it today</h2>
+            <p>It is on npm, free to use under the MIT licence, and has no dependencies. Install it, import it once, and write the tags.</p>
+          </div>
+          <div class="code" data-code="install"></div>
+        </div>
+        <footer><strong>solvarv</strong> <span>Swedish for one lap around the sun.</span></footer>
+        </div>
+      </section>
+    </main>
+    <div class="doors" id="doors" aria-hidden="true"></div>
+    <nav class="lift" id="lift" aria-label="Sections">
+      <button type="button" class="lift-step" id="lift-up" aria-label="Previous section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+      <span class="lift-at" id="lift-at" aria-hidden="true"></span>
+      <ol id="floors"></ol>
+      <button type="button" class="lift-step" id="lift-down" aria-label="Next section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    </nav>
+  </body>
+</html>

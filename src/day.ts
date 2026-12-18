@@ -1,0 +1,466 @@
+import { css, still } from "./element.js";
+import { Feed, stormNow, type Weather } from "./live.js";
+import { turn, type GL, type Program } from "./gl.js";
+import { grounds, Survey } from "./ground.js";
+import { moonAt, moonLight } from "./luna.js";
+import { SolvarvPicture } from "./picture.js";
+import { auroraAt, type AuroraSight } from "./oval.js";
+import { LANDSCAPE } from "./scene-day.js";
+import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
+
+const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+/** A number from 0 to 1 that a day always has, sliding on to the next day's. */
+function dice(day: number, salt: number): number {
+  const of = (n: number) => { const v = Math.sin((n % 9973) * 12.9898 + salt) * 43758.5453; return v - Math.floor(v); };
+  const whole = Math.floor(day);
+  return of(whole) + (of(whole + 1) - of(whole)) * (day - whole);
+}
+/** Back and forth from 0 to 1 over `days`. */
+const sway = (day: number, days: number) => Math.abs((((day / days) % 1) + 1) % 1 * 2 - 1);
+
+/** What the time on show is, sent with `solvarv-time`. */
+export type DayTime = {
+  /** The minute of the day on the wall, 0 to 1439. */
+  minute: number;
+  /** If it is running through the day by itself. */
+  playing: boolean;
+  /** If it was dragged or played to, and not asked for with `time`. */
+  held: boolean;
+};
+
+/** One day as a landscape. Across is the time, and the sun follows the path it has that day at that
+ *  place, to scale. Drag across it to set the time, and it stays there. When it is dark the northern
+ *  lights stand where a storm of strength `kp` puts them. It is drawn in winter time all year, so that
+ *  the light does not jump when the clocks change. Times that are written out are those on the wall.
+ *
+ * @tag solvarv-day
+ *
+ * @attr {string} date - The day, such as `2026-12-14`. Default today at the place.
+ * @attr {string} time - `17:30`, or `noon` for when the sun is highest. Default a little before sunset.
+ * @attr {boolean} now - Follows the clock.
+ * @attr {boolean} live - Today gets the clouds and the snow that are there now, from Open-Meteo, and the storm NOAA measured last.
+ * @attr {string} kp - Strength of the solar storm, 0 to 9, or `live` for the one NOAA measured last. Default made up from the date.
+ * @attr {number} ceiling - How high in the picture the midsummer sun goes, 0.5 to 0.97. Default 0.93.
+ *
+ * @cssprop [--solvarv-height=auto] - Height of the picture. Without it, the width sets it.
+ * @cssprop [--solvarv-radius=14px] - Corner radius.
+ *
+ * @fires solvarv-weather - When it has new weather to draw, with the weather in `event.detail`.
+ * @fires {CustomEvent<DayTime>} solvarv-time - The time on show changed.
+ * @fires {CustomEvent<AuroraSight>} solvarv-aurora - What can be seen of the northern lights changed. `detail` is `sight`.
+ *
+ * @csspart scene - The picture and its text.
+ * @csspart times - Sunrise and sunset.
+ * @csspart time - The time pointed at.
+ */
+export class SolvarvDay extends SolvarvPicture {
+  static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
+  protected readonly scene = LANDSCAPE;
+  protected readonly sharpest: number = 1.5;
+  /** How much of the sun's path is drawn, 0 to 1. */
+  protected readonly path: number = 1;
+  /** If the time can be set by dragging and with the keys. */
+  protected readonly touch: boolean = true;
+
+  #day = NaN;
+  #minute = NaN;
+  #pace = 0;
+  #held: number | null = null;
+  #playing = 0;
+  #said = "";
+  #cloud = NaN;
+  #rush = 0;
+  #feed = new Feed(this);
+  #real = 0;
+  #told: Weather | null = null;
+  #snow = 0;
+  #left = 0;
+  #storm: number | null = null;
+  #asked = false;
+  #oval: { kp: number; away: number; wide: number } | null = null;
+  #altitude = NaN;
+  #sent = "";
+  #timed = "";
+  #brush: Program | null = null;
+
+  /** "2026-12-14". Without it: today at the place. */
+  get date(): string {
+    const day = parseDay(this.getAttribute("date") ?? "");
+    return isoDay(Number.isFinite(day) ? day : wallClock(Date.now(), this.timezone).day);
+  }
+  set date(v: string | null) {
+    if (v === null) this.removeAttribute("date");
+    else this.setAttribute("date", v);
+  }
+
+  /** The weather it draws: clouds and snow on the ground. Set it to your own, `{ cloud: 0.8, snow: 0.2 }`,
+   *  and every date is drawn with it. With `live` it is what Open-Meteo says, and only today is drawn
+   *  with it. Null when the weather is made up from the date. */
+  get weather(): Weather | null { return this.#feed.own ?? (this.#today ? this.#feed.read() : null); }
+  set weather(w: Partial<Weather> | null) { this.#feed.own = w; }
+  get #today() { return parseDay(this.date) === wallClock(Date.now(), this.timezone).day; }
+
+  /** How strong the storm is, 0 to 9: `kp` if that is a number, what NOAA measured last if it is
+   *  `live`, or today with `live`. Else it is made up from the date, as the clouds are. */
+  get kp(): number {
+    const raw = this.getAttribute("kp")?.trim();
+    if (raw && raw !== "live") {
+      const set = this.number("kp", NaN, 9);
+      if (!Number.isNaN(set)) return Math.max(0, set);
+    }
+    if (raw === "live" || (this.hasAttribute("live") && this.#today)) {
+      const got = this.measured();
+      if (got !== null) return got;
+    }
+    return this.madeUp(parseDay(this.date));
+  }
+  set kp(v: number | string | null) {
+    if (v === null) this.removeAttribute("kp");
+    else this.setAttribute("kp", String(v));
+  }
+  /** Most nights are quiet, and a few have a storm. */
+  protected madeUp(day: number): number { return 5.5 * dice(day, 2) ** 2; }
+  /** The storm NOAA measured last, asked for once. Null until it has answered. */
+  protected measured(): number | null {
+    if (!this.#asked) {
+      this.#asked = true;
+      stormNow().then((kp) => {
+        this.#storm = kp;
+        this.refresh();
+      }, (error) => console.warn(error));
+    }
+    return this.#storm;
+  }
+
+  /** Where the northern lights are, seen from here, and if the sky is dark enough for them at the time on show. */
+  get sight(): AuroraSight {
+    let altitude = this.#altitude;
+    if (Number.isNaN(altitude)) {
+      const day = parseDay(this.date);
+      const curve = altitudes(day, this.#steady, 96);
+      altitude = curve[Math.round((this.rest(sunDay(day, this.#steady, curve), summerTime(day, this.timezone)) / 1440) * 96)]!;
+    }
+    const kp = this.kp;
+    const where = auroraAt(this.lat, this.lon, kp);
+    const dark = altitude < -8;
+    return { ...where, kp, dark, seen: dark && kp >= where.needs };
+  }
+
+  /** The minute of the day on show, as on the wall. Null before it has been drawn. */
+  get minute(): number | null {
+    if (Number.isNaN(this.#minute)) return null;
+    return Math.round(this.#shown + summerTime(Math.round(this.#day), this.timezone)) % 1440;
+  }
+  /** If it is running through the day by itself. */
+  get playing(): boolean { return this.#playing > 0; }
+
+  /** Runs through the day from the time on show, once around in `seconds`, `rounds` times. It ends at
+   *  the time it began and stays there. `Infinity` rounds go on until `pause`, or until it is touched. */
+  play(seconds = 9, rounds = 1) {
+    if (still()) return;
+    if (Number.isNaN(this.#minute)) this.#minute = 0;
+    this.#minute = this.#shown;
+    this.#held = null;
+    this.#left = rounds * 1440;
+    this.#playing = 1440 / seconds;
+    this.wake();
+  }
+  /** Stops where it is, and stays there. */
+  pause() {
+    if (!this.#playing) return;
+    this.#playing = 0;
+    this.#minute = this.#held = this.#shown;
+    this.wake();
+  }
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null) {
+    // A time that is asked for goes before the one that was dragged to.
+    if ((name === "time" || name === "now") && value !== null) {
+      this.#held = null;
+      this.#playing = 0;
+    }
+    super.attributeChangedCallback(name, old, value);
+  }
+
+  override connectedCallback() {
+    this.adopt("date", "weather");
+    super.connectedCallback();
+  }
+
+  protected template() {
+    return `<style>
+      .scene { position: relative; width: 100%; height: var(--solvarv-height, auto); aspect-ratio: 2.1; overflow: hidden; border-radius: var(--solvarv-radius, 14px); outline: none; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: var(--_surface); }
+      .scene.held { cursor: grabbing; }
+      .scene:focus-visible { outline: 2px solid var(--_ink); outline-offset: 4px; }
+      canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .scene span { position: absolute; left: 0; top: 0; white-space: nowrap; color: #fff; font-size: 15px; line-height: 18px; font-weight: 600; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); pointer-events: none; }
+      .at { opacity: 0; transition: opacity .2s; }
+      .at.on { opacity: 1; }
+    </style>
+    <div class="scene" part="scene" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="1439"><canvas part="canvas"></canvas><span class="edge" part="times"></span><span class="edge" part="times"></span><span class="at" part="time"></span></div>`;
+  }
+
+  protected override ready() {
+    super.ready();
+    const scene = this.root.querySelector<HTMLElement>(".scene")!;
+    if (this.touch) {
+      const point = (e: PointerEvent) => {
+        const box = scene.getBoundingClientRect();
+        this.#hold(Math.min(1439, Math.max(0, ((e.clientX - box.left) / box.width) * 1440)));
+      };
+      // The time is dragged to, and stays where it was let go.
+      let pressed = false;
+      scene.addEventListener("pointerdown", (e) => {
+        if (e.button) return;
+        pressed = true;
+        scene.setPointerCapture?.(e.pointerId);
+        scene.classList.add("held");
+        point(e);
+      });
+      scene.addEventListener("pointermove", (e) => { if (pressed) point(e); });
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) scene.addEventListener(type, () => {
+        pressed = false;
+        scene.classList.remove("held");
+      });
+      scene.addEventListener("keydown", (e) => {
+        const by = { ArrowLeft: -15, ArrowDown: -15, ArrowRight: 15, ArrowUp: 15, PageDown: -120, PageUp: 120 }[e.key];
+        const to = e.key === "Home" ? 0 : e.key === "End" ? 1439 : by === undefined ? null : (this.#held ?? this.#shown) + by;
+        if (to === null) return;
+        e.preventDefault();
+        this.#hold(Math.min(1439, Math.max(0, to)));
+      });
+    }
+    if (!this.works) scene.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 1440 100" preserveAspectRatio="none"></svg>`);
+  }
+  #hold(minute: number) {
+    this.#held = minute;
+    this.#playing = 0;
+    this.wake();
+  }
+
+  /** The moon's ground is painted on the side, a little each frame. Until it is there the moon is plain. */
+  protected override prepare(gl: GL, p: Program): boolean {
+    this.#brush = p;
+    if (!grounds.has(p)) turn(this, () => { if (!grounds.has(p)) grounds.set(p, new Survey(gl, 512)); });
+    return true;
+  }
+
+  protected draw() {
+    // Whoever listens is told again, as what it is asked to show may have changed.
+    this.#sent = "";
+    this.wake();
+  }
+
+  /** The time to show when nobody is pointing: as asked, or when the light is at its best. */
+  protected rest(sun: SunDay, ahead: number): number {
+    if (this.getAttribute("time") === "noon") return solarDay(Math.round(this.#day), this.#steady).noon;
+    const asked = /^(\d{1,2}):(\d{2})$/.exec(this.getAttribute("time") ?? "");
+    if (asked) return (Number(asked[1]) * 60 + Number(asked[2]) - ahead + 1440) % 1440;
+    if (this.hasAttribute("now")) return (wallClock(Date.now(), this.timezone).minute - ahead + 1440) % 1440;
+    if (sun.sunset !== null && sun.sunset > 60) return Math.max(sun.sunset - 46, (sun.sunrise !== null && sun.sunrise < sun.sunset ? (sun.sunrise + sun.sunset) / 2 : 0));
+    return sun.daylight ? 1330 : 735;
+  }
+
+  protected step(passed: number, first: boolean) {
+    const quiet = still() || first;
+    const goalDay = parseDay(this.date);
+    const leftDay = goalDay - this.#day;
+    this.#day = quiet || Number.isNaN(this.#day) || Math.abs(leftDay) < 0.3 ? goalDay : this.#day + leftDay * (1 - Math.exp(-passed * 11));
+    const day = Math.round(this.#day);
+    const ahead = summerTime(day, this.timezone);
+    const curve = altitudes(day, this.#steady, 96);
+    const sun = sunDay(day, this.#steady, curve);
+
+    const goal = this.#held ?? this.rest(sun, ahead);
+    let moving = this.#day !== goalDay;
+    const ground = this.#brush && grounds.get(this.#brush);
+    if (ground && !ground.advance()) moving = true;
+    if (this.#playing) {
+      const by = Math.min(this.#left, this.#playing * passed);
+      this.#minute += by;
+      this.#left -= by;
+      moving = true;
+      this.#pace = 0;
+      // It stays where it ends, which is where it began.
+      if (this.#left <= 0) {
+        this.#playing = 0;
+        this.#minute = this.#held = this.#shown;
+      }
+    } else {
+      // The short way round the clock, through midnight if that is nearer, never back through noon.
+      if (!Number.isNaN(this.#minute)) this.#minute = goal - (((goal - this.#minute) % 1440) + 2160) % 1440 + 720;
+      const left = goal - this.#minute;
+      // A spring that starts gently and does not overshoot, so a jump of hours shows its dusk.
+      if (quiet || Number.isNaN(this.#minute) || (Math.abs(left) < 0.5 && Math.abs(this.#pace) < 5)) {
+        this.#minute = goal;
+        this.#pace = 0;
+      } else {
+        const t = Math.min(passed, 0.05);
+        this.#pace += (64 * left - 16 * this.#pace) * t;
+        this.#minute += this.#pace * t;
+        moving = true;
+      }
+    }
+    // Clouds and the speed of the days follow slowly, so a year run through does not flicker.
+    const weather = this.weather;
+    const cloud = weather?.cloud ?? this.clouds(this.#day);
+    // Five centimetres of snow hide the ground.
+    if (weather) this.#snow = ramp(0.004, 0.05, weather.snow);
+    const real = weather ? 1 : 0;
+    if (weather !== this.#told) {
+      this.#told = weather;
+      if (weather) this.dispatchEvent(new CustomEvent<Weather>("solvarv-weather", { detail: weather, bubbles: true, composed: true }));
+    }
+    const rush = ramp(0.4, 6, Math.abs(goalDay - this.#day));
+    const ease = quiet || Number.isNaN(this.#cloud) ? 1 : 1 - Math.exp(-passed * 4);
+    if (ease === 1) this.#cloud = cloud;
+    this.#real += (real - this.#real) * ease;
+    this.#cloud += (cloud - this.#cloud) * ease;
+    this.#rush += (rush - this.#rush) * ease;
+    if (Math.abs(cloud - this.#cloud) + Math.abs(rush - this.#rush) + Math.abs(real - this.#real) > 0.004) moving = true;
+
+    // The ring of the lights moves to where a new storm puts it, and does not jump there.
+    this.#altitude = curve[Math.round((this.#shown / 1440) * 96)]!;
+    const sight = this.sight;
+    if (quiet || !this.#oval) this.#oval = { kp: sight.kp, away: sight.away, wide: sight.wide };
+    else for (const k of ["kp", "away", "wide"] as const) {
+      const left = sight[k] - this.#oval[k];
+      if (Math.abs(left) < 0.01) this.#oval[k] = sight[k];
+      else {
+        this.#oval[k] += left * (1 - Math.exp(-passed * 3));
+        moving = true;
+      }
+    }
+    const sent = `${sight.kp.toFixed(1)},${sight.dark},${sight.seen},${sight.above},${sight.facing},${Math.ceil(sight.needs)}`;
+    if (sent !== this.#sent) {
+      this.#sent = sent;
+      this.dispatchEvent(new CustomEvent<AuroraSight>("solvarv-aurora", { detail: sight, bubbles: true, composed: true }));
+    }
+    const timed = `${this.minute},${this.playing},${this.#held !== null}`;
+    if (timed !== this.#timed) {
+      this.#timed = timed;
+      this.dispatchEvent(new CustomEvent<DayTime>("solvarv-time", { detail: { minute: this.minute!, playing: this.playing, held: this.#held !== null }, bubbles: true, composed: true }));
+    }
+
+    this.#label(day, sun, curve, ahead);
+    if (!this.works) this.#plain(curve);
+    return { day: this.#day, minute: this.#shown, moving };
+  }
+
+  /** How much of the sky is covered on a day when no weather is known, 0 to 1. */
+  protected clouds(day: number): number { return dice(day, 1); }
+
+  /** How high up in the picture the highest sun of the year goes. Text at the top needs it lower. */
+  get #ceiling() { return Math.min(0.97, Math.max(0.5, this.number("ceiling", 0.93))); }
+  get #steady() { return { ...this.place, steady: true }; }
+  /** The minute on show. It runs below 0 for a moment after a day has been played through. */
+  get #shown() { return (this.#minute + 1440) % 1440; }
+
+  /** The highest sun the place ever has sets the scale, the same for every date. */
+  get #top() { return Math.max(20, 90 - Math.max(0, Math.abs(this.lat) - 23.44)); }
+  protected override extra(gl: GL, p: Program) {
+    gl.uniform1f(p.at("uTop"), this.#top);
+    gl.uniform1f(p.at("uPath"), this.path);
+    const { kp, away, wide } = this.#oval!;
+    gl.uniform4f(p.at("uOval"), away, wide, 0.3 + (kp / 9) * 0.8, Math.exp(-Math.max(0, Math.abs(away) - wide) / 420));
+    gl.uniform1f(p.at("uCeil"), this.#ceiling);
+
+    // On its way between two dates the sun stands between their two paths.
+    const day = this.#day;
+    const early = solarDay(Math.floor(day), this.#steady);
+    const late = solarDay(Math.ceil(day), this.#steady);
+    const part = day - Math.floor(day);
+    const noon = early.noon + (late.noon - early.noon) * part;
+    const sun = early.declination + (late.declination - early.declination) * part;
+    gl.uniform2f(p.at("uDec"), Math.sin(sun), Math.cos(sun));
+    gl.uniform1f(p.at("uNoon"), noon);
+
+    const north = Math.abs(this.lat);
+    // Where in the year it is: `warm` is 1 in July and -1 in January, `turn` 1 in October and -1 in April.
+    const pole = this.lat < 0 ? -90 : 90;
+    const warm = warmth(day, pole);
+    const turn = warmth(day - 91.3, pole);
+    const mild = ramp(24, 40, north);
+    const made = Math.max(ramp(0.35, 0.8, -warm) * ramp(38, 46, north), ramp(74, 80, north));
+    const snow = made + (this.#snow - made) * this.#real;
+    const bare = mild * (turn > 0 ? ramp(0.1, 0.45, -warm) : ramp(-0.3, 0.05, -warm));
+    gl.uniform4f(p.at("uYear"), snow, mild * ramp(0.72, 0.95, turn), bare, mild * ramp(0.45, 0.8, -turn));
+    const ice = ramp(0.55, 1, -warm) * ramp(48, 58, north);
+    // From too far off their tops would still stand over the horizon, but the air there puts them out.
+    const { needs } = auroraAt(this.lat, this.lon, kp);
+    const reach = needs > 9 ? 0 : ramp(needs - 1.2, needs, kp);
+    gl.uniform4f(p.at("uLand"), Math.max(ice, ramp(78, 84, north)), 1 - ramp(70, 74, north), reach, 1 - ramp(35, 37, north));
+    gl.uniform4f(p.at("uAir"), this.#cloud, sway(day, 365) * 60, sway(day, 97) * 7, this.#rush);
+
+    // The moon stands where the sun will be in as many months as the moon is weeks past new.
+    const moon = moonAt(day * DAY + this.#shown * 60_000);
+    const { age, lit: full } = moon;
+    const { declination } = solarDay(Math.round(day + age * 365.25), this.place);
+    const lat = (this.lat * Math.PI) / 180;
+    const hour = ((this.#shown - noon) / 1440 - age) * 2 * Math.PI;
+    const up = Math.asin(Math.sin(lat) * Math.sin(declination) + Math.cos(lat) * Math.cos(declination) * Math.cos(hour)) * (180 / Math.PI);
+    const across = (((this.#shown / 1440 - age) % 1) + 1) % 1;
+    gl.uniform4f(p.at("uLuna"), across, 0.36 + (up / this.#top) * (this.#ceiling - 0.36), full * ramp(-1, 8, up) * (1 - this.#rush) * (1 - this.#cloud * 0.5), age);
+
+    // It leans as it does in the sky there: north is up only when it stands in the south.
+    const lean = Math.atan2(Math.sin(hour), Math.tan(lat) * Math.cos(declination) - Math.sin(declination) * Math.cos(hour));
+    const light = moonLight(moon, -lean);
+    const ground = grounds.get(p);
+    gl.uniform4f(p.at("uLunar"), ...light.sun, ground?.done ? 1 : 0);
+    gl.uniformMatrix3fv(p.at("uTurn"), false, light.turn);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, ground?.done ? ground.ground : null);
+    gl.uniform1i(p.at("uGround"), 2);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  #label(day: number, sun: SunDay, curve: Float32Array, ahead: number) {
+    const clock = (minute: number) => clockTime((minute + ahead) % 1440);
+    const scene = this.root.querySelector<HTMLElement>(".scene")!;
+    const [rise, set] = this.root.querySelectorAll<HTMLElement>(".edge") as unknown as [HTMLElement?, HTMLElement?];
+    const at = this.root.querySelector<HTMLElement>(".at");
+    // A picture without the times written on it says what it shows by itself.
+    if (!rise || !set || !at) return;
+    const w = scene.clientWidth;
+    const h = scene.clientHeight;
+    const put = (el: HTMLElement, x: number, y: number) => {
+      el.style.transform = `translate(${Math.min(w - el.offsetWidth - 10, Math.max(10, x - el.offsetWidth / 2)).toFixed(1)}px, ${y.toFixed(1)}px)`;
+    };
+    rise.textContent = sun.sunrise === null ? "" : clock(sun.sunrise);
+    set.textContent = sun.sunset === null ? "" : clock(sun.sunset);
+    // The two times need room between them.
+    let a = ((sun.sunrise ?? 0) / 1440) * w;
+    let b = ((sun.sunset ?? 0) / 1440) * w;
+    if (sun.sunrise !== null && sun.sunset !== null && Math.abs(b - a) < 58) {
+      const push = ((58 - Math.abs(b - a)) / 2) * (b < a ? -1 : 1);
+      a -= push;
+      b += push;
+    }
+    put(rise, a, h * 0.64 + 10);
+    put(set, b, h * 0.64 + 10);
+
+    const altitude = curve[Math.round((this.#shown / 1440) * 96)]!;
+    at.textContent = clock(this.#shown);
+    at.classList.toggle("on", this.#held !== null || this.#playing > 0 || this.hasAttribute("now") || this.hasAttribute("time"));
+    const y = h * (1 - (0.36 + ((altitude + 0.833) / this.#top) * (this.#ceiling - 0.36)));
+    const disc = h * 0.034;
+    // Over the sun, or under it when there is no room above.
+    put(at, (this.#shown / 1440) * w, y < disc + 34 ? y + disc + 10 : Math.min(h * 0.64 - 52, y - disc - 26));
+
+    const light = sun.daylight === 0 ? "the sun does not rise" : sun.daylight >= 1439 ? "the sun does not set" : `${duration(sun.daylight)} of sun`;
+    const said = `${isoDay(day)}: ${light}${sun.sunrise === null ? "" : `, sunrise ${clock(sun.sunrise)}`}${sun.sunset === null ? "" : `, sunset ${clock(sun.sunset)}`}`;
+    if (said !== this.#said) scene.setAttribute("aria-label", (this.#said = said));
+    scene.setAttribute("aria-valuenow", String(Math.round(this.#shown)));
+    scene.setAttribute("aria-valuetext", `${clock(this.#shown)}, the sun is ${altitude > -0.833 ? "up" : "down"}`);
+  }
+
+  /** Without WebGL: the sun's path over a dark lake. */
+  #plain(curve: Float32Array) {
+    const y = (altitude: number) => 100 - (36 + ((altitude + 0.833) / this.#top) * (this.#ceiling - 0.36) * 100);
+    const path = [...curve].map((a, i) => `${i * 15} ${y(a).toFixed(2)}`).join("L");
+    this.root.querySelector("svg")!.innerHTML = `<rect width="1440" height="100" fill="${css(this.inks.night, 0.18)}"/>
+      <path d="M${path}L1440 64L0 64Z" fill="${css(this.inks.day, 0.35)}"/>
+      <rect y="64" width="1440" height="36" fill="${css(this.inks.surface)}"/>
+      <rect x="${this.#shown}" width="2" height="64" fill="${css(this.inks.ink)}"/>`;
+  }
+}

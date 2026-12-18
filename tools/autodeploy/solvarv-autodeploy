@@ -1,0 +1,36 @@
+#!/bin/sh
+# Deploys solvarv.xyz from GitHub's main whenever main has changed. Run by solvarv-autodeploy.timer.
+# The repo is fetched and built as the unprivileged user solvarv-deploy, with a read-only deploy key.
+# Only the swap into /srv/solvarv runs as root.
+set -eu
+HOME_DIR=/var/lib/solvarv-deploy
+REPO=$HOME_DIR/repo
+SERVE=/srv/solvarv
+as_user() { runuser -u solvarv-deploy -- env HOME="$HOME_DIR" "$@"; }
+
+as_user git -C "$REPO" fetch -q origin main
+want=$(as_user git -C "$REPO" rev-parse origin/main)
+have=$(cat "$HOME_DIR/deployed" 2>/dev/null || true)
+[ "$want" = "$have" ] && exit 0
+
+echo "Deploying $want (was ${have:-nothing})"
+as_user git -C "$REPO" reset -q --hard "$want"
+as_user git -C "$REPO" clean -qfdx -e node_modules
+cd "$REPO"
+as_user npm ci --no-audit --no-fund --loglevel=error
+as_user npm run -s build:demo
+
+# Built in a fresh folder, then swapped in, so visitors never see half a site.
+rm -rf /srv/solvarv.new /srv/solvarv.old
+mkdir -p /srv/solvarv.new
+cp -r "$REPO/site/index.html" "$REPO/site/assets" /srv/solvarv.new/
+# Assets of earlier builds stay for two weeks: browsers and Cloudflare keep the old page for hours,
+# and it must still find its files.
+if [ -d "$SERVE/assets" ]; then cp -rp --update=none "$SERVE/assets/." /srv/solvarv.new/assets/; fi
+find /srv/solvarv.new/assets -type f -mtime +14 -delete
+chmod -R a+rX /srv/solvarv.new
+if [ -d "$SERVE" ]; then mv "$SERVE" /srv/solvarv.old; fi
+mv /srv/solvarv.new "$SERVE"
+rm -rf /srv/solvarv.old
+echo "$want" > "$HOME_DIR/deployed"
+echo "Deployed $want"

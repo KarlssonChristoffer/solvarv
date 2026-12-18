@@ -1,0 +1,233 @@
+// The end of the sun, for whoever holds on to it. The light on the page runs back into it and does not come out again,
+// so its face goes dark from the middle. What is left of it is a ring of light, and the page goes in after. Then there
+// is a first morning.
+import { still } from "../src/element";
+import type { SolvarvYear } from "../src/index";
+import { shoot } from "./hole-page";
+import { Scene } from "./hole-scene";
+import { sunOf } from "./sun";
+
+// The beats, in seconds. The page is a photograph from 0 to BACK, and the live one after that.
+//  0.0  the sun's corona gives a little. The light streams in, and evening comes from the edges of the page
+//  0.2  a dark heart opens in the middle of the sun, like one of its own spots, and widens all the while
+//  1.8  until here it has to be held. Let go before, and everything runs backwards
+//  1.8  the corona and the ray to today go out, and dusk turns to night
+//  2.5  the heart reaches the edge. The last of the sun is a thin ring where its edge was, and nothing moves
+//  2.85 a ripple goes out through the page, and the page bends around the ring
+//  3.15 the page breaks up and goes in, the nearest first: the ring, then words, buttons and shards of the pictures,
+//       each straining and shaking before it lets go. Their light builds the disk
+//  5.8  the last corners of the page
+//  8.3  quiet, while the disk burns out
+// 10.2  a star comes out from behind the shadow, as after an eclipse
+// 11.0  its light goes out over the page
+const HOLD = 1.8, FALL = 2.5, OPEN = 2.85, LET_GO = 3.15, EMPTY = 8.3, RISE = 10.2, MORNING = 10.8, BACK = 12.7, END = 13;
+
+type Sun = ReturnType<typeof sunOf>;
+type Sizes = { sun: number; hole: number; far: number };
+
+const ramp = (t: number, from: number, to: number) => {
+  const x = Math.min(1, Math.max(0, (t - from) / (to - from)));
+  return x * x * (3 - 2 * x);
+};
+
+/** Everything the drawing needs to know about one moment. Lengths are in CSS pixels. */
+export function moment(t: number, { sun, hole, far }: Sizes) {
+  const front = t < MORNING ? 1.75 - 0.9 * Math.min(1, t / 1.6) - 0.6 * ramp(t, 0, 1.6) - 1.1 * ramp(t, HOLD, FALL + 0.2) : 1.75 * ramp(t, MORNING - 0.2, BACK);
+  const out = 1 - ramp(t, MORNING + 0.5, MORNING + 0.9); // 1 until the sun in the page's own picture comes back, behind the star
+  const since = Math.max(0, t - 0.2), heart = 0.36 * since * since / (since + 0.05) + 0.5 * ramp(t, HOLD, OPEN + 0.15);
+  const mass = hole * (0.5 * ramp(t, OPEN, OPEN + 0.6) + 0.5 * ramp(t, LET_GO + 0.6, EMPTY - 0.4)); // as a radius. It is small at first
+  return {
+    uTime: t,
+    uFront: front, // how far out the sunlight reaches: 0 is the star, 1 the farthest corner
+    uAmbient: 0.62 - 0.42 * ramp(t, HOLD, FALL + 0.2) + 0.56 * ramp(t, FALL, OPEN + 1) - 0.6 * ramp(t, EMPTY, RISE), // what there is to see by without it
+    uStream: ramp(t, 0.05, 0.7) * (1 - ramp(t, 1.6, FALL)), // light running in towards the sun
+    uDent: (1 - Math.exp(-t / 0.07)) * out, // the corona gives at the first touch
+    uHeart: Math.min(1.4, heart) * out, // how far out the sun's face has gone dark, in its own radii. It passes the edge at FALL
+    uOut: ramp(t, HOLD, FALL) * out, // its corona is out
+    uStar: sun * (1.08 - 0.08 * ramp(t, MORNING + 0.2, MORNING + 0.9)), // the star of the morning, which ends as large as the sun on the page
+    uRed: 1 - ramp(t, RISE + 0.6, BACK - 0.6), // how old it is
+    uStarOn: ramp(t, RISE, RISE + 0.5) * (1 - ramp(t, MORNING + 0.9, BACK - 0.2)), // at the end the page's own sun is seen through it
+    uHole: sun + (hole - sun) * ramp(t, LET_GO + 0.6, EMPTY - 0.4), // the radius of the shadow. It opens as large as the sun was
+    uMoved: t < RISE ? 0 : hole * 2.4 * ramp(t, RISE, MORNING + 0.5), // how far it has slid off the star behind it
+    uRing: ramp(t, FALL - 0.33, FALL - 0.03) * (1 - ramp(t, RISE, RISE + 0.5)), // the ring of light
+    uBend: mass * mass * ramp(t, OPEN, OPEN + 0.5) * (1 - ramp(t, RISE, RISE + 0.5)), // how much the mass bends the light that passes it
+    uFeed: ramp(t, LET_GO + 0.3, LET_GO + 2.4) * (1 - ramp(t, EMPTY - 0.2, RISE - 0.5)), // how much matter there is in the disk
+    uWave: t < RISE ? (t - OPEN) * 1000 : front * far, // the radius of the ripple
+    uSwell: t < OPEN ? 0 : t < RISE ? 26 * ramp(t, OPEN, OPEN + 0.2) * Math.exp(-(t - OPEN) * 1.3) : 9 * (1 - ramp(t, MORNING + 0.5, BACK - 0.3)),
+    uThings: t < RISE ? t - LET_GO : 0, // seconds since the first word let go
+    uSheet: t < RISE ? t - LET_GO : 0, // and since the page began to break
+    uPage: t < RISE ? 1 - ramp(t, EMPTY, EMPTY + 0.2) : ramp(t, RISE + 0.2, MORNING), // 0 when there is only space
+    uStars: ramp(t, FALL - 0.3, OPEN + 1) * (1 - ramp(t, MORNING, BACK - 0.3)), // the page's own space has stars of its own
+    uShow: ramp(t, 0, 0.25) * (1 - ramp(t, BACK, END)), // all of it against the live page
+  };
+}
+
+/** What a show is given. `hand` is aborted when the sun is let go. */
+type Run = { layer: HTMLElement; at: Sun; hand: AbortSignal; sure: boolean; rest(on: boolean): void; over(): boolean };
+let running = false;
+
+/** Runs for as long as the sun is held, and to the end once it has been held for long enough. */
+export async function open(year: SolvarvYear, hand: AbortSignal, sure = false): Promise<void> {
+  if (running) return;
+  running = true;
+  const layer = document.createElement("div");
+  layer.ariaHidden = "true";
+  layer.style.cssText = "position:fixed;inset:0;z-index:2147483647;touch-action:none;cursor:default;user-select:none;-webkit-user-select:none;color:#a7a9c0";
+  const main = document.querySelector("main")!;
+  const style = main.getAttribute("style");
+  // The ring is told that the finger has left, or it would turn when the finger slides off the sun, and take the end
+  // of this for a tap.
+  year.shadowRoot!.querySelector("[part=plot]")!.dispatchEvent(new PointerEvent("pointercancel"));
+  // Nothing under the layer is drawn while it cannot be seen.
+  let resting = false;
+  const rest = (on: boolean) => {
+    if (on === resting) return;
+    resting = on;
+    if (on) main.setAttribute("style", `${style ?? ""};clip-path:inset(50%)`);
+    else if (style === null) main.removeAttribute("style");
+    else main.setAttribute("style", style);
+  };
+  const events = new AbortController();
+  let over = false, stop = () => {};
+  const stopped = new Promise<void>((done) => {
+    stop = () => {
+      if (over) return;
+      over = true;
+      rest(false);
+      layer.animate({ opacity: 0 }, { duration: 260, fill: "forwards" }).finished.finally(done);
+    };
+  });
+  guard(layer, events.signal, stop);
+  document.body.append(layer);
+  // The ring stands still meanwhile, so that it is where it was when it comes back.
+  const turning = !year.hasAttribute("calm");
+  year.toggleAttribute("calm", true);
+  const run: Run = { layer, at: sunOf(year), hand, sure, rest, over: () => over };
+  try {
+    const playing = still() ? calm(run) : show(run).catch((error) => {
+      console.warn(error);
+      rest(false);
+      return calm(run);
+    });
+    await Promise.race([playing, stopped]);
+    if (over) await stopped;
+  } finally {
+    over = true;
+    rest(false);
+    events.abort();
+    layer.remove();
+    if (turning) year.removeAttribute("calm");
+    running = false;
+  }
+}
+
+/** The page stays where it is, and nothing on it can be pressed. Escape and a new window size end the show. */
+function guard(layer: HTMLElement, signal: AbortSignal, stop: () => void) {
+  const { scrollX: left, scrollY: top } = window;
+  const hold = { signal, capture: true, passive: false };
+  for (const name of ["wheel", "touchmove", "contextmenu"]) addEventListener(name, (e) => e.preventDefault(), hold);
+  layer.addEventListener("mousedown", (e) => e.preventDefault()); // the focus stays where it is
+  for (const name of ["keydown", "keyup"] as const) addEventListener(name, (e) => {
+    if (e.key === "Escape") stop();
+    else if (((e.ctrlKey || e.metaKey || e.altKey) && e.key.toLowerCase() !== "a") || /^F\d/.test(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, hold);
+  addEventListener("scroll", () => scrollTo({ left, top, behavior: "instant" }), { signal });
+  addEventListener("resize", stop, { signal });
+}
+
+/** Calls back every frame with the seconds since the first, until it answers no. A hidden tab takes no time. */
+function frames(draw: (t: number, passed: number) => boolean): Promise<void> {
+  return new Promise((done, fail) => {
+    let last = 0, t = 0;
+    const next = (now: number) => {
+      const passed = last ? now - last : 0;
+      last = now;
+      t += Math.min(passed, 60) / 1000;
+      try {
+        if (draw(t, passed)) requestAnimationFrame(next);
+        else done();
+      } catch (error) { fail(error); }
+    };
+    requestAnimationFrame(next);
+  });
+}
+
+/** The canvas, the drawing on it and how large things are. */
+async function stage(at: Sun, over: () => boolean) {
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+  const scene = new Scene(canvas, at);
+  await frames(() => !over() && !scene.ready);
+  return { canvas, scene, sizes: { sun: at.r, hole: holeSize(at.r), far: scene.far } };
+}
+
+const holeSize = (sun: number) => Math.max(sun * 1.15, Math.min(150, Math.max(38, Math.min(innerWidth, innerHeight) * 0.105))); // never smaller than the sun was
+const sharpest = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(4e6 / (innerWidth * innerHeight)));
+
+async function show({ layer, at, hand, sure, rest, over }: Run): Promise<void> {
+  const { canvas, scene, sizes } = await stage(at, over);
+  try {
+    if (over()) return;
+    let scale = sharpest(), slow = 0;
+    const shot = await shoot(scale);
+    // One heavy job a frame, before anything moves.
+    const jobs = [() => scene.setSheet(shot), () => scene.setThings(shot, sharpest()), () => scene.sharpness(scale)];
+    await frames(() => !over() && (jobs.shift()?.(), jobs.length > 0));
+    const line = words(at, sizes.hole);
+    layer.append(canvas, line);
+    let t = 0;
+    await frames((_, passed) => {
+      if (t >= HOLD) sure = true;
+      t += (Math.min(passed, 60) / 1000) * (sure || !hand.aborted ? 1 : -2);
+      if (over() || t < 0) return false;
+      if (scene.lost) throw new Error("solvarv: the graphics were lost");
+      slow = passed > 21 ? slow + 1 : Math.max(0, slow - 0.5);
+      if (slow > 12 && scale > 0.6) {
+        scene.sharpness((scale *= 0.75));
+        slow = 0;
+      }
+      scene.draw(moment(t, sizes), sizes.sun);
+      rest(t > 0.27 && t < BACK - 0.06);
+      line.style.opacity = String(ramp(t, EMPTY + 0.3, EMPTY + 0.9) * (1 - ramp(t, RISE - 0.3, RISE + 0.2)));
+      return t < END;
+    });
+  } finally {
+    scene.end();
+  }
+}
+
+/** One dry line. Light needs 8 minutes and 19 seconds to get here, and so does the news that it has stopped. */
+function words(at: Sun, hole: number): HTMLElement {
+  const line = document.createElement("p");
+  const wide = Math.min(innerWidth - 32, 460), below = at.y + hole * 2.7;
+  line.textContent = "On Earth it would be eight minutes before anyone noticed.";
+  line.style.cssText = `position:absolute;margin:0;opacity:0;width:${wide}px;text-align:center;left:${Math.min(innerWidth - wide - 16, Math.max(16, at.x - wide / 2))}px;top:${below < innerHeight - 70 ? below : at.y - hole * 2.7 - 50}px`;
+  return line;
+}
+
+/** For those who want less motion: a still hole that fades in and out. Without WebGL 2 it is a plainer one. */
+async function calm({ layer, at, hand, sure, over }: Run): Promise<void> {
+  await frames((t) => !sure && !hand.aborted && !over() && t < HOLD);
+  if (hand.aborted || over()) return;
+  const r = holeSize(at.r), line = words(at, r);
+  let scene: Scene | undefined;
+  layer.style.opacity = "0";
+  try {
+    const made = await stage(at, over);
+    scene = made.scene;
+    scene.sharpness(sharpest());
+    scene.draw({ ...moment(EMPTY - 0.2, made.sizes), uPage: 0 }, 0);
+    layer.replaceChildren(made.canvas, line);
+  } catch {
+    layer.replaceChildren(line);
+    layer.style.background = `radial-gradient(circle at ${at.x}px ${at.y}px, #000 ${r}px, #fbe9c8 ${r + 1}px, #f5d391 ${r + 2.5}px, #5c3e34 ${r + 5}px, #141626 ${r * 1.5}px, #07080f ${r * 3}px)`;
+  }
+  await frames((t) => {
+    layer.style.opacity = String(ramp(t, 0, 0.9) * (1 - ramp(t, 4.6, 5.5)));
+    line.style.opacity = String(ramp(t, 1.2, 2));
+    return t < 5.5 && !over();
+  });
+  scene?.end();
+}

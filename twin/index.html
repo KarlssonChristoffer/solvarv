@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07080f" />
+    <title>Home twin: true sun in every room</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 27V13l11-8 11 8v14z' fill='none' stroke='%237d83ee' stroke-width='3'/%3E%3Ccircle cx='16' cy='18' r='4.5' fill='%23f5d391'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./twin.css" />
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <strong class="brand">home twin <span>sun in every room</span></strong>
+      <div class="views" role="group" aria-label="View">
+        <button type="button" data-view="split" aria-pressed="true">Plan and 3D</button>
+        <button type="button" data-view="plan" aria-pressed="false">Plan</button>
+        <button type="button" data-view="3d" aria-pressed="false">3D</button>
+      </div>
+      <div class="files">
+        <button type="button" id="new">New</button>
+        <button type="button" id="sample">Sample flat</button>
+        <button type="button" id="open">Open…</button>
+        <button type="button" id="save">Save</button>
+        <button type="button" id="share" class="strong">Copy link</button>
+        <input type="file" id="file" accept=".json,application/json" hidden />
+      </div>
+    </header>
+
+    <main class="split" id="main">
+      <section class="plan-pane" id="plan-pane" aria-label="Floor plan editor">
+        <div class="tools" role="toolbar" aria-label="Plan tools">
+          <button type="button" data-tool="select" aria-pressed="true" title="Select and move (V)">Select</button>
+          <button type="button" data-tool="wall" aria-pressed="false" title="Draw walls (W)">Wall</button>
+          <button type="button" data-tool="room" aria-pressed="false" title="Draw a room (R)">Room</button>
+          <button type="button" data-tool="window" aria-pressed="false" title="Put a window in a wall (N)">Window</button>
+          <button type="button" data-tool="door" aria-pressed="false" title="Put a door in a wall (D)">Door</button>
+          <span class="gap"></span>
+          <button type="button" id="trace" title="Put a picture of a floor plan behind the drawing">Trace a plan…</button>
+          <input type="file" id="trace-file" accept="image/*" hidden />
+        </div>
+        <div class="plan-host" id="plan-host"></div>
+        <p class="hint" id="hint"></p>
+      </section>
+
+      <section class="stage" id="stage" aria-label="3D view">
+        <div class="three" id="three"></div>
+        <div class="stage-tools">
+          <button type="button" id="heat" aria-pressed="false" title="Colour floors by the share of the day with sun">Sun map</button>
+          <button type="button" id="walls" aria-pressed="false" title="Draw all walls at full height. The light is the same either way.">Full walls</button>
+          <button type="button" id="reset-view" title="Back to the first view">Reset view</button>
+        </div>
+        <p class="open-sky" title="Nearby buildings and trees are not drawn yet. Set the skyline to come closer.">Open sky: neighbours not counted</p>
+      </section>
+
+      <aside class="side" aria-label="Place and rooms">
+        <section class="panel" id="inspector-panel" hidden>
+          <h2 id="inspector-title">Selected</h2>
+          <div id="inspector"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Place</h2>
+          <label class="row">City <select id="city"></select></label>
+          <div class="row two">
+            <label>Latitude <input id="lat" type="number" step="0.0001" min="-89.9" max="89.9" /></label>
+            <label>Longitude <input id="lon" type="number" step="0.0001" min="-180" max="180" /></label>
+          </div>
+          <label class="row">Time zone <input id="tz" type="text" spellcheck="false" /></label>
+          <div class="row north">
+            <svg id="dial" viewBox="-50 -50 100 100" role="slider" tabindex="0" aria-label="North on the plan" aria-valuemin="0" aria-valuemax="359"></svg>
+            <div>
+              <label>North <input id="north" type="number" step="1" /> °</label>
+              <p class="soft">Turn the arrow to where north is on the plan.</p>
+            </div>
+          </div>
+          <label class="row">Skyline <input id="horizon" type="range" min="0" max="30" step="1" /> <output id="horizon-out"></output></label>
+        </section>
+
+        <section class="panel rooms">
+          <h2>Sun per room <span class="soft" id="rooms-day"></span></h2>
+          <table>
+            <thead><tr><th>Room</th><th>Sun</th><th class="day-col">0 – 24 h</th><th>Year</th></tr></thead>
+            <tbody id="rooms"></tbody>
+          </table>
+          <p class="soft small" id="rooms-note"></p>
+          <button type="button" id="report" class="small-button">Download sun report (CSV)</button>
+        </section>
+
+        <section class="panel calendar">
+          <h2>The year in the <span id="cal-room"></span> <span class="soft" id="cal-total"></span></h2>
+          <canvas id="cal" aria-label="Sun in the room through the year, week by week and hour by hour"></canvas>
+          <p class="legend"><i class="sun"></i>Sun in the room <i class="day"></i>Daylight, no sun <i class="night"></i>Night</p>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="time">
+      <div class="when">
+        <input id="date" type="date" aria-label="Date" />
+        <div class="presets" role="group" aria-label="Days of the year">
+          <button type="button" data-day="today">Today</button>
+          <button type="button" data-day="03-20">Equinox</button>
+          <button type="button" data-day="06-21">Midsummer</button>
+          <button type="button" data-day="12-21">Midwinter</button>
+        </div>
+      </div>
+      <button type="button" id="play" class="play" aria-label="Play the day">▶</button>
+      <div class="track">
+        <canvas id="strip" aria-hidden="true"></canvas>
+        <input id="time" type="range" min="0" max="1439" step="1" aria-label="Time of day" />
+      </div>
+      <output id="clock" class="clock"></output>
+    </footer>
+  </body>
+</html>
