@@ -2,11 +2,15 @@
 import type { DetailedHTMLProps, HTMLAttributes } from "react";
 import type {
   AuroraChance, AuroraSight, DayTime, MonthDay, MoonPhase, Person, Sky, SolvarvAurora, SolvarvAuroraChip, SolvarvClock, SolvarvDay,
-  SolvarvDaylight, SolvarvEarth, SolvarvFavicon, SolvarvMonth, SolvarvMoon, SolvarvTeam, SolvarvTheme, SolvarvWhen, SolvarvYear, Weather,
+  SolvarvDaylight, SolvarvEarth, SolvarvFavicon, SolvarvGap, SolvarvMonth, SolvarvMoon, SolvarvStarsChip, SolvarvSunsetChip, SolvarvTeam,
+  SolvarvTheme, SolvarvUv, SolvarvWeatherChip, SolvarvWhen, SolvarvWind, SolvarvYear, StarNight, SunGap, SunsetLook, UvDay, Weather, Wind,
 } from "./index.js";
 import type { Moment, Selection } from "./year.js";
 
 type Props<E, P> = DetailedHTMLProps<HTMLAttributes<E>, E> & { lat?: number; lon?: number; timezone?: string } & P;
+
+/** What the small weather lines share. */
+type Pill = { live?: boolean; weather?: Partial<Weather> | null; time?: string };
 
 type YearProps = {
   moments?: Iterable<Moment>;
@@ -39,6 +43,12 @@ declare module "react" {
       "solvarv-month": Props<SolvarvMonth, { month?: string; selected?: string; "onsolvarv-select"?: (e: CustomEvent<MonthDay>) => void }>;
       "solvarv-favicon": Props<SolvarvFavicon, { time?: string }>;
       "solvarv-aurora-chip": Props<SolvarvAuroraChip, { kp?: number; live?: boolean; weather?: Partial<Weather> | null; time?: string; "onsolvarv-chance"?: (e: CustomEvent<AuroraChance>) => void }>;
+      "solvarv-weather-chip": Props<SolvarvWeatherChip, Pill & { "onsolvarv-weather"?: (e: CustomEvent<Weather>) => void }>;
+      "solvarv-gap": Props<SolvarvGap, Pill & { "onsolvarv-gap"?: (e: CustomEvent<SunGap>) => void }>;
+      "solvarv-sunset-chip": Props<SolvarvSunsetChip, Pill & { "onsolvarv-sunset"?: (e: CustomEvent<SunsetLook>) => void }>;
+      "solvarv-stars-chip": Props<SolvarvStarsChip, Pill & { "onsolvarv-stars"?: (e: CustomEvent<StarNight>) => void }>;
+      "solvarv-uv": Props<SolvarvUv, Pill & { "onsolvarv-uv"?: (e: CustomEvent<UvDay>) => void }>;
+      "solvarv-wind": Props<SolvarvWind, Pill & { unit?: "ms" | "kmh" | "mph" | "kn"; "onsolvarv-wind"?: (e: CustomEvent<Wind>) => void }>;
       "solvarv-moon": Props<SolvarvMoon, { time?: string; view?: "moon" | "year"; calm?: boolean; "onsolvarv-moon"?: (e: CustomEvent<MoonPhase>) => void }>;
     }
   }

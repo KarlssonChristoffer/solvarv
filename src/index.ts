@@ -10,6 +10,7 @@ import { SolvarvMonth } from "./month.js";
 import { SolvarvMoon } from "./moon.js";
 import { SolvarvTeam } from "./team.js";
 import { SolvarvTheme } from "./theme.js";
+import { SolvarvGap, SolvarvStarsChip, SolvarvSunsetChip, SolvarvUv, SolvarvWeatherChip, SolvarvWind } from "./weather.js";
 import { SolvarvWhen } from "./when.js";
 import { SolvarvYear } from "./year.js";
 
@@ -26,6 +27,12 @@ define("solvarv-daylight", SolvarvDaylight);
 define("solvarv-month", SolvarvMonth);
 define("solvarv-favicon", SolvarvFavicon);
 define("solvarv-aurora-chip", SolvarvAuroraChip);
+define("solvarv-weather-chip", SolvarvWeatherChip);
+define("solvarv-gap", SolvarvGap);
+define("solvarv-sunset-chip", SolvarvSunsetChip);
+define("solvarv-stars-chip", SolvarvStarsChip);
+define("solvarv-uv", SolvarvUv);
+define("solvarv-wind", SolvarvWind);
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -42,12 +49,19 @@ declare global {
     "solvarv-month": SolvarvMonth;
     "solvarv-favicon": SolvarvFavicon;
     "solvarv-aurora-chip": SolvarvAuroraChip;
+    "solvarv-weather-chip": SolvarvWeatherChip;
+    "solvarv-gap": SolvarvGap;
+    "solvarv-sunset-chip": SolvarvSunsetChip;
+    "solvarv-stars-chip": SolvarvStarsChip;
+    "solvarv-uv": SolvarvUv;
+    "solvarv-wind": SolvarvWind;
   }
 }
 
 export {
   SolvarvAurora, SolvarvAuroraChip, SolvarvClock, SolvarvDay, SolvarvDaylight, SolvarvEarth, SolvarvFavicon,
-  SolvarvMonth, SolvarvMoon, SolvarvTeam, SolvarvTheme, SolvarvWhen, SolvarvYear,
+  SolvarvGap, SolvarvMonth, SolvarvMoon, SolvarvStarsChip, SolvarvSunsetChip, SolvarvTeam, SolvarvTheme, SolvarvUv,
+  SolvarvWeatherChip, SolvarvWhen, SolvarvWind, SolvarvYear,
 };
 export type { AuroraChance } from "./chip.js";
 export { change, daylightOn, type Daylight } from "./daylight.js";
@@ -57,10 +71,11 @@ export { moonPath, nextSolstice, skyAt, skyGlyph, visitorPlace, zonePlace, type 
 export { pageTones, weatherWord, type PageTones } from "./theme.js";
 export type { AuroraSight } from "./aurora.js";
 export type { DayTime } from "./day.js";
-export { cloudAt, stormNow, weatherFrom, weatherNow, type Weather, type WeatherSource } from "./live.js";
+export { cloudAt, stormNow, weatherFrom, weatherNow, type Hour, type Weather, type WeatherSource } from "./live.js";
+export { clearUv, nextSun, starNight, sunGap, sunsetLook, uvDay, uvLevel, windOf, type StarNight, type SunGap, type SunsetLook, type UvDay, type UvLevel, type Wind } from "./outlook.js";
 export { auroraAt, type Aurora } from "./oval.js";
 export type { Person } from "./earth.js";
 export type { MoonPhase } from "./moon.js";
-export { moonAt, moonName, nextMoon, type Moon } from "./luna.js";
+export { moonAt, moonHeight, moonName, nextMoon, type Moon } from "./luna.js";
 export type { Moment, Selection, Summary } from "./year.js";
 export * from "./sun.js";

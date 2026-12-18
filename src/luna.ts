@@ -70,6 +70,13 @@ export function moonAt(ms: number): Moon {
   return { age: part((lon - sun) / (2 * Math.PI)), lit: (1 + cos(phase)) / 2, distance, phase, limb, axis, facing, over };
 }
 
+/** The moon's height over the horizon, in degrees, as from the middle of the Earth: at the horizon it
+ *  stands up to a degree lower for someone on the ground. */
+export function moonHeight(ms: number, lat: number, lon: number): number {
+  const { over } = moonAt(ms);
+  return asin(sin(lat * rad) * sin(over.lat * rad) + cos(lat * rad) * cos(over.lat * rad) * cos((lon - over.lon) * rad)) / rad;
+}
+
 /** The next time after `ms` the moon is at an age: 0 for new, 0.5 for full. */
 export function nextMoon(ms: number, age: number): number {
   let at = ms + part(age - moonAt(ms).age) * MONTH * DAY;

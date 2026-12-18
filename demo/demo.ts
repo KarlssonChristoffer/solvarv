@@ -759,6 +759,8 @@ MOMENTS.forEach(([name], i) => {
 });
 
 $("chips").innerHTML = [PLACES[1]!, PLACES[0]!, PLACES[4]!].map((p) => `<li><small>${p.name}</small><solvarv-aurora-chip live lat="${p.lat}" lon="${p.lon}" timezone="${p.zone}"></solvarv-aurora-chip></li>`).join("");
+const WEATHERS = [["Right now", "weather-chip"], ["The next sun", "gap"], ["The sunset", "sunset-chip"], ["The stars", "stars-chip"], ["UV index", "uv"], ["The wind", "wind"]];
+$("weathers").innerHTML = WEATHERS.map(([name, tag]) => `<li><small>${name}</small><solvarv-${tag} live lat="${PLACES[0]!.lat}" lon="${PLACES[0]!.lon}" timezone="${PLACES[0]!.zone}"></solvarv-${tag}></li>`).join("");
 const readTheme = () => {
   const html = document.documentElement;
   $("theme-read").textContent = `Right now: data-sun="${html.dataset.sun}", --sun-light: ${html.style.getPropertyValue("--sun-light")}.`;
@@ -797,6 +799,7 @@ const CODE: Record<string, Parameters<typeof codeBlock>[1]> = {
   team: () => ({ tag: "solvarv-team", attributes: [["hours", "8-18"]], css: lookCss(), people: true }),
   month: () => ({ tag: "solvarv-month", attributes: where(), css: lookCss() }),
   chip: () => ({ tag: "solvarv-aurora-chip", attributes: [["lat", "67.86"], ["lon", "20.23"], ["timezone", "Europe/Stockholm"], ["live", ""]], css: lookCss() }),
+  weather: () => `<solvarv-weather-chip live lat="57.78" lon="14.16" timezone="Europe/Stockholm"></solvarv-weather-chip>\n<solvarv-gap live></solvarv-gap>\n<solvarv-sunset-chip live></solvarv-sunset-chip>\n<solvarv-stars-chip live></solvarv-stars-chip>\n<solvarv-uv live></solvarv-uv>\n<solvarv-wind live unit="ms"></solvarv-wind>\n\n<script type="module">\n  import "solvarv";\n\n  // Or without live, with weather you already have:\n  document.querySelector("solvarv-wind").weather = { wind: 9, gust: 14, direction: 315 };\n</script>`,
   theme: () => `<solvarv-theme scheme glide></solvarv-theme>\n<solvarv-favicon></solvarv-favicon>\n\n<style>\n  body { background: var(--sun-page); color: var(--sun-ink); }\n  header { background: linear-gradient(var(--sun-sky), var(--sun-horizon)); }\n  .card { background: var(--sun-card); color: var(--sun-soft); }\n  button { background: var(--sun-accent); color: var(--sun-page); }\n  /* data-sun is day, dawn, dusk or night */\n  html[data-sun="night"] .stars { opacity: 1; }\n</style>`,
   card: () => `import { dayCard } from "solvarv/card";\n\nconst svg = dayCard({\n  time: post.date,\n  title: post.title,\n  where: "Jönköping",\n  lat: 57.78, lon: 14.16, timeZone: "Europe/Stockholm",\n});\n// Write it as og.svg, or make a PNG of it with resvg or sharp.`,
   install: () => "npm install solvarv\n\n// in your page\nimport \"solvarv\";",
