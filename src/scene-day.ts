@@ -23,6 +23,12 @@ float heightOf(float a) { return SHORE + (a + 0.833) / uTop * (uCeil - SHORE); }
 float one(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash(vec2(i, 7.0)), hash(vec2(i + 1.0, 7.0)), f); }
 float hill(float x) { return one(x) * 0.55 + one(x * 2.3 + 5.0) * 0.28 + one(x * 5.1 + 9.0) * 0.17; }
 float row(float x) { float i = floor(x), h = hash(vec2(i, 3.0)); return (0.3 + 0.7 * h) * max(0.0, 1.0 - abs(fract(x) - 0.35 - 0.3 * h) * 2.9); }
+// The tops of a far forest: spires where spruce grows, round crowns where it is warm all year.
+float tops(float x) {
+  if (uLand.w < 0.5) return row(x);
+  float i = floor(x * 0.55), f = fract(x * 0.55) * 2.0 - 1.0;
+  return (0.3 + 0.7 * hash(vec2(i, 3.0))) * sqrt(max(0.0, 1.0 - f * f));
+}
 vec3 lit(vec3 stuff, float direct) { return stuff * (amb + key * direct); }
 float under(float d) { return 1.0 - smoothstep(-edge, edge, d); }
 float bell(float x) { return exp(-x * x); }
@@ -131,16 +137,25 @@ const BEYOND = `vec3 sky(vec2 p, float soft) {
     edge = uPixel * (1.0 + soft * 4.0);
     float x = q.x / K, back = 1.0 - smoothstep(0.05, 0.75, x);
     vec3 haze = mix(low, top, 0.25);
-    vec3 pine = mix(vec3(0.13, 0.2, 0.15), vec3(0.74, 0.8, 0.88), uYear.x * 0.55);
+    vec3 pine = mix(mix(vec3(0.13, 0.2, 0.15), vec3(0.09, 0.22, 0.09), uLand.w), vec3(0.74, 0.8, 0.88), uYear.x * 0.55);
     float wood = noise(vec2(x * 130.0, y * 160.0));
     float low_ = (uCeil - SHORE) / 0.57; // where the sun goes lower, so do the hills it sets behind
-    float h1 = (0.018 + (0.034 + 0.055 * back) * hill(x * 2.1 + 3.0)) * low_;
-    float h2 = 0.004 + 0.044 * low_ * hill(x * 2.9 + 21.0) * (0.45 + 1.5 * abs(p.x - 0.5)) + 0.005 * uLand.y * row(x * 150.0);
-    float h3 = 0.003 + 0.01 * one(x * 3.0 + 2.0) + 0.015 * uLand.y * (0.35 + 0.75 * max(row(x * 148.0), row(x * 97.0 + 0.5))) * (0.35 + 0.9 * one(x * 11.0));
-    vec3 snowy = mix(lit(pine, 0.5), white, uYear.x * smoothstep(0.35, 0.65, one(x * 13.0 + y * 90.0)));
-    c = mix(c, mix(snowy, haze, 0.66 + 0.2 * exp(-y * 40.0)), under(y - h1));
-    vec3 mixed = mix(pine, leaf, smoothstep(0.45, 0.75, wood) * (1.0 - uYear.x * 0.7) * uLand.y);
-    c = mix(c, mix(lit(mixed * 0.8, 0.5), haze, 0.34 + 0.3 * exp(-y * 60.0)), under(y - h2));
+    float sunward = sign(sun.x - p.x) * smoothstep(-4.0, 6.0, a);
+    // The farthest ridge is almost the colour of the air in front of it.
+    float h0 = (0.02 + (0.032 + 0.06 * back) * hill(x * 1.25 + 40.0)) * low_;
+    c = mix(c, mix(lit(pine, 0.5), haze, 0.82), under(y - h0));
+    float at1 = x * 2.1 + 3.0, h1 = (0.018 + (0.034 + 0.055 * back) * hill(at1)) * low_;
+    // A slope that faces the sun is lighter, and the forest on it is not all one colour.
+    float slope = (hill(at1 + 0.03) - hill(at1 - 0.03)) * 9.0;
+    float facing = clamp(0.5 - slope * sunward, 0.0, 1.0);
+    float patch_ = noise(vec2(x * 46.0, y * 150.0 + x * 9.0)) * 0.6 + wood * 0.4;
+    float h2 = 0.004 + 0.044 * low_ * hill(x * 2.9 + 21.0) * (0.45 + 1.5 * abs(p.x - 0.5)) + 0.005 * uLand.y * tops(x * 150.0);
+    float h3 = 0.003 + 0.01 * one(x * 3.0 + 2.0) + 0.015 * uLand.y * (0.35 + 0.75 * max(tops(x * 148.0), tops(x * 97.0 + 0.5))) * (0.35 + 0.9 * one(x * 11.0));
+    vec3 snowy = mix(lit(pine * (0.55 + 0.9 * patch_), 0.2 + 0.6 * facing), white * (0.85 + 0.15 * facing), uYear.x * smoothstep(0.35, 0.65, one(x * 13.0 + y * 90.0)));
+    // The air lies thickest in the valleys, so every ridge fades toward its foot.
+    c = mix(c, mix(snowy, haze, 0.52 + 0.34 * (1.0 - clamp(y / max(h1, 0.001), 0.0, 1.0))), under(y - h1));
+    vec3 mixed = mix(pine, leaf, smoothstep(0.45, 0.75, wood) * (1.0 - uYear.x * 0.7) * uLand.y * (1.0 - uLand.w));
+    c = mix(c, mix(lit(mixed * 0.8, 0.5), haze, 0.30 + 0.34 * (1.0 - clamp(y / max(h2, 0.001), 0.0, 1.0))), under(y - h2));
     vec3 bank = mix(lit(mix(mixed, leaf, uYear.y * 0.3) * 0.5, 0.35), white, uYear.x * (1.0 - smoothstep(0.002, 0.006, y)) * 0.8);
     c = mix(c, mix(bank, haze, 0.07), under(y - h3));
     float mist = smoothstep(-9.0, 0.0, a) * (1.0 - smoothstep(6.0, 18.0, a)) * step(uMinute, uNoon) * (1.0 - uYear.x);
