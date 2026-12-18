@@ -71,7 +71,8 @@ export class SolvarvClock extends SolvarvPicture {
   #shown = 0;
   #gliding = false;
   #feed = new Feed(this);
-  #cloud = -1;
+  #cloud = 0;
+  #sure = 0;
 
   #tilt: [number, number] = [0, 0];
   #toward: [number, number] = [0, 0];
@@ -165,7 +166,6 @@ export class SolvarvClock extends SolvarvPicture {
       this.#turned = this.#shown || this.moment;
       this.#gliding = false;
       rim.classList.add("held");
-      face.focus({ preventScroll: true });
       e.preventDefault();
     });
     ring.addEventListener("pointermove", (e) => {
@@ -277,8 +277,11 @@ export class SolvarvClock extends SolvarvPicture {
     const weather = this.weather;
     const near = Math.abs(this.#shown - Date.now()) < 2 * DAY || !!this.#feed.own;
     const cloud = weather && near ? Math.min(1, Math.max(0, cloudAt(weather, this.#shown))) : -1;
-    this.#cloud = first || cloud < 0 || this.#cloud < 0 ? cloud : this.#cloud + (cloud - this.#cloud) * (1 - Math.exp(-passed * 3));
-    const drifting = cloud >= 0 && Math.abs(cloud - this.#cloud) > 0.004;
+    const sure = cloud < 0 ? 0 : 1, soon = first || quiet ? 1 : 1 - Math.exp(-passed * 2.5);
+    // Clouds that were made up keep their look while the real ones come in over them.
+    if (cloud >= 0) this.#cloud = this.#sure < 0.01 ? cloud : this.#cloud + (cloud - this.#cloud) * soon;
+    this.#sure += (sure - this.#sure) * soon;
+    const drifting = Math.abs(sure - this.#sure) > 0.004 || (cloud >= 0 && Math.abs(cloud - this.#cloud) > 0.004);
 
     return { ...wallClock(this.#shown, this.timezone), moving: this.#gliding || leaning || drifting || !!this.#grip };
   }
@@ -288,7 +291,7 @@ export class SolvarvClock extends SolvarvPicture {
     const runs = this.#turned === null && this.#fixed === null && !still() && !this.hasAttribute("calm");
     gl.uniform1f(p.at("uSecond"), runs ? (this.#shown / 60_000) % 1 : -1);
     gl.uniform2f(p.at("uTilt"), this.#tilt[0], this.#tilt[1]);
-    gl.uniform1f(p.at("uCloud"), this.#cloud);
+    gl.uniform2f(p.at("uCloud"), this.#cloud, this.#sure);
 
     const sky = this.#over();
     gl.uniform4fv(p.at("uMoonAt"), sky.moon);
@@ -381,10 +384,13 @@ export class SolvarvClock extends SolvarvPicture {
 
   #stars(pen: CanvasRenderingContext2D, side: number, turned: number, lat: number) {
     const half = side / 2, unit = side / 1024, TRAIL = 7 * RAD, STEPS = 6;
+    const faint = side <= 256 ? 0.12 : side <= 512 ? 0.09 : 0;
     pen.lineCap = "butt";
     for (const s of stars()) {
       const now = overhead(s.ra, s.sin, s.cos, turned, lat);
       if (now.up < -0.1) continue;
+      // A small clock has room for the bright ones only.
+      if (s.bright < faint) continue;
       const where = (o: Overhead): [number, number] => {
         const flat = Math.hypot(o.east, o.north) || 1e-9, out = (1 - Math.asin(o.up) / (Math.PI / 2)) * HORIZON_AT * half;
         return [half - (o.east / flat) * out, half - (o.north / flat) * out];
@@ -412,6 +418,15 @@ export class SolvarvClock extends SolvarvPicture {
       pen.beginPath();
       pen.arc(x, y, size, 0, 2 * Math.PI);
       pen.fill();
+      // The brightest have a glow around them, as in any picture of the night.
+      if (s.bright > 0.2) {
+        pen.fillStyle = `rgb(0 ${g} ${b} / ${0.1 + 0.2 * s.bright})`;
+        for (const wide of [2.1, 3.6]) {
+          pen.beginPath();
+          pen.arc(x, y, size * wide, 0, 2 * Math.PI);
+          pen.fill();
+        }
+      }
     }
   }
 

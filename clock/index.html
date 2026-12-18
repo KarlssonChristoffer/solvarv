@@ -25,18 +25,23 @@
       <section class="clock-stage" aria-labelledby="clock-title">
         <div class="clock-text">
           <h1 id="clock-title">The sky over one place</h1>
-          <p>The rim is the light of that place's whole day, with noon at the top. The glass is its sky at this minute.</p>
-          <div class="seg wrap" role="group" aria-label="Clock place" id="clock-places"></div>
-          <div class="turn">
-            <label for="ahead">Turn the day</label> <output id="ahead-out" for="ahead"></output>
+          <p>The rim is the light of that place's whole day, with noon at the top. The glass is its sky right now, north up, with the stars and the moon where they stand.</p>
+          <div class="seg wrap" role="group" aria-label="Clock place" id="clock-places">
+            <div class="find">
+              <label for="place">Another place</label>
+              <input id="place" type="search" placeholder="Any other place" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="found" aria-autocomplete="list" />
+              <div id="found" role="listbox" aria-label="Places found" hidden></div>
+            </div>
+          </div>
+          <div class="hand">
+            <strong>Turn the day</strong> <output id="ahead-out"></output>
             <button type="button" id="now" hidden>Back to now</button>
-            <input id="ahead" type="range" min="0" max="1440" step="5" value="0" />
           </div>
           <div class="buttons tools">
-            <button type="button" class="strong" data-get="clock" data-title="One clock, one place" data-note="It keeps time by itself. Set time to hold it still at any moment, as the slider here does.">Get code</button>
+            <button type="button" class="strong" data-get="clock" data-title="One clock, one place" data-note="It keeps time by itself. With live, the clouds are those over the place now, from Open-Meteo. Pull the sun round and it goes back to now when you let go, unless you set time to what solvarv-turn hands you.">Get code</button>
           </div>
         </div>
-        <div class="clock-orb"><solvarv-clock id="clock"></solvarv-clock></div>
+        <div class="clock-orb"><solvarv-clock id="clock" live></solvarv-clock></div>
       </section>
     </main>
   </body>

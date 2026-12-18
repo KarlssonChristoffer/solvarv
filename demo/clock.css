@@ -7,7 +7,19 @@
 .clock-text h1 { font-size: clamp(32px, 3.5vw, 54px); line-height: 1; letter-spacing: -0.035em; }
 .clock-text h1 + p { margin-top: 20px; }
 .clock-text .seg.wrap, .clock-text .tools { margin-top: 24px; }
-.clock-text .turn { margin: 26px 0 0; padding: 0; }
+.hand { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 14px; min-height: 44px; margin-top: 22px; }
+.hand strong, .hand output { white-space: nowrap; }
+.find { position: relative; flex: 1 1 150px; order: 1; }
+.find label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.find input { width: 100%; min-height: 44px; border: 0; border-radius: 22px; padding: 0 20px; background: var(--raised); color: var(--text); font: inherit; }
+.find input::placeholder { color: var(--soft); opacity: 1; }
+.find input:hover { background: var(--lift); }
+#found { position: absolute; z-index: 2; left: 0; right: 0; top: calc(100% + 6px); display: grid; padding: 6px; border-radius: 20px; background: var(--raised); box-shadow: 0 18px 50px rgb(0 0 0 / .45), inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent); }
+#found[hidden] { display: none; }
+#found button { justify-content: start; min-height: 40px; padding: 0 14px; border-radius: 14px; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+#found button:hover, #found button:focus-visible { background: var(--lift); }
+#found button small { color: var(--soft); font-size: inherit; }
+#found p { padding: 9px 14px; color: var(--soft); }
 /* More choices than one row holds are buttons of their own, so a short last row leaves no empty corner. */
 .seg.wrap { flex-wrap: wrap; gap: 6px; padding: 0; border-radius: 0; background: none; }
 .seg.wrap button:not([aria-pressed="true"]) { background: var(--raised); }
@@ -26,5 +38,6 @@
   .clock-text h1 + p { margin-top: 6px; font-size: 15.5px; line-height: 1.45; }
   .clock-text .seg.wrap, .clock-text .tools { margin-top: 10px; }
   .seg.wrap button { min-height: 38px; }
-  .clock-text .turn { margin-top: 8px; min-height: 0; }
+  .hand { margin-top: 8px; }
+  .find input { min-height: 38px; }
 }

@@ -72,6 +72,8 @@ export {
   SolvarvGolden, SolvarvMoonChip, SolvarvZoneChip,
 };
 export type { AuroraChance } from "./chip.js";
+export type { Turn } from "./clock.js";
+export { galaxyOver, overhead, starTime, stars, type Overhead, type Star } from "./stars.js";
 export { change, daylightOn, type Daylight } from "./daylight.js";
 export { goldenHour, lightSince, moonNow, shadowAt, solarNoon, solsticeAhead, type GoldenHour, type LightSince, type MoonNow, type Shadow, type SolarNoon, type SolsticeAhead, type Span } from "./almanac.js";
 export type { ZoneTime } from "./lines.js";

@@ -8,7 +8,7 @@ See them move, and try them with your own dates, at [solvarv.xyz](https://solvar
 | --- | --- |
 | `<solvarv-year>` | Your year as a ring around the sun: noon faces in, midnight faces out, and every moment is a spark on it. The solstices and equinoxes are marked. Drag to turn it. `view="sky"` unrolls it into a flat map, `view="cells"` sums it up by week and hour. |
 | `<solvarv-day>` | One day over a lake. The sun follows the path it has that day, to scale. Drag across it to set the time. When it is dark the northern lights stand where a solar storm of a given strength puts them. Snow, leaves and clouds are made up from the date and the latitude. |
-| `<solvarv-clock>` | The time at a place. The band is the light of its day, as thick as the sun is high. The glass is its sky right now, with the moon's real phase. |
+| `<solvarv-clock>` | The time at a place. The band is the light of its day, as thick as the sun is high. The glass is its sky right now as seen from the ground: the moon and the brightest stars where they stand, north at the top. It leans toward the pointer, and the day turns when the sun is pulled round the rim. |
 | `<solvarv-moon>` | The moon as it is lit right now, with its real tilt and wobble. Drag to roll through the month. `view="year"` shows the moon of every day of the year. |
 | `<solvarv-aurora>` | The northern lights over the same lake, at the darkest minute of tonight, as they would stand over a place in a solar storm of a given strength. `live` takes the strength measured last. |
 | `<solvarv-earth>` | The Earth as it is lit right now, with the lights of its cities. Put people on it to see who is awake. Drag to turn it. |
@@ -80,7 +80,13 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 
 With `live`, today is drawn with the clouds, the snow and the storm that are there now; other dates keep the weather that is made up from the date. Or set `weather` from script, such as `{ cloud: 0.8, snow: 0.2 }`, and every date is drawn with it. `solvarv-weather` fires when there is new weather. Rain and falling snow are not drawn yet.
 
-**`<solvarv-clock>`** takes `time`, a date and time, to hold it still. The light glides to a new time. It takes `calm`, as `<solvarv-day>` does.
+**`<solvarv-clock>`** takes `time`, a date and time, to hold it still. The light glides to a new time. It takes `calm`, as `<solvarv-day>` does, and then it does not lean either.
+
+The window is the whole sky over the place, with the horizon at its edge, north at the top and east to the left. The moon is where it is, lit as it is, by day too. The stars down to about magnitude 2.9 are real, 170 of them, and turn around the pole of the sky; the faint ones between them are made up. The sun is not in the window: it is the lamp on the rim, which shows the hour. With `live` the clouds are those over the place now, and those forecast for the hours ahead when the day is turned; `weather` takes your own, as on `<solvarv-day>`.
+
+Pull the sun round the rim, or use the arrow keys (five minutes, or an hour with Page Up and Page Down), to turn the day. Let go and it goes back to now. To make it stay, set `time` to what `solvarv-turn` hands you: `detail.time` is the moment as an ISO string, or null when it was sent back to now with Home, Escape or a double click, and `detail.turning` is true while it is held.
+
+The figures are drawn under the glass, in the font and weight the `time` and `next` parts have, so those can still be styled.
 
 **`<solvarv-earth>`** takes `people` from script, a list of `{ name, lat, lon, timezone }`. Those with a time zone count as awake from 7 to 23, or the hours in `awake="8-18"`; the rest while the sun is up. `.awake` is the list of them. `time` holds it still at a moment, `spin` is degrees per second (default 3), and `lat` and `lon` say where it looks first (without them, where there is both day and night). `face(lat, lon)` turns to a place and `play(seconds)` runs through a day. The coasts, lakes and cities come from Natural Earth (public domain) and are a file of their own, 21 kB gzipped, that only loads where there is a globe. The colour of the ground, the clouds, the suburbs and the roads are made up. `tools/map.mjs` makes the file.
 
@@ -224,7 +230,7 @@ Nothing, unless you write `live`. Then the visitor's browser asks these directly
 
 - `<solvarv-aurora live>`, `<solvarv-aurora-chip live>`, `<solvarv-day live>` and `<solvarv-day kp="live">` ask [NOAA](https://www.swpc.noaa.gov/products/planetary-k-index) for the strength of the storm, once. Several on one page share one question.
 
-- `<solvarv-day live>`, `<solvarv-aurora-chip live>`, `<solvarv-theme live>` and the six weather lines with `live` ask [Open-Meteo](https://open-meteo.com/) for the weather at the place, rounded to two decimals (about a kilometre), every quarter while they are on the page. The same place is asked for once in ten minutes, however many components show it.
+- `<solvarv-day live>`, `<solvarv-clock live>`, `<solvarv-aurora-chip live>`, `<solvarv-theme live>` and the six weather lines with `live` ask [Open-Meteo](https://open-meteo.com/) for the weather at the place, rounded to two decimals (about a kilometre), every quarter while they are on the page. The same place is asked for once in ten minutes, however many components show it.
 
 `stormNow()` and `weatherNow({ lat, lon })` do the same from script.
 
@@ -273,7 +279,7 @@ For the places in the showcase, and for 89° north and south, sunrise and sunset
 
 The year and the day are drawn in winter time all year, so the light has no jump where the clocks change. A moment at 09:00 in summer is therefore drawn at 08:00. All times that are written out are those on the wall. For the same in your own drawing, hand `solvarv/sun` a place with `steady: true`.
 
-In the far north a summer day can have two sunsets, one just after midnight and one just before the next. `sunset` is then the later one. Every day counts as 24 hours, also the two a year when the clocks change. The phase in the day and the clock is good to about a day, `<solvarv-moon>` to within an hour of five eclipses.
+In the far north a summer day can have two sunsets, one just after midnight and one just before the next. `sunset` is then the later one. Every day counts as 24 hours, also the two a year when the clocks change. The phase in the day is good to about a day, that in the clock and `<solvarv-moon>` to within an hour of five eclipses.
 
 An unknown time zone throws here, unlike in the components.
 

@@ -19,9 +19,9 @@ uniform float uFigures;      // 1 when the figures are on the sheet
 uniform vec4 uMoonAt;        // the moon on the floor of the window, where the window's edge is at 1: x, y, its height in degrees, how much of it is lit
 uniform vec3 uMoonSun;       // the way from the moon to the sun, with z toward the eye
 uniform vec3 uGalaxy, uCore; // the pole of the Milky Way and its middle: x west, y north, z up
-uniform float uCloud;        // how much of the sky is covered, or under 0 when that is not known
+uniform vec2 uCloud;         // how much of the sky is covered, and how sure that is: 0 when it is made up from the date
 const float EDGE = 0.97, PANE = 0.755, TRACK = 0.862;
-const float DEEP = 0.30, UNDER = 0.05, THICK = 0.17, MOON = 0.105;
+const float DEEP = 0.26, UNDER = 0.05, THICK = 0.17, MOON = 0.105;
 
 // A colour as light. The inks for a light page are dark, so they get some white first.
 vec3 lit(vec3 c) { c = mix(vec3(1.0), c, 0.72 + 0.28 * uDark); return c / max(max(c.r, c.g), max(c.b, 0.001)); }
@@ -66,11 +66,11 @@ vec3 sky(vec2 z, vec2 spot, vec2 way, float a, vec3 N, vec3 D, vec3 Y, float px)
   c = mix(c, pale, smoothstep(1.0, 14.0, a) * clamp(0.5 * pow(r, 2.4) + 0.85 * exp(-d * 5.5) + 0.22 * exp(-d * 1.8), 0.0, 1.0));
 
   // Clouds. With the weather known they are as many as there are, also at night.
-  float known = step(0.0, uCloud);
+  float known = uCloud.y, cover = uCloud.x;
   vec2 q = z * (1.7 + 0.5 * r * r) + 30.0 * vec2(hash(vec2(uSeed, 1.0)), hash(vec2(uSeed, 2.0))) + vec2(uTime * 0.008, 0.0);
   q += (vec2(fbm(q * 1.1), fbm(q * 1.1 + 5.2)) - 0.5) * 0.9;
   float f = fbm(q * 1.5), g = fbm((q + way * 0.10) * 1.5);
-  float much = mix(mix(0.58, 0.48, hash(vec2(uSeed, 3.0))), mix(0.80, 0.24, uCloud), known);
+  float much = mix(mix(0.58, 0.48, hash(vec2(uSeed, 3.0))), mix(0.80, 0.24, cover), known);
   float cloud = smoothstep(much, much + 0.24, f) * mix(smoothstep(-9.0, -2.0, a), 1.0, known);
 
   if (night > 0.0) {
@@ -82,7 +82,7 @@ vec3 sky(vec2 z, vec2 spot, vec2 way, float a, vec3 N, vec3 D, vec3 Y, float px)
     float off = m.z + (mf - 0.5) * 0.34, wide = mix(0.15, 0.30, smoothstep(-0.2, 1.0, m.x));
     float galaxy = exp(-off * off / (wide * wide)) * (0.40 + 0.60 * smoothstep(-1.0, 0.9, m.x));
     float lane = smoothstep(0.22, 0.66, mg + abs(off) * 2.4);
-    c += (mix(N, vec3(0.75, 0.85, 1.0), 0.35) * 0.32 * galaxy + mix(D, vec3(1.0), 0.3) * 0.26 * galaxy * galaxy * mf) * (0.25 + mf) * lane * night * 0.9 * (1.0 - 0.6 * uMoonAt.w * smoothstep(-2.0, 8.0, uMoonAt.z));
+    c += (mix(N, vec3(0.75, 0.85, 1.0), 0.35) * 0.32 * galaxy + mix(D, vec3(1.0), 0.3) * 0.26 * galaxy * galaxy * mf) * (0.25 + mf) * lane * night * 1.35 * (1.0 - 0.6 * uMoonAt.w * smoothstep(-2.0, 8.0, uMoonAt.z));
     // The stars, each where it stands.
     float size = float(textureSize(uSheet, 0).x);
     vec4 s = sheet(z, log2(max(1.0, px * size * 0.5)));
@@ -108,14 +108,15 @@ vec3 sky(vec2 z, vec2 spot, vec2 way, float a, vec3 N, vec3 D, vec3 Y, float px)
   }
 
   // The clouds go in front of it all.
-  vec3 shade = mix(deep * 1.15 + N * 0.012 * known, mix(deep, vec3(0.80, 0.88, 1.0), 0.45), day);
+  vec3 shade = mix(deep * 1.15 + N * vec3(0.030, 0.036, 0.052) * (0.7 + 1.6 * uMoonAt.w * there) * known, mix(deep, vec3(0.80, 0.88, 1.0), 0.45), day);
   vec3 fire = mix(D * vec3(1.05, 0.62, 0.50), vec3(1.0, 0.99, 0.97), smoothstep(1.0, 22.0, a));
   fire = mix(shade, fire, mix(smoothstep(1.0, 0.15, d), 1.0, smoothstep(6.0, 22.0, a)) * smoothstep(-9.0, -2.0, a));
   float face = clamp(0.55 + (f - g) * 3.5, 0.0, 1.0);
   // A sky that is all cloud is grey, and darker the thicker it is.
-  vec3 grey = mix(shade, fire, face) * mix(1.0, 0.72, known * smoothstep(0.6, 1.0, uCloud) * day);
+  vec3 grey = mix(shade, fire, face) * mix(1.0, 0.72, known * smoothstep(0.6, 1.0, cover) * day);
   // By night a cloud is known by the moon behind it.
-  grey = add(grey, mix(N, vec3(1.0), 0.6) * 0.30 * uMoonAt.w * there * exp(-md * 0.5) * night);
+  grey = mix(grey, shade * (0.45 + 1.1 * face), 1.0 - day);
+  grey = add(grey, mix(N, vec3(1.0), 0.6) * uMoonAt.w * there * (0.22 + 0.5 * face) * exp(-md * 0.36) * (1.0 - day));
   return mix(c, grey, cloud * mix(0.80, 0.90, known));
 }
 
@@ -201,7 +202,7 @@ void main() {
     if (uFigures > 0.5) {
       float fine = log2(max(1.0, px / ${FIGURES} * float(textureSize(uSheet, 0).x) * 0.5));
       vec2 light = normalize(lamp - floor_ + vec2(0.0, 0.0001));
-      float thrown = figure(floor_ + light * (DEEP - UNDER) * 0.15, fine + 3.0);
+      float thrown = figure(floor_ + light * (DEEP - UNDER) * 0.13, fine + 3.0);
       float strength = clamp(dot(shine, vec3(0.3)), 0.12, 0.34);
       s *= 1.0 - strength * smoothstep(0.0, 0.6, thrown);
       vec2 spot = p + slide * UNDER;
@@ -209,7 +210,9 @@ void main() {
       // Each is a body of frosted glass: bright toward the lamp, dim on its far side.
       float ink = figure(spot, fine);
       float rise = figure(spot + light * 0.014, fine + 1.6) - figure(spot - light * 0.014, fine + 1.6);
-      vec3 frost = vec3(0.955, 0.965, 0.985) * (0.90 - 0.30 * rise) + shine * (0.10 + 0.5 * max(0.0, -rise));
+      // On a small clock they are plain white, to be read.
+      float relief = smoothstep(0.014, 0.005, px);
+      vec3 frost = vec3(0.955, 0.965, 0.985) * (mix(1.0, 0.90, relief) - 0.30 * rise * relief) + shine * (0.10 + 0.5 * max(0.0, -rise)) * relief;
       s = mix(s, min(frost, 1.0), ink);
     }
 
