@@ -118,11 +118,17 @@ output { color: var(--soft); font-variant-numeric: tabular-nums; }
 .hero { grid-row: 1; height: 72svh; padding-top: 28px; }
 .hero > *, .lead > *, .step > * { pointer-events: auto; }
 .hero h1 { width: min(5.4em, 100%); margin-top: clamp(28px, 7svh, 80px); pointer-events: none; }
-nav { display: flex; align-items: baseline; gap: 4px 26px; }
+nav { display: flex; align-items: baseline; gap: 4px 20px; }
 nav strong, footer strong { font-size: 30px; line-height: 1; font-weight: 700; letter-spacing: -0.04em; }
 nav strong { margin-right: auto; }
 nav a { color: var(--text); text-decoration: none; padding: 10px 0; white-space: nowrap; }
 nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
+/* The one thing to do, and the one way out, stand apart from the places on the page. */
+nav a.get { margin-left: 8px; padding: 6px 16px; border-radius: 22px; background: var(--raised); transition: background .15s; }
+nav a.get:hover { background: var(--lift); text-decoration: none; }
+nav a.gh { align-self: center; display: flex; padding: 10px 0; color: var(--soft); transition: color .15s; }
+nav a.gh:hover { color: var(--text); }
+nav a.gh svg { width: 22px; height: 22px; fill: currentColor; }
 .steps { grid-row: 2; }
 .lead { height: 28svh; width: min(23em, 100%); display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: clamp(20px, 4.6svh, 48px); }
 .steps .step { width: var(--column); min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 6svh 0; }
