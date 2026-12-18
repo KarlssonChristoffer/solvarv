@@ -1,6 +1,6 @@
 {
   "name": "solvarv",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Web components that show what you did against the light that was outside.",
   "license": "MIT",
   "author": "Christoffer Karlsson",
@@ -12,7 +12,20 @@
   "bugs": {
     "url": "https://github.com/KarlssonChristoffer/solvarv/issues"
   },
-  "keywords": ["web-components", "custom-elements", "sun", "sunrise", "sunset", "daylight", "moon", "aurora", "northern-lights", "timestamps", "webgl", "react"],
+  "keywords": [
+    "web-components",
+    "custom-elements",
+    "sun",
+    "sunrise",
+    "sunset",
+    "daylight",
+    "moon",
+    "aurora",
+    "northern-lights",
+    "timestamps",
+    "webgl",
+    "react"
+  ],
   "type": "module",
   "main": "./dist/solvarv.js",
   "types": "./dist/index.d.ts",
