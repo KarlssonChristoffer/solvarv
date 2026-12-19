@@ -26,7 +26,7 @@ Always-on mode shows the day's light as a thin line, the sun as a dot, and the t
 
 The time is set in Familjen Grotesk (SIL Open Font License 1.1).
 
-## What's new (1.0.3)
+## What's new (1.0.4)
 
 N, E, S and W turn with the watch's compass, so N points north.
 
