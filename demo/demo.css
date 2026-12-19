@@ -293,7 +293,7 @@ th { color: var(--soft); font-weight: 400; }
 /* The time is a ring: the horizon seen from above, north at the top, lit where the sun is up that day.
    The sun is pulled round it and the picture turns with it. It stands at the left, beside the other rows. */
 .dock .dial-row { grid-column: 1; grid-row: 1 / span 2; display: block; position: relative; align-self: center; margin: -2px 6px -2px 0; }
-.dial { --size: 180px; position: relative; width: var(--size); height: var(--size); border-radius: 50%; outline: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.dial { --size: clamp(164px, 19svh, 216px); position: relative; width: var(--size); height: var(--size); border-radius: 50%; outline: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .dial.held { cursor: grabbing; }
 .dial:focus-visible { box-shadow: 0 0 0 2px #f3f2f8; }
 .dial canvas { position: absolute; inset: 0; width: 100%; height: 100%; }

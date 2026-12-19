@@ -65,7 +65,20 @@ export function compassRing(el: HTMLElement, host: RingHost) {
     const hour = ((m - sun.noon) / 1440) * TAU;
     return (((0.5 + Math.atan2(Math.sin(hour), Math.sin(sun.lat) * Math.cos(hour) - Math.cos(sun.lat) * Math.tan(sun.declination)) / TAU) % 1) + 1) % 1;
   }
+  /** Where on the ring a minute in winter time is, in turns clockwise from the top: the way to the
+   *  sun, or where the sun does not go round, the hour as on a clock with noon at the top. */
+  const pos = (m: number) => (sun.winds ? way(m) : wrap(m - sun.noon) / 1440);
   const height = (m: number) => sun.curve[Math.floor(wrap(m) / 2) % 720]!;
+
+  const R = 71, W = 13;
+  const xy = (turn: number, r: number): [number, number] => [r * Math.sin(turn * TAU), -r * Math.cos(turn * TAU)];
+  const arc = (c: CanvasRenderingContext2D, a: number, b: number, r: number) => {
+    c.beginPath();
+    c.arc(0, 0, r, a * TAU - Math.PI / 2, b * TAU - Math.PI / 2, b < a);
+  };
+  /** What stays the same all day is drawn once a day, and only the sun and the view on top of it each time. */
+  const base = document.createElement("canvas");
+  let based = "";
 
   function draw() {
     know();
@@ -76,22 +89,68 @@ export function compassRing(el: HTMLElement, host: RingHost) {
       canvas.width = px;
       canvas.height = px;
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, w);
     const { ahead } = host.day();
+    const k = w / 196;
+    const key = `${made},${px},${ahead}`;
+    if (key !== based) {
+      based = key;
+      base.width = base.height = px;
+      const b = base.getContext("2d")!;
+      b.setTransform(dpr * k, 0, 0, dpr * k, px / 2, px / 2);
+      paint(b, k, ahead);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, px, px);
+    ctx.drawImage(base, 0, 0);
+    ctx.setTransform(dpr * k, 0, 0, dpr * k, px / 2, px / 2);
     // While it is held the sun is where the hand has it; the picture catches up a moment later.
     const wall = grip?.on ? wrap(grip.at) : host.minute();
     const now = (wall ?? 720) - ahead;
-    const k = w / 196;
-    ctx.translate(w / 2, w / 2);
-    ctx.scale(k, k);
-    const R = 71, W = 13;
-    const xy = (turn: number, r: number): [number, number] => [r * Math.sin(turn * TAU), -r * Math.cos(turn * TAU)];
-    const arc = (a: number, b: number, r: number) => {
-      ctx.beginPath();
-      ctx.arc(0, 0, r, a * TAU - Math.PI / 2, b * TAU - Math.PI / 2, b < a);
-    };
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
 
+    const look = way(now), at = pos(now), seen = wall === null || !sun.winds ? 0 : Math.min(0.45, host.view() / 2);
+    // What the picture sees of the horizon, outside the rim.
+    ctx.strokeStyle = "rgb(255 255 255 / .8)";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    arc(ctx, look - seen, look + seen, R + W / 2 + 5);
+    if (seen) ctx.stroke();
+    ctx.lineCap = "butt";
+    ctx.font = `600 ${11.5 / Math.min(1, k + 0.15)}px ${FONT}`;
+    if (sun.winds) ["N", "E", "S", "W"].forEach((name, i) => {
+      const inside = Math.abs(half(i / 4 - look)) < seen + 0.035;
+      ctx.fillStyle = `rgb(255 255 255 / ${inside ? 0.3 : 0.72})`;
+      ctx.fillText(name, ...xy(i / 4, R + W / 2 + 14.5));
+    });
+
+    if (wall === null) return;
+    // The sun: whole while it is up, hollow under the horizon, and a little bigger while it is held.
+    const up = height(now) > -0.833, [x, y] = xy(at, R), big = grip?.on ? 1.18 : 1;
+    // A dark ring round it first, so it stands out also on the pale rim of a long day.
+    ctx.beginPath();
+    ctx.arc(x, y, 12.5 * big, 0, TAU);
+    ctx.fillStyle = "rgb(8 9 22 / .55)";
+    ctx.fill();
+    ctx.shadowColor = up ? "rgb(255 214 150 / .95)" : "rgb(0 0 0 / .6)";
+    ctx.shadowBlur = (up ? 14 : 5) * dpr * k;
+    ctx.beginPath();
+    ctx.arc(x, y, 9 * big, 0, TAU);
+    ctx.fillStyle = up ? "#fff8e8" : "#10111d";
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = up ? "#f5d391" : "#fff";
+    ctx.stroke();
+
+    const point = Math.round(look * 8) % 8;
+    if (say) say.textContent = `facing ${SHORT[point]}`;
+    el.setAttribute("aria-valuenow", String(Math.round(wall) % 1440));
+    el.setAttribute("aria-valuetext", `${host.clock(wall)}, facing ${POINTS[point]}, the sun ${up ? "up" : "under the horizon"}`);
+  }
+
+  /** The day's part: the ground, the lit rim, the hours and the notches at sunrise and sunset. */
+  function paint(ctx: CanvasRenderingContext2D, k: number, ahead: number) {
     // The ground inside, dark enough for the time to read.
     ctx.fillStyle = "rgb(8 9 22 / .5)";
     ctx.beginPath();
@@ -101,10 +160,10 @@ export function compassRing(el: HTMLElement, host: RingHost) {
     // The rim: where the sun is through the day, in the light it has there.
     ctx.lineWidth = W;
     for (let m = 0; m < 1440; m += 3) {
-      const a = way(m), d = half(way(m + 3) - a), s = Math.sign(d || 1) * 0.0015;
+      const a = pos(m), d = half(pos(m + 3) - a), s = Math.sign(d || 1) * 0.0015;
       const [r, g, b, alpha] = host.ink(height(m + 1.5));
       ctx.strokeStyle = `rgb(${r} ${g} ${b} / ${(alpha! / 255).toFixed(3)})`;
-      arc(a - s, a + d + s, R);
+      arc(ctx, a - s, a + d + s, R);
       ctx.stroke();
     }
 
@@ -112,7 +171,7 @@ export function compassRing(el: HTMLElement, host: RingHost) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     for (let hour = 0; hour < 24; hour++) {
-      const a = way(hour * 60 - ahead), major = hour % 3 === 0;
+      const a = pos(hour * 60 - ahead), major = hour % 3 === 0;
       ctx.strokeStyle = `rgb(255 255 255 / ${major ? 0.55 : 0.22})`;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -132,8 +191,8 @@ export function compassRing(el: HTMLElement, host: RingHost) {
     for (const m of [sun.rise, sun.set]) {
       if (m === null) continue;
       ctx.beginPath();
-      ctx.moveTo(...xy(way(m), R - W / 2 - 1));
-      ctx.lineTo(...xy(way(m), R + W / 2 + 1));
+      ctx.moveTo(...xy(pos(m), R - W / 2 - 1));
+      ctx.lineTo(...xy(pos(m), R + W / 2 + 1));
       ctx.stroke();
     }
 
@@ -142,51 +201,13 @@ export function compassRing(el: HTMLElement, host: RingHost) {
       ? `The sun does not ${Math.max(...sun.curve) > -0.833 ? "set" : "rise"}`
       : `<b>${host.clock(sun.rise + ahead)}</b> sunrise<br><b>${host.clock(sun.set + ahead)}</b> sunset`;
     if (times && said !== told) times.innerHTML = told = said;
-
-    const look = way(now), seen = wall === null ? 0 : Math.min(0.45, host.view() / 2);
-    // What the picture sees of the horizon, outside the rim.
-    ctx.strokeStyle = "rgb(255 255 255 / .8)";
-    ctx.lineWidth = 2;
-    ctx.lineCap = "round";
-    arc(look - seen, look + seen, R + W / 2 + 5);
-    if (seen) ctx.stroke();
-    ctx.lineCap = "butt";
-    ctx.font = `600 ${11.5 / Math.min(1, k + 0.15)}px ${FONT}`;
-    ["N", "E", "S", "W"].forEach((name, i) => {
-      const inside = Math.abs(half(i / 4 - look)) < seen + 0.035;
-      ctx.fillStyle = `rgb(255 255 255 / ${inside ? 0.3 : 0.72})`;
-      ctx.fillText(name, ...xy(i / 4, R + W / 2 + 14.5));
-    });
-
-    if (wall === null) return;
-    // The sun: whole while it is up, hollow under the horizon.
-    const up = height(now) > -0.833, [x, y] = xy(look, R);
-    // A dark ring round it first, so it stands out also on the pale rim of a long day.
-    ctx.beginPath();
-    ctx.arc(x, y, 12.5, 0, TAU);
-    ctx.fillStyle = "rgb(8 9 22 / .55)";
-    ctx.fill();
-    ctx.shadowColor = up ? "rgb(255 214 150 / .95)" : "rgb(0 0 0 / .6)";
-    ctx.shadowBlur = up ? 14 : 5;
-    ctx.beginPath();
-    ctx.arc(x, y, 9, 0, TAU);
-    ctx.fillStyle = up ? "#fff8e8" : "#10111d";
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = up ? "#f5d391" : "#fff";
-    ctx.stroke();
-
-    const point = Math.round(look * 8) % 8;
-    if (say) say.textContent = `facing ${SHORT[point]}`;
-    el.setAttribute("aria-valuenow", String(Math.round(wall) % 1440));
-    el.setAttribute("aria-valuetext", `${host.clock(wall)}, facing ${POINTS[point]}, the sun ${up ? "up" : "under the horizon"}`);
   }
 
   /** The minutes it takes the sun to go `turns` further round from the minute `m` on the wall. */
   function minutesFor(turns: number, m: number) {
     know();
-    if (!sun.winds) return turns * 1440 * (sun.lat < 0 ? -1 : 1);
+    // Where the sun does not go round, the ring counts the hours as a clock does, forward clockwise.
+    if (!sun.winds) return turns * 1440;
     const { ahead } = host.day();
     let at = m - ahead;
     const parts = Math.max(1, Math.ceil(Math.abs(turns) / 0.004));
@@ -269,6 +290,7 @@ export function compassRing(el: HTMLElement, host: RingHost) {
     host.step(e.key === "Home" ? 0 : e.key === "End" ? 1439 : wrap(m + (e.shiftKey ? Math.sign(by!) : by!)));
   });
   new ResizeObserver(() => draw()).observe(canvas);
-  document.fonts?.ready.then(() => draw());
+  // Text on a canvas does not wait for its font, so the day's part is drawn again once it is there.
+  document.fonts?.ready.then(() => { based = ""; draw(); });
   return { draw };
 }
