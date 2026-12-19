@@ -184,18 +184,49 @@ module Sun {
         return dark ? "no sun today" : "sun all night";
     }
 
-    //! How far the moon is through its round: 0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter.
-    //! The main terms of Meeus, as moonAt() in src/luna.ts.
-    function moonAge(secs as Double) as Double {
-        var t = (secs / DAY - 10957.5d) / 36525.0d;
+    //! A point in the sky as seen from a place, from its declination and hour angle (radians):
+    //! how far east, north and up it is, each -1 to 1, as overhead() in src/stars.ts.
+    function overhead(dec as Double, hour as Double, lat as Double) as Array<Double> {
+        var phi = lat * RAD;
+        return [
+            (-Math.cos(dec) * Math.sin(hour)).toDouble(),
+            (Math.cos(phi) * Math.sin(dec) - Math.sin(phi) * Math.cos(dec) * Math.cos(hour)).toDouble(),
+            (Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(hour)).toDouble(),
+        ];
+    }
+
+    //! Where the sun is over a place: east, north and up, as overhead().
+    function sunSky(secs as Double, lat as Double, lon as Double) as Array<Double> {
+        var p = position(secs, lon);
+        return overhead(p[0], p[1], lat);
+    }
+
+    //! Where the moon is over a place, and how it is lit: east, north, up, and the angle at the moon
+    //! between the sun and us in radians (0 full, pi new). The main terms of Meeus, as moonAt() in
+    //! src/luna.ts.
+    function moonSky(secs as Double, lat as Double, lon as Double) as Array<Double> {
+        var days = secs / DAY - 10957.5d;
+        var t = days / 36525.0d;
+        var mean = 218.3164477d + 481267.88123421d * t;
         var d = wrap(297.8501921d + 445267.1114034d * t, 360.0d) * RAD;
         var m = wrap(357.5291092d + 35999.0502909d * t, 360.0d) * RAD;
         var n = wrap(134.9633964d + 477198.8675055d * t, 360.0d) * RAD;
         var f = wrap(93.272095d + 483202.0175233d * t, 360.0d) * RAD;
-        var mean = wrap(218.3164477d + 481267.88123421d * t, 360.0d);
-        var lon = mean + 6.288774d * Math.sin(n) + 1.274027d * Math.sin(2 * d - n) + 0.658314d * Math.sin(2 * d)
-            + 0.213618d * Math.sin(2 * n) - 0.185116d * Math.sin(m) - 0.114332d * Math.sin(2 * f);
-        var sun = wrap(280.46646d + 36000.76983d * t, 360.0d) + 1.914602d * Math.sin(m) + 0.019993d * Math.sin(2 * m);
-        return wrap((lon - sun).toDouble(), 360.0d) / 360.0d;
+        var tilt = (23.4392911d - 0.0130042d * t) * RAD;
+        var lon_ = (wrap(mean, 360.0d) + 6.288774d * Math.sin(n) + 1.274027d * Math.sin(2 * d - n) + 0.658314d * Math.sin(2 * d)
+            + 0.213618d * Math.sin(2 * n) - 0.185116d * Math.sin(m) - 0.114332d * Math.sin(2 * f) + 0.058793d * Math.sin(2 * d - 2 * n)
+            + 0.057066d * Math.sin(2 * d - m - n) + 0.053322d * Math.sin(2 * d + n) + 0.045758d * Math.sin(2 * d - m)
+            - 0.040923d * Math.sin(m - n) - 0.03472d * Math.sin(d) - 0.030383d * Math.sin(m + n)) * RAD;
+        var lat_ = (5.128122d * Math.sin(f) + 0.280602d * Math.sin(n + f) + 0.277693d * Math.sin(n - f) + 0.173237d * Math.sin(2 * d - f)
+            + 0.055413d * Math.sin(2 * d - n + f) + 0.046271d * Math.sin(2 * d - n - f) + 0.032573d * Math.sin(2 * d + f)) * RAD;
+        var distance = 385000.56d - 20905.355d * Math.cos(n) - 3699.111d * Math.cos(2 * d - n) - 2955.968d * Math.cos(2 * d) - 569.925d * Math.cos(2 * n);
+        var sun = (wrap(280.46646d + 36000.76983d * t, 360.0d) + 1.914602d * Math.sin(m) + 0.019993d * Math.sin(2 * m)) * RAD;
+        var apart = Math.acos(Math.cos(lat_) * Math.cos(lon_ - sun));
+        var phase = Math.atan2(149597870.0d * Math.sin(apart), distance - 149597870.0d * Math.cos(apart)).toDouble();
+        var ra = Math.atan2(Math.sin(lon_) * Math.cos(tilt) - Math.tan(lat_) * Math.sin(tilt), Math.cos(lon_)).toDouble();
+        var dec = Math.asin(Math.sin(lat_) * Math.cos(tilt) + Math.cos(lat_) * Math.sin(tilt) * Math.sin(lon_)).toDouble();
+        var turned = wrap(280.46061837d + 360.98564736629d * days + lon, 360.0d) * RAD;
+        var o = overhead(dec, turned - ra, lat);
+        return [o[0], o[1], o[2], phase];
     }
 }

@@ -4,12 +4,13 @@ The solvarv clock as a Connect IQ watch face, drawn after the web clock. It's a 
 
 - **Glass:** the whole face is the sky overhead, out to the screen's edge, with no rings round it. Near the edge the sky goes dark, as toward a horizon.
 - **The day's light:** a thin line on that dark outer part of the sky. It's orange near the horizon, gold toward noon and violet at night, coloured every ten minutes by how high the sun is then.
-- **Lamp:** a bloom on that line at the current hour. In twilight it is a hollow ring, and at night the moon takes its place: a picture of the moon at about today's phase (one of 24), lit from the sun's side with a soft edge, its seas faint and its dark part only just showing. A full moon lights the sky round it gently, a thin one hardly at all. In always-on mode it is a thin outline of its lit part.
-- **Light in the sky:** a glow round the lamp spills into the sky and goes round with it.
+- **Sun:** a bloom on that line at the current hour. Under the horizon it is a dark ball with a thin warm edge, as on the web clock, still showing the hour; the edge cools as the sun goes deeper.
+- **Moon:** in the sky, where it really stands over you, as on the web clock: straight up is the middle of the glass and the horizon is near its edge, with east on the left, and it turns with the compass. It is lit from the side the sun is on, at today's phase. At night it is part of the sky, not laid on it: its dark side is the sky itself, its edge is soft, it lights the air round it (a thin moon hardly at all), and thin streaks of cloud cross it, lit by it. By day it is a pale shape in the blue. Behind cloud it isn't seen. In always-on mode it is a thin outline of its lit part.
+- **Light in the sky:** a glow round the sun spills into the sky and goes round with it; after dark the moon has its own.
 - **Seconds:** while the watch is awake, a light runs round just inside the day's light once a minute.
 - **Labels:** the sunrise and sunset times are written along the edge where they fall, as on the web clock, with the hours 6, 12, 18 and 24 where those leave room.
 - **Sky:** taken from the web clock's own shader, with N, E, S and W around it. While the watch is awake the letters turn with its compass, so N points north; the face is given the heading once a second, so they move in steps. Without a heading they stand with N at the top. It follows the weather the watch has from the phone: clear or partly cloudy, cloudy, rain, snow or mist, by day, at dusk and at night. Behind cloud the sun's light comes through soft.
-- **Time and line:** the date sits over the time, with the temperature when the watch has the weather. The time is set in Familjen Grotesk, the web page's font, raised off the glass by a soft shadow. Under it, one line says what the sun does next: "sunset in 1 h 33 min", or in polar winter "no sun for 23 days".
+- **Time and line:** the date sits over the time, with the temperature when the watch has the weather. The time is set in Familjen Grotesk, the web page's font, raised off the glass by a wide, faint shadow, kept faint so that on the small sharp screen it never reads as a rim. Under it, one line says what the sun does next: "sunset in 1 h 33 min", or in polar winter "no sun for 23 days".
 
 | Midday | Dusk | Night |
 | --- | --- | --- |
@@ -66,7 +67,7 @@ Start-Process "$sdk\bin\simulator.exe"
 - **Always-on mode:** Settings → Display Mode → Always-On.
 - **Burn-in check:** File → View Screen Heat Map.
 - **Another position:** Settings → Set Position (try somewhere north of the Arctic Circle in December), with `STOCKHOLM` in `source/Debug.mc` set to false.
-- **Another time, weather or heading:** set `AT` (minutes past midnight), `SKY`, `MOON` (the moon's age) and `HEADING` in `source/Debug.mc` and build again. `DIM` shows always-on mode without waiting for the simulator to sleep. Release builds leave that file out.
+- **Another time, weather or heading:** set `AT` (minutes past midnight), `SKY`, `DAYS` (to move the date, for other phases of the moon) and `HEADING` in `source/Debug.mc` and build again. `DIM` shows always-on mode without waiting for the simulator to sleep. Release builds leave that file out.
 
 ## Sideload onto a watch
 

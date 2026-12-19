@@ -31,6 +31,7 @@ class SolvarvView extends WatchUi.WatchFace {
     const R_SECONDS = 199;
     const R_LINE = 210; // the day's light, and the sun on it
     const R_LABELS = 220;
+    const R_WINDOW = 205; // the sky in the glass, as the web clock's window: the horizon at 0.9 of it
 
     // In always-on mode everything moves a few pixels each minute, so no pixel stays lit for long.
     const SHIFT = [[-3, 0], [0, 3], [3, 0], [0, -3]];
@@ -44,7 +45,9 @@ class SolvarvView extends WatchUi.WatchFace {
     var up as Double = 0.0d;
     var morning as Boolean = true;
     var sunAngle as Double = 0.0d;
-    var moonAge as Double = 0.0d;
+    // The moon and the sun over the place: east, north and up, and for the moon how it is lit.
+    var moonSky as Array<Double> = [0.0d, 0.0d, -1.0d, 0.0d];
+    var sunSky as Array<Double> = [0.0d, 0.0d, -1.0d];
     var place as Array<Double>? = null;
     var stored as Array<Double>? = null;
     // The sun's height through the day, every 10 minutes, worked out once a day.
@@ -68,7 +71,7 @@ class SolvarvView extends WatchUi.WatchFace {
     var overShown as Symbol? = null;
     var shadows as Array = [null, null, null, null, null, null, null, null, null, null, null];
     var glowShown as Symbol? = null;
-    var moonShown as Number = -1;
+    var moonShown = null;
     var moonBitmap = null;
     var fonts as Dictionary = {};
 
@@ -151,11 +154,8 @@ class SolvarvView extends WatchUi.WatchFace {
             up = Sun.altitude(secs, lat, lon);
             morning = Sun.half(Sun.position(secs, lon)[1]) < 0;
             sunAngle = minute / 4.0d + 180;
-            moonAge = Sun.moonAge(secs);
-            var age = forcedMoon();
-            if (age != null) {
-                moonAge = age.toDouble();
-            }
+            moonSky = Sun.moonSky(secs, lat, lon);
+            sunSky = Sun.sunSky(secs, lat, lon);
             var today = start + "," + lat + "," + lon;
             if (!today.equals(dayKey)) {
                 dayKey = today;
@@ -172,6 +172,7 @@ class SolvarvView extends WatchUi.WatchFace {
             cy += s[1];
             drawLight(dc, cx, cy, true);
             drawSun(dc, cx, cy, minute, true);
+            drawMoon(dc, cx, cy, 0.0d, true);
             drawDate(dc, cx, cy, clock, true);
             drawTime(dc, cx, cy, time, true);
             drawLine(dc, cx, cy, next, true);
@@ -185,7 +186,9 @@ class SolvarvView extends WatchUi.WatchFace {
         if (face != null) {
             dc.drawBitmap(0, 0, face);
         }
-        drawShine(dc, cx, cy);
+        var turn = heading == null ? 0.0d : heading;
+        drawShine(dc, cx, cy, turn);
+        drawMoon(dc, cx, cy, turn, false);
         drawCompass(dc, cx, cy, true);
         drawSun(dc, cx, cy, minute, false);
         drawSecond(dc, cx, cy, clock.sec);
@@ -293,15 +296,22 @@ class SolvarvView extends WatchUi.WatchFace {
         }
     }
 
-    //! All light falls from one lamp, as on the web clock: the sun, or what the moon gives at night.
-    //! It lights the sky around it.
-    function drawShine(dc as Graphics.Dc, cx as Number, cy as Number) as Void {
+    //! All light falls from one lamp, as on the web clock: the sun, or after dark the moon where it
+    //! stands in the sky. It lights the sky around it.
+    function drawShine(dc as Graphics.Dc, cx as Number, cy as Number, turn as Double) as Void {
         if (!(Graphics has :createColor) || !(dc has :setFill)) {
             return;
         }
-        var full = 0.5 - 0.5 * Math.cos(moonAge * Sun.TURN);
+        var full = (1 + Math.cos(moonSky[3])) / 2;
         var veiled = sky == :cloudy || sky == :rain || sky == :snow || sky == :fog;
         var lamp = at(cx, cy, R_LINE, sunAngle * 4 - 720);
+        if (up < -5) {
+            var moon = moonSpot(cx, cy, turn);
+            if (moon == null) {
+                return;
+            }
+            lamp = [moon[0], moon[1]];
+        }
         if (veiled) {
             // Behind cloud the light comes through soft.
             if (glow != null && up > -5) {
@@ -440,87 +450,117 @@ class SolvarvView extends WatchUi.WatchFace {
         }
     }
 
+    //! The sun on its track, at the hour. Under the horizon it is a dark ball with a thin warm edge,
+    //! as on the web clock, still showing the hour; the edge cools as the sun goes deeper.
     function drawSun(dc as Graphics.Dc, cx as Number, cy as Number, minute as Double, dim as Boolean) as Void {
         var p = at(cx, cy, R_LINE, minute);
         if (dim) {
-            if (up < -5.0d) {
-                // The moon as a thin outline of its lit part: the lit half of its edge, then the
-                // line between light and shadow.
-                var r = 9;
-                var south = place != null && place[0] < 0;
-                var right = (moonAge < 0.5) != south;
-                var t = r * Math.cos(Sun.TURN * moonAge);
-                dc.setColor(0x6E6A82, Graphics.COLOR_TRANSPARENT);
-                dc.setPenWidth(1);
-                dc.drawArc(p[0], p[1], r, Graphics.ARC_CLOCKWISE, right ? 90 : 270, right ? 270 : 90);
-                var side = right ? 1 : -1;
-                for (var k = 0; k < 16; k++) {
-                    var a0 = Math.PI * k / 16;
-                    var a1 = Math.PI * (k + 1) / 16;
-                    dc.drawLine(p[0] + side * t * Math.sin(a0), p[1] - r * Math.cos(a0), p[0] + side * t * Math.sin(a1), p[1] - r * Math.cos(a1));
-                }
-                return;
-            }
             dc.setColor(up > Sun.HORIZON ? 0xC89A60 : 0x5E5878, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(p[0], p[1], 5);
             return;
         }
         if (up > -1.0d && sunBitmap != null) {
             dc.drawBitmap(p[0] - 64, p[1] - 64, sunBitmap);
-        } else if (up > -5.0d) {
-            // Twilight: the sun is just gone and the moon not yet the lamp, a hollow ring.
-            dc.setColor(BAND, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(p[0], p[1], 10);
-            dc.setColor(0xE0A080, Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(2);
-            dc.drawCircle(p[0], p[1], 8);
-        } else {
-            drawMoon(dc, p[0], p[1]);
+            return;
         }
+        dc.setColor(0x080A12, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(p[0], p[1], 11);
+        dc.setColor(mix(0x3A3552, 0xC0703F, clamp((up + 40) / 36)), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawCircle(p[0], p[1], 9);
     }
 
-    //! The moon stands in for the sun at night, as on the web clock: a picture of it at about
-    //! today's phase, lit from the sun's side, its seas showing and its dark part faint. Seen from
-    //! the south it is upside down, so the lit side is the other way round.
-    function drawMoon(dc as Graphics.Dc, x as Float, y as Float) as Void {
-        var ids = Moons.ids();
-        var phase = Math.round(moonAge * ids.size()).toNumber() % ids.size();
-        if (phase != moonShown) {
-            moonShown = phase;
+    //! Where the moon stands in the glass, as on the web clock: the middle of the glass is straight
+    //! up, the horizon is near the edge, east is on the left (the glass looks up at the sky), and
+    //! all of it turns with the compass. The glass draws the sky out toward its edge, so the moon
+    //! is put where that leaves it, and low down it is kept whole a little above where it stands.
+    //! Returns x, y, the way to the sun in radians and how far from new to full it is (0 to 12), or
+    //! null when it is under the horizon.
+    function moonSpot(cx as Number, cy as Number, turn as Double) as Array? {
+        if (moonSky[2] < -0.017) {
+            return null;
+        }
+        var m = skyAt(moonSky, turn);
+        var e = m[2] < 1 ? m[2] : 1.0d;
+        var want = m[2] < 0.97 ? m[2] : 0.97d;
+        for (var i = 0; i < 6; i++) {
+            e -= (e * (0.8 + 0.2 * e * e * e) - want) / (0.8 + 0.8 * e * e * e);
+        }
+        e = e < 0.85 ? e : 0.85d;
+        var r = e * R_WINDOW;
+        var x = cx + r * Math.sin(m[3]);
+        var y = cy - r * Math.cos(m[3]);
+        // The lit side faces the sun, as both stand in the glass before it is drawn out.
+        var s = skyAt(sunSky, turn);
+        var way = Math.atan2(s[1] - m[1], s[0] - m[0]);
+        var step = Math.round((Math.PI - moonSky[3]) / Math.PI * 12).toNumber();
+        return [x.toFloat(), y.toFloat(), way, step < 0 ? 0 : step > 12 ? 12 : step];
+    }
+
+    //! A point in the sky in the glass: x and y (right and down, the glass's radius 1) before the
+    //! glass draws it out, how far out that is, and its angle clockwise from the top in radians.
+    function skyAt(o as Array<Double>, turn as Double) as Array<Double> {
+        var up_ = o[2] > 1 ? 1.0d : o[2] < -1 ? -1.0d : o[2];
+        var out = (1 - Math.asin(up_) / Sun.RAD / 90) * 0.9;
+        var angle = (turn - Math.atan2(o[0], o[1]) / Sun.RAD) * Sun.RAD;
+        return [(out * Math.sin(angle)).toDouble(), (-out * Math.cos(angle)).toDouble(), out.toDouble(), angle.toDouble()];
+    }
+
+    //! The moon in the glass: lit from the sun's side, bright with its seas at night and its dark
+    //! part nearly the night sky; by day a pale shape in the blue. Behind cloud it is not seen. In
+    //! always-on mode it is a thin outline of its lit part.
+    function drawMoon(dc as Graphics.Dc, cx as Number, cy as Number, turn as Double, dim as Boolean) as Void {
+        var spot = moonSpot(cx, cy, turn);
+        if (spot == null) {
+            return;
+        }
+        var way = spot[2];
+        if (dim) {
+            var r = 10;
+            var k = -Math.cos(moonSky[3]);
+            dc.setColor(0x6E6A82, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(1);
+            for (var edge = 0; edge < 2; edge++) {
+                var px = 0.0;
+                var py = 0.0;
+                for (var i = 0; i <= 16; i++) {
+                    var b = Math.PI * (i / 16.0 - 0.5);
+                    var lx = (edge == 0 ? 1 : k) * r * Math.cos(b);
+                    var ly = r * Math.sin(b);
+                    var qx = spot[0] + lx * Math.cos(way) - ly * Math.sin(way);
+                    var qy = spot[1] + lx * Math.sin(way) + ly * Math.cos(way);
+                    if (i > 0) {
+                        dc.drawLine(px, py, qx, qy);
+                    }
+                    px = qx;
+                    py = qy;
+                }
+            }
+            return;
+        }
+        if (sky == :cloudy || sky == :rain || sky == :snow || sky == :fog) {
+            return;
+        }
+        var night = up < -4;
+        var id = (night ? Moons.night() : Moons.day())[spot[3]];
+        if (id != moonShown) {
+            moonShown = id;
             moonBitmap = null;
-            moonBitmap = WatchUi.loadResource(ids[phase]);
+            moonBitmap = WatchUi.loadResource(id);
         }
         if (moonBitmap == null) {
             return;
         }
-        var half = Moons.SIDE / 2;
-        var south = place != null && place[0] < 0;
-        if (south && (dc has :drawBitmap2) && (Graphics has :AffineTransform)) {
-            var turn = new Graphics.AffineTransform();
-            turn.translate(half.toFloat(), half.toFloat());
-            turn.rotate(Math.PI.toFloat());
-            turn.translate(-half.toFloat(), -half.toFloat());
-            dc.drawBitmap2(x - half, y - half, moonBitmap, {:transform => turn, :filterMode => Graphics.FILTER_MODE_POINT});
+        var half = Moons.SIDE / 2.0;
+        if ((dc has :drawBitmap2) && (Graphics has :AffineTransform)) {
+            var t = new Graphics.AffineTransform();
+            t.translate(half, half);
+            t.rotate(way.toFloat());
+            t.translate(-half, -half);
+            dc.drawBitmap2(spot[0] - half, spot[1] - half, moonBitmap, {:transform => t, :filterMode => Graphics.FILTER_MODE_BILINEAR});
         } else {
-            dc.drawBitmap(x - half, y - half, moonBitmap);
+            dc.drawBitmap(spot[0] - half, spot[1] - half, moonBitmap);
         }
-    }
-
-    //! The lit part of a moon of radius r at an age, as moonPath() in src/sky.ts: along the lit edge
-    //! from the top to the bottom, then back along the edge of the shadow.
-    function moonPart(x as Float, y as Float, r as Float, age as Double, south as Boolean) as Array {
-        var side = (age < 0.5) != south ? 1 : -1;
-        var t = r * Math.cos(Sun.TURN * age);
-        var points = [];
-        for (var k = 0; k <= 16; k++) {
-            var a = Math.PI * k / 16;
-            points.add([x + side * r * Math.sin(a), y - r * Math.cos(a)]);
-        }
-        for (var k = 16; k >= 0; k--) {
-            var a = Math.PI * k / 16;
-            points.add([x + side * t * Math.sin(a), y - r * Math.cos(a)]);
-        }
-        return points;
     }
 
     function drawTime(dc as Graphics.Dc, cx as Number, cy as Number, time as String, dim as Boolean) as Void {
@@ -538,7 +578,7 @@ class SolvarvView extends WatchUi.WatchFace {
             dc.drawText(cx, y, font, time, justify);
             return;
         }
-        // Raised off the glass as on the web clock: a soft deep-blue shadow, a grey lower edge, white.
+        // Raised off the glass as on the web clock: a wide, faint deep-blue shadow under white.
         var left = cx - dc.getTextWidthInPixels(time, font) / 2;
         var top = y - dc.getFontHeight(font) / 2;
         var chars = time.toCharArray();
@@ -549,13 +589,10 @@ class SolvarvView extends WatchUi.WatchFace {
                 shadows[code] = WatchUi.loadResource(ids[code]);
             }
             var pen = left + (i == 0 ? 0 : dc.getTextWidthInPixels(time.substring(0, i), font));
-            dc.drawBitmap(pen + Shadow.AT[code][0] + 3, top + Shadow.AT[code][1] + 6, shadows[code]);
+            dc.drawBitmap(pen + Shadow.AT[code][0] + 1, top + Shadow.AT[code][1] + 3, shadows[code]);
         }
-        var left_ = Graphics.TEXT_JUSTIFY_LEFT;
-        dc.setColor(0xB8BDCB, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(left, top + 2, font, time, left_);
         dc.setColor(0xF6F4F0, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(left, top, font, time, left_);
+        dc.drawText(left, top, font, time, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
     //! The day and date over the time, quietly: "sat 19 dec".
@@ -569,8 +606,8 @@ class SolvarvView extends WatchUi.WatchFace {
         var y = cy - 66;
         var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         if (!dim) {
-            dc.setColor(shade(0.6), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y + 2, fonts[:lineShadow], text, justify);
+            dc.setColor(shade(0.35), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, y + 1, fonts[:lineShadow], text, justify);
         }
         dc.setColor(dim ? 0x5A6078 : 0xC4C8D8, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, y, fonts[:line], text, justify);
@@ -580,8 +617,8 @@ class SolvarvView extends WatchUi.WatchFace {
         var y = cy + 54;
         var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         if (!dim) {
-            dc.setColor(shade(0.6), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y + 2, fonts[:lineShadow], text, justify);
+            dc.setColor(shade(0.35), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, y + 1, fonts[:lineShadow], text, justify);
         }
         dc.setColor(dim ? 0x707890 : 0xEEEEF2, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, y, fonts[:line], text, justify);
@@ -684,17 +721,6 @@ class SolvarvView extends WatchUi.WatchFace {
         return false;
     }
 
-    //! Only in debug builds: a moon's age to show instead of today's.
-    (:debug)
-    function forcedMoon() as Numeric? {
-        return Debug.MOON;
-    }
-
-    (:release)
-    function forcedMoon() as Numeric? {
-        return null;
-    }
-
     //! Only in debug builds: a compass heading in degrees to show, as the simulator has none.
     (:debug)
     function fakeHeading() as Numeric? {
@@ -773,10 +799,10 @@ class SolvarvView extends WatchUi.WatchFace {
     (:debug)
     function offset() as Number {
         if (Debug.AT < 0) {
-            return 0;
+            return Debug.DAYS * 86400;
         }
         var c = Time.Gregorian.info(Time.now(), Time.FORMAT_SHORT);
-        return Debug.AT * 60 - (c.hour * 3600 + c.min * 60 + c.sec);
+        return Debug.DAYS * 86400 + Debug.AT * 60 - (c.hour * 3600 + c.min * 60 + c.sec);
     }
 
     (:release)

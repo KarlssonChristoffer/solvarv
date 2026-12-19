@@ -223,8 +223,9 @@ def drawables() -> None:
         rows.append((f"Weather{name.title()}", f"weather_{name}.png", True))
     for name in GLOWS:
         rows.append((f"Glow{name.title()}", f"glow_{name}.png", True))
-    for i in range(MOON_PHASES):
-        rows.append((f"Moon{i:02d}", f"moon_{i:02d}.png", True))
+    for look in ("night", "day"):
+        for i in range(MOON_STEPS + 1):
+            rows.append((f"Moon{look.title()}{i:02d}", f"moon_{look}_{i:02d}.png", True))
     xml = [f'    <bitmap id="{rid}" filename="{f}"{" packingFormat=\"png\"" if png else ""}/>' for rid, f, png in rows]
     (OUT / "drawables" / "drawables.xml").write_text("<drawables>\n" + "\n".join(xml) + "\n</drawables>\n")
 
@@ -281,59 +282,86 @@ def sun() -> None:
             px[x, y] = col + (round(255 * a),)
     im.resize((n, n), Image.LANCZOS).save(OUT / "drawables" / "sun.png")
 
-MOON_R = 13  # watch px: the moon's radius
-MOON_SIDE = 32  # the picture's side
-MOON_PHASES = 24
+MOON_R = 20  # watch px: the moon's radius, as on the web clock (0.105 of the window)
+MOON_SIDE = 100  # the picture's side: the moon and the light round it
+MOON_STEPS = 12  # pictures from new (0) to full (12)
 
 
 def moons() -> None:
-    """The moon at night, one picture per phase from new (0) round to new again: a sphere lit by
-    the sun from the side its age gives (the right while waxing, as seen from the north; the
-    watch turns it over in the south), with a soft terminator and limb, its seas and a little
-    grain, and the dark part faintly lit by the Earth and partly see-through. No outline."""
-    n, k = MOON_SIDE, 8
+    """The moon in the sky, as the web clock draws it: a sphere lit from the right (the watch turns
+    each picture toward the sun), one per step from new to full. It is part of the sky, not laid
+    on it: its dark part is the sky itself, its edge is soft, it lights the air close round it, and
+    thin cloud crosses it, lit by it. By day the lit part is chalk on the blue and the rest is the
+    blue itself."""
+    n, k = MOON_SIDE, 6
     big = n * k
     y, x = np.mgrid[0:big, 0:big]
     dx = (x + 0.5 - big / 2) / (MOON_R * k)
     dy = (y + 0.5 - big / 2) / (MOON_R * k)
     d2 = dx**2 + dy**2
-    inside = d2 <= 1
+    md = np.sqrt(d2)
+    reach = n / 2 / MOON_R
+    inside = smooth(1.0, 0.93, md)
     z = np.sqrt(np.clip(1 - d2, 0, 1))
-    # The seas, as on the web clock's moon, with soft shores, and a fine grain over all of it.
-    albedo = np.ones_like(dx)
-    for sx, sy, sr in [[-0.34, -0.3, 0.27], [0.04, -0.34, 0.2], [0.3, -0.16, 0.22], [0.42, 0.1, 0.15], [-0.5, 0.04, 0.25], [-0.2, 0.34, 0.17]]:
-        albedo -= 0.30 * np.exp(-(((dx - sx) ** 2 + (dy - sy) ** 2) / (sr * 0.9) ** 2) ** 1.5)
-    grain = Noise(51, 4, 6)(np.clip(dx * 0.5 + 0.5, 0, 1), np.clip(dy * 0.5 + 0.5, 0, 1))
-    albedo *= 1 + 0.10 * (grain - grain.mean()) / grain.std()
-    # A bright young crater low on the disc, with faint rays.
-    albedo += 0.12 * np.exp(-((dx + 0.12) ** 2 + (dy - 0.62) ** 2) / 0.006)
-    albedo = np.clip(albedo, 0.45, 1.2)
-    lit_colour = np.array([0.93, 0.91, 0.88])
-    earth_colour = np.array([0.15, 0.16, 0.24])
-    rows = []
-    for i in range(MOON_PHASES):
-        e = 2 * math.pi * i / MOON_PHASES
-        mu = dx * math.sin(e) - z * math.cos(e)  # the sun's direction against the surface
-        lit = smooth(-0.07, 0.10, mu)
-        shade = (0.80 + 0.20 * np.clip(mu, 0, 1) ** 0.5) * (0.88 + 0.12 * z)
-        colour = lit_colour * (albedo * shade * lit)[..., None] + earth_colour * (albedo * (1 - lit))[..., None]
-        alpha = inside * (lit + (1 - lit) * 0.75)
-        rgba = np.dstack([np.clip(colour, 0, 1) * alpha[..., None], alpha[..., None]])
-        im = Image.fromarray(np.uint8(np.clip(rgba, 0, 1) * 255 + 0.5), "RGBA").resize((n, n), Image.BOX)
-        # Back from premultiplied, so the soft edge keeps its colour.
-        a = np.asarray(im).astype(float)
-        rgb = a[..., :3] / np.maximum(a[..., 3:], 1) * 255
-        out = np.dstack([np.clip(rgb, 0, 255), a[..., 3:]]).astype(np.uint8)
-        Image.fromarray(out, "RGBA").save(OUT / "drawables" / f"moon_{i:02d}.png")
-        rows.append(f"Rez.Drawables.Moon{i:02d}")
-    code = f"""// Made by tools/make_assets.py: the moon's pictures, from new round to new, {MOON_PHASES} of them.
+    u = lambda f, o: np.clip(dx * f / reach / 2 + 0.5 + o, 0, 1)
+    seas = smooth(0.30, 0.62, Noise(61, 5, 3, 0.55)(u(0.42 * reach, 0), np.clip(dy * 0.42 + 0.5, 0, 1)))
+    grain = Noise(51, 4, 8)(np.clip(dx * 0.5 + 0.5, 0, 1), np.clip(dy * 0.5 + 0.5, 0, 1))
+    grain = 1 + 0.05 * (grain - grain.mean()) / grain.std()
+    stone = np.array([0.86, 0.87, 0.90])[None, None] * ((0.62 + 0.42 * seas) * (0.80 + 0.20 * z) * grain)[..., None]
+    # Thin cloud in streaks, as the web clock's night sky has them.
+    w = Noise(83, 5, 3, 0.5)(np.clip(dx / reach * 0.22 + 0.5, 0, 1), np.clip(dy / reach * 0.6 + 0.5, 0, 1))
+    wisp = smooth(0.38, 0.78, w)
+    edge = smooth(reach, reach * 0.40, md)
+
+    def over(top, bottom):
+        (tc, ta), (bc, ba) = top, bottom
+        return tc + bc * (1 - ta)[..., None], ta + ba * (1 - ta)
+
+    def layer(colour, alpha):
+        alpha = np.clip(alpha, 0, 1)
+        return np.asarray(colour, float).reshape(-1)[None, None] * alpha[..., None] if np.ndim(colour) == 1 else colour * alpha[..., None], alpha
+
+    ids = {"night": [], "day": []}
+    for i in range(MOON_STEPS + 1):
+        e = math.pi * i / MOON_STEPS
+        full = (1 - math.cos(e)) / 2
+        mu = dx * math.sin(e) - z * math.cos(e)
+        lit = smooth(-0.04, 0.30, mu)
+        for look in ("night", "day"):
+            if look == "night":
+                # The air round it, brighter where there is cloud to catch the light.
+                near = 0.20 * np.exp(-md * 1.15) + 0.05 * np.exp(-md * 0.5)
+                halo = layer(np.array([0.58, 0.64, 0.88]), near * (0.45 + 1.0 * wisp) * full * edge)
+                # The dark part is the sky, a little darker where the moon hides the stars.
+                body = layer(np.array([0.025, 0.03, 0.06]), inside * (1 - lit) * 0.12)
+                # Thin cloud in front lets the sky through and takes the moon's colour.
+                tint = (1 - 0.35 * wisp)[..., None] * stone + (0.35 * wisp)[..., None] * np.array([0.58, 0.64, 0.88])[None, None]
+                face_ = layer(tint, inside * lit * (0.94 - 0.30 * wisp))
+                img = over(face_, over(body, halo))
+            else:
+                face_ = layer(np.clip(stone * 1.12, 0, 1), inside * 0.85 * lit * (1 - 0.35 * wisp))
+                img = face_
+            rgb, a = img
+            rgba = np.dstack([np.clip(rgb, 0, 1), np.clip(a, 0, 1)[..., None]])
+            im = Image.fromarray(np.uint8(rgba * 255 + 0.5), "RGBA").resize((n, n), Image.BOX)
+            arr = np.asarray(im).astype(float)
+            col = arr[..., :3] / np.maximum(arr[..., 3:], 1) * 255
+            out = np.dstack([np.clip(col, 0, 255), arr[..., 3:]]).astype(np.uint8)
+            Image.fromarray(out, "RGBA").save(OUT / "drawables" / f"moon_{look}_{i:02d}.png")
+            ids[look].append(f"Rez.Drawables.Moon{look.title()}{i:02d}")
+    code = f"""// Made by tools/make_assets.py: the moon's pictures, lit from the right, from new (0) to full ({MOON_STEPS}).
 import Toybox.Lang;
 
 module Moons {{
     const SIDE = {MOON_SIDE};
+    const R = {MOON_R};
 
-    function ids() as Array {{
-        return [{", ".join(rows)}];
+    function night() as Array {{
+        return [{", ".join(ids["night"])}];
+    }}
+
+    function day() as Array {{
+        return [{", ".join(ids["day"])}];
     }}
 }}
 """
@@ -356,11 +384,10 @@ def glows() -> None:
                 d = math.hypot(x + 0.5 - c, y + 0.5 - c)
                 edge = max(0.0, 1 - d / c)
                 a = (0.42 * math.exp(-d / 46) + 0.14 * math.exp(-d / 14)) * edge ** 0.7
-                # The moon lights the sky gently: half moon and less only faintly.
-                if name == "moon":
-                    a *= 0.5
-                if name == "moonfaint":
-                    a *= 0.22
+                # Round the moon the light lies close, as on the web clock: half moon and less faintly.
+                if name.startswith("moon"):
+                    a = (0.30 * math.exp(-max(0.0, d - 20) / 11) + 0.07 * math.exp(-d / 34)) * edge ** 0.7
+                    a *= 1.0 if name == "moon" else 0.45
                 px[x, y] = col + (round(255 * min(1.0, a)),)
         im.save(OUT / "drawables" / f"glow_{name}.png")
 
@@ -412,7 +439,7 @@ def shadows(font: ImageFont.FreeTypeFont, chars: str, blur: float, pad: int) -> 
         w, h = r - l + 2 * pad, b - t + 2 * pad
         g = Image.new("L", (w, h), 0)
         ImageDraw.Draw(g).text((pad - l, pad - t), ch, font=font, fill=255)
-        g = g.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: round(v * 0.62))
+        g = g.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: round(v * 0.40))
         im = Image.new("RGBA", (w, h), (0, 10, 40, 0))
         im.putalpha(g)
         name = "colon" if ch == ":" else ch
@@ -453,13 +480,15 @@ def fonts(woff2: Path) -> None:
     size = round(0.178 * 1100 * SCALE)
     digits = "0123456789:"
     bmfont(face(size, 600), digits, "time", spacing=-0.045 * size)
-    # Its shadow, the same figures blurred in the web clock's deep blue, one picture each: a
+    # Its shadow, the same figures blurred wide and faint in the web clock's deep blue, so that it
+    # lifts them off a bright sky and never reads as a rim on the watch's small sharp screen. One
+    # picture each: a
     # watch font has one alpha step too few for a soft shadow and shows the box round each figure.
-    shadows(face(size, 600), digits, blur=size * 0.11, pad=round(size * 0.36))
+    shadows(face(size, 600), digits, blur=size * 0.15, pad=round(size * 0.45))
     # The line under it and the compass, weight 500.
     letters = "abcdefghijklmnopqrstuvwxyz0123456789 :NESW-\u00b0\u00b7"
     bmfont(face(round(0.041 * 1100 * SCALE) + 1, 500), letters, "line")
-    bmfont(face(round(0.041 * 1100 * SCALE) + 1, 500), letters, "line_shadow", blur=2.2, pad=5)
+    bmfont(face(round(0.041 * 1100 * SCALE) + 1, 500), letters, "line_shadow", blur=3.0, pad=6)
     bmfont(face(15, 600), "NESW", "compass")
 
 

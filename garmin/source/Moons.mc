@@ -1,10 +1,15 @@
-// Made by tools/make_assets.py: the moon's pictures, from new round to new, 24 of them.
+// Made by tools/make_assets.py: the moon's pictures, lit from the right, from new (0) to full (12).
 import Toybox.Lang;
 
 module Moons {
-    const SIDE = 32;
+    const SIDE = 100;
+    const R = 20;
 
-    function ids() as Array {
-        return [Rez.Drawables.Moon00, Rez.Drawables.Moon01, Rez.Drawables.Moon02, Rez.Drawables.Moon03, Rez.Drawables.Moon04, Rez.Drawables.Moon05, Rez.Drawables.Moon06, Rez.Drawables.Moon07, Rez.Drawables.Moon08, Rez.Drawables.Moon09, Rez.Drawables.Moon10, Rez.Drawables.Moon11, Rez.Drawables.Moon12, Rez.Drawables.Moon13, Rez.Drawables.Moon14, Rez.Drawables.Moon15, Rez.Drawables.Moon16, Rez.Drawables.Moon17, Rez.Drawables.Moon18, Rez.Drawables.Moon19, Rez.Drawables.Moon20, Rez.Drawables.Moon21, Rez.Drawables.Moon22, Rez.Drawables.Moon23];
+    function night() as Array {
+        return [Rez.Drawables.MoonNight00, Rez.Drawables.MoonNight01, Rez.Drawables.MoonNight02, Rez.Drawables.MoonNight03, Rez.Drawables.MoonNight04, Rez.Drawables.MoonNight05, Rez.Drawables.MoonNight06, Rez.Drawables.MoonNight07, Rez.Drawables.MoonNight08, Rez.Drawables.MoonNight09, Rez.Drawables.MoonNight10, Rez.Drawables.MoonNight11, Rez.Drawables.MoonNight12];
+    }
+
+    function day() as Array {
+        return [Rez.Drawables.MoonDay00, Rez.Drawables.MoonDay01, Rez.Drawables.MoonDay02, Rez.Drawables.MoonDay03, Rez.Drawables.MoonDay04, Rez.Drawables.MoonDay05, Rez.Drawables.MoonDay06, Rez.Drawables.MoonDay07, Rez.Drawables.MoonDay08, Rez.Drawables.MoonDay09, Rez.Drawables.MoonDay10, Rez.Drawables.MoonDay11, Rez.Drawables.MoonDay12];
     }
 }

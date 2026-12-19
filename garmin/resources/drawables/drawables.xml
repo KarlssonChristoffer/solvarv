@@ -24,28 +24,30 @@
     <bitmap id="GlowHigh" filename="glow_high.png" packingFormat="png"/>
     <bitmap id="GlowMoon" filename="glow_moon.png" packingFormat="png"/>
     <bitmap id="GlowMoonfaint" filename="glow_moonfaint.png" packingFormat="png"/>
-    <bitmap id="Moon00" filename="moon_00.png" packingFormat="png"/>
-    <bitmap id="Moon01" filename="moon_01.png" packingFormat="png"/>
-    <bitmap id="Moon02" filename="moon_02.png" packingFormat="png"/>
-    <bitmap id="Moon03" filename="moon_03.png" packingFormat="png"/>
-    <bitmap id="Moon04" filename="moon_04.png" packingFormat="png"/>
-    <bitmap id="Moon05" filename="moon_05.png" packingFormat="png"/>
-    <bitmap id="Moon06" filename="moon_06.png" packingFormat="png"/>
-    <bitmap id="Moon07" filename="moon_07.png" packingFormat="png"/>
-    <bitmap id="Moon08" filename="moon_08.png" packingFormat="png"/>
-    <bitmap id="Moon09" filename="moon_09.png" packingFormat="png"/>
-    <bitmap id="Moon10" filename="moon_10.png" packingFormat="png"/>
-    <bitmap id="Moon11" filename="moon_11.png" packingFormat="png"/>
-    <bitmap id="Moon12" filename="moon_12.png" packingFormat="png"/>
-    <bitmap id="Moon13" filename="moon_13.png" packingFormat="png"/>
-    <bitmap id="Moon14" filename="moon_14.png" packingFormat="png"/>
-    <bitmap id="Moon15" filename="moon_15.png" packingFormat="png"/>
-    <bitmap id="Moon16" filename="moon_16.png" packingFormat="png"/>
-    <bitmap id="Moon17" filename="moon_17.png" packingFormat="png"/>
-    <bitmap id="Moon18" filename="moon_18.png" packingFormat="png"/>
-    <bitmap id="Moon19" filename="moon_19.png" packingFormat="png"/>
-    <bitmap id="Moon20" filename="moon_20.png" packingFormat="png"/>
-    <bitmap id="Moon21" filename="moon_21.png" packingFormat="png"/>
-    <bitmap id="Moon22" filename="moon_22.png" packingFormat="png"/>
-    <bitmap id="Moon23" filename="moon_23.png" packingFormat="png"/>
+    <bitmap id="MoonNight00" filename="moon_night_00.png" packingFormat="png"/>
+    <bitmap id="MoonNight01" filename="moon_night_01.png" packingFormat="png"/>
+    <bitmap id="MoonNight02" filename="moon_night_02.png" packingFormat="png"/>
+    <bitmap id="MoonNight03" filename="moon_night_03.png" packingFormat="png"/>
+    <bitmap id="MoonNight04" filename="moon_night_04.png" packingFormat="png"/>
+    <bitmap id="MoonNight05" filename="moon_night_05.png" packingFormat="png"/>
+    <bitmap id="MoonNight06" filename="moon_night_06.png" packingFormat="png"/>
+    <bitmap id="MoonNight07" filename="moon_night_07.png" packingFormat="png"/>
+    <bitmap id="MoonNight08" filename="moon_night_08.png" packingFormat="png"/>
+    <bitmap id="MoonNight09" filename="moon_night_09.png" packingFormat="png"/>
+    <bitmap id="MoonNight10" filename="moon_night_10.png" packingFormat="png"/>
+    <bitmap id="MoonNight11" filename="moon_night_11.png" packingFormat="png"/>
+    <bitmap id="MoonNight12" filename="moon_night_12.png" packingFormat="png"/>
+    <bitmap id="MoonDay00" filename="moon_day_00.png" packingFormat="png"/>
+    <bitmap id="MoonDay01" filename="moon_day_01.png" packingFormat="png"/>
+    <bitmap id="MoonDay02" filename="moon_day_02.png" packingFormat="png"/>
+    <bitmap id="MoonDay03" filename="moon_day_03.png" packingFormat="png"/>
+    <bitmap id="MoonDay04" filename="moon_day_04.png" packingFormat="png"/>
+    <bitmap id="MoonDay05" filename="moon_day_05.png" packingFormat="png"/>
+    <bitmap id="MoonDay06" filename="moon_day_06.png" packingFormat="png"/>
+    <bitmap id="MoonDay07" filename="moon_day_07.png" packingFormat="png"/>
+    <bitmap id="MoonDay08" filename="moon_day_08.png" packingFormat="png"/>
+    <bitmap id="MoonDay09" filename="moon_day_09.png" packingFormat="png"/>
+    <bitmap id="MoonDay10" filename="moon_day_10.png" packingFormat="png"/>
+    <bitmap id="MoonDay11" filename="moon_day_11.png" packingFormat="png"/>
+    <bitmap id="MoonDay12" filename="moon_day_12.png" packingFormat="png"/>
 </drawables>
