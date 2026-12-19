@@ -58,6 +58,12 @@
   .clock-page { padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
   .clock-page nav { gap: 0 20px; font-size: 16px; overflow-x: auto; scrollbar-width: none; }
   .clock-page nav strong { font-size: 26px; }
+  /* A phone has no room for the long name beside Install and the GitHub mark, so the link is its first word. */
+  @media (max-width: 479px) {
+    .clock-page nav { gap: 0 12px; }
+    .clock-page nav .long { display: none; }
+    .clock-page nav a.get { margin-left: 0; }
+  }
   .clock-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
   .clock-orb { order: -1; min-height: 240px; }
   .clock-text h1 { font-size: 26px; line-height: 1.15; }
