@@ -23,6 +23,7 @@ uniform vec3 uMoonSun;       // the way from the moon to the sun, with z toward 
 uniform vec3 uGalaxy, uCore; // the pole of the Milky Way and its middle: x west, y north, z up
 uniform float uFlare;        // how much the sun spills over what is near it: 1 as the eye sees it, 0 for none
 uniform vec2 uCloud;         // how much of the sky is covered, and how sure that is: 0 when it is made up from the date
+uniform float uWorn;         // 1 on a watch, where the sun is gone once it has set: there it is no handle to turn the day by
 const float EDGE = 0.97, PANE = ${PANE}, TRACK = 0.884;
 const float DEEP = ${DEEP}, UNDER = 0.05, THICK = 0.17, MOON = 0.105;
 
@@ -243,7 +244,7 @@ void main() {
   // The sun on its track. Under the horizon it is a dark ball with a thin warm edge, still showing the hour.
   const float SIZE = 0.055;
   vec2 toSun = sun - p; float away = length(toSun), md = away / SIZE;
-  float disc = coat(away - SIZE, px) * onFace;
+  float disc = coat(away - SIZE, px) * onFace * mix(1.0, up, uWorn);
   vec3 heat = mix(D, Y, smoothstep(-1.0, 12.0, a));
   c = mix(c, heat * 0.55, up * 0.5 * exp(-pow(max(0.0, away - SIZE) / 0.022, 2.0)));
   c = add(c, heat * up * (mix(0.7, 1.6, uFlare) * exp(-max(0.0, away - SIZE) * mix(70.0, 34.0, uFlare)) + 0.45 * uFlare * exp(-away * 7.0)) + up * 0.7 * uFlare * exp(-away * 13.0) * smoothstep(2.0, 14.0, a));
