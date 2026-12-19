@@ -249,6 +249,21 @@ export class SolvarvDay extends SolvarvPicture {
     this.#minute = this.#held = this.#shown;
     this.wake();
   }
+  /** Holds the time at `minute` on the wall, which may be a fraction, as a drag across the picture
+   *  does. While `pulled` it keeps up closely, for a control that is being turned by hand; without
+   *  it, it glides there. With no minute it stops where it is, also if it was playing or still
+   *  gliding, which is the way to take hold before pulling. */
+  hold(minute?: number, pulled = false) {
+    if (Number.isNaN(this.#minute)) return;
+    this.#pulled = pulled;
+    if (minute === undefined) {
+      this.#minute = this.#shown;
+      this.#pace = 0;
+      return this.#hold(this.#shown);
+    }
+    const ahead = summerTime(Math.round(this.#day), this.timezone);
+    this.#hold((((minute - ahead) % 1440) + 1440) % 1440);
+  }
 
   override attributeChangedCallback(name: string, old: string | null, value: string | null) {
     // A time that is asked for goes before the one that was dragged to.
