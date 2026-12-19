@@ -66,7 +66,8 @@ vec3 sky(vec2 z, vec2 spot, vec2 way, float a, vec3 N, vec3 D, vec3 Y, float px)
   c = add(c, mix(N, vec3(0.35, 0.85, 1.0), 0.45) * 0.50 * exp(-d * 4.0) * smoothstep(-15.0, -8.0, a) * (1.0 - smoothstep(-7.0, -2.0, a)));
   // High sun: the air whitens toward the edge and toward the sun.
   vec3 pale = mix(vec3(0.72, 0.87, 1.0), Y, 0.12);
-  c = mix(c, pale, smoothstep(1.0, 14.0, a) * clamp(0.5 * pow(r, 2.4) + 0.85 * exp(-d * 5.5) + 0.22 * exp(-d * 1.8), 0.0, 1.0));
+  // It fades again in the last of it, so the horizon goes dark and not pale.
+  c = mix(c, pale, smoothstep(1.0, 14.0, a) * clamp(0.42 * pow(r, 2.4) * (1.0 - smoothstep(0.62, 0.92, r)) + 0.85 * exp(-d * 5.5) + 0.22 * exp(-d * 1.8), 0.0, 1.0));
 
   // Clouds. With the weather known they are as many as there are, also at night.
   float known = uCloud.y, cover = uCloud.x;
@@ -165,7 +166,7 @@ void main() {
   vec3 c = mix(N * 0.030 + 0.006, N * 0.062 + 0.012, smoothstep(-1.0, 1.0, p.y)) + (N * 0.12 + 0.2) * (1.0 - uDark);
   // Only a hair of the glass shows round the sky: its edge, cut at a slant, catching the lamp.
   float slantOut = pow(max(dot(reflect(v, normalize(vec3(dir, 1.0))), glare), 0.0), 7.0);
-  c = add(c, mix(vec3(dot(shine, vec3(0.33))), shine, 0.35) * (0.02 + 0.16 * pow(facing, 3.0) + 0.25 * slantOut) * smoothstep(PANE - 0.004, EDGE - 0.004, r));
+  c = add(c, mix(vec3(dot(shine, vec3(0.33))), shine, 0.35) * (0.12 * pow(facing, 4.0) + 0.22 * slantOut) * smoothstep(PANE - 0.004, EDGE - 0.004, r));
   float lum = smoothstep(-8.0, 3.0, ha);
   vec3 spill = band * (lum * (0.10 + 0.45 * smoothstep(0.0, 30.0, ha)) + 0.02) * exp(-max(0.0, off - w) * 30.0);
 

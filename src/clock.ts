@@ -505,6 +505,8 @@ export class SolvarvClock extends SolvarvPicture {
     const out = Math.hypot(moon[0], moon[1]);
     let e = Math.min(out, 1);
     for (let i = 0; i < 6; i++) e -= (e * (0.8 + 0.2 * e ** 3) - Math.min(out, 0.97)) / (0.8 + 0.8 * e ** 3);
+    // Low down it is kept whole inside the sky, a little above where it stands, rather than cut by the edge.
+    e = Math.min(e, 0.85);
     const floor: [number, number] = [(moon[0] / (out || 1)) * e, (moon[1] / (out || 1)) * e];
     const height = sunAltitude(at, lat, lon) * RAD, side = sunAzimuth(at, lat, lon) * RAD;
     const sun = spot({ east: Math.sin(side) * Math.cos(height), north: Math.cos(side) * Math.cos(height), up: Math.sin(height) });
