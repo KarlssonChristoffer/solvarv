@@ -69,7 +69,6 @@ class SolvarvView extends WatchUi.WatchFace {
     var warmth as String = "";
     var over = null;
     var overShown as Symbol? = null;
-    var shadows as Array = [null, null, null, null, null, null, null, null, null, null, null];
     var glowShown as Symbol? = null;
     var moonShown = null;
     var moonBitmap = null;
@@ -564,19 +563,10 @@ class SolvarvView extends WatchUi.WatchFace {
             dc.drawText(cx, y, font, time, justify);
             return;
         }
-        // Raised off the glass as on the web clock: a wide, faint deep-blue shadow under white.
+        // Plain white, with no shadow: on the watch's small sharp screen any shadow round the
+        // figures, even a faint one, reads as a rim. The web clock's shadow stays on the web.
         var left = cx - dc.getTextWidthInPixels(time, font) / 2;
         var top = y - dc.getFontHeight(font) / 2;
-        var chars = time.toCharArray();
-        var ids = Shadow.ids();
-        for (var i = 0; i < chars.size(); i++) {
-            var code = chars[i] == ':' ? 10 : chars[i].toNumber() - 48;
-            if (shadows[code] == null) {
-                shadows[code] = WatchUi.loadResource(ids[code]);
-            }
-            var pen = left + (i == 0 ? 0 : dc.getTextWidthInPixels(time.substring(0, i), font));
-            dc.drawBitmap(pen + Shadow.AT[code][0] + 1, top + Shadow.AT[code][1] + 3, shadows[code]);
-        }
         dc.setColor(0xF6F4F0, Graphics.COLOR_TRANSPARENT);
         dc.drawText(left, top, font, time, Graphics.TEXT_JUSTIFY_LEFT);
     }

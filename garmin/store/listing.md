@@ -26,6 +26,10 @@ Always-on mode shows the day's light as a thin line, the sun as a dot, and the t
 
 The time is set in Familjen Grotesk (SIL Open Font License 1.1).
 
+## What's new (1.0.8)
+
+The time is plain white, with no shadow round the figures.
+
 ## What's new (1.0.7)
 
 The moon is in the sky, where it really stands over you, as on the solvarv web clock. It is lit from the sun's side and part of the sky: its dark side is the sky itself, it lights the air round it, and thin cloud crosses it. By day it is pale on the blue. After sunset the sun leaves the rim, and the day's light fades into the night at both ends. The time's shadow is softer, with no rim round the figures.

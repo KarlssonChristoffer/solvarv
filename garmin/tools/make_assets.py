@@ -431,40 +431,6 @@ def bmfont(font: ImageFont.FreeTypeFont, chars: str, name: str, spacing: float =
     (OUT / "fonts" / f"{name}.fnt").write_text("\n".join(head + lines) + "\n")
 
 
-def shadows(font: ImageFont.FreeTypeFont, chars: str, blur: float, pad: int) -> None:
-    rows = []
-    xml = []
-    for ch in chars:
-        l, t, r, b = font.getbbox(ch)
-        w, h = r - l + 2 * pad, b - t + 2 * pad
-        g = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(g).text((pad - l, pad - t), ch, font=font, fill=255)
-        g = g.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: round(v * 0.40))
-        im = Image.new("RGBA", (w, h), (0, 10, 40, 0))
-        im.putalpha(g)
-        name = "colon" if ch == ":" else ch
-        im.save(OUT / "drawables" / f"shadow_{name}.png")
-        rows.append(f"        [{l - pad}, {t - pad}]")
-        rid = "ShadowColon" if ch == ":" else f"Shadow{ch}"
-        xml.append(f'    <bitmap id="{rid}" filename="shadow_{name}.png" packingFormat="png" />')
-    (OUT / "drawables" / "shadows.xml").write_text("<drawables>\n" + "\n".join(xml) + "\n</drawables>\n")
-    ids = ", ".join(f"Rez.Drawables.Shadow{c}" for c in chars[:-1]) + ", Rez.Drawables.ShadowColon"
-    code = f"""// Made by tools/make_assets.py: where each figure's shadow sits against the pen, for 0-9 and ':'.
-import Toybox.Lang;
-
-module Shadow {{
-    const AT = [
-{",\n".join(rows)},
-    ];
-
-    function ids() as Array {{
-        return [{ids}];
-    }}
-}}
-"""
-    (OUT.parent / "source" / "Shadow.mc").write_text(code)
-
-
 def fonts(woff2: Path) -> None:
     tt = TTFont(woff2)
     tt.flavor = None
@@ -480,11 +446,6 @@ def fonts(woff2: Path) -> None:
     size = round(0.178 * 1100 * SCALE)
     digits = "0123456789:"
     bmfont(face(size, 600), digits, "time", spacing=-0.045 * size)
-    # Its shadow, the same figures blurred wide and faint in the web clock's deep blue, so that it
-    # lifts them off a bright sky and never reads as a rim on the watch's small sharp screen. One
-    # picture each: a
-    # watch font has one alpha step too few for a soft shadow and shows the box round each figure.
-    shadows(face(size, 600), digits, blur=size * 0.15, pad=round(size * 0.45))
     # The line under it and the compass, weight 500.
     letters = "abcdefghijklmnopqrstuvwxyz0123456789 :NESW-\u00b0\u00b7"
     bmfont(face(round(0.041 * 1100 * SCALE) + 1, 500), letters, "line")
