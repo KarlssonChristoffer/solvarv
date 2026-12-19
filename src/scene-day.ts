@@ -55,8 +55,8 @@ float under(float d) { return 1.0 - smoothstep(-edge, edge, d); }
 float bell(float x) { return exp(-x * x); }
 void lay(inout vec4 c, vec3 ink, float on) { c = mix(c, vec4(ink, 1.0), on); }`;
 
-/** The near point: spruces in tiers that narrow upward, two birches that show the season,
- *  and a jetty. Returns light and cover. At 0, 0 is the left edge
+/** The near point: spruces in tiers that narrow upward, and two birches that show the
+ *  season. Returns light and cover. At 0, 0 is the left edge
  *  and the water. */
 const POINT = `// How hard it blows just now at a place across the picture, in picture heights from the left: the
 // gusts come one after another and travel with the wind. Nothing in a calm, 1 and over in a gale.
@@ -179,9 +179,6 @@ vec4 shore(vec2 p, float soft) {
     rock = mix(rock * mix(0.55, 1.0, smoothstep(0.0, 0.0025, y)), white, uYear.x * smoothstep(0.1, 0.35, k.y) * 0.9);
     lay(c, rock, under(lump * r * 0.6));
   }
-  float plankY = abs(y - 0.0105) - 0.0016, pier = step(0.31, x) * step(x, 0.435);
-  float post = step(abs(fract((x - 0.318) / 0.037) - 0.5), 0.035) * step(y, 0.0105);
-  lay(c, mix(lit(vec3(0.24, 0.2, 0.18), 0.4), white, uYear.x * step(0.0105, y)), pier * max(post, under(plankY)));
   return c;
 }`;
 
