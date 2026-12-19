@@ -158,7 +158,19 @@ async function main() {
       P[f] = function (l, ...v) { if (l && names.has(l)) window.uniforms[names.get(l)] = v.map((x) => +x.toFixed(4)).join(" "); return real.call(this, l, ...v); };
     }
     return true;`);
-  const names = Object.keys(SCENES).filter((n) => !ONLY.length || ONLY.some((o) => n.includes(o)));
+  // --film "scene" --step 60: that scene at every step of minutes through its day, to see it turn.
+  const FILM = option("film", "");
+  if (FILM) {
+    const base = SCENES[FILM];
+    if (!base) throw new Error(`no scene ${FILM}`);
+    const step = Number(option("step", 60)), from = Number(option("from", 0)), to = Number(option("to", 1440));
+    for (let m = from; m < to; m += step) {
+      const time = `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+      SCENES[`${FILM} ${time}`] = { ...base, time };
+    }
+    for (const n of Object.keys(SCENES)) if (!n.startsWith(`${FILM} `) || n === FILM) delete SCENES[n];
+  }
+  const names = Object.keys(SCENES).filter((n) => FILM || !ONLY.length || ONLY.some((o) => n.includes(o)));
   const shots = [];
   let first = true;
   for (const name of names) {

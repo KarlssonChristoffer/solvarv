@@ -239,6 +239,56 @@ vec3 forest(float t, float f, float o, float broad) {
   }
   return vec3(tall, round_, side);
 }
+// How much of this pixel an islet covers, for the part of it under the far shore's waterline, which
+// the lake takes from here.
+float isle_ = 0.0;
+/** An islet of granite out on the lake with a few spruces on it, in the middle distance to the
+ *  north-west or the north-east, where the near point and the reeds are not. It stands a little
+ *  nearer than the far shore, so its foot is a little below it. Only the one nearer the way one looks
+ *  at this pixel is drawn, so two cost what one does. t is the way one looks, y the height over the
+ *  far shore's waterline. */
+vec3 islet(vec3 c, vec2 p, float t, float y, vec3 haze, float thick) {
+  float b = step(abs(fract(t - ISLE_B + 0.5) - 0.5), abs(fract(t - ISLE_A + 0.5) - 0.5));
+  float Ki = K * mix(0.42, 0.3, b);
+  // Across from its middle and up from its waterline, in its own size.
+  float x = (fract(t - mix(ISLE_A, ISLE_B, b) + 0.5) - 0.5) * ROUND / Ki, v = (y + 0.006 - 0.002 * b) / Ki;
+  if (abs(x) > 0.3 || v > 0.27 || v < 0.0) return c;
+  edge = uPixel / Ki * 1.1;
+  float seed = b * 17.0, toSun = sign(sun.x - p.x);
+  // The rock: a low hump, steeper on one side, rounded smooth by the ice long ago.
+  float u = x / 0.24 - 0.12 * (b - 0.5);
+  float rock = max(0.0, 1.0 - u * u) * (0.026 + 0.012 * u * (b - 0.5)) * (0.85 + 0.3 * one(x * 30.0 + seed)) - 0.0015;
+  float rag = noise(vec2(x * 240.0, v * 380.0) + seed);
+  // A few spruces, tallest in the middle. Only the three nearest can reach this pixel.
+  float cell = floor(x / 0.036 + 0.5), best = -1.0, facing = 0.0, tier = 0.0, kind = 0.0;
+  for (int k = -1; k < 2; k++) {
+    float n = cell + float(k), h = hash(vec2(n, 31.0 + seed));
+    float at = n * 0.036 + 0.014 * (h - 0.5);
+    float tall = (0.2 - 0.06 * abs(n) + 0.04 * h) * step(abs(n), 2.0 + b) * uLand.y;
+    float foot = max(0.0, 1.0 - at * at * 17.4) * 0.022, s = (v - foot) / max(tall, 1e-3);
+    if (s < 0.0 || s > 1.0) continue;
+    // Too far off to see it sway, but a strong wind leans it over.
+    float off = x - at - tall * 0.03 * uFall.w * uFall.z * s * s;
+    float layer = fract(s * sqrt(s) * (8.0 + 4.0 * h) + abs(off) * 30.0 + rag * 0.3);
+    float wide = tall * (0.15 + 0.06 * h) * (1.0 - s) * (1.0 - 0.38 * layer) * (0.75 + 0.45 * rag) * mix(0.35, 1.0, smoothstep(0.02, 0.1, s)) + 0.001;
+    // The stem shows under the lowest boughs.
+    float inside = max(wide - abs(off), s < 0.3 ? tall * 0.012 - abs(off) : -1.0);
+    if (inside > best) { best = inside; facing = smoothstep(-0.6, 1.0, off / wide * toSun); tier = layer; kind = h; }
+  }
+  vec3 bough = lit(vec3(0.07, 0.14, 0.11) * (0.8 + 0.4 * kind) * (1.2 - 0.6 * tier), 0.65 * facing);
+  bough = mix(bough, white * (0.6 + 0.35 * facing), uYear.x * smoothstep(0.35, 0.65, rag * 0.6 + 0.5 - 0.5 * tier) * 0.8);
+  float trees = under(-best);
+  // Granite, grey and a little pink. The camera looks toward the sun, so the side one sees is in
+  // shade: only its top takes the light, and its edge on the sun's side.
+  float face = clamp((v / max(rock, 0.002)) * 0.7 + 0.25 * smoothstep(0.3, 1.0, u * toSun), 0.0, 1.0);
+  vec3 stone = lit(vec3(0.42, 0.38, 0.37) * (0.75 + 0.4 * rag) * (0.55 + 0.45 * face), 0.04 + 0.4 * face * face);
+  stone = mix(stone * mix(0.5, 1.0, smoothstep(0.0, 0.004, v)), white * 0.95, uYear.x * smoothstep(0.003, 0.008, v));
+  float on = under(v - rock);
+  vec3 isle = mix(bough, stone, on);
+  isle_ = max(trees, on);
+  // It is a long way off: the air lies between, more of it when the air is wet.
+  return mix(c, mix(isle, haze, 0.14 + 0.08 * b + 0.45 * thick), isle_);
+}
 vec3 far(vec2 p, float soft) {
 ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   float y = p.y - SHORE;
@@ -318,5 +368,5 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   float behind = smoothstep(-2.0, 0.3, a) * (1.0 - smoothstep(3.0, 8.0, a)) * (1.0 - smoothstep(-0.006, 0.006, heightOf(a) - SHORE - hs - 0.004));
   float r = length(d);
   c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5) * behind * (exp(-r * 34.0) * 0.95 + exp(-r * 9.0) * 0.24));
-  return c;
+  return islet(c, p, t, y, haze, thick);
 }`;

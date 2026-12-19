@@ -57,6 +57,9 @@ float sunTurn(float minute) {
 // The near point stands to the southeast and the reeds to the southwest: these are the ways to the
 // point's foot and to the reeds' edge. cape and bed are how far those are from the picture's left edge.
 const float CAPE = 0.336, BED = 0.664;
+// The two islets: one to the north-west, where the sun sets at midsummer just to its right, and one
+// to the north-east, where it rises.
+const float ISLE_A = 0.83, ISLE_B = 0.14;
 float cape, bed;
 float one(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash(vec2(i, 7.0)), hash(vec2(i + 1.0, 7.0)), f); }
 float hill(float x) { return one(x) * 0.55 + one(x * 2.3 + 5.0) * 0.28 + one(x * 5.1 + 9.0) * 0.17; }
@@ -409,6 +412,12 @@ const ALL = `void main() {
     snow += shimmer * (0.2 - 0.12 * deep);
     c = mix(ice, snow, crust * 0.96);
   }
+  // An islet stands a little nearer than the far shore, so its foot is a little under the far shore's
+  // waterline. The far shores' picture holds it there too, with how much of the pixel it covers.
+  if (water && p.y > SHORE - 0.012) {
+    vec4 isle = textureLod(uSky, p, 0.0);
+    c = mix(c, isle.rgb, isle.a);
+  }
   float up = (p.y - BASE) / K;
   vec2 s = vec2((p.x * uWide - cape) / K, abs(up));
   if (s.x < 0.5 && s.x > -0.65 && s.y < 0.27) {
@@ -474,10 +483,11 @@ export const HEAVENS = WORLD + CLOUDS + BEYOND + AHEAD + LIGHT + SKYLINE.replace
 /** The sky with the far shores in front of it, as the picture reads it from `uSky`. Over the hills
  *  the sky is only copied. */
 export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
-  if (vAt.y < SHORE - 0.03) { oColour = vec4(0.0, 0.0, 0.0, 1.0); return; }
-  if (vAt.y > SHORE + 0.14) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 1.0); return; }
+  if (vAt.y < SHORE - 0.03) { oColour = vec4(0.0); return; }
+  if (vAt.y > SHORE + 0.14) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 0.0); return; }
   light();
-  oColour = vec4(far(vAt, 0.06), 1.0);
+  vec3 c = far(vAt, 0.06);
+  oColour = vec4(c, isle_);
 }
 `;
 /** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim
