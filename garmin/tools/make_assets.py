@@ -95,10 +95,8 @@ def glass(captures: Path) -> None:
             mask = Image.new("L", (side * 4, side * 4), 0)
             ImageDraw.Draw(mask).ellipse((0, 0, side * 4 - 1, side * 4 - 1), fill=255)
             disc.putalpha(mask.resize((side, side), Image.LANCZOS))
+            # The morning's light comes from the other side: the watch turns the evening's glass over.
             disc.save(OUT / "drawables" / f"glass_{name}{weather}.png")
-            # The morning light comes from the other side.
-            if name in ("dusk", "golden"):
-                disc.transpose(Image.FLIP_LEFT_RIGHT).save(OUT / "drawables" / f"glass_{name}_am{weather}.png")
 
 
 class Noise:
@@ -244,22 +242,34 @@ def save_over(im: Image.Image, mask: Image.Image, n: int, name: str) -> None:
     im.resize((n, n), Image.LANCZOS).save(OUT / "drawables" / f"weather_{name}.png")
 
 
+# How the glass is packed into the app. "png" keeps the pictures as they are made here, and the
+# watch turns them into its 16-bit colours as it loads them; that is how 1.0.9 packed them. Then
+# every watch's app carries 2 MB of glass that no one can compress further, and the store package
+# for the 51 AMOLED watches is about 160 MB. Left to the compiler (None), the glass is turned into 16-bit
+# colours when the app is built, which the store package compresses to a sixth. The compiler rounds
+# a little differently from the watch, so a colour can land one 16-bit step away: bands on the
+# glass that the eye does not see. The see-through pictures (the sun, the glows, the moons, the
+# weather) stay png: the compiler would coarsen their soft edges.
+GLASS_PACKING = None
+
+
 def drawables() -> None:
-    """drawables.xml, for the pictures made here."""
-    rows = [("Sun", "sun.png", True)]
-    tones = [("Night", "night"), ("Dusk", "dusk"), ("DuskAm", "dusk_am"), ("Golden", "golden"), ("GoldenAm", "golden_am"), ("Low", "low"), ("High", "high")]
+    """drawables.xml, for the pictures made here. No picture is given a palette: the moon is turned
+    as it is drawn, which a picture with a palette cannot be."""
+    rows = [("Sun", "sun.png", "png")]
+    tones = [("Night", "night"), ("Dusk", "dusk"), ("Golden", "golden"), ("Low", "low"), ("High", "high")]
     for rid, name in tones:
-        rows.append((f"Glass{rid}", f"glass_{name}.png", True))
-        rows.append((f"Glass{rid}Cloudy", f"glass_{name}_cloudy.png", True))
-    rows.append(("GlassNightPartly", "glass_night_partly.png", True))
+        rows.append((f"Glass{rid}", f"glass_{name}.png", GLASS_PACKING))
+        rows.append((f"Glass{rid}Cloudy", f"glass_{name}_cloudy.png", GLASS_PACKING))
+    rows.append(("GlassNightPartly", "glass_night_partly.png", GLASS_PACKING))
     for name in ["rain", "snow", "fog"]:
-        rows.append((f"Weather{name.title()}", f"weather_{name}.png", True))
+        rows.append((f"Weather{name.title()}", f"weather_{name}.png", "png"))
     for name in GLOWS:
-        rows.append((f"Glow{name.title()}", f"glow_{name}.png", True))
+        rows.append((f"Glow{name.title()}", f"glow_{name}.png", "png"))
     for look in ("night", "day"):
         for i in range(MOON_STEPS + 1):
-            rows.append((f"Moon{look.title()}{i:02d}", f"moon_{look}_{i:02d}.png", True))
-    xml = [f'    <bitmap id="{rid}" filename="{f}"{" packingFormat=\"png\"" if png else ""}/>' for rid, f, png in rows]
+            rows.append((f"Moon{look.title()}{i:02d}", f"moon_{look}_{i:02d}.png", "png"))
+    xml = [f'    <bitmap id="{rid}" filename="{f}"{f" packingFormat=\"{packing}\"" if packing else ""} automaticPalette="false"/>' for rid, f, packing in rows]
     (OUT / "drawables" / "drawables.xml").write_text("<drawables>\n" + "\n".join(xml) + "\n</drawables>\n")
 
 

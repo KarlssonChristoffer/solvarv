@@ -232,14 +232,16 @@ class SolvarvView extends WatchUi.WatchFace {
         var tone = up < -9 ? :night : up < -3 ? (morning ? :duskAm : :dusk) : up < 3 ? (morning ? :goldenAm : :golden) : up < 12 ? :low : :high;
         var cloudy = sky == :cloudy || sky == :rain || sky == :snow || sky == :fog;
         var id = tone;
+        // In the morning the light comes from the other side: the evening's glass, turned over.
+        var turned = (tone == :duskAm || tone == :goldenAm) && (dc has :drawBitmap2) && (Graphics has :AffineTransform);
         var rez = {
-            :night => Rez.Drawables.GlassNight, :dusk => Rez.Drawables.GlassDusk, :duskAm => Rez.Drawables.GlassDuskAm,
-            :golden => Rez.Drawables.GlassGolden, :goldenAm => Rez.Drawables.GlassGoldenAm, :low => Rez.Drawables.GlassLow, :high => Rez.Drawables.GlassHigh,
+            :night => Rez.Drawables.GlassNight, :dusk => Rez.Drawables.GlassDusk, :duskAm => Rez.Drawables.GlassDusk,
+            :golden => Rez.Drawables.GlassGolden, :goldenAm => Rez.Drawables.GlassGolden, :low => Rez.Drawables.GlassLow, :high => Rez.Drawables.GlassHigh,
         };
         if (cloudy) {
             rez = {
-                :night => Rez.Drawables.GlassNightCloudy, :dusk => Rez.Drawables.GlassDuskCloudy, :duskAm => Rez.Drawables.GlassDuskAmCloudy,
-                :golden => Rez.Drawables.GlassGoldenCloudy, :goldenAm => Rez.Drawables.GlassGoldenAmCloudy, :low => Rez.Drawables.GlassLowCloudy,
+                :night => Rez.Drawables.GlassNightCloudy, :dusk => Rez.Drawables.GlassDuskCloudy, :duskAm => Rez.Drawables.GlassDuskCloudy,
+                :golden => Rez.Drawables.GlassGoldenCloudy, :goldenAm => Rez.Drawables.GlassGoldenCloudy, :low => Rez.Drawables.GlassLowCloudy,
                 :high => Rez.Drawables.GlassHighCloudy,
             };
         }
@@ -253,7 +255,12 @@ class SolvarvView extends WatchUi.WatchFace {
             glass = WatchUi.loadResource(picture);
         }
         glassTone = cloudy ? :cloudy : id;
-        if (glass != null) {
+        if (glass != null && turned) {
+            var t = new Graphics.AffineTransform();
+            t.scale(-1.0, 1.0);
+            t.translate(-w.toFloat(), 0.0);
+            dc.drawBitmap2(0, 0, glass, {:transform => t});
+        } else if (glass != null) {
             dc.drawBitmap(0, 0, glass);
         }
         // What falls in front of it.
