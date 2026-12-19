@@ -371,6 +371,8 @@ export class SolvarvDay extends SolvarvPicture {
     const ease = quiet || Number.isNaN(this.#cloud) ? 1 : 1 - Math.exp(-passed * 4);
     if (ease === 1) this.#cloud = cloud;
     const air = airOf(weather, cloud, this.#day, this.lat < 0, this.#frost(this.#day));
+    // Which way the wind goes across the picture follows the way the camera faces as it turns.
+    air.fall[3] = Math.sin(2 * Math.PI * (air.toward - this.#look));
     if (ease === 1 || Number.isNaN(this.#deck[0]!)) [this.#fall, this.#deck, this.#kind] = [air.fall, air.deck, air.kind];
     for (const [is, goal] of [[this.#fall, air.fall], [this.#deck, air.deck], [this.#kind, air.kind]] as [number[], number[]][]) goal.forEach((to, i) => {
       if (Math.abs(to - is[i]!) > 0.004) moving = true;

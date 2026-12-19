@@ -61,6 +61,12 @@ describe("the weather a picture draws", () => {
     // A west wind goes from right to left where the picture looks south, and the other way below the equator.
     expect(storm.fall[3]).toBeCloseTo(-1);
     expect(airOf(asWeather({ cloud: 1, wind: 5, direction: 270 }), 1, 20500, true).fall[3]).toBeCloseTo(1);
+    // Where it goes, as a bearing for a picture that turns: a west wind goes east, a north wind south.
+    expect(storm.toward).toBeCloseTo(0.25);
+    expect(airOf(asWeather({ wind: 5, direction: 0 }), 0, 20500).toward).toBeCloseTo(0.5);
+    // Not known, or made up: from the west.
+    expect(calm.toward).toBeCloseTo(0.25);
+    expect(airOf(null, 0.5, 20500).toward).toBe(0.25);
     // A gust counts when it is much stronger than the wind.
     expect(airOf(asWeather({ wind: 2, gust: 20 }), 0, 20500).fall[2]).toBeGreaterThan(airOf(asWeather({ wind: 2 }), 0, 20500).fall[2]!);
   });
