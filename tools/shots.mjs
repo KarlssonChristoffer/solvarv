@@ -56,6 +56,10 @@ const SCENES = {
   "aurora night": { ...KIRUNA, date: "2026-12-26", time: "22:00", kp: 7, weather: [0.03, 0, 0, { wind: 1 }] },
   "aurora north midnight": { ...KIRUNA, date: "2026-03-05", time: "00:30", kp: 6, weather: [0.03, 0, 0, { wind: 1 }] },
   "moonlit night": { ...STOCKHOLM, date: "2026-12-24", time: "21:00", kp: 0, weather: CLEAR },
+  "heaps few": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [0.25, 0, 0.05, { wind: 3 }] },
+  "heaps half": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [0.5, 0, 0.2, { wind: 3 }] },
+  "heaps many": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [0.75, 0, 0.1, { wind: 3 }] },
+  "high streaks": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [0.03, 0, 0.6, { wind: 3 }] },
   "tropics noon": { lat: 1.29, lon: 103.85, tz: "Asia/Singapore", date: "2026-06-21", time: "13:00", weather: [0.3, 0, 0.1, { wind: 2 }] },
 };
 
