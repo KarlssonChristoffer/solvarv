@@ -224,6 +224,14 @@ Nothing, unless you write `live`. Then the visitor's browser asks these directly
 
 `stormNow()` and `weatherNow({ lat, lon })` do the same from script.
 
+## Content-Security-Policy
+
+The components work on a page with a strict policy, such as `default-src 'self'`: their styles are sheets made by script, and nothing needs `'unsafe-inline'`. A browser without such sheets (before 2023) gets a `<style>` instead, which a strict policy stops. Three things ask for a line of their own:
+
+- `live` needs `connect-src https://api.open-meteo.com https://services.swpc.noaa.gov`, or the address of your own source.
+- `<solvarv-favicon>` needs `img-src data:`, as the icon is a picture written into the page.
+- `<solvarv-earth>` draws its map in a worker from the same place as the script, which `worker-src 'self'` allows. Loaded from another site, such as a CDN, the worker is not allowed by the browser, and the map is drawn on the page instead.
+
 ## Weather
 
 ```js
