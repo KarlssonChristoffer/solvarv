@@ -9,6 +9,7 @@ import { fly } from "./flight";
 import { disturbs } from "../src/gl";
 import { paintSwatches, pickers } from "./picker";
 import { AROUND, PLACES } from "./places";
+import { betterPlace, finders, keptPlace, MINE, zonePlace, type Spot } from "./find";
 import { sample as made } from "./sample";
 import { holdSun } from "./sun";
 import { turner } from "./turn";
@@ -57,7 +58,10 @@ const lake = () => document.querySelector<SolvarvDay>("#day");
 const moon = () => document.querySelector<SolvarvMoon>("#moon");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-let place = PLACES[0]!;
+/** Where the page starts: the place chosen last time, else the visitor's own as near as can be told. */
+let home: Spot = keptPlace() ?? zonePlace(PLACES) ?? PLACES[0]!;
+let place: Spot = home;
+let chosen = keptPlace() !== null;
 let own: string[] | null = null;
 let look: SolvarvYear["view"] = "orbit"; // what the visitor chose, while the text before it has its own
 let step = 0;
@@ -117,7 +121,7 @@ function band(): string {
   const now = new Date().getFullYear();
   const [june, december] = ["06-21", "12-21"].map((d) => sunDay(parseDay(`${now}-${d}`), here()).daylight) as [number, number];
   const [short, long] = [Math.min(june, december), Math.max(june, december)];
-  const where = lat() === place.lat ? `In ${place.name}` : `At ${degrees()}`;
+  const where = lat() !== place.lat ? `At ${degrees()}` : place.name === MINE ? "Where you are" : `In ${place.name}`;
   const same = long - short < 30;
   const size = same ? `about ${duration(long)} all year` : `from ${short ? duration(short) : "no sun at all"} to ${long >= 1439 ? "the whole day" : duration(long)}`;
   const moves = zoneOffset(Date.UTC(now, 0, 1), place.zone) !== zoneOffset(Date.UTC(now, 6, 1), place.zone);
@@ -156,9 +160,9 @@ function setInks() {
   paintSwatches();
 }
 
-function setPlace(name: string) {
-  place = PLACES.find((p) => p.name === name)!;
-  for (const s of all("select.place")) (s as HTMLSelectElement).value = name;
+function setPlace(to: Spot) {
+  place = to;
+  places.show(to);
   $("lat").value = String(place.lat);
   fill();
   show();
@@ -169,7 +173,7 @@ function reset() {
   $("dot").value = "1.4";
   $("light").checked = false;
   setInks();
-  setPlace(PLACES[0]!.name);
+  setPlace(home);
 }
 
 // The picture stays while the text goes by, and shows what the text is about.
@@ -186,10 +190,11 @@ const reading = new IntersectionObserver((entries) => {
 }, { rootMargin: "-66% 0px -34% 0px" });
 steps.forEach((s) => reading.observe(s));
 
-for (const s of all("select.place")) {
-  s.append(...PLACES.map((p) => new Option(p.name)));
-  s.addEventListener("change", () => setPlace((s as HTMLSelectElement).value));
-}
+const places = finders(PLACES, (to) => {
+  chosen = true;
+  setPlace(to);
+  refreshCode();
+});
 for (const id of ["lat", "field", "dot", "night", "dusk", "noon"]) $(id).addEventListener("input", show);
 pickers();
 for (const b of all("[data-look]")) b.addEventListener("click", () => {
@@ -254,7 +259,7 @@ $("sample").addEventListener("click", () => {
 const january = () => parseDay(`${new Date().getFullYear()}-01-01`);
 let date: DayNumber = today();
 let running = 0;
-/** The time that was chosen, as on the wall. Null is where the light is at its best. */
+/** The time that was chosen, as on the wall. Null follows the clock. */
 let minute: number | null = null;
 /** The strength of the storm that was chosen. Null is the one measured last. */
 let storm: string | null = null;
@@ -289,6 +294,7 @@ function writeDay() {
     (b as HTMLButtonElement).disabled = (to === "sunrise" || to === "sunset") && up[to] === null;
   }
   $<HTMLButtonElement>("to-today").disabled = date === today();
+  document.querySelector('[data-jump="now"]')?.setAttribute("aria-pressed", String(minute === null && date === today()));
   drawHours();
   writeLights();
 }
@@ -309,8 +315,10 @@ tall.addEventListener("change", fitLake);
 function showTime() {
   const el = lake();
   if (!el) return;
+  el.toggleAttribute("now", minute === null);
   if (minute === null) el.removeAttribute("time");
   else el.setAttribute("time", clockTime(minute));
+  document.querySelector('[data-jump="now"]')?.setAttribute("aria-pressed", String(minute === null && date === today()));
 }
 function setTime(to: number | null) {
   stopDays();
@@ -389,7 +397,7 @@ for (const b of all("[data-jump]")) b.addEventListener("click", () => {
   if (to === "now") {
     $("when").value = String(today() - january());
     setDate(today());
-    return setTime(Math.floor(wallClock(Date.now(), place.zone).minute));
+    return setTime(null);
   }
   const at = to === "noon" ? solarDay(date, steady()).noon : sunDay(date, steady())[to];
   if (at !== null) setTime(wall(at));
@@ -464,13 +472,16 @@ $("to-today").addEventListener("click", () => {
   setDate(today());
 });
 // The weather that is there now, on today's date. Any other day keeps its made-up weather.
-let realWeather = false;
+let realWeather = true;
 function showWeather(weather?: Weather | null) {
   const button = $("weather-now");
   button.ariaPressed = String(realWeather);
   lake()?.toggleAttribute("live", realWeather);
   const w = weather === undefined ? lake()?.weather : weather;
-  button.textContent = realWeather && w ? `Now: ${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}°, ` : ""}${{ clear: w.cloud < 0.2 ? "clear" : "some clouds", cloudy: "cloudy", rain: "rain", snow: "snow" }[weatherWord(w)]}` : "Weather now";
+  if (!(realWeather && w)) return void (button.textContent = "Weather now");
+  // On a phone the word before it is left out, to leave room for the place.
+  const roomy = Object.assign(document.createElement("span"), { className: "roomy", textContent: "Now: " });
+  button.replaceChildren(roomy, `${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}°, ` : ""}${{ clear: w.cloud < 0.2 ? "clear" : "some clouds", cloudy: "cloudy", rain: "rain", snow: "snow" }[weatherWord(w)]}`);
 }
 $("weather-now").addEventListener("click", () => {
   realWeather = !realWeather;
@@ -541,6 +552,13 @@ function toNight() {
   const { ever, darkest } = night();
   if (ever) setTime(darkest);
 }
+
+// The sliders are folded away until they are asked for.
+function openDock(on: boolean) {
+  $("lake").classList.toggle("open", on);
+  $("adjust").setAttribute("aria-expanded", String(on));
+}
+$("adjust").addEventListener("click", () => openDock(!$("lake").classList.contains("open")));
 
 // On a narrow screen the dock shows one of its rows at a time, and the tabs say what the others are at.
 const dock = document.querySelector<HTMLElement>(".dock")!;
@@ -636,6 +654,7 @@ const CODE: Record<string, Parameters<typeof codeBlock>[1]> = {
     const live = realWeather && date === today();
     const attributes: [string, string][] = [...where(), live ? ["live", ""] : ["date", isoDay(date)]];
     if (minute !== null) attributes.push(["time", clockTime(minute)]);
+    else if (date === today()) attributes.push(["now", ""]);
     if (storm !== null) attributes.push(["kp", storm]);
     else if (!live) attributes.push(["kp", "live"]);
     return { tag: "solvarv-day", attributes, css: ["--solvarv-height: 100svh;", "--solvarv-radius: 0;"] };
@@ -874,6 +893,12 @@ whereAmI();
 // ---- Start ----
 
 reset();
+// A closer guess at the visitor's place may come a moment later, unless they have chosen one by then.
+if (!chosen) void betterPlace(PLACES).then((better) => {
+  if (!better || chosen) return;
+  home = better;
+  setPlace(better);
+});
 at(0);
 $("play").hidden = still.matches;
 codeSheets(CODE);
@@ -907,6 +932,7 @@ function build(target: Element) {
       if (location.hash === "#aurora-part" && minute === null) {
         minute = night().darkest;
         setTab("aurora");
+        openDock(true);
       }
       showTime();
     }
