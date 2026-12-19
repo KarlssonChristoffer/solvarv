@@ -48,7 +48,7 @@ $sdk = "$env:APPDATA\Garmin\ConnectIQ\Sdks\connectiq-sdk-win-9.3.1-2026-12-07-7a
 & "$sdk\bin\monkeyc.bat" -f monkey.jungle -d venu3 -o bin\solvarv.prg -y C:\Users\9914k\ConnectIQ\developer_key.der
 ```
 
-Add `-r` for a release build. A release build has no Stockholm fallback.
+Add `-r` for a release build. A release build has no Stockholm fallback: until the watch knows its position, it shows the dial and the time with "waiting for a position".
 
 ## Run in the simulator
 
@@ -68,4 +68,14 @@ Start-Process "$sdk\bin\simulator.exe"
 3. Copy the `.prg` into `GARMIN\Apps` on the watch.
 4. Unplug the watch and choose solvarv as its face.
 
-Sideloaded faces are for development only. It isn't on the Connect IQ Store.
+## Put it on the Connect IQ Store
+
+1. Export the store package, signed with the same key (it must sign every later update too, so keep a copy of it somewhere safe):
+
+   ```powershell
+   & "$sdk\bin\monkeyc.bat" -f monkey.jungle -e -o bin\solvarv.iq -y C:\Users\9914k\ConnectIQ\developer_key.der -r
+   ```
+
+2. Sign in at the Connect IQ developer site (apps.garmin.com/developer) with a Garmin account, and accept the developer agreement the first time.
+3. Upload `bin\solvarv.iq`, and fill in the store page from `store/listing.md`, with the pictures in `store/`.
+4. Garmin reviews it before it shows up in the store. A new version later is the same steps with a higher `version` in `manifest.xml`.

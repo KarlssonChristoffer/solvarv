@@ -105,6 +105,20 @@ class SolvarvView extends WatchUi.WatchFace {
         dc.clear();
 
         if (place == null) {
+            // Until the watch knows where it is there is no sunrise or sunset to show, but the
+            // dial and a daylit glass are drawn all the same, the rings lit from the top.
+            if (!dim) {
+                if (!"waiting".equals(faceKey) || face == null) {
+                    faceKey = "waiting";
+                    up = 10.0d;
+                    sunAngle = 0.0d;
+                    drawFace(w, dc.getHeight());
+                }
+                if (face != null) {
+                    dc.drawBitmap(0, 0, face);
+                }
+            }
+            drawDate(dc, cx, cy, clock, dim);
             drawTime(dc, cx, cy, time, dim);
             drawLine(dc, cx, cy, "waiting for a position", dim);
             return;
@@ -379,10 +393,10 @@ class SolvarvView extends WatchUi.WatchFace {
             return;
         }
         var labels = [];
-        if (sun[0] != null) {
+        if (sun.size() >= 2 && sun[0] != null) {
             labels.add([sun[0], "sunrise " + clockText(sun[0])]);
         }
-        if (sun[1] != null) {
+        if (sun.size() >= 2 && sun[1] != null) {
             labels.add([sun[1], "sunset " + clockText(sun[1])]);
         }
         var named = labels.size();

@@ -1,0 +1,45 @@
+# Connect IQ Store listing
+
+Text and pictures for the store page. The package is `bin/solvarv.iq`, made with
+
+    monkeybrains -f monkey.jungle -e -o bin/solvarv.iq -y developer_key.der -r
+
+(see the README for the full command). The same developer key has to sign every later update.
+
+## Name
+
+solvarv
+
+## Short description
+
+A 24-hour sky clock: today's daylight round the rim, the sun on it at the hour, and the sky overhead in the glass.
+
+## Description
+
+solvarv is a 24-hour dial with noon at the top and midnight at the bottom. The thin line round the rim is today's light where you are: orange at sunrise and sunset, gold toward noon, violet at night. The sun stands on it at the current hour and lights the bronze rings and the glass around it. In twilight it becomes a hollow ring, and at night the moon takes its place, showing its real phase.
+
+The glass in the middle is the sky overhead, from deep blue at midday through golden hour and dusk to stars at night. Over the time is the date, and under it, what the sun does next: "sunset in 2 h 5 min", "sunrise in 8 h 34 min", or far north in winter, "no sun for 23 days".
+
+Sunrise and sunset are worked out on the watch from its last known position, so it works without the phone. Until the watch knows where it is, the face says "waiting for a position": do one GPS activity or let the watch get weather from the phone.
+
+Always-on mode shows the day's light as a thin line, the sun as a dot, and the time in outline, moving a few pixels each minute to protect the screen.
+
+The time is set in Familjen Grotesk (SIL Open Font License 1.1).
+
+## What's new (1.0.0)
+
+First release.
+
+## Category
+
+Watch Faces
+
+## Screenshots
+
+1. `1-day.png`: midday in Stockholm in December, the sun near the top.
+2. `2-twilight.png`: after sunset, the moon on the rim.
+3. `3-always-on.png`: always-on mode.
+
+## Watches
+
+Venu 3 only, for now.
