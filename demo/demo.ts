@@ -4,11 +4,13 @@ import {
   type AuroraSight, type DayNumber, type DayTime, type Place, type Selection, type SolvarvDay, type SolvarvEarth, type SolvarvMoon, type SolvarvYear, type SunDay,
 } from "../src/index";
 import { weatherWord, type Weather } from "../src/index";
+import "./clock-element";
 import { codeBlock, codeSheets, refreshCode, rule, type Tabs } from "./code";
 import { fly } from "./flight";
 import { disturbs } from "../src/gl";
 import { paintSwatches, pickers } from "./picker";
 import { AROUND, PLACES } from "./places";
+import { betterPlace, finders, keptPlace, MINE, zonePlace, type Spot } from "./find";
 import { sample as made } from "./sample";
 import { holdSun } from "./sun";
 import { turner } from "./turn";
@@ -57,7 +59,10 @@ const lake = () => document.querySelector<SolvarvDay>("#day");
 const moon = () => document.querySelector<SolvarvMoon>("#moon");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-let place = PLACES[0]!;
+/** Where the page starts: the place chosen last time, else the visitor's own as near as can be told. */
+let home: Spot = keptPlace() ?? zonePlace(PLACES) ?? PLACES[0]!;
+let place: Spot = home;
+let chosen = keptPlace() !== null;
 let own: string[] | null = null;
 let look: SolvarvYear["view"] = "orbit"; // what the visitor chose, while the text before it has its own
 let step = 0;
@@ -117,7 +122,7 @@ function band(): string {
   const now = new Date().getFullYear();
   const [june, december] = ["06-21", "12-21"].map((d) => sunDay(parseDay(`${now}-${d}`), here()).daylight) as [number, number];
   const [short, long] = [Math.min(june, december), Math.max(june, december)];
-  const where = lat() === place.lat ? `In ${place.name}` : `At ${degrees()}`;
+  const where = lat() !== place.lat ? `At ${degrees()}` : place.name === MINE ? "Where you are" : `In ${place.name}`;
   const same = long - short < 30;
   const size = same ? `about ${duration(long)} all year` : `from ${short ? duration(short) : "no sun at all"} to ${long >= 1439 ? "the whole day" : duration(long)}`;
   const moves = zoneOffset(Date.UTC(now, 0, 1), place.zone) !== zoneOffset(Date.UTC(now, 6, 1), place.zone);
@@ -156,9 +161,9 @@ function setInks() {
   paintSwatches();
 }
 
-function setPlace(name: string) {
-  place = PLACES.find((p) => p.name === name)!;
-  for (const s of all("select.place")) (s as HTMLSelectElement).value = name;
+function setPlace(to: Spot) {
+  place = to;
+  places.show(to);
   $("lat").value = String(place.lat);
   fill();
   show();
@@ -169,7 +174,7 @@ function reset() {
   $("dot").value = "1.4";
   $("light").checked = false;
   setInks();
-  setPlace(PLACES[0]!.name);
+  setPlace(home);
 }
 
 // The picture stays while the text goes by, and shows what the text is about.
@@ -186,10 +191,11 @@ const reading = new IntersectionObserver((entries) => {
 }, { rootMargin: "-66% 0px -34% 0px" });
 steps.forEach((s) => reading.observe(s));
 
-for (const s of all("select.place")) {
-  s.append(...PLACES.map((p) => new Option(p.name)));
-  s.addEventListener("change", () => setPlace((s as HTMLSelectElement).value));
-}
+const places = finders(PLACES, (to) => {
+  chosen = true;
+  setPlace(to);
+  refreshCode();
+});
 for (const id of ["lat", "field", "dot", "night", "dusk", "noon"]) $(id).addEventListener("input", show);
 pickers();
 for (const b of all("[data-look]")) b.addEventListener("click", () => {
@@ -254,7 +260,7 @@ $("sample").addEventListener("click", () => {
 const january = () => parseDay(`${new Date().getFullYear()}-01-01`);
 let date: DayNumber = today();
 let running = 0;
-/** The time that was chosen, as on the wall. Null is where the light is at its best. */
+/** The time that was chosen, as on the wall. Null follows the clock. */
 let minute: number | null = null;
 /** The strength of the storm that was chosen. Null is the one measured last. */
 let storm: string | null = null;
@@ -283,13 +289,8 @@ function writeDay() {
   $("date-out").textContent = text({ day: "numeric", month: "short" });
   $("sun").textContent = sunText(sun);
   $("when").setAttribute("aria-valuetext", `${$("date").textContent}, ${$("sun").textContent}`);
-  const up = sunDay(date, steady());
-  for (const b of all("[data-jump]")) {
-    const to = b.dataset.jump as "sunrise" | "sunset" | "noon" | "now";
-    (b as HTMLButtonElement).disabled = (to === "sunrise" || to === "sunset") && up[to] === null;
-  }
-  $<HTMLButtonElement>("to-today").disabled = date === today();
   drawHours();
+  showNow();
   writeLights();
 }
 function setDate(day: DayNumber) {
@@ -309,8 +310,12 @@ tall.addEventListener("change", fitLake);
 function showTime() {
   const el = lake();
   if (!el) return;
+  // Set afresh, so a time that was paused on or dragged to lets go even when it already followed the clock.
+  el.removeAttribute("now");
+  el.toggleAttribute("now", minute === null);
   if (minute === null) el.removeAttribute("time");
   else el.setAttribute("time", clockTime(minute));
+  showNow();
 }
 function setTime(to: number | null) {
   stopDays();
@@ -369,31 +374,23 @@ for (let month = 0; month < 12; month++) {
   label($("months"), start.toLocaleDateString("en", { month: "short", timeZone: "UTC" }), (start.getTime() - Date.UTC(2026, 0, 1)) / 86_400_000 / 365);
 }
 for (let hour = 0; hour <= 24; hour += 3) label($("hour-marks"), String(hour).padStart(2, "0"), hour / 24);
-for (let kp = 0; kp <= 9; kp++) label($("kp-marks"), String(kp), kp / 9);
+for (const [kp, word] of [[0, "Calm"], [5, "Storm"], [9, "Extreme"]] as const) label($("kp-marks"), word, kp / 9);
 
 // The lake says what time it shows, whoever set it: the rail, the picture, a jump or the play button.
 document.addEventListener("solvarv-time", (e) => {
   if ((e.target as Element).id !== "day") return;
   const t = (e as CustomEvent<DayTime>).detail;
   if (t.held && !t.playing) minute = t.minute;
+  dayPlaying = t.playing;
   $("time").value = String(t.minute);
   $("time-out").textContent = clockTime(t.minute);
   $("time").setAttribute("aria-valuetext", clockTime(t.minute));
   $("play-hours").ariaPressed = String(t.playing);
   $("play-hours").setAttribute("aria-label", t.playing ? "Stop the day" : "Play the day");
   writeLights();
+  showNow();
 });
 $("time").addEventListener("input", () => setTime(Number($("time").value)));
-for (const b of all("[data-jump]")) b.addEventListener("click", () => {
-  const to = b.dataset.jump as "sunrise" | "sunset" | "noon" | "now";
-  if (to === "now") {
-    $("when").value = String(today() - january());
-    setDate(today());
-    return setTime(Math.floor(wallClock(Date.now(), place.zone).minute));
-  }
-  const at = to === "noon" ? solarDay(date, steady()).noon : sunDay(date, steady())[to];
-  if (at !== null) setTime(wall(at));
-});
 $("play-hours").addEventListener("click", () => {
   const el = lake();
   if (!el) return;
@@ -412,6 +409,7 @@ const stopDays = () => {
   running = 0;
   $("play-days").ariaPressed = "false";
   $("play-days").setAttribute("aria-label", "Play the year");
+  showNow();
 };
 $("when").addEventListener("input", () => {
   stopDays();
@@ -457,29 +455,36 @@ $("play-days").addEventListener("click", () => {
   running = requestAnimationFrame(run);
   $("play-days").ariaPressed = "true";
   $("play-days").setAttribute("aria-label", "Stop the year");
+  showNow();
 });
-$("to-today").addEventListener("click", () => {
+// Today has the weather that is there now. Any other day keeps its made-up weather.
+function showWeather(weather?: Weather | null) {
+  lake()?.toggleAttribute("live", true);
+  const w = weather === undefined ? lake()?.weather : weather;
+  const text = $("now-text");
+  if (!w) return void (text.textContent = "Now");
+  // On a phone the word before it is left out, to leave room for the place.
+  const roomy = Object.assign(document.createElement("span"), { className: "roomy", textContent: "Now: " });
+  text.replaceChildren(roomy, `${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}°, ` : ""}${{ clear: w.cloud < 0.2 ? "clear" : "some clouds", cloudy: "cloudy", rain: "rain", snow: "snow" }[weatherWord(w)]}`);
+}
+/** While the lake shows this very moment, the top says what it is like out. Once anything was changed, one button brings it all back. */
+let dayPlaying = false;
+function showNow() {
+  const atNow = minute === null && !dayPlaying && !running && date === today() && storm === null;
+  $("now-text").hidden = !atNow;
+  $("to-now").hidden = atNow;
+}
+$("to-now").addEventListener("click", () => {
   stopDays();
+  const el = lake();
+  if (el?.playing) el.pause();
   $("when").value = String(today() - january());
   setDate(today());
-});
-// The weather that is there now, on today's date. Any other day keeps its made-up weather.
-let realWeather = false;
-function showWeather(weather?: Weather | null) {
-  const button = $("weather-now");
-  button.ariaPressed = String(realWeather);
-  lake()?.toggleAttribute("live", realWeather);
-  const w = weather === undefined ? lake()?.weather : weather;
-  button.textContent = realWeather && w ? `Now: ${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}°, ` : ""}${{ clear: w.cloud < 0.2 ? "clear" : "some clouds", cloudy: "cloudy", rain: "rain", snow: "snow" }[weatherWord(w)]}` : "Weather now";
-}
-$("weather-now").addEventListener("click", () => {
-  realWeather = !realWeather;
-  if (realWeather) {
-    stopDays();
-    $("when").value = String(today() - january());
-    setDate(today());
-  }
-  showWeather();
+  storm = null;
+  showStorm();
+  setTime(null);
+  $("to-now").hidden = true;
+  $("now-text").hidden = false;
   refreshCode();
 });
 document.addEventListener("solvarv-weather", (e) => {
@@ -498,10 +503,12 @@ year.addEventListener("solvarv-select", (e) => {
 
 // ---- The northern lights ----
 
-const SCALE = ["quiet", "quiet", "quiet", "stirring", "restless", "a small storm", "a storm", "a strong storm", "a severe storm", "the strongest"];
+/** Each step of the storm scale in words: as it is, and as what the lights need. */
+const SCALE = ["Calm", "Calm", "Calm", "Stirring", "Restless", "Small storm", "Storm", "Strong storm", "Severe storm", "Extreme"];
+const TAKES = ["a little more stir", "a little more stir", "a little more stir", "a little more stir", "a restless night", "a small storm", "a storm", "a strong storm", "a severe storm", "the strongest storm"];
 function showStorm() {
   lake()?.setAttribute("kp", storm ?? "live");
-  $("kp-now").ariaPressed = String(storm === null);
+  showNow();
   refreshCode();
 }
 /** If the lights can be seen tonight, in a line under the date. */
@@ -513,27 +520,22 @@ function writeLights() {
   // The side they are on is only worth saying when it is not the expected one.
   const way = above ? " straight up" : facing === (lat() < 0 ? "south" : "north") ? "" : ` to the ${facing}`;
   $("kp-text").textContent = needs > 9 ? `No ${lights.toLowerCase()} here, in any storm`
-    : kp < needs ? `No ${lights.toLowerCase()}: it takes a storm of ${Math.ceil(needs)}`
+    : kp < needs ? `No ${lights.toLowerCase()}: it takes ${TAKES[Math.min(9, Math.ceil(needs))]}`
     : !ever ? `${lights}, but the night is too light`
     : dark ? `${lights}${way}, where the sky is clear`
     : `${lights} after ${from === null ? "dark" : clockTime(from)}`;
-  $<HTMLButtonElement>("to-night").disabled = !ever;
 }
 document.addEventListener("solvarv-aurora", (e) => {
   if ((e.target as Element).id !== "day") return;
   sight = (e as CustomEvent<AuroraSight>).detail;
   const level = Math.round(sight.kp);
   if (storm === null) $("kp").value = String(level);
-  $("kp-out").textContent = `Kp ${level}, ${SCALE[level]}`;
-  $("kp").setAttribute("aria-valuetext", $("kp-out").textContent!);
+  $("kp-out").textContent = SCALE[level]!;
+  $("kp").setAttribute("aria-valuetext", `${SCALE[level]}, ${level} of 9`);
   writeLights();
 });
 $("kp").addEventListener("input", () => {
   storm = $("kp").value;
-  showStorm();
-});
-$("kp-now").addEventListener("click", () => {
-  storm = null;
   showStorm();
 });
 /** To the darkest minute of the night, where the lights show best. */
@@ -541,6 +543,13 @@ function toNight() {
   const { ever, darkest } = night();
   if (ever) setTime(darkest);
 }
+
+// The sliders are folded away until they are asked for.
+function openDock(on: boolean) {
+  $("lake").classList.toggle("open", on);
+  $("adjust").setAttribute("aria-expanded", String(on));
+}
+$("adjust").addEventListener("click", () => openDock(!$("lake").classList.contains("open")));
 
 // On a narrow screen the dock shows one of its rows at a time, and the tabs say what the others are at.
 const dock = document.querySelector<HTMLElement>(".dock")!;
@@ -551,12 +560,10 @@ function setTab(to: string) {
 for (const b of all(".tabs button")) b.addEventListener("click", () => setTab(b.dataset.tab!));
 for (const says of all("[data-says]")) {
   const from = $(says.dataset.says!);
-  // The storm in a word or two: its number is enough here.
-  const write = () => { says.textContent = from.textContent!.split(",")[0]!; };
+  const write = () => { says.textContent = from.textContent; };
   new MutationObserver(write).observe(from, { childList: true, characterData: true, subtree: true });
   write();
 }
-$("to-night").addEventListener("click", toNight);
 
 // ---- The moon ----
 
@@ -633,9 +640,10 @@ const CODE: Record<string, Parameters<typeof codeBlock>[1]> = {
     return { tag: "solvarv-year", attributes, moments: true, css: [`color-scheme: ${theme()};`, ...changedInks().map((k) => `${INK_NAMES[k]}: ${$(k).value};`)] };
   },
   day: () => {
-    const live = realWeather && date === today();
+    const live = date === today();
     const attributes: [string, string][] = [...where(), live ? ["live", ""] : ["date", isoDay(date)]];
     if (minute !== null) attributes.push(["time", clockTime(minute)]);
+    else if (date === today()) attributes.push(["now", ""]);
     if (storm !== null) attributes.push(["kp", storm]);
     else if (!live) attributes.push(["kp", "live"]);
     return { tag: "solvarv-day", attributes, css: ["--solvarv-height: 100svh;", "--solvarv-radius: 0;"] };
@@ -884,6 +892,12 @@ whereAmI();
 // ---- Start ----
 
 reset();
+// A closer guess at the visitor's place may come a moment later, unless they have chosen one by then.
+if (!chosen) void betterPlace(PLACES).then((better) => {
+  if (!better || chosen) return;
+  home = better;
+  setPlace(better);
+});
 at(0);
 $("play").hidden = still.matches;
 codeSheets(CODE, { install: HOW });
@@ -917,6 +931,7 @@ function build(target: Element) {
       if (location.hash === "#aurora-part" && minute === null) {
         minute = night().darkest;
         setTab("aurora");
+        openDock(true);
       }
       showTime();
     }

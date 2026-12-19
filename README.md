@@ -1,6 +1,6 @@
 # solvarv
 
-Twenty-two web components that put your timestamps against the light that was outside. Six large ones drawn with WebGL 2, sixteen lines and panels in plain HTML and SVG. No dependencies, about 103 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
+Twenty-one web components that put your timestamps against the light that was outside. Five large ones drawn with WebGL 2, sixteen lines and panels in plain HTML and SVG. No dependencies, about 103 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
 
 See them move, and try them with your own dates, at [solvarv.xyz](https://solvarv.xyz).
 
@@ -8,7 +8,6 @@ See them move, and try them with your own dates, at [solvarv.xyz](https://solvar
 | --- | --- |
 | `<solvarv-year>` | Your year as a ring around the sun: noon faces in, midnight faces out, and every moment is a spark on it. The solstices and equinoxes are marked. Drag to turn it. `view="sky"` unrolls it into a flat map, `view="cells"` sums it up by week and hour. |
 | `<solvarv-day>` | One day over a lake. The sun follows the path it has that day, to scale. Drag across it to set the time. When it is dark the northern lights stand where a solar storm of a given strength puts them. Snow, leaves and clouds are made up from the date and the latitude. |
-| `<solvarv-clock>` | The time at a place. The band is the light of its day, as thick as the sun is high. The glass is its sky right now, with the moon's real phase. |
 | `<solvarv-moon>` | The moon as it is lit right now, with its real tilt and wobble. Drag to roll through the month. `view="year"` shows the moon of every day of the year. |
 | `<solvarv-aurora>` | The northern lights over the same lake, at the darkest minute of tonight, as they would stand over a place in a solar storm of a given strength. `live` takes the strength measured last. |
 | `<solvarv-earth>` | The Earth as it is lit right now, with the lights of its cities. Put people on it to see who is awake. Drag to turn it. |
@@ -78,15 +77,13 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 
 `kp` is the strength of the solar storm, 0 to 9, or `live` for the last one NOAA measured. Without it the storm is made up from the date, as the clouds are. When the sun is far enough down, the northern lights stand where that storm puts them over the place, and `sight` and `solvarv-aurora` are as on `<solvarv-aurora>`.
 
-With `live`, today is drawn with the clouds, the snow and the storm that are there now; other dates keep the weather that is made up from the date. Or set `weather` from script, such as `{ cloud: 0.8, snow: 0.2 }`, and every date is drawn with it. `solvarv-weather` fires when there is new weather. Rain and falling snow are not drawn yet.
-
-**`<solvarv-clock>`** takes `time`, a date and time, to hold it still. The light glides to a new time. It takes `calm`, as `<solvarv-day>` does.
+With `live`, today is drawn with the weather that is there now: the clouds, low, middle and high, the rain or snow that falls, the wind on the water, the snow on the ground, and the storm. Other dates keep the weather that is made up from the date: some of the grey days have rain, or snow in winter. Or set `weather` from script, such as `{ cloud: 0.8, rain: 2, wind: 9, direction: 270 }`, and every date is drawn with it. A full cover of low clouds leaves the sun as a pale spot. The kind of cloud follows the weather too: heaps that tower where the air rises hard (`cape`), a thunderhead with thunder and fog over the lake with fog (`code`, a WMO weather code, or a low `visibility`), and small clouds in rows where middle clouds leave some of the sky open. `solvarv-weather` fires when there is new weather.
 
 **`<solvarv-earth>`** takes `people` from script, a list of `{ name, lat, lon, timezone }`. Those with a time zone count as awake from 7 to 23, or the hours in `awake="8-18"`; the rest while the sun is up. `.awake` is the list of them. `time` holds it still at a moment, `spin` is degrees per second (default 3), and `lat` and `lon` say where it looks first (without them, where there is both day and night). `face(lat, lon)` turns to a place and `play(seconds)` runs through a day. The coasts, lakes and cities come from Natural Earth (public domain) and are a file of their own, 21 kB gzipped, that only loads where there is a globe. The colour of the ground, the clouds, the suburbs and the roads are made up. `tools/map.mjs` makes the file.
 
 **`<solvarv-moon>`** takes `time`, a date and time, and `view`, `moon` or `year`. Below the equator it is shown the other way up. `phase` is there to read (`moment`, `age`, `lit`, `name`), `roll(ms)` rolls to a moment and `roll()` back again. `solvarv-moon` fires when the text under it changes. The seas and the largest craters are where they are on the real moon. The small ones are made up.
 
-**`<solvarv-aurora>`** takes `kp`, the strength of the storm from 0 to 9, or `live` to get the last one measured from NOAA. Without either it is 4. It is the lake of `<solvarv-day>` under a clear sky, at the darkest minute of tonight, or at `time`. `sight` is there to read (`seen`, `dark`, `facing`, `above`, `needs`), and `solvarv-aurora` fires with it when something changes. Where the lights stand is a rule of thumb, good to a few degrees. Their shapes are made up, and clouds are not counted in.
+**`<solvarv-aurora>`** takes `kp`, the strength of the storm from 0 to 9, or `live` to get the last one measured from NOAA. Without either it is 4. It is the lake of `<solvarv-day>` under a clear sky, at the darkest minute of tonight, or at `time`. `sight` is there to read (`seen`, `dark`, `facing`, `above`, `needs`), and `solvarv-aurora` fires with it when something changes. Where the lights stand is a rule of thumb, good to a few degrees. Their shapes are made up, and clouds are not counted in. The form follows the storm and the hour as it does in the sky: still arcs on a quiet night, a breakup into folds and rays every few hours, mostly round midnight, then dim patches that pulse, and tall curtains with a red top all night in a strong storm. `auroraForm(kp, hours, night)` gives the form (`arc`, `band`, `curtains`, `corona` or `patches`) for a strength, the hours after the middle of the night, and a number for the night.
 
 **`<solvarv-when>`** takes `time`, a date and time (default now). Put the text of the date inside it: the picture goes before it. `words` writes the light after it too, such as "2 h 40 min after sunset". `sky` is there to read (`part`, `altitude`, `light`, `moon`, `text`). The card opens on pointing, tapping and focus, and closes with Escape. Several in one list share one stop for the Tab key, and the arrow keys move between them.
 
@@ -209,7 +206,6 @@ solvarv-moon::part(back) { font: inherit; }
 | --- | --- |
 | `<solvarv-year>` | `frame` everything, `plot` the area that is pointed at, `line` the picked day in `sky`, `months` the month names, `label` the label over the picked day |
 | `<solvarv-day>` | `scene` the picture and its text, `times` sunrise and sunset, `time` the time on show |
-| `<solvarv-clock>` | `face` the clock, `time` the time, `next` what comes next, such as sunset |
 | `<solvarv-moon>` | `moon` the picture, `months` the month names in `year`, `text` the text under it, `name` the phase, `more` age and how much is lit, `back` the "Back to now" button |
 | `<solvarv-aurora>` | `scene` the picture |
 | `<solvarv-earth>` | `earth` the globe, `people` the list of people on it |
@@ -254,9 +250,9 @@ Or skip `live` and set `weather` on each component, for weather you already have
 ## Speed
 
 - Nothing is drawn while it is off screen.
-- A day or a clock that nobody touches is drawn about 30 times a second. It goes to full speed when it is pointed at or on its way to another time.
+- A day that nobody touches is drawn about 30 times a second. It goes to full speed when it is pointed at or on its way to another time.
 - When a device cannot keep up, the picture gets fewer pixels, in steps, down to half as sharp. It gets them back when there is room. Only the time the graphics card spends counts: a busy page, or a screen that has slowed down to save power, changes nothing.
-- A page can hold many days and clocks at once. After the first six they share one graphics context, as browsers allow about 16. Each `<solvarv-year>` needs its own, so keep to eight or fewer of those on a page.
+- A page can hold many days at once. After the first six they share one graphics context, as browsers allow about 16. Each `<solvarv-year>` needs its own, so keep to eight or fewer of those on a page.
 - A component that is taken off the page gives its graphics memory back after two seconds, and can be put back at any time.
 
 ## Only the sun

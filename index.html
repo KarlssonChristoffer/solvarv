@@ -69,7 +69,7 @@
             </div>
 
             <form class="pane controls" id="pane-style" data-pane="style" role="tabpanel" aria-labelledby="tab-style" onsubmit="return false" hidden>
-              <label>Place <select class="place"></select></label>
+              <label for="year-place">Place</label><div class="find"><input class="place" id="year-place" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" placeholder="Search a place" autocomplete="off" spellcheck="false" enterkeyhint="search" /><ul role="listbox" aria-label="Places" hidden></ul></div>
               <label>Latitude <output id="lat-out"></output><input id="lat" type="range" min="-89" max="89" step="0.01" /></label>
               <div class="pair">
                 <label>Light <output id="field-out"></output><input id="field" type="range" min="0" max="1" step="0.05" /></label>
@@ -114,7 +114,7 @@
 
       <section id="day-part" class="boxed" data-stop="The sky" aria-label="The sky over a lake">
         <span id="aurora-part" class="anchor" aria-hidden="true"></span>
-        <div class="lake">
+        <div class="lake" id="lake">
           <div class="later layer"><template><solvarv-day id="day"></solvarv-day></template></div>
 
           <div class="lake-head">
@@ -122,16 +122,18 @@
           </div>
 
           <div class="lake-set">
-            <select class="place" aria-label="Place"></select>
-            <button type="button" id="weather-now" aria-pressed="false">Weather now</button>
-            <button type="button" class="strong" data-get="day" data-title="A day over a lake" data-note="The sun is real, and so is where the northern lights stand in a storm of that strength. Their shapes, the clouds and the snow are made up, unless you write live: then today has the weather and the storm that are there now.">Get code</button>
+            <div class="find"><input class="place" type="search" role="combobox" aria-label="Place" aria-autocomplete="list" aria-expanded="false" placeholder="Search a place" autocomplete="off" spellcheck="false" enterkeyhint="search" /><ul role="listbox" aria-label="Places" hidden></ul></div>
+            <span id="now-text" class="pill" aria-live="polite">Now</span>
+            <button type="button" id="to-now" class="strong" hidden>Back to now</button>
+            <button type="button" id="adjust" aria-expanded="false" aria-controls="lake-dock"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h7M13 4.5h1M2 11.5h1M7 11.5h7"/><circle cx="11" cy="4.5" r="2"/><circle cx="5" cy="11.5" r="2"/></svg>Adjust</button>
+            <button type="button" class="strong" data-get="day" data-title="A day over a lake" data-note="The sun is real, and so is where the northern lights stand in a storm of that strength. Their shapes, the clouds, the rain and the snow are made up, unless you write live: then today has the clouds, the rain, the wind and the storm that are there now.">Get code</button>
           </div>
 
-          <div class="dock" data-tab="time">
+          <div class="dock" id="lake-dock" data-tab="time">
             <div class="tabs" role="group" aria-label="What to set">
               <button type="button" data-tab="time" aria-pressed="true"><b>Time</b><span data-says="time-out"></span></button>
               <button type="button" data-tab="date" aria-pressed="false"><b>Date</b><span data-says="date-out"></span></button>
-              <button type="button" data-tab="aurora" aria-pressed="false"><b>Aurora</b><span data-says="kp-out"></span></button>
+              <button type="button" data-tab="aurora" aria-pressed="false"><b>Storm</b><span data-says="kp-out"></span></button>
             </div>
             <div class="row" data-row="time">
               <label class="row-name" for="time">Time</label>
@@ -142,12 +144,6 @@
                 <div class="marks" id="hour-marks" aria-hidden="true"></div>
               </div>
               <output id="time-out" for="time"></output>
-              <div class="jumps" role="group" aria-label="Go to a time">
-                <button type="button" data-jump="sunrise">Sunrise</button>
-                <button type="button" data-jump="noon">Noon</button>
-                <button type="button" data-jump="sunset">Sunset</button>
-                <button type="button" data-jump="now">Now</button>
-              </div>
             </div>
             <div class="row" data-row="date">
               <label class="row-name" for="when">Date</label>
@@ -158,21 +154,14 @@
                 <div class="marks" id="months" aria-hidden="true"></div>
               </div>
               <output id="date-out" for="when"></output>
-              <div class="jumps">
-                <button type="button" id="to-today">Today</button>
-              </div>
             </div>
             <div class="row" data-row="aurora">
-              <label class="row-name" for="kp">Aurora</label>
-              <button type="button" class="round word" id="kp-now" aria-pressed="true" title="The storm NOAA measured last">Live</button>
+              <label class="row-name" for="kp">Solar storm</label>
               <div class="rail storm-slide">
                 <input id="kp" type="range" min="0" max="9" step="1" value="4" />
                 <div class="marks" id="kp-marks" aria-hidden="true"></div>
               </div>
               <output id="kp-out" for="kp"></output>
-              <div class="jumps">
-                <button type="button" id="to-night">Tonight</button>
-              </div>
             </div>
           </div>
         </div>

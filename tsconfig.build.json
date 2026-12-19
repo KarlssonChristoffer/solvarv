@@ -8,5 +8,6 @@
     "rootDir": "src",
     "types": []
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/clock.ts", "src/scene-clock.ts"]
 }

@@ -147,6 +147,28 @@ nav a.gh svg { width: 22px; height: 22px; fill: currentColor; }
 .controls { display: flex; flex-direction: column; gap: 6px; }
 .controls > label, .pair label { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
 .controls select, .controls input[type="range"] { grid-column: 1 / -1; width: 100%; }
+.controls .find { margin-bottom: 4px; }
+
+/* A place search: a field, and under it a list of places to pick from. */
+.find { position: relative; min-width: 0; }
+.find input {
+  width: 100%; min-height: 44px; padding: 0 20px 0 40px; border: 0; border-radius: 22px; font: inherit; color: inherit;
+  background: var(--raised) no-repeat 15px 50% / 16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a7a9c0' stroke-width='1.8'%3E%3Ccircle cx='6.8' cy='6.8' r='4.6'/%3E%3Cpath d='m10.3 10.3 3.6 3.6'/%3E%3C/svg%3E");
+  text-overflow: ellipsis; transition: background-color .15s;
+}
+.find input:hover, .find input:focus { background-color: var(--lift); }
+.find input:focus { outline: 2px solid var(--ember); outline-offset: 0; }
+.find input::-webkit-search-cancel-button { display: none; }
+.find input::placeholder { color: var(--soft); }
+.find [role="listbox"] {
+  position: absolute; z-index: 5; left: 0; top: calc(100% + 6px); width: max(100%, 280px); max-height: min(420px, 60svh); overflow-y: auto;
+  margin: 0; padding: 6px; list-style: none; border-radius: 20px; background: var(--raised); color: var(--text); scrollbar-width: thin; scrollbar-color: var(--lift) transparent;
+  box-shadow: 0 18px 50px rgb(0 0 0 / .45), inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+}
+.find li { padding: 9px 14px; border-radius: 14px; line-height: 1.25; cursor: pointer; }
+.find li small { display: block; font-size: 13px; color: var(--soft); }
+.find [aria-selected="true"] { background: var(--lift); }
+.find li.note { cursor: default; font-size: 14px; color: var(--soft); }
 .controls input[type="range"] { height: 34px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
 .controls .buttons { justify-content: space-between; }
@@ -228,21 +250,32 @@ th { color: var(--soft); font-weight: 400; }
 .date small { display: block; margin-top: .5em; font-size: clamp(20px, 1.9vw, 30px); line-height: 1.1; letter-spacing: -0.02em; text-shadow: 0 1px 14px rgb(10 10 40 / .7); }
 .date small + small { margin-top: .3em; font-size: clamp(16px, 1.3vw, 20px); font-weight: 400; letter-spacing: 0; color: #d9f3e4; }
 .lake-set { position: absolute; right: var(--edge); top: clamp(20px, 4svh, 44px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.lake-set button, .lake-set select { background: #10111dd9; }
-.lake-set button:hover, .lake-set select:hover { background: #24273a; }
+.lake-set button, .lake-set select, .lake-set .find input { background-color: #10111dd9; }
+.lake-set button:hover, .lake-set select:hover, .lake-set .find input:hover, .lake-set .find input:focus { background-color: #24273a; }
+.lake-set .find { --raised: #1a1c2b; --lift: #282b40; --text: #f3f2f8; --soft: #a7a9c0; --ember: #f0976c; color: var(--text); flex: 0 1 220px; }
+.lake-set .find [role="listbox"] { left: auto; right: 0; }
+#adjust { display: inline-flex; align-items: center; gap: 8px; }
+#adjust svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#adjust[aria-expanded="true"], #adjust[aria-expanded="true"]:hover { background: #f3f2f8; color: #07080f; }
 /* Over a picture the list is always the dark one. */
 .lake-set select { --raised: #1a1c2b; --lift: #282b40; --text: #f3f2f8; --ember: #f0976c; }
 .lake-set select:open { background: #24273a; }
+/* What it is like out, while the lake shows this moment: words, not a button. */
+#now-text { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; color: #e4f4ea; white-space: nowrap; text-shadow: 0 1px 10px rgb(10 10 40 / .8); }
+#now-text::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #8fe0a8; }
+#now-text[hidden], #to-now[hidden] { display: none; }
 .lake-set .strong, .lake-set .strong:hover, .lake-set [aria-pressed="true"], .lake-set [aria-pressed="true"]:hover { background: #f3f2f8; color: #07080f; }
 
 /* The time, the date and the storm: one row each, and the same parts in the same place in every row. */
 .dock {
   position: absolute; left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; gap: 2px 14px;
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 2px 14px;
   padding: 10px 16px 6px 20px; border-radius: 22px; font-size: 16px;
   background: rgb(11 12 26 / .5); backdrop-filter: blur(12px) saturate(1.25); -webkit-backdrop-filter: blur(12px) saturate(1.25);
   box-shadow: 0 0 0 1px rgb(255 255 255 / .09);
+  transition: opacity .22s, translate .22s, visibility 0s;
 }
+.lake:not(.open) .dock { opacity: 0; translate: 0 12px; visibility: hidden; pointer-events: none; transition: opacity .18s, translate .18s, visibility 0s .18s; }
 .row { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: start; }
 .row > * { min-height: 36px; align-content: center; }
 .row-name { font-weight: 600; line-height: 36px; }
@@ -252,13 +285,13 @@ th { color: var(--soft); font-weight: 400; }
 .dock button:disabled { opacity: .38; cursor: default; }
 .dock button:disabled:hover { background: rgb(255 255 255 / .13); }
 .dock .round { display: grid; place-items: center; width: 32px; padding: 0; border-radius: 50%; }
-.dock .round.word { width: auto; padding: 0 12px; border-radius: 16px; }
 .round svg { width: 14px; height: 14px; fill: currentColor; }
 .round .halt, .round[aria-pressed="true"] .go { display: none; }
 .round[aria-pressed="true"] .halt { display: inline; }
 .dock .round[aria-pressed="true"], .dock .round[aria-pressed="true"]:hover { background: #f3f2f8; color: #07080f; }
-.jumps { display: flex; gap: 6px; }
 .dock .tabs { display: none; }
+/* The storm has no play button: its rail starts where the others do. */
+.storm-slide { grid-column: 3; }
 
 .rail { position: relative; height: 36px; margin-bottom: 18px; }
 .rail canvas { position: absolute; inset: 7px 0; width: 100%; height: calc(100% - 14px); border-radius: 6px; background: #0b0c1c8c; image-rendering: auto; }
@@ -273,6 +306,8 @@ th { color: var(--soft); font-weight: 400; }
 .marks span { position: absolute; translate: -50% 0; }
 #months span { translate: 0; }
 #kp-marks { inset-inline: 9px; }
+#kp-marks span:first-child { translate: -9px 0; }
+#kp-marks span:last-child { translate: calc(-100% + 9px) 0; }
 
 /* ---- Trying out: the picture in a box instead of edge to edge ---- */
 /* One screen, with the picture in a box inside it. The lift keeps its own lane on the right. */
@@ -462,7 +497,11 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   /* The place and its buttons share one row at the top, and the date comes under them. */
   .lake-set { left: var(--edge); top: 12px; flex-wrap: nowrap; justify-content: flex-start; gap: 6px; }
   .lake-set button, .lake-set select { padding: 0 12px; }
-  .lake-set select { flex: 0 1 150px; min-width: 0; }
+  .lake-set select, .lake-set .find { flex: 1 1 150px; min-width: 0; }
+  .lake-set .find input { padding: 0 12px 0 36px; background-position: 12px 50%; }
+  .lake-set .find [role="listbox"] { left: 0; right: auto; width: calc(100vw - 2 * var(--edge) - 20px); }
+  /* The button for the sliders is its picture alone here. */
+  #adjust { width: 44px; justify-content: center; padding: 0; font-size: 0; }
   .lake-head { top: 66px; }
   /* One row at a time: the tabs say what each is at, and the one that is picked has its rail under them. */
   .dock { display: block; left: 8px; right: 8px; bottom: 8px; padding: 6px; border-radius: 20px; }
@@ -472,20 +511,18 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .tabs span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .dock .tabs [aria-pressed="true"] { background: rgb(255 255 255 / .14); }
   .dock .tabs [aria-pressed="true"] b { color: #d9dbe8; }
-  .row { display: none; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 8px 8px 4px; }
+  .row { display: none; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 10px; padding: 8px 8px 4px; }
   .dock[data-tab="time"] [data-row="time"], .dock[data-tab="date"] [data-row="date"], .dock[data-tab="aurora"] [data-row="aurora"] { display: grid; }
   .row-name, .row output { display: none; }
   .row .round { grid-area: 1 / 1; }
   .row .rail { grid-area: 1 / 2; }
-  .row .jumps { grid-area: 1 / 3; }
+  .row .storm-slide { grid-area: 1 / 1 / 2 / -1; margin-inline: 4px; }
   .row > * { min-height: 0; }
   .dock .row button { height: 36px; margin: 0 0 16px; padding: 0 12px; font-size: 14px; }
   .dock .row .round { width: 36px; }
-  .dock .row .round.word { width: auto; padding: 0 14px; border-radius: 18px; }
-  .jumps { gap: 4px; }
   .rail, .rail.scrub { height: 36px; margin-bottom: 16px; }
   .marks { font-size: 11px; line-height: 16px; }
-  #months span:nth-child(even), [data-jump="noon"], [data-jump="sunrise"], [data-jump="sunset"] { display: none; }
+  #months span:nth-child(even) { display: none; }
 
   /* The switch is a row across the top, the disc has the middle, and the text of the one on show is under it. */
   .around-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-items: stretch; gap: 10px; padding: max(12px, env(safe-area-inset-top)) var(--right) max(18px, env(safe-area-inset-bottom)) var(--edge); }

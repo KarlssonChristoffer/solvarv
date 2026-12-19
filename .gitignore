@@ -6,3 +6,4 @@ site
 .swarm
 .secrets/
 custom-elements.json
+.perf-base-*
