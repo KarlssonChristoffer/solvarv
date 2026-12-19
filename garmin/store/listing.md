@@ -43,3 +43,15 @@ Watch Faces
 ## Watches
 
 Venu 3 only, for now.
+
+## Pictures for the form
+
+- Hero image (1440 × 720, under 2048 KB): `hero.png`
+- Cover image (500 × 500, under 300 KB): `cover.png`
+- Screen images (under 150 KB each): `1-day.png`, `2-twilight.png`, `3-always-on.png`
+
+## Other answers given
+
+Category Nature, collects no user data, no ANT+, no regional limits, no money, no
+companion app. App Migration off: the layout is drawn for a 454 px screen. Version
+1.0.0 was sent as a beta app first, to try on a Venu 3 before going public.
