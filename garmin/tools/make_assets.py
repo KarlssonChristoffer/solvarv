@@ -1,6 +1,13 @@
-"""Makes the watch face's bitmaps and fonts from the web clock.
+"""Makes the watch face's bitmaps and fonts from the web clock, for each size of screen.
 
-    python garmin/tools/make_assets.py garmin/tools/captures <font.woff2>
+    python garmin/tools/make_assets.py garmin/tools/captures <font.woff2> [side ...]
+
+Each side (the screen's width in px; all of SIDES if none is given) gets its own pictures and
+fonts in garmin/resources-round-<side>x<side>, which Connect IQ picks for the watches with that
+screen. Each is made from the captures at its own size, not scaled down from another. The sky
+grows with the screen; the text, the lines and the sun grow with the square root of its size, as
+they do in source/SolvarvView.mc: these screens all have about 326 pixels to the inch, so a smaller
+screen is a smaller watch. A 454 px screen, the Venu 3's, is the one everything was drawn for.
 
 garmin/tools/captures holds night.png, dusk.png, golden.png, low.png and high.png, cut to the
 700 x 700 px of glass in the middle: the web clock at
@@ -26,17 +33,41 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from scipy.ndimage import map_coordinates
 
-OUT = Path(__file__).resolve().parent.parent / "resources"
+ROOT = Path(__file__).resolve().parent.parent
+SIDES = [360, 390, 416, 454, 466]  # the round AMOLED screens in manifest.xml
 CENTRE = 350  # the middle of a capture
-# The watch is 454 px across; its outer bronze ring sits where the web clock's does.
+# A 454 px watch's outer bronze ring sits where the web clock's does.
 SCALE = 223 / 475
 GLASS = 350  # web px: the glass, inside the lip that reflects the rim
 COMPASS = 319  # web px: where N, E, S and W are written in the glass
+
+# The screen being made, set by screen(). Lengths below are in px on a 454 px screen, and are
+# multiplied by SKY or FINE for this one.
+OUT = ROOT / "resources-round-454x454"
 R_GLASS = 227  # watch px: the glass fills the whole face
+SKY = 1.0  # the screen over 454 px: the glass, the moon and the light round them
+FINE = 1.0  # its square root: the text, the lines, the sun and what falls in front of the glass
+GROW = 1.0  # FINE over SKY: how much bigger the text is in the glass than on a 454 px screen
+
+
+def screen(side: int) -> None:
+    global OUT, R_GLASS, SKY, FINE, GROW
+    OUT = ROOT / f"resources-round-{side}x{side}"
+    R_GLASS = side / 2
+    SKY = side / 454
+    FINE = math.sqrt(SKY)
+    GROW = FINE / SKY
+    for sub in ("drawables", "fonts"):
+        (OUT / sub).mkdir(parents=True, exist_ok=True)
+
+
+def even(x: float) -> int:
+    """The nearest even number of pixels, so that a picture has a middle."""
+    return 2 * round(x / 2)
 
 
 def glass(captures: Path) -> None:
-    side = 2 * R_GLASS
+    side = round(2 * R_GLASS)
     for name in ["night", "dusk", "golden", "low", "high"]:
         im = Image.open(captures / f"{name}.png").convert("RGB")
         px = im.load()
@@ -134,7 +165,8 @@ def clouded(sky: Image.Image, name: str, overcast: bool) -> Image.Image:
     out = base * (1 - cover[..., None]) + colour * cover[..., None]
     # Bright cloud would swallow white figures: a soft shade where the time and the lines are.
     bright = {"high": 0.30, "low": 0.26, "golden": 0.16, "dusk": 0.08, "night": 0.0}[name] if overcast else 0.0
-    out *= (1 - bright * np.exp(-((dx / 0.62) ** 2 + ((dy + 0.08) / 0.40) ** 2)))[..., None]
+    # It covers as much of the glass as the text does, which on a smaller screen is more.
+    out *= (1 - bright * np.exp(-((dx / (0.62 * GROW)) ** 2 + ((dy + 0.08 * GROW) / (0.40 * GROW)) ** 2)))[..., None]
     return Image.fromarray(np.uint8(np.clip(out, 0, 1) * 255 + 0.5))
 
 
@@ -146,7 +178,7 @@ def smooth(a: float, b: float, x: np.ndarray) -> np.ndarray:
 def weather() -> None:
     """What falls in front of a cloudy sky, laid over the glass: rain, snow and mist. Each is one
     picture with see-through parts, the same by day and night."""
-    n, k = 2 * R_GLASS, 3
+    n, k = round(2 * R_GLASS), 3
     big = n * k
     rng = np.random.default_rng(5)
     mask = Image.new("L", (big, big), 0)
@@ -157,36 +189,36 @@ def weather() -> None:
     d = ImageDraw.Draw(im)
     for _ in range(330):
         x, y = rng.uniform(0, big), rng.uniform(0, big)
-        length = rng.uniform(14, 40) * k
+        length = rng.uniform(14, 40) * FINE * k
         a = math.radians(rng.normal(104, 2.5))
-        d.line((x, y, x + length * math.cos(a), y + length * math.sin(a)), fill=(205, 220, 245, int(rng.uniform(40, 120))), width=k)
+        d.line((x, y, x + length * math.cos(a), y + length * math.sin(a)), fill=(205, 220, 245, int(rng.uniform(40, 120))), width=round(FINE * k))
     veil = Image.new("RGBA", (big, big), (4, 8, 20, 40))
     im = Image.alpha_composite(veil, im)
     drops = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     dd = ImageDraw.Draw(drops)
     for _ in range(26):
-        x, y, r = rng.uniform(0.1, 0.9) * big, rng.uniform(0.1, 0.9) * big, rng.uniform(2.0, 5.5) * k
+        x, y, r = rng.uniform(0.1, 0.9) * big, rng.uniform(0.1, 0.9) * big, rng.uniform(2.0, 5.5) * FINE * k
         if math.hypot(x - big / 2, y - big / 2) > big * 0.44:
             continue
         dd.ellipse((x - r, y - r * 1.1, x + r, y + r * 1.1), fill=(10, 16, 34, 70))
         dd.ellipse((x - r * 0.75, y - r * 0.8, x + r * 0.75, y + r * 0.9), fill=(150, 170, 205, 60))
         dd.ellipse((x - r * 0.55, y - r * 0.75, x - r * 0.05, y - r * 0.25), fill=(255, 255, 255, 200))
-    im = Image.alpha_composite(im, drops.filter(ImageFilter.GaussianBlur(k * 0.6)))
+    im = Image.alpha_composite(im, drops.filter(ImageFilter.GaussianBlur(k * 0.6 * FINE)))
     save_over(im, mask, n, "rain")
 
     # Snow: flakes of many sizes, the nearest large and soft.
     im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     for _ in range(230):
-        x, y, r = rng.uniform(0, big), rng.uniform(0, big), rng.uniform(0.7, 2.3) * k
+        x, y, r = rng.uniform(0, big), rng.uniform(0, big), rng.uniform(0.7, 2.3) * FINE * k
         d.ellipse((x - r, y - r, x + r, y + r), fill=(250, 252, 255, int(rng.uniform(150, 240))))
-    im = im.filter(ImageFilter.GaussianBlur(k * 0.5))
+    im = im.filter(ImageFilter.GaussianBlur(k * 0.5 * FINE))
     near = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(near)
     for _ in range(14):
-        x, y, r = rng.uniform(0, big), rng.uniform(0, big), rng.uniform(4, 8) * k
+        x, y, r = rng.uniform(0, big), rng.uniform(0, big), rng.uniform(4, 8) * FINE * k
         d.ellipse((x - r, y - r, x + r, y + r), fill=(240, 244, 255, 70))
-    near = near.filter(ImageFilter.GaussianBlur(k * 2.5))
+    near = near.filter(ImageFilter.GaussianBlur(k * 2.5 * FINE))
     veil = Image.new("RGBA", (big, big), (200, 210, 230, 26))
     save_over(Image.alpha_composite(Image.alpha_composite(veil, near), im), mask, n, "snow")
 
@@ -195,7 +227,7 @@ def weather() -> None:
     bands = Noise(31, 5, 2)(x * 0.3, y * 0.9)
     bands = (bands - bands.mean()) / bands.std()
     alpha = np.clip(0.30 + 0.14 * bands + 0.22 * y, 0, 0.75)
-    alpha *= 1 - 0.55 * np.exp(-(((x - 0.5) / 0.32) ** 2 + ((y - 0.46) / 0.20) ** 2))
+    alpha *= 1 - 0.55 * np.exp(-(((x - 0.5) / (0.32 * GROW)) ** 2 + ((y - (0.5 - 0.04 * GROW)) / (0.20 * GROW)) ** 2))
     rgba = np.dstack([np.full((n, n), c) for c in (150, 158, 176)] + [alpha * 255]).astype(np.uint8)
     im = Image.fromarray(rgba, "RGBA").resize((big, big), Image.BICUBIC)
     save_over(im, mask, n, "fog")
@@ -203,17 +235,18 @@ def weather() -> None:
 
 def save_over(im: Image.Image, mask: Image.Image, n: int, name: str) -> None:
     alpha = np.asarray(im.getchannel("A")).astype(float) * np.asarray(mask).astype(float) / 255
-    # Thinned out over the dark outer part of the sky, where the day's light and its labels are.
+    # Thinned out over the dark outer part of the sky, where the day's light is. The light keeps
+    # its distance from the edge in FINE px, so the part grows with it.
     y, x = np.mgrid[0 : alpha.shape[0], 0 : alpha.shape[1]]
     e = np.hypot(x + 0.5 - alpha.shape[1] / 2, y + 0.5 - alpha.shape[0] / 2) / (alpha.shape[0] / 2)
-    alpha *= 1 - 0.85 * smooth(0.89, 0.97, e)
+    alpha *= 1 - 0.85 * smooth(1 - 0.11 * GROW, 1 - 0.03 * GROW, e)
     im.putalpha(Image.fromarray(np.uint8(alpha)))
     im.resize((n, n), Image.LANCZOS).save(OUT / "drawables" / f"weather_{name}.png")
 
 
 def drawables() -> None:
     """drawables.xml, for the pictures made here."""
-    rows = [("LauncherIcon", "launcher_icon.png", False), ("Sun", "sun.png", True)]
+    rows = [("Sun", "sun.png", True)]
     tones = [("Night", "night"), ("Dusk", "dusk"), ("DuskAm", "dusk_am"), ("Golden", "golden"), ("GoldenAm", "golden_am"), ("Low", "low"), ("High", "high")]
     for rid, name in tones:
         rows.append((f"Glass{rid}", f"glass_{name}.png", True))
@@ -244,8 +277,8 @@ def dome(disc: Image.Image) -> None:
             t = max(0.0, min(1.0, (e - 0.5) / 0.47))
             dark = 1 - 0.34 * t * t * (3 - 2 * t)
             # Only the outermost sky goes dark, under the day's light near the screen's edge, so
-            # the line reads on it without a band of its own.
-            u = max(0.0, min(1.0, (e - 0.89) / 0.09))
+            # the line reads on it without a band of its own. It is as wide as the light needs.
+            u = max(0.0, min(1.0, (e - (1 - 0.11 * GROW)) / (0.09 * GROW)))
             dark *= 1 - 0.55 * u * u * (3 - 2 * u)
             # The sheen: a broad soft crescent, brightest a little inside the rim at the upper left.
             along = max(0.0, (-dx - dy) / math.sqrt(2) / max(e, 1e-6)) if e > 0 else 0
@@ -256,21 +289,21 @@ def dome(disc: Image.Image) -> None:
 
 def sun() -> None:
     """The sun on the edge: a white-hot core, a warm bloom and a faint flare, on transparency."""
-    n, k = 128, 3
+    n, k = even(128 * FINE), 3
     big = n * k
     im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     px = im.load()
     c = big / 2
     for y in range(big):
         for x in range(big):
-            dx, dy = (x - c) / k, (y - c) / k
+            dx, dy = (x - c) / k / FINE, (y - c) / k / FINE
             d = math.hypot(dx, dy)
             core = max(0.0, min(1.0, (11 - d) / 2))
             bloom = math.exp(-((d / 13) ** 2)) * 1.0 + math.exp(-((d / 30) ** 2)) * 0.6 + math.exp(-((d / 56) ** 2)) * 0.25
             flare = math.exp(-((dy / 1.3) ** 2)) * math.exp(-((dx / 58) ** 2)) * 0.6
             flare += math.exp(-((dx / 1.0) ** 2)) * math.exp(-((dy / 26) ** 2)) * 0.3
             # Gone well before the picture's edge, or the faint flare shows a box on the band.
-            glow = min(1.0, bloom + flare) * max(0.0, 1 - (max(abs(dx), abs(dy)) / (n / 2)) ** 4)
+            glow = min(1.0, bloom + flare) * max(0.0, 1 - (max(abs(dx), abs(dy)) / (n / 2 / FINE)) ** 4)
             a = max(core, glow)
             if a <= 0.003:
                 continue
@@ -282,7 +315,7 @@ def sun() -> None:
             px[x, y] = col + (round(255 * a),)
     im.resize((n, n), Image.LANCZOS).save(OUT / "drawables" / "sun.png")
 
-MOON_R = 20  # watch px: the moon's radius, as on the web clock (0.105 of the window)
+MOON_R = 20  # px on a 454 px screen: the moon's radius, as on the web clock (0.105 of the window)
 MOON_SIDE = 100  # the picture's side: the moon and the light round it
 MOON_STEPS = 12  # pictures from new (0) to full (12)
 
@@ -293,14 +326,15 @@ def moons() -> None:
     on it: its dark part is the sky itself, its edge is soft, it lights the air close round it, and
     thin cloud crosses it, lit by it. By day the lit part is chalk on the blue and the rest is the
     blue itself."""
-    n, k = MOON_SIDE, 6
+    n, k = even(MOON_SIDE * SKY), 6
+    moon_r = MOON_R * SKY
     big = n * k
     y, x = np.mgrid[0:big, 0:big]
-    dx = (x + 0.5 - big / 2) / (MOON_R * k)
-    dy = (y + 0.5 - big / 2) / (MOON_R * k)
+    dx = (x + 0.5 - big / 2) / (moon_r * k)
+    dy = (y + 0.5 - big / 2) / (moon_r * k)
     d2 = dx**2 + dy**2
     md = np.sqrt(d2)
-    reach = n / 2 / MOON_R
+    reach = n / 2 / moon_r
     inside = smooth(1.0, 0.93, md)
     z = np.sqrt(np.clip(1 - d2, 0, 1))
     u = lambda f, o: np.clip(dx * f / reach / 2 + 0.5 + o, 0, 1)
@@ -350,12 +384,10 @@ def moons() -> None:
             Image.fromarray(out, "RGBA").save(OUT / "drawables" / f"moon_{look}_{i:02d}.png")
             ids[look].append(f"Rez.Drawables.Moon{look.title()}{i:02d}")
     code = f"""// Made by tools/make_assets.py: the moon's pictures, lit from the right, from new (0) to full ({MOON_STEPS}).
+// Their size goes with the screen's: the view reads it off the picture.
 import Toybox.Lang;
 
 module Moons {{
-    const SIDE = {MOON_SIDE};
-    const R = {MOON_R};
-
     function night() as Array {{
         return [{", ".join(ids["night"])}];
     }}
@@ -365,7 +397,7 @@ module Moons {{
     }}
 }}
 """
-    (OUT.parent / "source" / "Moons.mc").write_text(code)
+    (ROOT / "source" / "Moons.mc").write_text(code)
 
 
 GLOWS = {"low": (255, 137, 89), "mid": (255, 190, 130), "high": (255, 225, 175), "moon": (170, 166, 200), "moonfaint": (170, 166, 200)}
@@ -374,15 +406,15 @@ GLOWS = {"low": (255, 137, 89), "mid": (255, 190, 130), "high": (255, 225, 175),
 def glows() -> None:
     """The light round the lamp, one picture per colour: the watch's 16-bit screen rounds a
     pile of faint circles off toward green, a single picture with see-through edges it does not."""
-    n = 248
+    n = even(248 * SKY)
     c = n / 2
     for name, col in GLOWS.items():
         im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
         px = im.load()
         for y in range(n):
             for x in range(n):
-                d = math.hypot(x + 0.5 - c, y + 0.5 - c)
-                edge = max(0.0, 1 - d / c)
+                d = math.hypot(x + 0.5 - c, y + 0.5 - c) / SKY
+                edge = max(0.0, 1 - d / (c / SKY))
                 a = (0.42 * math.exp(-d / 46) + 0.14 * math.exp(-d / 14)) * edge ** 0.7
                 # Round the moon the light lies close, as on the web clock: half moon and less faintly.
                 if name.startswith("moon"):
@@ -445,21 +477,27 @@ def fonts(woff2: Path) -> None:
         return f
 
     # The time, as on the web: weight 600, letters 0.045 em closer. 19 % of the clock's width there.
-    size = round(0.178 * 1100 * SCALE)
+    size = round(0.178 * 1100 * SCALE * FINE)
     digits = "0123456789:"
     bmfont(face(size, 600), digits, "time", spacing=-0.045 * size)
     # The line under it and the compass, weight 500.
     letters = "abcdefghijklmnopqrstuvwxyz0123456789 :NESW-\u00b0\u00b7"
-    bmfont(face(round(0.041 * 1100 * SCALE) + 1, 500), letters, "line")
-    bmfont(face(round(0.041 * 1100 * SCALE) + 1, 500), letters, "line_shadow", blur=3.0, pad=6)
-    bmfont(face(15, 600), "NESW", "compass")
+    line = round(0.041 * 1100 * SCALE * FINE) + 1
+    bmfont(face(line, 500), letters, "line")
+    bmfont(face(line, 500), letters, "line_shadow", blur=3.0 * FINE, pad=round(6 * FINE))
+    bmfont(face(round(15 * FINE), 600), "NESW", "compass")
+    rows = [("Time", "time"), ("Line", "line"), ("LineShadow", "line_shadow"), ("Compass", "compass")]
+    xml = [f'    <font id="{rid}" filename="{f}.fnt" antialias="true"/>' for rid, f in rows]
+    (OUT / "fonts" / "fonts.xml").write_text("<fonts>\n" + "\n".join(xml) + "\n</fonts>\n")
 
 
 if __name__ == "__main__":
-    (OUT / "fonts").mkdir(exist_ok=True)
-    glass(Path(sys.argv[1]))
-    weather()
-    sun()
-    glows()
-    drawables()
-    fonts(Path(sys.argv[2]))
+    for side in [int(a) for a in sys.argv[3:]] or SIDES:
+        screen(side)
+        glass(Path(sys.argv[1]))
+        weather()
+        sun()
+        glows()
+        moons()
+        drawables()
+        fonts(Path(sys.argv[2]))
