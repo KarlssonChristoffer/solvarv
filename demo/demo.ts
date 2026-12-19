@@ -3,7 +3,7 @@ import {
   altitudes, clockTime, duration, isoDay, lightAt, parseDay, solarDay, summerTime, sunDay, wallClock, zoneOffset,
   type AuroraSight, type DayNumber, type DayTime, type Place, type Selection, type SolvarvDay, type SolvarvEarth, type SolvarvMoon, type SolvarvYear, type SunDay,
 } from "../src/index";
-import { weatherWord, type Weather } from "../src/index";
+import { stormNow, weatherWord, type Weather } from "../src/index";
 import "./clock-element";
 import { codeBlock, codeSheets, refreshCode, rule } from "./code";
 import { fly } from "./flight";
@@ -286,16 +286,20 @@ const ring = compassRing($("dial"), {
   drawn: () => orb?.draw(),
 });
 /** Round the time ring: the year as an orbit with the Earth on it, and the storm arched over the top. */
+const yearOf = (day: DayNumber) => new Date(day * 86_400_000).getUTCFullYear();
+/** 1 January of the year on show, which the orbit goes round. */
+const newYear = () => parseDay(`${yearOf(date)}-01-01`);
 const orb = orbControl($("dock-orb"), {
-  day: () => Math.min(364, Math.max(0, date - january())),
-  today: () => Math.min(364, Math.max(0, today() - january())),
+  year: () => yearOf(date),
+  day: () => date - newYear(),
+  today: () => (yearOf(today()) === yearOf(date) ? today() - newYear() : null),
   place: () => JSON.stringify(here()),
-  heights: (day, rows) => altitudes(january() + day, steady(), rows),
+  heights: (day, rows) => altitudes(newYear() + day, steady(), rows),
   ink: (altitude) => ink(lightAt(altitude)),
   grabDate: () => {
     stopDays();
   },
-  setDay: (day) => setDate(january() + day),
+  setDay: (day) => setDate(newYear() + day),
   doneDate: refreshCode,
   storm: () => ({ kp: storm === null ? (sight?.kp ?? liveKp ?? 0) : Number(storm), chosen: storm !== null, live: liveKp }),
   setStorm: (kp, done) => {
@@ -306,7 +310,7 @@ const orb = orbControl($("dock-orb"), {
     if (done) refreshCode();
   },
   sun: () => ring.sun(),
-  dayName: (day) => new Date((january() + day) * 86_400_000).toLocaleDateString("en", { day: "numeric", month: "long", timeZone: "UTC" }),
+  dayName: (day) => new Date((newYear() + day) * 86_400_000).toLocaleDateString("en", { day: "numeric", month: "long", timeZone: "UTC" }),
 });
 
 const steady = (): Place => ({ ...here(), steady: true });
@@ -417,12 +421,13 @@ $("play-days").hidden = $("play-hours").hidden = still.matches;
 $("play-days").addEventListener("click", () => {
   if (running) return stopDays();
   lake()?.pause();
-  const from = date - january();
+  // Once round the year on show, from the day on show.
+  const jan = newYear(), days = parseDay(`${yearOf(date) + 1}-01-01`) - jan, from = date - jan;
   climb(false);
   const start = performance.now();
   const run = (now: number) => {
     const t = Math.min(1, Math.max(0, now - start) / 16_000);
-    setDate(january() + (Math.round(from + t * 365) % 365));
+    setDate(jan + (Math.round(from + t * days) % days));
     if (t < 1) running = requestAnimationFrame(run);
     else stopDays();
   };
@@ -485,16 +490,21 @@ function showStorm() {
   showNow();
   refreshCode();
 }
-/** The storm measured last, for its mark on the arch once another is chosen. */
+/** The storm NOAA measured last, once it has answered; the picture asks too, and the answer is kept for both. */
 let liveKp: number | null = null;
+stormNow().then((kp) => {
+  liveKp = kp;
+  sayStorm();
+}, () => {});
 /** The storm in a word over its arch, and for those who hear the page. */
 function sayStorm() {
   const kp = storm === null ? sight?.kp ?? liveKp : Number(storm);
   if (kp === null || kp === undefined) return;
   const level = Math.round(kp);
   $("kp-out").textContent = SCALE[level]!;
-  $("storm-say").classList.toggle("live", storm === null);
-  $("storm").setAttribute("aria-valuetext", `${SCALE[level]}, ${level} of 9${storm === null ? ", as measured now" : ""}`);
+  $("storm-say").classList.toggle("live", storm === null && liveKp !== null);
+  $("storm-live").hidden = storm === null || liveKp === null;
+  $("storm").setAttribute("aria-valuetext", `${SCALE[level]}, ${level} of 9${storm === null && liveKp !== null ? ", as measured now" : ""}`);
   orb.draw();
 }
 /** If the lights can be seen tonight, in a line under the date. */
@@ -517,7 +527,6 @@ function writeLights() {
 document.addEventListener("solvarv-aurora", (e) => {
   if ((e.target as Element).id !== "day") return;
   sight = (e as CustomEvent<AuroraSight>).detail;
-  if (storm === null) liveKp = sight.kp;
   sayStorm();
   writeLights();
 });
@@ -539,6 +548,11 @@ document.addEventListener("solvarv-aurora", (e) => {
     showStorm();
   },
 };
+
+$("storm-live").addEventListener("click", () => {
+  storm = null;
+  showStorm();
+});
 
 /** To the darkest minute of the night, where the lights show best. */
 function toNight() {
@@ -828,7 +842,9 @@ function scrollsItself(el: EventTarget | null, down: boolean): boolean {
   return false;
 }
 addEventListener("wheel", (e) => {
-  if (!paging.matches || e.ctrlKey || document.querySelector("dialog[open]")) return;
+  if (!paging.matches || e.ctrlKey || e.defaultPrevented || document.querySelector("dialog[open]")) return;
+  // Over the orb the wheel turns its parts, and between them it does nothing rather than leave the lake.
+  if ((e.target as Element | null)?.closest?.(".dock-orb")) return e.preventDefault();
   if (Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
   if (scrollsItself(e.target, e.deltaY > 0)) return;
   e.preventDefault();

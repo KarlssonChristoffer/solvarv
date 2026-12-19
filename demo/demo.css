@@ -273,9 +273,15 @@ th { color: var(--soft); font-weight: 400; }
   transition: opacity .24s, scale .24s, visibility 0s;
 }
 .lake:not(.open) .dock { opacity: 0; scale: .94; visibility: hidden; transition: opacity .18s, scale .18s, visibility 0s .18s; }
-.storm-say { position: relative; z-index: 4; margin: 0 0 calc(var(--d) * -0.06); padding: 3px 10px; border-radius: 12px; font-size: 13px; line-height: 16px; white-space: nowrap; color: #c3c6d8; background: rgb(12 13 26 / .55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.storm-say { position: relative; z-index: 4; display: flex; align-items: center; gap: 8px; margin: 0 0 calc(var(--d) * -0.06); padding: 3px 4px 3px 11px; min-height: 26px; border-radius: 14px; font-size: 13px; line-height: 16px; white-space: nowrap; color: #c3c6d8; background: rgb(12 13 26 / .62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: auto; }
+.storm-say:not(:has(#storm-live:not([hidden]))) { padding-right: 11px; }
+.storm-say p { margin: 0; }
 .storm-say output { color: #fff; font-weight: 600; }
-.storm-say.live output::after { content: "now"; margin-left: 7px; padding-left: 12px; font-weight: 400; color: #c3c6d8; background: radial-gradient(circle 3px at 3px 50%, #8fe0a8 98%, transparent) no-repeat; }
+.storm-say.live output::after { content: "now"; margin-left: 7px; padding-left: 12px; font-weight: 400; color: #c3c6d8; background: radial-gradient(circle 3px at 3px 50%, #8fd6a4 98%, transparent) no-repeat; }
+/* Back to the storm measured now, there only once another was chosen. */
+#storm-live { min-height: 0; height: 22px; padding: 0 9px 0 20px; border-radius: 11px; font-size: 12px; font-weight: 500; color: #f3f2f8; background: rgb(255 255 255 / .1) radial-gradient(circle 3px at 10px 50%, #8fd6a4 98%, transparent) no-repeat; }
+#storm-live:hover { background-color: rgb(255 255 255 / .2); }
+#storm-live[hidden] { display: none; }
 .dock-orb { position: relative; width: 100%; aspect-ratio: 1; }
 .dock-orb > * { pointer-events: auto; }
 .orb-glass { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none !important; }
@@ -292,7 +298,7 @@ th { color: var(--soft); font-weight: 400; }
 #time-out { line-height: 1; font-size: calc(var(--d) * .12); font-weight: 600; letter-spacing: -0.045em; color: #fff; font-variant-numeric: tabular-nums; }
 #date-out { margin-top: 4px; font-size: max(12px, calc(var(--d) * .05)); line-height: 1; font-weight: 500; color: #d3d6e6; white-space: nowrap; }
 /* The two play buttons sit in the corners under the glass, each beside what it plays. */
-.orb-play { position: absolute; z-index: 4; bottom: 1%; display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 28px; padding: 0 11px 0 9px; border-radius: 14px; font-size: 13px; background: rgb(16 17 29 / .72); color: #f3f2f8; box-shadow: 0 0 0 1px rgb(255 255 255 / .1); }
+.orb-play { position: absolute; z-index: 4; bottom: 1%; display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 32px; padding: 0 13px 0 11px; border-radius: 16px; font-size: 13px; background: rgb(16 17 29 / .72); color: #f3f2f8; box-shadow: 0 0 0 1px rgb(255 255 255 / .1); }
 .orb-play:hover { background: rgb(36 39 58 / .9); }
 #play-hours { left: 0; }
 #play-days { right: 0; }
@@ -501,8 +507,15 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .lake-head { top: 66px; }
   /* The orb stands in the middle at the bottom, over the water. */
   .dock { --d: min(57vw, 232px); left: 50%; translate: -50% 0; bottom: 6px; }
+  /* Big enough for a finger, and tucked to the glass. */
+  .orb-play { height: 44px; padding: 0 15px 0 13px; border-radius: 22px; font-size: 14px; bottom: 0; }
+  #play-hours { left: -6px; }
+  #play-days { right: -6px; }
   /* The orb stands up into the sky here, so the picture's sunrise and sunset go higher still. */
   .lake.open solvarv-day::part(times) { translate: 0 -150px; }
+  /* The orb has the time big in its middle, and the one over the sun would sit behind the storm's words. */
+  .lake solvarv-day::part(time) { transition: opacity .2s; }
+  .lake.open solvarv-day::part(time) { opacity: 0; }
 
   /* The switch is a row across the top, the disc has the middle, and the text of the one on show is under it. */
   .around-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-items: stretch; gap: 10px; padding: max(12px, env(safe-area-inset-top)) var(--right) max(18px, env(safe-area-inset-bottom)) var(--edge); }
