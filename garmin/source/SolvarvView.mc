@@ -180,7 +180,19 @@ class SolvarvView extends WatchUi.WatchFace {
         drawSecond(dc, cx, cy, clock.sec);
         drawDate(dc, cx, cy, clock, false);
         drawTime(dc, cx, cy, time, false);
-        drawLine(dc, cx, cy, next, false);
+        drawLine(dc, cx, cy, compassTest(next), false);
+    }
+
+    //! A test: the compass heading the watch face is given, in place of the line under the time.
+    function compassTest(line as String) as String {
+        var info = Activity.getActivityInfo();
+        var h = info != null ? info.currentHeading : null;
+        if (h == null) {
+            return "compass: none";
+        }
+        var deg = Math.round(Math.toDegrees(h)).toNumber();
+        deg = ((deg % 360) + 360) % 360;
+        return "compass " + deg + "\u00b0";
     }
 
     //! Everything that changes at most once a minute, into a bitmap kept for the redraws between.
