@@ -39,9 +39,9 @@ The rest is drawn on the watch:
 
 ## Watches
 
-Every round AMOLED watch with Connect IQ 4.2 or newer, 47 of them, in five screen sizes: 360 px (Forerunner 265S, Venu 2S), 390 px (Venu 3S, vívoactive 5 and 6, Venu 4 41 mm, epix Pro 42 mm, Forerunner 170 and 570 42 mm, MARQ 2 and others), 416 px (Venu 2 and 2 Plus, epix 2, fēnix 8 and 9 43 mm, Forerunner 265 and others), 454 px (Venu 3, Venu 4 45 mm, fēnix 8 and 9 47 mm, Forerunner 965 and 970, MARQ 3 and others) and 466 px (fēnix 9 Pro 51 mm). `manifest.xml` has the full list. The face needs API 4.2 or newer, for the off-screen bitmap and the turned moon.
+Every round AMOLED watch with Connect IQ 4.2 or newer that can take png pictures, 44 of them, in five screen sizes: 360 px (Forerunner 265S, Venu 2S), 390 px (Venu 3S, vívoactive 5 and 6, Venu 4 41 mm, epix Pro 42 mm, Forerunner 170 and 570 42 mm, MARQ 2 and others), 416 px (Venu 2 and 2 Plus, epix 2, fēnix 8 and 9 43 mm, Forerunner 265 and others), 454 px (Venu 3, Venu 4 45 mm, fēnix 8 and 9 47 mm, Forerunner 965 and 970, MARQ 3 and others) and 466 px (fēnix 9 Pro 51 mm). `manifest.xml` has the full list. The face needs API 4.2 or newer, for the off-screen bitmap and the turned moon.
 
-Four 390 px watches are left out for now: the Forerunner 165 and 165 Music, the Descent G2 and the Instinct Crossover AMOLED. They cannot take png pictures, and in the simulator their see-through pictures draw wrongly, with a box round the sun's glow and a dark disc round the moon. The Instinct Crossover also has real hands over its screen. They build and run, and adding their lines to `manifest.xml` brings them back.
+Seven are left out for now: the Forerunner 70, 165 and 165 Music, the Descent G2, the Instinct 3 AMOLED 45 and 50 mm and the Instinct Crossover AMOLED. They cannot take png pictures, and in the simulator their see-through pictures draw wrongly, with a box round the sun's glow and a dark disc round the moon. The Instinct Crossover also has real hands over its screen. They build and run, and adding their lines to `manifest.xml` brings them back.
 
 ### How the face follows the screen
 
