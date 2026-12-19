@@ -19,9 +19,6 @@ class SolvarvView extends WatchUi.WatchFace {
     // The web clock's colours, read off its picture.
     const BACK = 0x07080F;
     const BAND = 0x121013;
-    const BAND_LIT = 0x645244;
-    const BRONZE_DARK = 0x221C1B;
-    const BRONZE_LIT = 0xC4A07A;
     const NIGHT = 0x4A4160;
     const HORIZON_GLOW = 0xFF8959;
     const NOON_GLOW = 0xFFD59B;
@@ -30,6 +27,7 @@ class SolvarvView extends WatchUi.WatchFace {
 
     // Where things are on a 454 px face, scaled from the web clock (its outer bronze ring at 223).
     const R_LINE = 201;
+    const R_LABELS = 211;
     const R_GLASS = 186;
 
     // In always-on mode everything moves a few pixels each minute, so no pixel stays lit for long.
@@ -53,10 +51,18 @@ class SolvarvView extends WatchUi.WatchFace {
     // The rim and the glass, drawn once a minute and kept.
     var face = null;
     var faceKey as String = "";
-    var glassId as Symbol? = null;
+    var glassId = null;
+    var glassTone as Symbol = :high;
     var glass = null;
     var sunBitmap = null;
     var glow = null;
+    var rim = null;
+    // The weather, read once a minute: what the glass shows, and the temperature.
+    var weatherMin as Number = -1;
+    var sky as Symbol = :clear;
+    var warmth as String = "";
+    var over = null;
+    var overShown as Symbol? = null;
     var shadows as Array = [null, null, null, null, null, null, null, null, null, null, null];
     var glowShown as Symbol? = null;
     var fonts as Dictionary = {};
@@ -99,6 +105,10 @@ class SolvarvView extends WatchUi.WatchFace {
         var cy = dc.getHeight() / 2;
         var time = timeText(clock);
         place = locate();
+        if (clock.min != weatherMin) {
+            weatherMin = clock.min as Number;
+            readWeather(moment, settings);
+        }
 
         if (dc has :setAntiAlias) {
             dc.setAntiAlias(true);
@@ -110,8 +120,8 @@ class SolvarvView extends WatchUi.WatchFace {
             // Until the watch knows where it is there is no sunrise or sunset to show, but the
             // dial and a daylit glass are drawn all the same, the rings lit from the top.
             if (!dim) {
-                if (!"waiting".equals(faceKey) || face == null) {
-                    faceKey = "waiting";
+                if (!("waiting" + sky).equals(faceKey) || face == null) {
+                    faceKey = "waiting" + sky;
                     up = 10.0d;
                     sunAngle = 0.0d;
                     drawFace(w, dc.getHeight());
@@ -127,7 +137,7 @@ class SolvarvView extends WatchUi.WatchFace {
         }
         var lat = (place as Array<Double>)[0];
         var lon = (place as Array<Double>)[1];
-        var now = start + "," + clock.hour + ":" + clock.min + "," + lat + "," + lon;
+        var now = start + "," + clock.hour + ":" + clock.min + "," + lat + "," + lon + "," + sky;
         if (!now.equals(key)) {
             key = now;
             sun = Sun.day(start, lat, lon, Sun.HORIZON);
@@ -191,56 +201,55 @@ class SolvarvView extends WatchUi.WatchFace {
         dc.setColor(BACK, BACK);
         dc.clear();
 
-        // The dark band the light runs in, warmed where the sun stands.
-        var light = clamp((up + 4) / 10);
-        dc.setPenWidth(32);
-        for (var a = 0; a < 360; a += 5) {
-            var near = Math.pow(Math.cos(gap(a + 2.5, sunAngle) * Sun.RAD / 2), 16);
-            dc.setColor(mix(BAND, BAND_LIT, light * near), Graphics.COLOR_TRANSPARENT);
-            dc.drawArc(cx, cy, 207, Graphics.ARC_CLOCKWISE, 90 - a, 90 - a - 5.5);
+        // The bronze rim and the dark band between its two rings, lit by the room. The sun's own
+        // light goes on top with the rest of what moves, in drawShine().
+        if (rim == null) {
+            rim = WatchUi.loadResource(Rez.Drawables.Rim);
         }
-        // The bronze rings, bevelled: a dark body, a lit crest, lit toward the sun.
-        for (var a = 0; a < 360; a += 5) {
-            var near = Math.pow(Math.cos(gap(a + 2.5, sunAngle) * Sun.RAD / 2), 6);
-            var lit = 0.12 + 0.88 * light * near;
-            var from = 90 - a;
-            var to = from - 5.5;
-            dc.setPenWidth(7);
-            dc.setColor(mix(0x0C0A0A, BRONZE_DARK, 0.6 + lit), Graphics.COLOR_TRANSPARENT);
-            dc.drawArc(cx, cy, 221, Graphics.ARC_CLOCKWISE, from, to);
-            dc.drawArc(cx, cy, 190, Graphics.ARC_CLOCKWISE, from, to);
-            dc.setPenWidth(3);
-            dc.setColor(mix(BRONZE_DARK, BRONZE_LIT, lit), Graphics.COLOR_TRANSPARENT);
-            dc.drawArc(cx, cy, 222, Graphics.ARC_CLOCKWISE, from, to);
-            dc.drawArc(cx, cy, 191, Graphics.ARC_CLOCKWISE, from, to);
-            dc.setPenWidth(1);
-            dc.setColor(mix(BRONZE_LIT, 0xFFF0DC, lit * 0.8), Graphics.COLOR_TRANSPARENT);
-            dc.drawArc(cx, cy, 223, Graphics.ARC_CLOCKWISE, from, to);
-            dc.drawArc(cx, cy, 192, Graphics.ARC_CLOCKWISE, from, to);
-        }
+        dc.drawBitmap(cx - 227, cy - 227, rim);
         drawLight(dc, cx, cy, false);
         drawMarks(dc, cx, cy);
 
-        // The glass: the sky overhead, as the web clock shows it at about this height of the sun.
-        var id = up < -9 ? :night : up < -3 ? (morning ? :duskAm : :dusk) : up < 3 ? (morning ? :goldenAm : :golden) : up < 12 ? :low : :high;
-        if (id != glassId) {
-            glassId = id;
-            var rez = {
-                :night => Rez.Drawables.GlassNight, :dusk => Rez.Drawables.GlassDusk, :duskAm => Rez.Drawables.GlassDuskAm,
-                :golden => Rez.Drawables.GlassGolden, :goldenAm => Rez.Drawables.GlassGoldenAm, :low => Rez.Drawables.GlassLow, :high => Rez.Drawables.GlassHigh,
+        // The glass: the sky overhead, as the web clock shows it at about this height of the sun,
+        // under cloud when the weather says so.
+        var tone = up < -9 ? :night : up < -3 ? (morning ? :duskAm : :dusk) : up < 3 ? (morning ? :goldenAm : :golden) : up < 12 ? :low : :high;
+        var cloudy = sky == :cloudy || sky == :rain || sky == :snow || sky == :fog;
+        var id = tone;
+        var rez = {
+            :night => Rez.Drawables.GlassNight, :dusk => Rez.Drawables.GlassDusk, :duskAm => Rez.Drawables.GlassDuskAm,
+            :golden => Rez.Drawables.GlassGolden, :goldenAm => Rez.Drawables.GlassGoldenAm, :low => Rez.Drawables.GlassLow, :high => Rez.Drawables.GlassHigh,
+        };
+        if (cloudy) {
+            rez = {
+                :night => Rez.Drawables.GlassNightCloudy, :dusk => Rez.Drawables.GlassDuskCloudy, :duskAm => Rez.Drawables.GlassDuskAmCloudy,
+                :golden => Rez.Drawables.GlassGoldenCloudy, :goldenAm => Rez.Drawables.GlassGoldenAmCloudy, :low => Rez.Drawables.GlassLowCloudy,
+                :high => Rez.Drawables.GlassHighCloudy,
             };
-            glass = null;
-            glass = WatchUi.loadResource(rez[id]);
         }
-        // The lip around it, then the sky.
-        dc.setColor(0x1A1C28, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(3);
-        dc.drawCircle(cx, cy, 188);
-        dc.setColor(0x4A5068, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(2);
-        dc.drawCircle(cx, cy, 187);
+        var picture = rez[tone];
+        if (tone == :night && sky == :partly) {
+            picture = Rez.Drawables.GlassNightPartly;
+        }
+        if (picture != glassId) {
+            glassId = picture;
+            glass = null;
+            glass = WatchUi.loadResource(picture);
+        }
+        glassTone = cloudy ? :cloudy : id;
         if (glass != null) {
             dc.drawBitmap(cx - R_GLASS, cy - R_GLASS, glass);
+        }
+        // What falls in front of it.
+        var falls = sky == :rain || sky == :snow || sky == :fog ? sky : null;
+        if (falls != overShown) {
+            overShown = falls;
+            over = null;
+            if (falls != null) {
+                over = WatchUi.loadResource({:rain => Rez.Drawables.WeatherRain, :snow => Rez.Drawables.WeatherSnow, :fog => Rez.Drawables.WeatherFog}[falls]);
+            }
+        }
+        if (over != null) {
+            dc.drawBitmap(cx - R_GLASS, cy - R_GLASS, over);
         }
         // East is on the left: the glass looks up at the sky.
         var letters = ["N", "W", "S", "E"];
@@ -263,7 +272,27 @@ class SolvarvView extends WatchUi.WatchFace {
         var full = 0.5 - 0.5 * Math.cos(moonAge * Sun.TURN);
         var colour = mix(mix(0x8A84A8, 0xFFFFFF, 0.2), lightColour(up > -2 ? up : -2.0d), day);
         var strength = day + (1 - day) * (0.25 + 0.55 * full);
+        var veiled = sky == :cloudy || sky == :rain || sky == :snow || sky == :fog;
         var lamp = at(cx, cy, R_LINE, sunAngle * 4 - 720);
+        // The bronze catches it: both rings brighten toward the lamp.
+        var metal = mix(0xFFC890, 0xFFF0DC, clamp(up / 30));
+        for (var d = -72; d < 72; d += 6) {
+            var near = Math.pow(Math.cos(d * Sun.RAD * 1.2), 4) * strength * (veiled ? 0.55 : 0.85);
+            var a = 90 - (sunAngle + d);
+            dc.setPenWidth(5);
+            tint(dc, argb(metal, near * 0.55));
+            dc.drawArc(cx, cy, 222, Graphics.ARC_CLOCKWISE, a, a - 6);
+            dc.setPenWidth(4);
+            tint(dc, argb(metal, near * 0.5));
+            dc.drawArc(cx, cy, 190, Graphics.ARC_CLOCKWISE, a, a - 6);
+        }
+        if (veiled) {
+            // Behind cloud the light comes through soft: no glint, no light gathered in the glass.
+            if (glow != null && up > -5) {
+                dc.drawBitmap(lamp[0] - 124, lamp[1] - 124, glow);
+            }
+            return;
+        }
         // The glow round the lamp, over the rim and into the glass.
         var glowId = up < -5 ? :moon : up < 8 ? :low : up < 20 ? :mid : :high;
         if (glowId != glowShown) {
@@ -363,7 +392,7 @@ class SolvarvView extends WatchUi.WatchFace {
                     pen = dim ? 3 : 5;
                     if (pass == 0) {
                         colour = mix(BAND, colour, 0.3);
-                        pen = 12;
+                        pen = 10;
                     } else if (dim) {
                         colour = mix(0x000000, colour, 0.6);
                     }
@@ -382,7 +411,7 @@ class SolvarvView extends WatchUi.WatchFace {
         if (!(dc has :drawRadialText) || !(Graphics has :getVectorFont)) {
             return;
         }
-        var font = Graphics.getVectorFont({:face => ["RobotoRegular", "Roboto"], :size => 15});
+        var font = Graphics.getVectorFont({:face => ["RobotoRegular", "Roboto"], :size => 14});
         if (font == null) {
             return;
         }
@@ -415,7 +444,7 @@ class SolvarvView extends WatchUi.WatchFace {
             var angle = 90 - (m / 4.0 + 180);
             // Upright both ways: clockwise over the top, the other way round along the bottom.
             var top = Math.cos((m / 4.0 + 180) * Sun.RAD) > 0;
-            dc.drawRadialText(cx, cy, font, labels[i][1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER, angle, 213,
+            dc.drawRadialText(cx, cy, font, labels[i][1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER, angle, R_LABELS,
                 top ? Graphics.RADIAL_TEXT_DIRECTION_CLOCKWISE : Graphics.RADIAL_TEXT_DIRECTION_COUNTER_CLOCKWISE);
         }
     }
@@ -521,6 +550,9 @@ class SolvarvView extends WatchUi.WatchFace {
         var days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
         var months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
         var text = days[(clock.day_of_week as Number) - 1] + " " + clock.day + " " + months[(clock.month as Number) - 1];
+        if (!"".equals(warmth)) {
+            text += "  \u00b7  " + warmth;
+        }
         var y = cy - 66;
         var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         if (!dim) {
@@ -547,13 +579,93 @@ class SolvarvView extends WatchUi.WatchFace {
     function shade(strength as Float) as Number {
         var glassColour = {
             :night => 0x0A0C18, :dusk => 0x3A3E7A, :duskAm => 0x3A3E7A, :golden => 0x4A4A86, :goldenAm => 0x4A4A86,
-            :low => 0x3A5CA8, :high => 0x3C78C8,
-        }[glassId];
+            :low => 0x3A5CA8, :high => 0x3C78C8, :cloudy => 0x4C5470,
+        }[glassTone];
         return mix(glassColour == null ? 0x10142A : glassColour, 0x000A28, strength);
+    }
+
+    //! The weather the watch last had from the phone, as what the glass shows: clear, partly
+    //! cloudy, cloudy, rain, snow or fog. Older than three hours, it is left out.
+    function readWeather(moment as Time.Moment, settings as System.DeviceSettings) as Void {
+        sky = :clear;
+        warmth = "";
+        var forced = forcedSky();
+        if (forced != null) {
+            sky = forced;
+            warmth = "3\u00b0";
+            return;
+        }
+        if (!(Toybox has :Weather)) {
+            return;
+        }
+        var now = Weather.getCurrentConditions();
+        if (now == null) {
+            return;
+        }
+        var seen = now.observationTime;
+        if (seen != null && moment.subtract(seen).value() > 3 * 3600) {
+            return;
+        }
+        var c = now.condition;
+        if (c != null) {
+            sky = kindOf(c);
+        }
+        var t = now.temperature;
+        if (t != null) {
+            var f = settings.temperatureUnits == System.UNIT_STATUTE;
+            var n = Math.round(f ? t * 9 / 5.0 + 32 : t.toFloat()).toNumber();
+            warmth = n.toString() + "\u00b0";
+        }
+    }
+
+    function kindOf(c as Number) as Symbol {
+        var rain = [Weather.CONDITION_RAIN, Weather.CONDITION_LIGHT_RAIN, Weather.CONDITION_HEAVY_RAIN, Weather.CONDITION_SCATTERED_SHOWERS,
+            Weather.CONDITION_LIGHT_SHOWERS, Weather.CONDITION_SHOWERS, Weather.CONDITION_HEAVY_SHOWERS, Weather.CONDITION_DRIZZLE,
+            Weather.CONDITION_THUNDERSTORMS, Weather.CONDITION_SCATTERED_THUNDERSTORMS, Weather.CONDITION_FREEZING_RAIN,
+            Weather.CONDITION_UNKNOWN_PRECIPITATION, Weather.CONDITION_SQUALL, Weather.CONDITION_HURRICANE,
+            Weather.CONDITION_TROPICAL_STORM, Weather.CONDITION_TORNADO];
+        var snow = [Weather.CONDITION_SNOW, Weather.CONDITION_LIGHT_SNOW, Weather.CONDITION_HEAVY_SNOW, Weather.CONDITION_LIGHT_RAIN_SNOW,
+            Weather.CONDITION_HEAVY_RAIN_SNOW, Weather.CONDITION_RAIN_SNOW, Weather.CONDITION_WINTRY_MIX, Weather.CONDITION_FLURRIES,
+            Weather.CONDITION_SLEET, Weather.CONDITION_ICE_SNOW, Weather.CONDITION_HAIL, Weather.CONDITION_ICE];
+        var fog = [Weather.CONDITION_FOG, Weather.CONDITION_MIST, Weather.CONDITION_HAZY, Weather.CONDITION_HAZE, Weather.CONDITION_SMOKE,
+            Weather.CONDITION_DUST, Weather.CONDITION_SAND, Weather.CONDITION_SANDSTORM, Weather.CONDITION_VOLCANIC_ASH];
+        var cloudy = [Weather.CONDITION_CLOUDY, Weather.CONDITION_MOSTLY_CLOUDY, Weather.CONDITION_CLOUDY_CHANCE_OF_RAIN,
+            Weather.CONDITION_CLOUDY_CHANCE_OF_SNOW, Weather.CONDITION_CLOUDY_CHANCE_OF_RAIN_SNOW];
+        var partly = [Weather.CONDITION_PARTLY_CLOUDY, Weather.CONDITION_PARTLY_CLEAR, Weather.CONDITION_THIN_CLOUDS,
+            Weather.CONDITION_CHANCE_OF_SHOWERS, Weather.CONDITION_CHANCE_OF_THUNDERSTORMS, Weather.CONDITION_CHANCE_OF_SNOW,
+            Weather.CONDITION_CHANCE_OF_RAIN_SNOW];
+        if (rain.indexOf(c) >= 0) {
+            return :rain;
+        }
+        if (snow.indexOf(c) >= 0) {
+            return :snow;
+        }
+        if (fog.indexOf(c) >= 0) {
+            return :fog;
+        }
+        if (cloudy.indexOf(c) >= 0) {
+            return :cloudy;
+        }
+        return partly.indexOf(c) >= 0 ? :partly : :clear;
+    }
+
+    //! Only in debug builds: a weather to show instead of the real one, for the simulator.
+    (:debug)
+    function forcedSky() as Symbol? {
+        return Debug.SKY;
+    }
+
+    (:release)
+    function forcedSky() as Symbol? {
+        return null;
     }
 
     //! The last place the watch knew, kept for when it knows none.
     function locate() as Array<Double>? {
+        var pin = pinned();
+        if (pin != null) {
+            return pin;
+        }
         var info = Activity.getActivityInfo();
         var where = info != null ? info.currentLocation : null;
         if (where == null && (Toybox has :Position)) {
@@ -599,10 +711,26 @@ class SolvarvView extends WatchUi.WatchFace {
         return null;
     }
 
-    //! Only in debug builds: seconds to move the clock on by, to look at other times of day.
+    //! Only in debug builds: Stockholm whatever the simulator says, so pictures can be compared.
+    (:debug)
+    function pinned() as Array<Double>? {
+        return Debug.STOCKHOLM ? [59.3293d, 18.0686d] : null;
+    }
+
+    (:release)
+    function pinned() as Array<Double>? {
+        return null;
+    }
+
+    //! Only in debug builds: seconds to move the clock on by, to hold it at Debug.AT minutes
+    //! past midnight and look at other times of day.
     (:debug)
     function offset() as Number {
-        return 0;
+        if (Debug.AT < 0) {
+            return 0;
+        }
+        var c = Time.Gregorian.info(Time.now(), Time.FORMAT_SHORT);
+        return Debug.AT * 60 - (c.hour * 3600 + c.min * 60 + c.sec);
     }
 
     (:release)

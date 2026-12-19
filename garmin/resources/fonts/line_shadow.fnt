@@ -1,7 +1,7 @@
 info face="line_shadow" size=22 bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline=0
 common lineHeight=28 base=23 scaleW=1024 scaleH=30 pages=1 packed=0 alphaChnl=1 redChnl=0 greenChnl=0 blueChnl=0
 page id=0 file="line_shadow_0.png"
-chars count=42
+chars count=45
 char id=97 x=0 y=0 width=22 height=21 xoffset=-5 yoffset=7 xadvance=12 page=0 chnl=15
 char id=98 x=23 y=0 width=22 height=24 xoffset=-5 yoffset=4 xadvance=12 page=0 chnl=15
 char id=99 x=46 y=0 width=21 height=21 xoffset=-5 yoffset=7 xadvance=11 page=0 chnl=15
@@ -44,3 +44,6 @@ char id=78 x=831 y=0 width=26 height=24 xoffset=-5 yoffset=4 xadvance=16 page=0 
 char id=69 x=858 y=0 width=23 height=24 xoffset=-5 yoffset=4 xadvance=13 page=0 chnl=15
 char id=83 x=882 y=0 width=22 height=24 xoffset=-5 yoffset=4 xadvance=12 page=0 chnl=15
 char id=87 x=905 y=0 width=30 height=24 xoffset=-5 yoffset=4 xadvance=20 page=0 chnl=15
+char id=45 x=936 y=0 width=17 height=17 xoffset=-5 yoffset=11 xadvance=7 page=0 chnl=15
+char id=176 x=954 y=0 width=19 height=24 xoffset=-5 yoffset=4 xadvance=9 page=0 chnl=15
+char id=183 x=974 y=0 width=15 height=17 xoffset=-5 yoffset=11 xadvance=5 page=0 chnl=15

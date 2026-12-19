@@ -1,15 +1,27 @@
 <drawables>
     <bitmap id="LauncherIcon" filename="launcher_icon.png"/>
-    <bitmap id="GlassNight" filename="glass_night.png" packingFormat="png"/>
-    <bitmap id="GlassDusk" filename="glass_dusk.png" packingFormat="png"/>
-    <bitmap id="GlassDuskAm" filename="glass_dusk_am.png" packingFormat="png"/>
-    <bitmap id="GlassGolden" filename="glass_golden.png" packingFormat="png"/>
-    <bitmap id="GlassGoldenAm" filename="glass_golden_am.png" packingFormat="png"/>
-    <bitmap id="GlassLow" filename="glass_low.png" packingFormat="png"/>
-    <bitmap id="GlassHigh" filename="glass_high.png" packingFormat="png"/>
+    <bitmap id="Rim" filename="rim.png" packingFormat="png"/>
     <bitmap id="Sun" filename="sun.png" packingFormat="png"/>
-    <bitmap id="GlowLow" filename="glow_low.png" packingFormat="png" />
-    <bitmap id="GlowMid" filename="glow_mid.png" packingFormat="png" />
-    <bitmap id="GlowHigh" filename="glow_high.png" packingFormat="png" />
-    <bitmap id="GlowMoon" filename="glow_moon.png" packingFormat="png" />
+    <bitmap id="GlassNight" filename="glass_night.png" packingFormat="png"/>
+    <bitmap id="GlassNightCloudy" filename="glass_night_cloudy.png" packingFormat="png"/>
+    <bitmap id="GlassDusk" filename="glass_dusk.png" packingFormat="png"/>
+    <bitmap id="GlassDuskCloudy" filename="glass_dusk_cloudy.png" packingFormat="png"/>
+    <bitmap id="GlassDuskAm" filename="glass_dusk_am.png" packingFormat="png"/>
+    <bitmap id="GlassDuskAmCloudy" filename="glass_dusk_am_cloudy.png" packingFormat="png"/>
+    <bitmap id="GlassGolden" filename="glass_golden.png" packingFormat="png"/>
+    <bitmap id="GlassGoldenCloudy" filename="glass_golden_cloudy.png" packingFormat="png"/>
+    <bitmap id="GlassGoldenAm" filename="glass_golden_am.png" packingFormat="png"/>
+    <bitmap id="GlassGoldenAmCloudy" filename="glass_golden_am_cloudy.png" packingFormat="png"/>
+    <bitmap id="GlassLow" filename="glass_low.png" packingFormat="png"/>
+    <bitmap id="GlassLowCloudy" filename="glass_low_cloudy.png" packingFormat="png"/>
+    <bitmap id="GlassHigh" filename="glass_high.png" packingFormat="png"/>
+    <bitmap id="GlassHighCloudy" filename="glass_high_cloudy.png" packingFormat="png"/>
+    <bitmap id="GlassNightPartly" filename="glass_night_partly.png" packingFormat="png"/>
+    <bitmap id="WeatherRain" filename="weather_rain.png" packingFormat="png"/>
+    <bitmap id="WeatherSnow" filename="weather_snow.png" packingFormat="png"/>
+    <bitmap id="WeatherFog" filename="weather_fog.png" packingFormat="png"/>
+    <bitmap id="GlowLow" filename="glow_low.png" packingFormat="png"/>
+    <bitmap id="GlowMid" filename="glow_mid.png" packingFormat="png"/>
+    <bitmap id="GlowHigh" filename="glow_high.png" packingFormat="png"/>
+    <bitmap id="GlowMoon" filename="glow_moon.png" packingFormat="png"/>
 </drawables>
