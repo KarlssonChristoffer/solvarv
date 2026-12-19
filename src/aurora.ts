@@ -51,6 +51,8 @@ export class SolvarvAurora extends SolvarvDay {
   override get weather(): Weather | null { return null; }
   override set weather(_w: Partial<Weather> | null) {}
   protected override clouds() { return 0.08; }
+  /** It looks toward the pole, where the lights are, whatever the time. */
+  protected override facing() { return this.lat < 0 ? 0.5 : 0; }
   protected override rest(_sun: SunDay, ahead: number) { return (wallClock(this.moment, this.timezone).minute - ahead + 1440) % 1440; }
 
   protected override template() {

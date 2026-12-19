@@ -4,7 +4,7 @@
  *  hour, uFall, uKind, strike), and is called last in `main`, before the picture's edge is darkened.
  *  With no fog, nothing falling and no thunder it gives the colour back untouched. */
 export const FALL = `vec3 falling(vec3 c) {
-  vec2 g = vec2(vAt.x * uWide, vAt.y);
+  vec2 g = vec2(vAt.x * uWide + uLook, vAt.y);
   float up_ = vAt.y - SHORE, X = (vAt.x - 0.5) * uWide, deep = max(0.0, -up_) / SHORE;
   float rain = uFall.x, snow = uFall.y, wind = uFall.z, way = uFall.w;
   vec3 grey = mix(top, low, 0.5);
@@ -13,7 +13,8 @@ export const FALL = `vec3 falling(vec3 c) {
   float flash = bolt.x * (0.3 + 0.7 * exp(-abs(X - bolt.y) * 1.4)) * mix(1.0, 0.5, day);
   vec3 blue = vec3(0.66, 0.75, 1.0);
   // What stands on the near point is this side of the fog and of most of the rain, and stays dark.
-  float front = (1.0 - smoothstep(0.26, 0.34, g.x / K)) * smoothstep(BASE - 0.012, BASE, vAt.y) * (1.0 - smoothstep(0.3, 0.7, dot(c, vec3(0.333)) / (dot(grey, vec3(0.333)) + 0.02)));
+  float point = (vAt.x * uWide - cape) / K;
+  float front = (1.0 - smoothstep(0.26, 0.34, point)) * smoothstep(-0.62, -0.42, point) * smoothstep(BASE - 0.012, BASE, vAt.y) * (1.0 - smoothstep(0.3, 0.7, dot(c, vec3(0.333)) / (dot(grey, vec3(0.333)) + 0.02)));
 
   // Fog is a cloud on the ground: banks at three distances along the far shore, each with its own
   // uneven top and its own slow drift, thinning upward and toward the eye.

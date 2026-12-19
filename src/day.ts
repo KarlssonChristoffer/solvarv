@@ -1,6 +1,6 @@
 import { css, still } from "./element.js";
 import { Feed, stormNow, type Weather } from "./live.js";
-import { turn, type GL, type Program } from "./gl.js";
+import { size, turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
 import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
@@ -12,6 +12,14 @@ import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summer
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
 
 const surveys = new WeakMap<GL, Survey>();
+/** Picture heights once round the horizon, as `ROUND` in the scene: how wide the camera sees. */
+const ROUND = 6.4;
+/** The nearest way round from one way to another, in turns, -0.5 to 0.5. */
+const half = (turns: number) => turns - Math.round(turns);
+/** The way to something in the sky, 0 to 1 round from north through east, from its hour angle in
+ *  radians (0 when it is highest) and its declination, seen from latitude `lat` in radians. */
+const bearing = (hour: number, declination: number, lat: number) =>
+  (((0.5 + Math.atan2(Math.sin(hour), Math.sin(lat) * Math.cos(hour) - Math.cos(lat) * Math.tan(declination)) / (2 * Math.PI)) % 1) + 1) % 1;
 /** Back and forth from 0 to 1 over `days`. */
 const sway = (day: number, days: number) => Math.abs((((day / days) % 1) + 1) % 1 * 2 - 1);
 
@@ -25,8 +33,10 @@ export type DayTime = {
   held: boolean;
 };
 
-/** One day as a landscape. Across is the time, and the sun follows the path it has that day at that
- *  place, to scale. Drag across it to set the time, and it stays there. When it is dark the northern
+/** One day as a landscape, seen by a camera that turns to follow the sun. Across is the way one
+ *  looks, with north, east, south and west where they are, so the sun rises, stands and sets where it
+ *  really does that day at that place: in winter the camera hardly turns, at midsummer it goes most
+ *  of the way round. Drag across it to set the time, and it stays there. When it is dark the northern
  *  lights stand where a storm of strength `kp` puts them. It is drawn in winter time all year, so that
  *  the light does not jump when the clocks change. Times that are written out are those on the wall.
  *
@@ -103,6 +113,8 @@ export class SolvarvDay extends SolvarvPicture {
   #sent = "";
   #timed = "";
   #brush: Program | null = null;
+  /** The way the camera faces, in turns from north through east. It goes on past a whole turn. */
+  #look = NaN;
 
   /** "2026-12-14". Without it: today at the place. */
   get date(): string {
@@ -278,6 +290,9 @@ export class SolvarvDay extends SolvarvPicture {
     this.wake();
   }
 
+  /** The way the camera faces when the sun stands `sun`, both in turns from north through east. */
+  protected facing(sun: number): number { return sun; }
+
   /** The time to show when nobody is pointing: as asked, or when the light is at its best. */
   protected rest(sun: SunDay, ahead: number): number {
     if (this.getAttribute("time") === "noon") return solarDay(Math.round(this.#day), this.#steady).noon;
@@ -328,6 +343,20 @@ export class SolvarvDay extends SolvarvPicture {
         moving = true;
       }
     }
+    // The camera turns to follow the sun, the short way round, and only quickly where the sun swings
+    // round fast, as it does high up in the tropics.
+    const { noon, declination } = this.#path();
+    const lat = (this.lat * Math.PI) / 180;
+    const facing = this.facing(bearing(((this.#shown - noon) / 1440) * 2 * Math.PI, declination, lat));
+    const turned = half(facing - this.#look);
+    if (quiet || Number.isNaN(this.#look)) this.#look = facing;
+    else if (Math.abs(turned) < 1e-4) this.#look += turned;
+    else {
+      this.#look += turned * (1 - Math.exp(-passed * 12));
+      moving = true;
+    }
+    // After many turns it starts again from near 0: the land is the same, and only what drifts jumps.
+    if (Math.abs(this.#look) > 16) this.#look -= Math.round(this.#look);
     // Clouds and the speed of the days follow slowly, so a year run through does not flicker.
     const weather = this.weather;
     const cloud = weather?.cloud ?? this.clouds(this.#day);
@@ -394,6 +423,19 @@ export class SolvarvDay extends SolvarvPicture {
   /** How high up in the picture the highest sun of the year goes. Text at the top needs it lower. */
   get #ceiling() { return Math.min(0.97, Math.max(0.5, this.number("ceiling", 0.93))); }
   get #steady() { return { ...this.place, steady: true }; }
+  /** When the sun is highest and how far north it stands, on the date on show, which may be between two days. */
+  #path(): { noon: number; declination: number } {
+    const day = this.#day;
+    const early = solarDay(Math.floor(day), this.#steady);
+    const late = solarDay(Math.ceil(day), this.#steady);
+    const part = day - Math.floor(day);
+    return { noon: early.noon + (late.noon - early.noon) * part, declination: early.declination + (late.declination - early.declination) * part };
+  }
+  /** Where across the picture, 0 to 1, a thing stands that is that way, the nearest way round. */
+  #across(turns: number): number {
+    const box = size(this.root.querySelector(".scene")!);
+    return 0.5 + (half(turns - this.#look) * ROUND) / Math.max(0.1, box.width / Math.max(1, box.height));
+  }
   /** The minute on show. It runs below 0 for a moment after a day has been played through. */
   get #shown() { return (this.#minute + 1440) % 1440; }
 
@@ -408,13 +450,10 @@ export class SolvarvDay extends SolvarvPicture {
 
     // On its way between two dates the sun stands between their two paths.
     const day = this.#day;
-    const early = solarDay(Math.floor(day), this.#steady);
-    const late = solarDay(Math.ceil(day), this.#steady);
-    const part = day - Math.floor(day);
-    const noon = early.noon + (late.noon - early.noon) * part;
-    const sun = early.declination + (late.declination - early.declination) * part;
+    const { noon, declination: sun } = this.#path();
     gl.uniform2f(p.at("uDec"), Math.sin(sun), Math.cos(sun));
     gl.uniform1f(p.at("uNoon"), noon);
+    gl.uniform1f(p.at("uLook"), this.#look * ROUND);
 
     const north = Math.abs(this.lat);
     // Where in the year it is: `warm` is 1 in July and -1 in January, `turn` 1 in October and -1 in April.
@@ -449,7 +488,7 @@ export class SolvarvDay extends SolvarvPicture {
     const lat = (this.lat * Math.PI) / 180;
     const hour = ((this.#shown - noon) / 1440 - age) * 2 * Math.PI;
     const up = Math.asin(Math.sin(lat) * Math.sin(declination) + Math.cos(lat) * Math.cos(declination) * Math.cos(hour)) * (180 / Math.PI);
-    const across = (((this.#shown / 1440 - age) % 1) + 1) % 1;
+    const across = this.#across(bearing(hour, declination, lat));
     gl.uniform4f(p.at("uLuna"), across, 0.36 + (up / this.#top) * (this.#ceiling - 0.36), full * ramp(-1, 8, up) * (1 - this.#rush) * (1 - this.#cloud * 0.5), age);
 
     // It leans as it does in the sky there: north is up only when it stands in the south.
@@ -477,18 +516,33 @@ export class SolvarvDay extends SolvarvPicture {
     const put = (el: HTMLElement, x: number, y: number) => {
       el.style.transform = `translate(${Math.min(w - el.offsetWidth - 10, Math.max(10, x - el.offsetWidth / 2)).toFixed(1)}px, ${y.toFixed(1)}px)`;
     };
-    rise.textContent = sun.sunrise === null ? "" : clock(sun.sunrise);
-    set.textContent = sun.sunset === null ? "" : clock(sun.sunset);
+    // Each time stands under where the sun rises or sets. When that is out of the picture, the time
+    // waits at its edge with an arrow that way.
+    const { noon, declination } = this.#path();
+    const lat = (this.lat * Math.PI) / 180;
+    const sunAt = (minute: number) => this.#across(bearing(((minute - noon) / 1440) * 2 * Math.PI, declination, lat)) * w;
+    const mark = (minute: number | null) => {
+      if (minute === null) return { x: 0, text: "" };
+      const x = sunAt(minute);
+      const text = clock(minute);
+      return { x, text: x < 0 ? `‹ ${text}` : x > w ? `${text} ›` : text };
+    };
+    const up = mark(sun.sunrise);
+    const down = mark(sun.sunset);
+    rise.textContent = up.text;
+    set.textContent = down.text;
     // The two times need room between them.
-    let a = ((sun.sunrise ?? 0) / 1440) * w;
-    let b = ((sun.sunset ?? 0) / 1440) * w;
+    let a = up.x;
+    let b = down.x;
     if (sun.sunrise !== null && sun.sunset !== null && Math.abs(b - a) < 58) {
       const push = ((58 - Math.abs(b - a)) / 2) * (b < a ? -1 : 1);
       a -= push;
       b += push;
     }
+    // Both behind the same edge, they stand one over the other there.
+    const together = (up.x < 0 && down.x < 0) || (up.x > w && down.x > w);
     put(rise, a, h * 0.64 + 10);
-    put(set, b, h * 0.64 + 10);
+    put(set, b, h * 0.64 + 10 + (together ? 20 : 0));
 
     const altitude = curve[Math.round((this.#shown / 1440) * 96)]!;
     at.textContent = clock(this.#shown);
@@ -496,7 +550,7 @@ export class SolvarvDay extends SolvarvPicture {
     const y = h * (1 - (0.36 + ((altitude + 0.833) / this.#top) * (this.#ceiling - 0.36)));
     const disc = h * 0.034;
     // Over the sun, or under it when there is no room above.
-    put(at, (this.#shown / 1440) * w, y < disc + 34 ? y + disc + 10 : Math.min(h * 0.64 - 52, y - disc - 26));
+    put(at, sunAt(this.#shown), y < disc + 34 ? y + disc + 10 : Math.min(h * 0.64 - 52, y - disc - 26));
 
     const light = sun.daylight === 0 ? "the sun does not rise" : sun.daylight >= 1439 ? "the sun does not set" : `${duration(sun.daylight)} of sun`;
     const said = `${isoDay(day)}: ${light}${sun.sunrise === null ? "" : `, sunrise ${clock(sun.sunrise)}`}${sun.sunset === null ? "" : `, sunset ${clock(sun.sunset)}`}`;

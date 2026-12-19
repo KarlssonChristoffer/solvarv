@@ -8,13 +8,16 @@ export const CURTAINS = `vec3 tint(float h) {
   vec3 c = mix(vec3(0.10, 1.0, 0.46), vec3(0.22, 0.62, 0.75), smoothstep(118.0, 170.0, h) * 0.55);
   return mix(vec3(0.95, 0.25, 0.75), c, mix(1.0, smoothstep(97.0, 106.0, h), smoothstep(0.35, 0.8, uOval.z)));
 }
-/** The sky is seen through a wide lens tipped up, so the horizon lies on the shore and lines that
- *  stand straight up meet above the picture, as in a photograph. The way one looks: x east, y ahead, z up. */
+/** The sky is seen through a lens tipped up, so the horizon lies on the shore and lines that
+ *  stand straight up meet above the picture, as in a photograph. Across, the picture is the way one
+ *  looks, as the landscape is, turned with the camera. The way one looks: x to the right of the way
+ *  to the pole, y toward the pole, z up. */
 float lens() { return 0.56 * max(1.0, uWide / 2.2); }
 vec3 look(vec2 p) {
   float f = lens(), tilt = atan(0.5 - SHORE, f), c = cos(tilt), s = sin(tilt);
-  float x = (p.x - 0.5) * uWide, y = p.y - 0.5;
-  return vec3(x, f * c - y * s, f * s + y * c);
+  float y = p.y - 0.5, r = f * c - y * s;
+  float from = (uLook / ROUND - (uLat.x < 0.0 ? 0.5 : 0.0) + (p.x - 0.5) * uWide / ROUND) * TAU;
+  return vec3(sin(from) * r, cos(from) * r, f * s + y * c);
 }
 /** Where on the picture a way of looking lands. */
 vec2 onPicture(vec3 v) {
