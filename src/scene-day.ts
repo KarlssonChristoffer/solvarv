@@ -31,6 +31,8 @@ float heightOf(float a) { return SHORE + (a + 0.833) / uTop * (uCeil - SHORE); }
 // horizon from north through east, and it goes on past a whole turn instead of starting again at 0, so
 // what drifts (water, clouds, rain) never jumps. ROUND picture heights are once round.
 uniform float uLook;
+// How far the wind has carried the waves over the lake, east and north.
+uniform vec2 uWave;
 const float ROUND = 6.4;
 // The way one looks at x across the picture, 0 to 1 round the horizon from north through east.
 float turnAt(float x) { return fract(uLook / ROUND + (x - 0.5) * uWide / ROUND); }
@@ -42,15 +44,14 @@ float onScreen(float turn) { return 0.5 + (fract(turn - uLook / ROUND + 0.5) - 0
 // picture instead, and moved along as the camera turns, every row would move by its own amount, and
 // the pattern would tear into streaks.
 vec2 onLayer(float x, float r) { float b = (uLook / ROUND + (x - 0.5) * uWide / ROUND) * TAU; return r * vec2(sin(b), cos(b)); }
-// Smooth noise in rows round the eye, f of them for each picture height across, which grows with
-// distance. Across it goes with the land as the camera turns. The rows stay level: the number
-// across changes in whole octaves, one fading into the next, and never row by row, which would
-// tear them apart where the camera has turned far.
-float rows(float y, float f, float o) {
-  float t = log2(max(f, 1e-3)), k = floor(t), w = fract(t), x = uLook + vAt.x * uWide;
-  float n = mix(noise(vec2(x * exp2(k) + o + 17.0 * k, y)), noise(vec2(x * exp2(k + 1.0) + o + 17.0 * k + 17.0, y)), w);
+// Smooth noise on the lake at P, f of it for each step out over the water, from -0.5 to 0.5. f may
+// be any number and change from place to place: the noise comes in whole octaves, one fading into
+// the next, so nothing is torn apart where f changes.
+float ripple(vec2 P, float f, float o) {
+  float t = log2(max(f, 1e-4)), k = floor(t), w = fract(t);
+  float n = mix(noise(P * exp2(k) + o + 17.0 * k), noise(P * exp2(k + 1.0) + o + 17.0 * k + 17.0), w);
   // Two noises half and half vary less than one: as much as one again.
-  return (n - 0.5) / sqrt(1.0 - 2.0 * w * (1.0 - w)) + 0.5;
+  return (n - 0.5) / sqrt(1.0 - 2.0 * w * (1.0 - w));
 }
 // The way to the sun at a minute, 0 to 1 round from north through east.
 float sunTurn(float minute) {
@@ -301,9 +302,9 @@ const ALL = `void main() {
   // The sky is a picture of its own, read here for the point itself or for its mirror image in the lake.
   bool water = p.y < SHORE;
   vec2 eye = p;
-  float soft = 0.06, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x, chop_ = 1.0;
+  float soft = 0.06, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x;
   float blow = uFall.z, way = uFall.w < 0.0 ? -1.0 : 1.0, ruffle = 0.0, gusty = 0.0, rough = 0.0, broken = 0.0;
-  float fine = 1.0, lap = 0.0, gust = 0.5, row_ = 0.0;
+  float fine = 1.0, lap = 0.0, gust = 0.5, row_ = 0.0, tilt = 0.0, unseen = 0.0, crest = 0.0;
   vec2 lake = vec2(0.0);
   vec3 bolt = strike();
   if (water) {
@@ -312,13 +313,8 @@ const ALL = `void main() {
     float out_ = 1.0 / (deep + 0.25);
     lake = onLayer(p.x, out_) * 1.7;
     swell = (noise(vec2(lake.x * 1.9 + uDeck.w * 0.2, lake.y * 1.9 - uTime * 0.2)) - 0.5) * smoothstep(0.0, 0.05, deep);
-    // The waves are smaller and closer together toward the far shore, longer the harder it blows,
-    // and they run with the wind, a little aslant and never in straight rows.
+    // Rain rings are laid on across the picture, smaller toward the far shore.
     fine = mix(150.0, 26.0, sqrt(deep)) * (1.2 - 0.4 * blow);
-    float slant = (p.x - 0.5) * uWide * fine * 0.05 * uFall.w + swell * 1.6;
-    wave = rows(p.y * fine * 2.6 + slant + uTime * (0.25 + 0.45 * blow), fine * 0.16, uDeck.w * 0.3) - 0.5;
-    // Smaller waves ride on them, and overtake them.
-    lap = rows(p.y * fine * 4.2 + slant * 1.6 + wave * 1.5 + uTime * (0.3 + 0.8 * blow), fine * 0.9, uDeck.w * 1.1) - 0.5;
     // The wind comes down on the water in gusts that wander over it. A light breeze ruffles it in
     // patches, cat's paws, and leaves the rest a mirror. A fresh wind ruffles all of it.
     vec2 g = lake * 0.9 + vec2(uDeck.w * 0.1, uTime * 0.02);
@@ -348,13 +344,34 @@ const ALL = `void main() {
     mirror = 1.0 - smoothstep(0.0, 0.7, crust);
     wind = mix(ruffle, wind, uLand.x);
     // A calm lake is a mirror. Wind and rain break it up, and draw what is mirrored out in streaks.
-    chop_ = 0.4 + mix(ruffle * (0.3 + 2.0 * gusty), 2.0 * blow, uLand.x) + 0.6 * uFall.x;
     rough = (0.05 + ruffle * (0.45 + 2.2 * gusty) + 0.5 * uFall.x) * open;
-    eye = vec2(p.x + (wave * 0.014 + swell * 0.01) * (0.3 + deep * 1.6) * rough / uWide, SHORE + (SHORE - p.y) * 1.2 + (wave * 0.05 + swell * 0.02) * (0.2 + deep) * rough);
-    soft = 0.5 + 0.35 * min(1.0, rough * 0.5);
+    // The waves lie on the lake itself and not across the picture, so they get their shape from
+    // how one sees the lake: far off they are drawn together into long fine lines, and at one's feet
+    // each is a broad lens. P is the place on the lake and grow how much of it a step up the picture
+    // covers. The waves near the far shore are not as small as they would really be, or nothing of
+    // them would show: up the picture they are as far apart as apart says.
+    // The steps out over the water are taken longer the farther out, so a wave is many times as long
+    // as it is broad wherever it lies: a lens at one's feet and a hairline far off.
+    float dist = 1.0 / (deep + 0.014), grow = 1.5 * sqrt(dist) * dist * dist / SHORE;
+    vec2 P = onLayer(p.x, dist * sqrt(dist) - 0.8);
+    float apart = max(mix(0.002, 0.0068, deep) * (0.85 + 0.9 * blow), 1.3 * uPixel), f = 1.0 / (apart * grow);
+    // Smaller waves ride on them and overtake them, and the whole lake heaves slowly under both.
+    float small = smoothstep(0.8, 1.6, apart / 2.3 / uPixel);
+    // Each kind lies its own way on the lake, so the rows the noise is made in never all lie level at once.
+    wave = ripple(mat2(0.83, 0.56, -0.56, 0.83) * (P - uWave), f, 0.0);
+    lap = ripple(mat2(0.36, -0.93, 0.93, 0.36) * (P - uWave * 1.7), f * 2.3, 41.0) * small;
+    float heave = ripple(P - uWave * 0.6, f / 4.0, 83.0);
+    float high = min(1.5, rough) * smoothstep(0.0, 0.04, deep);
+    // tilt: how much the water leans toward the eye here, as how far up the sky it mirrors.
+    tilt = ((wave * 0.65 + lap * 0.4) * high * 0.06 + heave * (0.004 + 0.008 * high)) * (0.3 + 0.7 * deep);
+    crest = wave + 0.4 * lap + 0.25 * heave;
+    // Waves too small to see mirror a wide piece of sky, from above the place the calm lake would.
+    unseen = high * (1.0 - 0.6 * small) * (1.0 - smoothstep(0.1, 0.5, deep));
+    eye = vec2(p.x + (heave + 0.5 * wave) * high * 0.03 * (0.25 + deep) / uWide, max(SHORE + 0.003, SHORE + (SHORE - p.y) * 1.2 + tilt + unseen * 0.03));
+    soft = 0.5 + 0.5 * min(1.0, rough * 0.7) + 0.2 * min(1.0, unseen);
   }
-  // How steeply the water rises up the picture, and how wide a line of foam is.
-  float rise = dFdy(wave + 0.45 * lap), thin_ = fwidth(row_);
+  // How wide a line of foam is, and how far the waves change from one pixel to the next.
+  float thin_ = fwidth(row_), fuzz = max(fwidth(crest), 1e-4);
   // The mirror image is softer than the sky, more so on rough water.
   c = textureLod(uSky, eye, water ? 1.0 + (soft - 0.5) * 4.0 : 0.0).rgb;
   if (eye.y - SHORE < 0.14) edge = uPixel * (1.0 + soft * 4.0);
@@ -368,13 +385,18 @@ const ALL = `void main() {
     vec3 body = mix(top * 0.45, vec3(0.05, 0.2, 0.3) * (0.4 + key), 0.4 * day);
     c = mix(c, body, (0.14 + 0.34 * deep) * (0.7 + 0.5 * wind));
     // Ruffled water mirrors nothing clearly. It takes the colour of the sky higher up, darker than
-    // the mirror round it, and every small wave has a dark and a light side.
+    // the mirror round it, and where a gust is it is darker still, so one sees them come over the lake in bands.
     vec3 matte = mix(mix(top, low, 0.3 + 0.25 * (1.0 - deep)) * 0.64, body, 0.35);
     broken = ruffle * (0.5 + 0.42 * min(1.0, gusty * 1.3));
-    // The side of a wave that faces the eye is the dark one.
-    float face = clamp(rise / (uPixel * fine * 2.2), -1.0, 1.0) * smoothstep(0.0, 0.12, deep);
-    // Where a gust is the water is darker still, so one sees them come over the lake in bands.
-    c = mix(c, matte * (1.0 - 0.4 * face + 0.45 * swell) * (1.0 - 0.7 * blow * (gust - 0.4)) + low * 0.1 * max(0.0, -face) * day, broken);
+    c = mix(c, matte * (1.0 + 0.3 * swell) * (1.0 - 0.7 * blow * (gust - 0.4)), broken * 0.9);
+    // Every wave is drawn with two strokes of the brush: a dark one for the side that faces the eye,
+    // where one sees down into the water, and a thin light one for the side that faces away and
+    // mirrors the bright sky low down. Few and far between in light air, many when it blows.
+    float stir = min(1.0, rough * 0.8) * open * smoothstep(0.0, 0.05, deep);
+    float dim = mix(0.24, 0.03, stir), lit_ = mix(0.3, 0.15, stir);
+    float shade = smoothstep(dim - fuzz, dim + fuzz, crest), shine_ = smoothstep(lit_ - fuzz, lit_ + fuzz, -crest);
+    c *= 1.0 - 0.3 * shade * sqrt(stir);
+    c += mix(low, vec3(dot(low, vec3(0.34))), 0.3) * shine_ * sqrt(stir) * (0.07 + 0.15 * day) * (1.0 - 0.5 * veil);
     if (uFall.x > 0.0) {
       // Rain dulls the lake to the grey of the sky, and every drop leaves a ring that widens and goes.
       float wet_ = uFall.x * open;
@@ -385,17 +407,34 @@ const ALL = `void main() {
       float ring = bell((length(fract(q) - 0.5 - (vec2(h1, fract(h1 * 17.0)) - 0.5) * 0.3) - 0.32 * age) / 0.09) * (1.0 - age) * step(1.0 - 0.75 * uFall.x, fract(h1 * 41.0 + floor(uTime * 1.4 + h1 * 7.0) * 0.37));
       c += low * ring * wet_ * 0.22 * smoothstep(0.03, 0.4, deep);
     }
-    float road = bell((p.x - sun.x) * uWide / ((0.035 + deep * 0.16 + 0.1 * smoothstep(0.0, 40.0, a)) * (0.6 + 0.4 * chop_))) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden);
-    float pale = bell((p.x - uLuna.x) * uWide / (0.03 + deep * 0.12)) * uLuna.z * (1.0 - day);
-    vec3 shine = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * road * (1.0 - 0.35 * uAir.x) * (1.0 - 0.7 * veil) + (uNight * 0.4 + 0.45) * pale * 0.8;
-    c += shine * (0.5 + open * (1.15 * smoothstep(0.1, 0.4, wave + swell * 0.5) - 0.4) * min(1.25, chop_)) * (1.0 - 0.5 * deep);
-    c += key * day * open * smoothstep(0.36, 0.5, wave) * wind * 0.4 * smoothstep(8.0, 30.0, a) * (1.0 - smoothstep(0.4, 0.8, gusty));
+    // The sun in the lake. Calm water shows it once, where its mirror image is. Every wave that
+    // leans the right way shows it again, so wind draws it out to a road of glints toward the eye:
+    // close and whole down its middle, fewer and apart at its edges.
+    vec3 gold = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden) * (1.0 - 0.35 * uAir.x) * (1.0 - 0.7 * veil);
+    vec3 silver = (uNight * 0.4 + 0.45) * uLuna.z * (1.0 - day) * 0.8;
+    float glint = crest;
+    for (int i = 0; i < 2; i++) {
+      vec2 lamp = i == 0 ? sun : uLuna.xy;
+      vec3 glow = i == 0 ? gold : silver;
+      if (glow.r + glow.g + glow.b < 0.004) continue;
+      // How far this is from the mirror image, toward the eye, as a part of the lake's height in the picture.
+      float near = (SHORE - (lamp.y - SHORE) / 1.2 - p.y) / SHORE;
+      float along = mix(max(exp(-abs(near) / 0.05), 0.32 * exp(-abs(near) * 0.5)), 0.5 + 0.5 * exp(-abs(near) * 1.3), stir);
+      float across = bell((p.x - lamp.x) * uWide / (0.035 + 0.1 * deep + (0.02 + 0.1 * deep) * stir));
+      float road = across * along, from = mix(0.36, -0.02, road);
+      float many = mix(smoothstep(from - fuzz, from + fuzz, glint), 0.5, unseen * 0.6);
+      // The brightest of them are the tops of the waves.
+      float top_ = smoothstep(from + 0.14 - fuzz, from + 0.14 + fuzz, glint);
+      c += glow * road * mix(1.0, 0.15 + 1.0 * many + 1.0 * top_, stir) * (1.0 - 0.4 * deep);
+    }
+    // Under a high sun the ruffled water glitters all over, a glint on a wave here and there.
+    c += key * day * open * smoothstep(0.34 - fuzz, 0.34 + fuzz, glint) * wind * 0.3 * smoothstep(8.0, 30.0, a) * (1.0 - smoothstep(0.4, 0.8, gusty)) * (1.0 - 0.6 * unseen);
     // Lightning leaves a short streak of light on the water under where it strikes.
     if (bolt.x > 0.0) c += vec3(0.78, 0.84, 1.0) * bolt.x * bell(((vAt.x - 0.5) * uWide - bolt.y) / (0.025 + 0.09 * deep + 0.03 * min(rough, 2.0)))
       * (0.35 + 0.9 * smoothstep(0.0, 0.3, wave + swell * 0.5)) * (0.5 - 0.3 * deep);
     // In a hard wind the waves break white where the gusts are, more of them far out on the open lake.
-    float cap = smoothstep(0.45, 1.0, gusty), brink = mix(0.6, 0.36, cap);
-    c = mix(c, white, open * smoothstep(brink, brink + 0.04, lap + swell * 0.6 + wave * 0.5) * min(1.0, cap * 4.0) * (1.0 - 0.45 * deep) * smoothstep(0.0, 0.05, deep));
+    float cap = smoothstep(0.45, 1.0, gusty), brink = mix(0.52, 0.3, cap);
+    c = mix(c, white, open * smoothstep(brink - fuzz, brink + fuzz, crest + swell * 0.3) * min(1.0, cap * 4.0) * (1.0 - 0.45 * deep) * smoothstep(0.0, 0.05, deep));
     c = mix(c, white * 0.85, open * (1.0 - smoothstep(0.0, thin_ * 1.8, abs(row_))) * smoothstep(0.6, 1.0, gusty) * 0.3 * smoothstep(0.03, 0.15, deep));
     float lane = (cape + 0.36 * K + 0.5 * pow(deep, 1.25) + 0.03 * sin(deep * 8.0) * deep - p.x * uWide) / (0.004 + 0.03 * deep);
     float track = bell((abs(lane) - 0.45) * 5.0) * smoothstep(0.1, 0.16, deep) * step(0.5, uLand.x);

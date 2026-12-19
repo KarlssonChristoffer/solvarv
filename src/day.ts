@@ -128,6 +128,7 @@ export class SolvarvDay extends SolvarvPicture {
   #deck = [NaN, 0, 0]; // low, middle and high clouds, 0 to 1
   #kind = [0, 0, 0, 0]; // towering heaps, a thunderhead, small clouds in rows and fog, 0 to 1
   #drift = 0;
+  #swim = [0, 0]; // how far the wind has carried the waves, east and north
   #left = 0;
   #storm: number | null = null;
   #asked = false;
@@ -500,6 +501,9 @@ export class SolvarvDay extends SolvarvPicture {
     // The clouds and the waves go with the wind, faster the harder it blows, and faster while the days
     // go by, as in a film of a long time.
     this.#drift = quiet ? 20 : this.#drift - passed * this.#fall[3]! * (0.4 + 2 * this.#fall[2]!) * (1 + 2 * this.#rush);
+    // The waves on the lake go the way the wind does over the land, whichever way the camera faces.
+    const run = passed * (0.012 + 0.05 * this.#fall[2]!) * (1 + 2 * this.#rush), way = 2 * Math.PI * air.toward;
+    this.#swim = quiet ? [20, 20] : [(this.#swim[0]! + run * Math.sin(way) + 4096) % 4096, (this.#swim[1]! + run * Math.cos(way) + 4096) % 4096];
     this.#real += (real - this.#real) * ease;
     this.#cloud += (cloud - this.#cloud) * ease;
     this.#rush += (rush - this.#rush) * ease;
@@ -699,6 +703,7 @@ export class SolvarvDay extends SolvarvPicture {
     gl.uniform4f(p.at("uFall"), this.#fall[0]!, this.#fall[1]!, this.#fall[2]!, this.#fall[3]!);
     gl.uniform4f(p.at("uKind"), this.#kind[0]!, this.#kind[1]! * (1 - this.#rush), this.#kind[2]!, this.#kind[3]!);
     gl.uniform4f(p.at("uDeck"), this.#deck[0]!, this.#deck[1]!, this.#deck[2]!, this.#drift);
+    gl.uniform2f(p.at("uWave"), this.#swim[0]!, this.#swim[1]!);
 
     // The moon stands where the sun will be in as many months as the moon is weeks past new.
     const moon = moonAt(day * DAY + this.#shown * 60_000);
