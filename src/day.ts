@@ -20,6 +20,13 @@ const TENT = (() => {
   const total = all.reduce((sum, at) => sum + 1 - Math.abs(at) * 0.94, 0);
   return all.map((at) => [at, (1 - Math.abs(at) * 0.94) / total] as const);
 })();
+/** The sun's height at a minute, between the heights a day's curve has every quarter of an hour, so
+ *  what goes by it moves on smoothly instead of a step every quarter. */
+const heightAt = (curve: Float32Array, minute: number) => {
+  const at = (Math.min(1440, Math.max(0, minute)) / 1440) * (curve.length - 1);
+  const i = Math.min(curve.length - 2, Math.floor(at));
+  return curve[i]! + (curve[i + 1]! - curve[i]!) * (at - i);
+};
 
 const surveys = new WeakMap<GL, Survey>();
 /** Picture heights once round the horizon, as `ROUND` in the scene: how wide the camera sees. */
@@ -208,7 +215,7 @@ export class SolvarvDay extends SolvarvPicture {
     if (Number.isNaN(altitude)) {
       const day = parseDay(this.date);
       const curve = altitudes(day, this.#steady, 96);
-      altitude = curve[Math.round((this.rest(sunDay(day, this.#steady, curve), summerTime(day, this.timezone), day) / 1440) * 96)]!;
+      altitude = heightAt(curve, this.rest(sunDay(day, this.#steady, curve), summerTime(day, this.timezone), day));
     }
     const kp = this.kp;
     const where = auroraAt(this.lat, this.lon, kp);
@@ -485,7 +492,7 @@ export class SolvarvDay extends SolvarvPicture {
 
     // The ring of the lights moves to where a new storm puts it, and does not jump there. A storm made
     // up from the date is, like the weather, that of the days round it while they go by fast.
-    this.#altitude = curve[Math.round((this.#shown / 1440) * 96)]!;
+    this.#altitude = heightAt(curve, this.#shown);
     const sight = this.sight;
     let kp = sight.kp;
     if (wide >= 0.05 && kp === this.madeUp(goalDay)) {
@@ -741,7 +748,7 @@ export class SolvarvDay extends SolvarvPicture {
     put(rise, a, h * 0.64 + 10);
     put(set, b, h * 0.64 + 10 + (together ? 20 : 0));
 
-    const altitude = curve[Math.round((this.#shown / 1440) * 96)]!;
+    const altitude = heightAt(curve, this.#shown);
     at.textContent = clock(this.#shown);
     at.classList.toggle("on", this.#held !== null || this.#playing > 0 || this.hasAttribute("now") || this.hasAttribute("time"));
     const y = h * (1 - (0.36 + ((altitude + 0.833) / this.#top) * (this.#ceiling - 0.36)));
