@@ -316,7 +316,10 @@ export abstract class SolvarvPicture extends SolvarvElement {
       gl.uniform1f(p.at("uMoon"), moonAge(whole * DAY + minute * 60_000));
       gl.uniform1f(p.at("uWarm"), warmth(day, this.lat));
       gl.uniform1f(p.at("uSeed"), ((whole % 997) + 997) % 997);
-      gl.uniform1f(p.at("uTime"), quiet ? 20 : (now / 1000) % 3600);
+      const seconds = quiet ? 20 : now / 1000;
+      gl.uniform1f(p.at("uTime"), seconds % 3600);
+      gl.uniform1f(p.at("uDrift"), (seconds % 128_000) * 0.002);
+      gl.uniform1f(p.at("uPace"), (seconds % 25_600) * 0.01);
       // A CSS pixel, or a canvas pixel when those are larger.
       gl.uniform1f(p.at("uPixel"), 1 / Math.max(1, box.height * Math.min(1, scale)));
       gl.uniform1f(p.at("uWide"), box.width / Math.max(1, box.height));

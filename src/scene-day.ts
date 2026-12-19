@@ -1,4 +1,4 @@
-import { INKS, NOISE, SKY, SUN } from "./gl.js";
+import { INKS, NOISE, SKY, SUN, SWING } from "./gl.js";
 import { CURTAINS } from "./lights.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL } from "./scene-fall.js";
@@ -15,7 +15,10 @@ import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
+${SWING}
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape;
+uniform vec3 uGusts, uFlakes; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
+uniform vec4 uWaves; // how far the swell, the waves, the small waves on them and the gusts over the land have run
 uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uScene; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36, BASE = 0.325;
@@ -101,15 +104,16 @@ void lay(inout vec4 c, vec3 ink, float on) { c = mix(c, vec4(ink, 1.0), on); }`;
 const POINT = `// How hard it blows just now at a place across the picture, in picture heights from the left: the
 // gusts come one after another and travel with the wind. Nothing in a calm, 1 and over in a gale.
 float gustAt(float x) {
-  float way = uFall.w < 0.0 ? -1.0 : 1.0;
-  return uFall.z * (0.3 + 1.2 * one((x + uLook) * 3.0 - way * uTime * (0.3 + 0.6 * uFall.z) + 31.0));
+  // As one(), but it comes round every 256 steps, as the count of how far the gusts have run does.
+  float at = (x + uLook) * 3.0 - uWaves.w + 31.0, i = floor(at), f = at - i; f = f * f * (3.0 - 2.0 * f);
+  return uFall.z * (0.3 + 1.2 * mix(hash(vec2(mod(i, 256.0), 7.0)), hash(vec2(mod(i + 1.0, 256.0), 7.0)), f));
 }
 // How far over a stem that stands at x is pushed: a lean the way the wind goes, a slow sway of its
 // own, and a shiver when it blows hard.
 float bent(float x, float h) {
   float push = gustAt(x);
-  return uFall.w * push * 0.9 + smoothstep(0.0, 0.12, uFall.z) * (0.2 + 0.6 * push) * sin(uTime * (0.9 + 0.8 * h) + h * 40.0)
-    + push * push * 0.14 * sin(uTime * (7.0 + 4.0 * h) + h * 90.0);
+  return uFall.w * push * 0.9 + smoothstep(0.0, 0.12, uFall.z) * (0.2 + 0.6 * push) * sin(inTime(0.9 + 0.8 * h) + h * 40.0)
+    + push * push * 0.14 * sin(inTime(7.0 + 4.0 * h) + h * 90.0);
 }
 vec4 shore(vec2 p, float soft) {
   edge = uPixel / K * (0.8 + soft * 3.0);
@@ -120,7 +124,7 @@ vec4 shore(vec2 p, float soft) {
   float bank = (0.016 + 0.012 * one(x * 17.0)) * (1.0 - smoothstep(0.22, 0.37, x)) * smoothstep(-0.62, -0.38, x) - 0.0015;
   // The boughs shiver in a gust.
   float here = gustAt(cape + x * K);
-  float rag = noise(p * vec2(260.0, 420.0) + vec2(here * here * 0.5 * sin(uTime * 9.0 + y * 70.0), 0.0));
+  float rag = noise(p * vec2(260.0, 420.0) + vec2(here * here * 0.5 * sin(inTime(9.0) + y * 70.0), 0.0));
   // Low growth under the trees, young spruce and juniper, so the point is a wood and not a row of trees.
   float brush = (0.022 + 0.026 * row(x * 150.0) * (0.45 + 0.55 * one(x * 37.0))) * (1.0 - smoothstep(0.19, 0.31, x)) * smoothstep(-0.6, -0.42, x) * uLand.y * (1.0 - uLand.w);
   lay(c, mix(lit(vec3(0.06, 0.12, 0.09) * (0.65 + 0.5 * rag), 0.25), white * 0.85, uYear.x * smoothstep(0.45, 0.7, rag) * 0.7), under(y - brush));
@@ -165,7 +169,7 @@ vec4 shore(vec2 p, float soft) {
     float trunk = under(abs(x - foot.x - lean * u * u) - 0.0028 * (1.3 - 0.5 * u)) * step(foot.y, y) * step(y, crown.y);
     lay(c, lit(vec3(0.32, 0.25, 0.18) * (0.8 + 0.3 * step(0.5, fract(u * 34.0))), 0.4), trunk);
     for (int j = 0; j < 7; j++) {
-      float th = float(j) / 7.0 * 6.2832 + n * 0.7 + 0.14 * here * sin(uTime * (0.7 + 1.5 * uFall.z) + float(j)), long_ = 0.055 + 0.012 * hash(vec2(float(j), n));
+      float th = float(j) / 7.0 * 6.2832 + n * 0.7 + 0.14 * here * sin(inTime(0.7 + 1.5 * uFall.z) + float(j)), long_ = 0.055 + 0.012 * hash(vec2(float(j), n));
       vec2 r = vec2(x, y) - crown, dir = vec2(cos(th), sin(th) * 0.3 + 0.12);
       float along = dot(r, normalize(dir)) / long_, side = dot(r, vec2(-normalize(dir).y, normalize(dir).x)) + along * along * long_ * 0.9;
       float frond = under(abs(side) - 0.009 * sin(3.1416 * clamp(along, 0.0, 1.0)) * (0.75 + 0.25 * sin(along * 60.0))) * step(0.0, along) * step(along, 1.0);
@@ -181,7 +185,7 @@ vec4 shore(vec2 p, float soft) {
     if (abs(s.x) > 0.05 || s.y < 0.0 || s.y > tall * 1.3) continue;
     float u = s.y / tall, thick = 0.0019 * (1.25 - u);
     vec2 crown = (s - vec2(0.0, tall * 0.7)) / vec2(0.034 - 0.006 * n, tall * 0.48);
-    vec2 flutter = here * 0.45 * vec2(sin(uTime * 5.0 + s.y * 190.0), cos(uTime * 4.3 + s.x * 190.0));
+    vec2 flutter = here * 0.45 * vec2(sin(inTime(5.0) + s.y * 190.0), cos(inTime(4.3) + s.x * 190.0));
     float lace = noise(s * 260.0 + flutter) * 0.6 + noise(s * 110.0 + n + flutter * 0.4) * 0.6;
     // The crown hangs in clumps with sky between them; its edge is ragged, not soft.
     float inside = 1.0 - smoothstep(0.82, 0.94, length(crown) + (lace - 0.6) * 0.75);
@@ -241,8 +245,8 @@ const REEDS = `vec4 reeds(vec2 p) {
       // swaying, and in a gale they shiver.
       float push = gustAt(bed - cell / many * K + n * 0.13);
       float lean = (h - 0.45) * 1.1 * (1.0 - 0.5 * min(1.0, push)) - uFall.w * push * 0.95
-        + (smoothstep(0.0, 0.1, uFall.z) * (0.08 + 0.22 * push) * sin(uTime * (0.8 + 1.2 * uFall.z) + cell * 0.35 + h * 3.0)
-        + push * push * 0.1 * sin(uTime * 9.0 + cell * 1.9)) * (1.0 - uYear.x * 0.6);
+        + (smoothstep(0.0, 0.1, uFall.z) * (0.08 + 0.22 * push) * sin(inTime(0.8 + 1.2 * uFall.z) + cell * 0.35 + h * 3.0)
+        + push * push * 0.1 * sin(inTime(9.0) + cell * 1.9)) * (1.0 - uYear.x * 0.6);
       lean = clamp(lean, -1.45, 1.45);
       float off = abs(x - cell - 0.5 - lean * t * t) / many;
       float head = step(0.62, h) * smoothstep(0.74, 0.78, t) * (1.0 - smoothstep(0.93, 0.97, t)) * 0.0022;
@@ -311,18 +315,19 @@ const ALL = `void main() {
     // The lake as from above, for what lies on it and gets smaller with distance.
     float out_ = 1.0 / (deep + 0.25);
     lake = onLayer(p.x, out_) * 1.7;
-    swell = (noise(vec2(lake.x * 1.9 + uDeck.w * 0.2, lake.y * 1.9 - uTime * 0.2)) - 0.5) * smoothstep(0.0, 0.05, deep);
+    swell = (noise(vec2(lake.x * 1.9 + uDeck.w * 0.2, lake.y * 1.9 - uWaves.x)) - 0.5) * smoothstep(0.0, 0.05, deep);
     // The waves are smaller and closer together toward the far shore, longer the harder it blows,
     // and they run with the wind, a little aslant and never in straight rows.
     fine = mix(150.0, 26.0, sqrt(deep)) * (1.2 - 0.4 * blow);
     float slant = (p.x - 0.5) * uWide * fine * 0.05 * uFall.w + swell * 1.6;
-    wave = rows(p.y * fine * 2.6 + slant + uTime * (0.25 + 0.45 * blow), fine * 0.16, uDeck.w * 0.3) - 0.5;
+    wave = rows(p.y * fine * 2.6 + slant + uWaves.y, fine * 0.16, uDeck.w * 0.3) - 0.5;
     // Smaller waves ride on them, and overtake them.
-    lap = rows(p.y * fine * 4.2 + slant * 1.6 + wave * 1.5 + uTime * (0.3 + 0.8 * blow), fine * 0.9, uDeck.w * 1.1) - 0.5;
+    lap = rows(p.y * fine * 4.2 + slant * 1.6 + wave * 1.5 + uWaves.z, fine * 0.9, uDeck.w * 1.1) - 0.5;
     // The wind comes down on the water in gusts that wander over it. A light breeze ruffles it in
     // patches, cat's paws, and leaves the rest a mirror. A fresh wind ruffles all of it.
-    vec2 g = lake * 0.9 + vec2(uDeck.w * 0.1, uTime * 0.02);
-    gust = noise(g) * 0.65 + noise(g * 2.9 + 7.0) * 0.35;
+    // The finer noise drifts 2.9 times as fast, in whole steps of its own, so it too starts over unseen.
+    vec2 g = lake * 0.9 + vec2(uDeck.w * 0.1, 0.0);
+    gust = noise(g + vec2(0.0, slowly(10.0))) * 0.65 + noise(g * 2.9 + 7.0 + vec2(0.0, slowly(29.0))) * 0.35;
     ruffle = smoothstep(0.02, 0.2, blow) * smoothstep(0.66 - 0.75 * blow, 0.80 - 0.75 * blow, gust) * open;
     gusty = blow * (0.55 + 0.9 * gust);
     // Foam is drawn out in long thin lines along the wind.
@@ -331,7 +336,7 @@ const ALL = `void main() {
     float far = 1.0 / (deep + 0.09);
     vec2 floe = onLayer(p.x, far) * 1.25;
     if (uLand.x > 0.0) {
-      wind = smoothstep(0.35, 0.7, noise(vec2(wx * 1.4 + uTime * 0.02, deep * 5.0 + 3.0))) * mix(0.4, 1.0, day);
+      wind = smoothstep(0.35, 0.7, noise(vec2(wx * 1.4 + slowly(10.0), deep * 5.0 + 3.0))) * mix(0.4, 1.0, day);
       floe = mat2(0.94, -0.34, 0.34, 0.94) * floe;
       drift = noise(floe * vec2(2.6, 6.5));
       crust = noise(floe * 1.3 + 3.0) * 0.48 + drift * 0.34 + noise(floe * vec2(9.0, 24.0)) * 0.18;
@@ -382,7 +387,7 @@ const ALL = `void main() {
       // A ring is gone before the camera has turned far, so the rings can be laid on across the picture.
       vec2 q = vec2(p.x * uWide * fine * 1.1, p.y * fine * 5.5);
       float h1 = hash(floor(q)), age = fract(uTime * 1.4 + h1 * 7.0);
-      float ring = bell((length(fract(q) - 0.5 - (vec2(h1, fract(h1 * 17.0)) - 0.5) * 0.3) - 0.32 * age) / 0.09) * (1.0 - age) * step(1.0 - 0.75 * uFall.x, fract(h1 * 41.0 + floor(uTime * 1.4 + h1 * 7.0) * 0.37));
+      float ring = bell((length(fract(q) - 0.5 - (vec2(h1, fract(h1 * 17.0)) - 0.5) * 0.3) - 0.32 * age) / 0.09) * (1.0 - age) * step(1.0 - 0.75 * uFall.x, fract(h1 * 41.0 + floor(uTime * 1.4 + h1 * 7.0) * 0.375));
       c += low * ring * wet_ * 0.22 * smoothstep(0.03, 0.4, deep);
     }
     float road = bell((p.x - sun.x) * uWide / ((0.035 + deep * 0.16 + 0.1 * smoothstep(0.0, 40.0, a)) * (0.6 + 0.4 * chop_))) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden);
@@ -411,7 +416,7 @@ const ALL = `void main() {
     // Snow mirrors nothing, but it takes the colour of what stands over it, most where one looks
     // along it toward the lights, and the glow moves slowly as they do.
     vec3 wash = mix(vec3(0.08, 0.72, 0.42), vec3(0.55, 0.22, 0.36), smoothstep(0.45, 1.05, uOval.z) * 0.3) * uOval.z * uOval.z * 1.3 * uOval.w * lights * (1.0 - veil) * (0.3 + 0.7 * uShape.x);
-    snow += wash * (0.07 + 0.42 * exp(-deep * 3.2)) * (0.65 + 0.7 * noise(vec2(wx * 2.4 + uTime * 0.04, deep * 3.0 - uTime * 0.02)));
+    snow += wash * (0.07 + 0.42 * exp(-deep * 3.2)) * (0.65 + 0.7 * noise(vec2(wx * 2.4 + slowly(20.0), deep * 3.0 - slowly(10.0))));
     // Packed snow has a little sheen, so the brightest folds show in it faintly, drawn out toward the eye.
     snow += shimmer * (0.2 - 0.12 * deep);
     c = mix(ice, snow, crust * 0.96);

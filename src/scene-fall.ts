@@ -20,10 +20,10 @@ export const FALL = `vec3 falling(vec3 c) {
   // uneven top and its own slow drift, thinning upward and toward the eye.
   if (uKind.w > 0.01) {
     float f = uKind.w, bank, tone = 1.0;
-    float far_ = noise(vec2(g.x * 0.9 + uTime * 0.010, 3.0 + uTime * 0.004));
-    float mid_ = noise(vec2(g.x * 2.1 - uTime * 0.018, up_ * 5.0 + 7.0));
+    float far_ = noise(vec2(g.x * 0.9 + slowly(5.0), 3.0 + slowly(2.0)));
+    float mid_ = noise(vec2(g.x * 2.1 - slowly(9.0), up_ * 5.0 + 7.0));
     if (up_ > 0.0) {
-      float lump = noise(vec2(g.x * 4.6 + uTime * 0.03, up_ * 16.0 + 1.0));
+      float lump = noise(vec2(g.x * 4.6 + slowly(15.0), up_ * 16.0 + 1.0));
       float h1 = mix(0.025, 0.075, f) * (0.55 + 0.9 * lump), h2 = mix(0.05, 0.17, f) * (0.5 + mid_), h3 = mix(0.09, 0.36, f) * (0.6 + 0.8 * far_);
       float b1 = 1.0 - smoothstep(h1 * 0.6, h1 * 1.3, up_), b2 = 1.0 - smoothstep(h2 * 0.5, h2 * 1.4, up_), b3 = 1.0 - smoothstep(h3 * 0.2, h3 * 1.6, up_);
       bank = 0.24 * b1 + 0.26 * b2 + 0.24 * b3 + 0.30 * exp(-up_ * mix(10.0, 2.4, f));
@@ -31,7 +31,7 @@ export const FALL = `vec3 falling(vec3 c) {
       tone = 1.0 + 0.05 * b1 - 0.05 * b2 * (1.0 - b1);
     } else {
       // Over the water it lies in long wisps, and one looks through less of it close by.
-      float wisp = noise(onLayer(vAt.x, 1.0 / (deep + 0.3)) * 2.2 + vec2(uTime * 0.03, -uTime * 0.006));
+      float wisp = noise(onLayer(vAt.x, 1.0 / (deep + 0.3)) * 2.2 + vec2(slowly(15.0), -slowly(3.0)));
       bank = exp(up_ * mix(9.0, 3.2, f)) * (0.78 + 0.4 * mid_) * 1.08 + smoothstep(0.45, 0.8, wisp) * 0.3 * exp(-deep * 2.2) * smoothstep(0.0, 0.05, deep);
     }
     vec3 mist = mix(low, vec3(dot(top + low, vec3(0.17))), 0.5) * 1.04 + 0.03;
@@ -46,13 +46,13 @@ export const FALL = `vec3 falling(vec3 c) {
   if (rain > 0.004 || snow > 0.004 || uKind.y > 0.01) {
     // Wind comes in gusts that sweep across, and what falls is thicker in them.
     float windy = smoothstep(0.2, 0.75, wind);
-    float gust = noise(vec2(g.x * 1.9 - way * uTime * (0.3 + 1.0 * wind), g.y * 1.1 + uTime * 0.22));
+    float gust = noise(vec2(g.x * 1.9 - uGusts.x, g.y * 1.1 + steadily(22.0)));
     float wave = mix(1.0, 0.45 + 1.1 * gust, windy);
     float lean = way * (0.05 + 0.75 * wind);
 
     if (rain > 0.004) {
       // Far rain is a grey veil that hides the far shore, hanging in curtains that lean with the wind.
-      float curtain = noise(vec2((g.x + g.y * lean) * 2.4 - way * uTime * (0.04 + 0.25 * wind), g.y * 0.6 + uTime * 0.3));
+      float curtain = noise(vec2((g.x + g.y * lean) * 2.4 - uGusts.y, g.y * 0.6 + steadily(30.0)));
       float veil_ = rain * (0.04 + 0.12 * rain + (0.3 + 0.6 * rain) * exp(-abs(up_) * mix(15.0, 7.0, rain)));
       c = mix(c, grey * (0.94 + 0.12 * curtain), clamp(veil_ * (0.6 + 0.8 * curtain) * mix(1.0, wave, 0.5), 0.0, 0.9) * (1.0 - 0.6 * front));
     }
@@ -63,7 +63,7 @@ export const FALL = `vec3 falling(vec3 c) {
       float base = SHORE + 0.17 * (1.0 - SHORE);
       float yy = up_ > 0.0 ? vAt.y : SHORE - up_ * 1.2;
       float sx = X - stormAt() - way * (0.3 + 1.2 * wind) * (base - yy);
-      float strand = noise(vec2(sx * 16.0, yy * 5.0 + uTime * 0.4)), part = noise(vec2(sx * 4.5 + 3.0, uTime * 0.05));
+      float strand = noise(vec2(sx * 16.0, yy * 5.0 + steadily(40.0))), part = noise(vec2(sx * 4.5 + 3.0, steadily(5.0)));
       float shaft = (1.0 - smoothstep(0.13, 0.30, abs(sx) + 0.08 * (part - 0.5))) * (1.0 - smoothstep(base - 0.012, base + 0.05, yy));
       shaft *= (0.5 + 0.6 * strand + 0.3 * part) * (up_ > 0.0 ? 1.0 : 0.55 * exp(-deep * 2.5));
       vec3 murk = mix(grey, vec3(dot(grey, vec3(0.333))), 0.6) * mix(0.46, 0.7, strand);
@@ -77,7 +77,10 @@ export const FALL = `vec3 falling(vec3 c) {
         // Where the rain meets the lake: rings that spread and fade close by, a fine spatter far off.
         float off = 1.0 / (deep + 0.09);
         vec2 u = vec2(X * off, off * 1.6) * 5.0, id = floor(u);
-        float h = hash(id), t_ = uTime * (0.8 + 0.5 * h) + h * 9.0, life = floor(t_), age = t_ - life;
+        // Each ring comes a whole number of times an hour, and then the same ones over again, so nothing
+        // changes as uTime starts over.
+        float h = hash(id), whole = floor((0.8 + 0.5 * h) * 3600.0 + 0.5), t_ = uTime * (whole / 3600.0) + h * 9.0, life = floor(t_), age = t_ - life;
+        life = mod(life, whole);
         vec2 o = (vec2(hash(id + life), hash(id.yx + life + 3.0)) - 0.5) * 0.4;
         float ring = (1.0 - smoothstep(0.0, 0.06, abs(length(fract(u) - 0.5 - o) - age * 0.3))) * (1.0 - age) * step(1.0 - 0.15 - 0.75 * rain, hash(id + life * 1.7 + 5.0));
         float spat = step(0.992 - 0.04 * rain, noise(floor(g / (uPixel * 2.0)) + floor(uTime * 12.0) * vec2(37.0, 91.0))) * (1.0 - smoothstep(0.15, 0.7, deep)) * smoothstep(0.0, 0.06, deep);
@@ -89,7 +92,7 @@ export const FALL = `vec3 falling(vec3 c) {
         vec2 r = vec2((g.x + g.y * lean) * cols, g.y * (10.0 - 3.8 * n) + uTime * (10.0 - 2.0 * n));
         float col = floor(r.x), h = hash(vec2(col, n + 3.0)), along = r.y + h * 7.0, part = fract(along);
         float many = (0.07 + 0.5 * rain) * wave * (i == 2 ? smoothstep(0.2, 0.75, rain) * 0.7 : 1.0);
-        float there = step(1.0 - many, hash(vec2(col + n * 31.0, floor(along))));
+        float there = step(1.0 - many, hash(vec2(col + n * 31.0, mod(floor(along), (10.0 - 2.0 * n) * 3600.0))));
         float w = (0.5 + 0.3 * n) * uPixel * cols;
         float line = 1.0 - smoothstep(w * 0.4, w * 1.7, abs(fract(r.x) - 0.5));
         float long_ = smoothstep(0.0, 0.12, part) * (1.0 - smoothstep(0.22 + 0.25 * rain, 0.45 + 0.4 * rain, part));
@@ -103,16 +106,17 @@ export const FALL = `vec3 falling(vec3 c) {
       float veil_ = snow * (0.04 + 0.1 * snow + (0.25 + 0.62 * snow) * exp(-abs(up_) * mix(13.0, 6.0, snow)));
       c = mix(c, pale, clamp(veil_ * mix(1.0, 0.72 + 0.56 * gust, windy), 0.0, 0.93) * (1.0 - 0.6 * front));
       vec3 flake_ = min(white * 1.08, vec3(1.0)) + blue * flash * 0.25;
-      float swirl = noise(g * 2.3 + vec2(-way * uTime * 0.35, uTime * 0.2)) - 0.5, some = smoothstep(0.0, 0.12, snow);
+      float swirl = noise(g * 2.3 + vec2(-uGusts.z, steadily(20.0))) - 0.5, some = smoothstep(0.0, 0.12, snow);
       for (int i = 0; i < 3; i++) {
         // Three depths of flakes: tiny and many far off, large, soft and out of focus near. They sway
         // as they fall, and the wind carries them sideways in swirls and draws them out.
         float n = float(i), cells = 70.0 / (1.0 + 1.6 * n * n), fall_ = 0.03 + 0.03 * n + 0.015 * n * n, side = way * wind * 5.0 * fall_;
-        vec2 f = g * cells + vec2(-uTime * side * cells, 0.0);
+        vec2 f = g * cells + vec2(-uFlakes[i], 0.0);
         f += swirl * vec2(1.0 + 2.2 * wind, 0.9 * wind) / (1.0 + 0.7 * n);
-        f.x += sin(uTime * 0.7 + f.y * 0.8 + n * 2.0) * 0.2;
-        float lane = hash(vec2(floor(f.x), n + 9.0));
-        f.y += uTime * fall_ * cells * (0.8 + 0.4 * lane) + lane * 7.0;
+        f.x += sin(inTime(0.7) + f.y * 0.8 + n * 2.0) * 0.2;
+        float lane = hash(vec2(mod(floor(f.x), 256.0), n + 9.0));
+        // Each lane falls at its own pace, rounded so that it has fallen whole rounds of the noise in an hour.
+        f.y += uTime * floor(fall_ * cells * (0.8 + 0.4 * lane) * 14.0625 + 0.5) / 14.0625 + lane * 7.0;
         vec2 id = floor(f);
         float h = noise(id + n * 17.0), k = noise(id + vec2(31.0, 57.0) + n * 5.0), l = fract(h * 13.7 + k * 7.1);
         float there = step(1.0 - (0.13 + 0.52 * snow) * (1.0 - 0.15 * n) * mix(1.0, 0.6 + 0.8 * gust, windy), fract(l * 5.3 + h));
