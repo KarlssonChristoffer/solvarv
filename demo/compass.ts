@@ -23,6 +23,8 @@ export type RingHost = {
   ink(altitude: number): number[];
   /** A minute on the wall as the page writes it. */
   clock(minute: number): string;
+  /** Told after each drawing, so what sits round the ring can follow the sun. */
+  drawn?(): void;
 };
 
 const TAU = 2 * Math.PI;
@@ -124,9 +126,13 @@ export function compassRing(el: HTMLElement, host: RingHost) {
       ctx.fillText(name, ...xy(i / 4, R + W / 2 + 14.5));
     });
 
-    if (wall === null) return;
+    if (wall === null) {
+      shown = null;
+      return host.drawn?.();
+    }
     // The sun: whole while it is up, hollow under the horizon, and a little bigger while it is held.
     const up = height(now) > -0.833, [x, y] = xy(at, R), big = grip?.on ? 1.18 : 1;
+    shown = { turn: at, altitude: height(now) };
     // A dark ring round it first, so it stands out also on the pale rim of a long day.
     ctx.beginPath();
     ctx.arc(x, y, 12.5 * big, 0, TAU);
@@ -147,12 +153,15 @@ export function compassRing(el: HTMLElement, host: RingHost) {
     if (say) say.textContent = `facing ${SHORT[point]}`;
     el.setAttribute("aria-valuenow", String(Math.round(wall) % 1440));
     el.setAttribute("aria-valuetext", `${host.clock(wall)}, facing ${POINTS[point]}, the sun ${up ? "up" : "under the horizon"}`);
+    host.drawn?.();
   }
+  /** Where the sun was last drawn on the ring, and how high it stood. */
+  let shown: { turn: number; altitude: number } | null = null;
 
   /** The day's part: the ground, the lit rim, the hours and the notches at sunrise and sunset. */
   function paint(ctx: CanvasRenderingContext2D, k: number, ahead: number) {
     // The ground inside, dark enough for the time to read.
-    ctx.fillStyle = "rgb(8 9 22 / .5)";
+    ctx.fillStyle = "rgb(6 7 18 / .42)";
     ctx.beginPath();
     ctx.arc(0, 0, R + W / 2, 0, TAU);
     ctx.fill();
@@ -181,7 +190,7 @@ export function compassRing(el: HTMLElement, host: RingHost) {
       if (major) {
         ctx.font = `500 ${10.5 / Math.min(1, k + 0.15)}px ${FONT}`;
         ctx.fillStyle = "rgb(255 255 255 / .58)";
-        ctx.fillText(String(hour).padStart(2, "0"), ...xy(a, R - W / 2 - 15));
+        ctx.fillText(String(hour).padStart(2, "0"), ...xy(a, R - W / 2 - 13.5));
       }
     }
 
@@ -292,5 +301,5 @@ export function compassRing(el: HTMLElement, host: RingHost) {
   new ResizeObserver(() => draw()).observe(canvas);
   // Text on a canvas does not wait for its font, so the day's part is drawn again once it is there.
   document.fonts?.ready.then(() => { based = ""; draw(); });
-  return { draw };
+  return { draw, sun: () => shown };
 }

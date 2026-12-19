@@ -129,39 +129,18 @@
             <button type="button" class="strong" data-get="day" data-title="A day over a lake" data-note="The sun is real, and so is where the northern lights stand in a storm of that strength. Their shapes, the clouds, the rain and the snow are made up, unless you write live: then today has the clouds, the rain, the wind and the storm that are there now.">Get code</button>
           </div>
 
-          <div class="dock" id="lake-dock" data-tab="time">
-            <div class="tabs" role="group" aria-label="What to set">
-              <button type="button" data-tab="time" aria-pressed="true"><b>Time</b><span data-says="time-out"></span></button>
-              <button type="button" data-tab="date" aria-pressed="false"><b>Date</b><span data-says="date-out"></span></button>
-              <button type="button" data-tab="aurora" aria-pressed="false"><b>Storm</b><span data-says="kp-out"></span></button>
-            </div>
-            <div class="row dial-row" data-row="time">
+          <div class="dock" id="lake-dock">
+            <p class="storm-say" id="storm-say" aria-hidden="true"><span>Solar storm</span> <output id="kp-out"></output></p>
+            <div class="dock-orb" id="dock-orb">
+              <div class="orbit" id="orbit" role="slider" tabindex="0" aria-label="Date: turn the Earth round the year" aria-valuemin="0" aria-valuemax="364"></div>
+              <canvas class="orb-glass" aria-hidden="true"></canvas>
               <div class="dial" id="dial" role="slider" tabindex="0" aria-label="Time of day: turn the sun round the horizon" aria-valuemin="0" aria-valuemax="1439">
                 <canvas aria-hidden="true"></canvas>
-                <div class="dial-mid"><output id="time-out"></output><span id="dial-way" aria-hidden="true"></span></div>
+                <div class="dial-mid"><output id="time-out"></output><output id="date-out"></output></div>
               </div>
-              <div class="dial-side">
-                <p class="dial-sun" id="dial-sun"></p>
-                <button type="button" class="round" id="play-hours" aria-label="Play the day" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M4.5 2.6v10.8L13.4 8z"/><path class="halt" d="M3.6 2.8h3.2v10.4H3.6zM9.2 2.8h3.2v10.4H9.2z"/></svg></button>
-              </div>
-            </div>
-            <div class="row" data-row="date">
-              <label class="row-name" for="when">Date</label>
-              <button type="button" class="round" id="play-days" aria-label="Play the year" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M4.5 2.6v10.8L13.4 8z"/><path class="halt" d="M3.6 2.8h3.2v10.4H3.6zM9.2 2.8h3.2v10.4H9.2z"/></svg></button>
-              <div class="rail scrub">
-                <canvas id="lit" width="365" height="72" aria-hidden="true"></canvas>
-                <input id="when" type="range" min="0" max="364" step="1" />
-                <div class="marks" id="months" aria-hidden="true"></div>
-              </div>
-              <output id="date-out" for="when"></output>
-            </div>
-            <div class="row" data-row="aurora">
-              <label class="row-name" for="kp">Solar storm</label>
-              <div class="rail storm-slide">
-                <input id="kp" type="range" min="0" max="9" step="1" value="4" />
-                <div class="marks" id="kp-marks" aria-hidden="true"></div>
-              </div>
-              <output id="kp-out" for="kp"></output>
+              <div class="storm" id="storm" role="slider" tabindex="0" aria-label="Solar storm: draw it along the arch, from calm to extreme" aria-valuemin="0" aria-valuemax="9"></div>
+              <button type="button" class="orb-play" id="play-hours" aria-label="Play the day" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M4.5 2.6v10.8L13.4 8z"/><path class="halt" d="M3.6 2.8h3.2v10.4H3.6zM9.2 2.8h3.2v10.4H9.2z"/></svg><span aria-hidden="true">Day</span></button>
+              <button type="button" class="orb-play" id="play-days" aria-label="Play the year" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M4.5 2.6v10.8L13.4 8z"/><path class="halt" d="M3.6 2.8h3.2v10.4H3.6zM9.2 2.8h3.2v10.4H9.2z"/></svg><span aria-hidden="true">Year</span></button>
             </div>
           </div>
         </div>

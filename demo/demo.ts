@@ -15,6 +15,7 @@ import { sample as made } from "./sample";
 import { holdSun } from "./sun";
 import { turner } from "./turn";
 import { compassRing } from "./compass";
+import { orbControl } from "./orb";
 
 const INKS = {
   dark: { night: "#7d83ee", dusk: "#f0976c", noon: "#f5d391" },
@@ -67,7 +68,6 @@ let chosen = keptPlace() !== null;
 let own: string[] | null = null;
 let look: SolvarvYear["view"] = "orbit"; // what the visitor chose, while the text before it has its own
 let step = 0;
-let litSoon: ReturnType<typeof setTimeout>;
 
 const lat = () => Number($("lat").value);
 const here = (): Place => ({ lat: lat(), lon: place.lon, timeZone: place.zone });
@@ -111,8 +111,6 @@ function show() {
   for (const b of all("[data-look]")) b.ariaPressed = String(b.dataset.look === look);
   for (const d of all("[data-about]")) d.hidden = d.dataset.about !== look;
   $("view-title").textContent = TITLES[look];
-  clearTimeout(litSoon);
-  litSoon = setTimeout(drawLit, 120);
   writeDay();
   refreshCode();
   table();
@@ -285,6 +283,30 @@ const ring = compassRing($("dial"), {
   step: (m) => setTime(Math.round(m) % 1440),
   ink: (altitude) => ink(lightAt(altitude)),
   clock: (m) => clockTime(Math.round(m) % 1440),
+  drawn: () => orb?.draw(),
+});
+/** Round the time ring: the year as an orbit with the Earth on it, and the storm arched over the top. */
+const orb = orbControl($("dock-orb"), {
+  day: () => Math.min(364, Math.max(0, date - january())),
+  today: () => Math.min(364, Math.max(0, today() - january())),
+  place: () => JSON.stringify(here()),
+  heights: (day, rows) => altitudes(january() + day, steady(), rows),
+  ink: (altitude) => ink(lightAt(altitude)),
+  grabDate: () => {
+    stopDays();
+  },
+  setDay: (day) => setDate(january() + day),
+  doneDate: refreshCode,
+  storm: () => ({ kp: storm === null ? (sight?.kp ?? liveKp ?? 0) : Number(storm), chosen: storm !== null, live: liveKp }),
+  setStorm: (kp, done) => {
+    storm = String(kp);
+    lake()?.setAttribute("kp", storm);
+    sayStorm();
+    showNow();
+    if (done) refreshCode();
+  },
+  sun: () => ring.sun(),
+  dayName: (day) => new Date((january() + day) * 86_400_000).toLocaleDateString("en", { day: "numeric", month: "long", timeZone: "UTC" }),
 });
 
 const steady = (): Place => ({ ...here(), steady: true });
@@ -309,7 +331,7 @@ function writeDay() {
   $("date").textContent = text({ day: "numeric", month: "long" });
   $("date-out").textContent = text({ day: "numeric", month: "short" });
   $("sun").textContent = sunText(sun);
-  $("when").setAttribute("aria-valuetext", `${$("date").textContent}, ${$("sun").textContent}`);
+  $("orbit").setAttribute("aria-valuetext", `${$("date").textContent}, ${$("sun").textContent}`);
   ring.draw();
   showNow();
   writeLights();
@@ -358,34 +380,6 @@ const ink = (light: number) => {
   const [from, to, t] = light < 0.5 ? [LIT[0]!, LIT[1]!, light * 2] : [LIT[1]!, LIT[2]!, light * 2 - 1];
   return from.map((v, i) => v + (to[i]! - v) * t);
 };
-let litKey = "";
-/** A year of light as a strip: a column is a day, a row twenty minutes. */
-function drawLit() {
-  const key = JSON.stringify(here());
-  if (key === litKey) return;
-  litKey = key;
-  const canvas = $<HTMLCanvasElement>("lit");
-  const { width, height } = canvas;
-  const image = new ImageData(width, height);
-  for (let x = 0; x < width; x++) {
-    const curve = altitudes(january() + x, steady(), height);
-    for (let y = 0; y < height; y++) image.data.set(ink(lightAt(curve[y]!)), (y * width + x) * 4);
-  }
-  canvas.getContext("2d")!.putImageData(image, 0, 0);
-}
-
-const label = (box: HTMLElement, text: string, at: number) => {
-  const name = document.createElement("span");
-  name.textContent = text;
-  name.style.left = `${at * 100}%`;
-  box.append(name);
-};
-for (let month = 0; month < 12; month++) {
-  const start = new Date(Date.UTC(2026, month, 1));
-  label($("months"), start.toLocaleDateString("en", { month: "short", timeZone: "UTC" }), (start.getTime() - Date.UTC(2026, 0, 1)) / 86_400_000 / 365);
-}
-for (const [kp, word] of [[0, "Calm"], [5, "Storm"], [9, "Extreme"]] as const) label($("kp-marks"), word, kp / 9);
-
 // The lake says what time it shows, whoever set it: the ring, the picture, a jump or the play button.
 document.addEventListener("solvarv-time", (e) => {
   if ((e.target as Element).id !== "day") return;
@@ -419,44 +413,16 @@ const stopDays = () => {
   $("play-days").setAttribute("aria-label", "Play the year");
   showNow();
 };
-$("when").addEventListener("input", () => {
-  stopDays();
-  setDate(january() + Number($("when").value));
-});
-// Some phones only let a slider be moved by its thumb, and here that is a thin line.
-for (const strip of [$("when")]) {
-  let finger: { x: number; on: boolean } | null = null;
-  const slide = (e: PointerEvent) => {
-    const box = strip.getBoundingClientRect();
-    const to = Math.round(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * Number(strip.max));
-    if (String(to) === strip.value) return;
-    strip.value = String(to);
-    strip.dispatchEvent(new Event("input"));
-  };
-  strip.addEventListener("pointerdown", (e) => { finger = e.pointerType === "mouse" ? null : { x: e.clientX, on: false }; });
-  strip.addEventListener("pointermove", (e) => {
-    if (!finger) return;
-    finger.on ||= Math.abs(e.clientX - finger.x) > 7;
-    if (finger.on) slide(e);
-  });
-  strip.addEventListener("pointerup", (e) => {
-    if (finger) slide(e);
-    finger = null;
-  });
-  strip.addEventListener("pointercancel", () => { finger = null; });
-}
 $("play-days").hidden = $("play-hours").hidden = still.matches;
 $("play-days").addEventListener("click", () => {
   if (running) return stopDays();
   lake()?.pause();
-  const from = Number($("when").value);
+  const from = date - january();
   climb(false);
   const start = performance.now();
   const run = (now: number) => {
     const t = Math.min(1, Math.max(0, now - start) / 16_000);
-    const x = Math.round(from + t * 365) % 365;
-    $("when").value = String(x);
-    setDate(january() + x);
+    setDate(january() + (Math.round(from + t * 365) % 365));
     if (t < 1) running = requestAnimationFrame(run);
     else stopDays();
   };
@@ -486,7 +452,6 @@ $("to-now").addEventListener("click", () => {
   stopDays();
   const el = lake();
   if (el?.playing) el.pause();
-  $("when").value = String(today() - january());
   setDate(today());
   storm = null;
   showStorm();
@@ -506,8 +471,6 @@ year.addEventListener("solvarv-select", (e) => {
   const s = (e as CustomEvent<Selection>).detail;
   const picked = parseDay(s.date) + (s.days === 7 ? 3 : 0);
   date = picked;
-  const first = parseDay(`${isoDay(picked).slice(0, 4)}-01-01`);
-  $("when").value = String(picked - first);
   writeDay();
 });
 
@@ -518,8 +481,21 @@ const SCALE = ["Calm", "Calm", "Calm", "Stirring", "Restless", "Small storm", "S
 const TAKES = ["a little more stir", "a little more stir", "a little more stir", "a little more stir", "a restless night", "a small storm", "a storm", "a strong storm", "a severe storm", "the strongest storm"];
 function showStorm() {
   lake()?.setAttribute("kp", storm ?? "live");
+  sayStorm();
   showNow();
   refreshCode();
+}
+/** The storm measured last, for its mark on the arch once another is chosen. */
+let liveKp: number | null = null;
+/** The storm in a word over its arch, and for those who hear the page. */
+function sayStorm() {
+  const kp = storm === null ? sight?.kp ?? liveKp : Number(storm);
+  if (kp === null || kp === undefined) return;
+  const level = Math.round(kp);
+  $("kp-out").textContent = SCALE[level]!;
+  $("storm-say").classList.toggle("live", storm === null);
+  $("storm").setAttribute("aria-valuetext", `${SCALE[level]}, ${level} of 9${storm === null ? ", as measured now" : ""}`);
+  orb.draw();
 }
 /** If the lights can be seen tonight, in a line under the date. */
 function writeLights() {
@@ -541,22 +517,15 @@ function writeLights() {
 document.addEventListener("solvarv-aurora", (e) => {
   if ((e.target as Element).id !== "day") return;
   sight = (e as CustomEvent<AuroraSight>).detail;
-  const level = Math.round(sight.kp);
-  if (storm === null) $("kp").value = String(level);
-  $("kp-out").textContent = SCALE[level]!;
-  $("kp").setAttribute("aria-valuetext", `${SCALE[level]}, ${level} of 9`);
+  if (storm === null) liveKp = sight.kp;
+  sayStorm();
   writeLights();
-});
-$("kp").addEventListener("input", () => {
-  storm = $("kp").value;
-  showStorm();
 });
 /** For screenshots and checks: sets the date, the time and the storm as the controls do, and the controls follow. */
 (window as unknown as { dockTest: object }).dockTest = {
   /** Days from 1 January. */
   setDate(day: number) {
     stopDays();
-    $("when").value = String(day);
     setDate(january() + day);
   },
   /** As "13:00". */
@@ -567,7 +536,6 @@ $("kp").addEventListener("input", () => {
   /** 0 to 9, or null for the one measured last. */
   setStorm(kp: number | null) {
     storm = kp === null ? null : String(kp);
-    if (kp !== null) $("kp").value = String(kp);
     showStorm();
   },
 };
@@ -584,20 +552,6 @@ function openDock(on: boolean) {
   $("adjust").setAttribute("aria-expanded", String(on));
 }
 $("adjust").addEventListener("click", () => openDock(!$("lake").classList.contains("open")));
-
-// On a narrow screen the dock shows one of its rows at a time, and the tabs say what the others are at.
-const dock = document.querySelector<HTMLElement>(".dock")!;
-function setTab(to: string) {
-  dock.dataset.tab = to;
-  for (const b of all(".tabs button")) b.ariaPressed = String(b.dataset.tab === to);
-}
-for (const b of all(".tabs button")) b.addEventListener("click", () => setTab(b.dataset.tab!));
-for (const says of all("[data-says]")) {
-  const from = $(says.dataset.says!);
-  const write = () => { says.textContent = from.textContent; };
-  new MutationObserver(write).observe(from, { childList: true, characterData: true, subtree: true });
-  write();
-}
 
 // ---- The moon ----
 
@@ -904,7 +858,6 @@ for (const a of all('a[href^="#"]')) a.addEventListener("click", (e) => {
   e.preventDefault();
   if (id === "aurora-part") {
     toNight();
-    setTab("aurora");
   }
   ride(i, inside);
   history.replaceState(null, "", a.getAttribute("href"));
@@ -925,7 +878,6 @@ if (!chosen) void betterPlace(PLACES).then((better) => {
 at(0);
 $("play").hidden = still.matches;
 codeSheets(CODE);
-$("when").addEventListener("change", refreshCode);
 setScene(sceneNow());
 
 // Components further down are made when they are nearly in sight, to keep the start light.
@@ -954,7 +906,6 @@ function build(target: Element) {
       showStorm();
       if (location.hash === "#aurora-part" && minute === null) {
         minute = night().darkest;
-        setTab("aurora");
         openDock(true);
       }
       showTime();
