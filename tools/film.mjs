@@ -40,6 +40,11 @@ const FIREFOX = process.env.FIREFOX ?? [
 
 const STOCKHOLM = { lat: 59.33, lon: 18.07, tz: "Europe/Stockholm" };
 const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
+const JONKOPING = { lat: 57.78, lon: 14.16, tz: "Europe/Stockholm" };
+// The time played slowly: from `from` minutes after midnight on, `pace` minutes a second.
+const clock = (from, pace) => `{ const m = ${from} + t * ${pace}; e.setAttribute("time", String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(Math.floor(m % 60)).padStart(2, "0")); }`;
+// A clear, cold day with snow on the ground, so the sun is seen.
+const CLEAR = { cloud: 0.04, temperature: -4, snow: 0.08, wind: 2 };
 /** Each film: where, what it starts at, and what is done to it each picture, as the body of a
  *  function of `e` (the picture), `t` (seconds in) and `day` (a function from a day number to a date). */
 const FILMS = {
@@ -52,6 +57,10 @@ const FILMS = {
   "date-scrub-night": { ...KIRUNA, date: "2026-11-20", time: "23:00", seconds: 5, each: `e.setAttribute("date", day(323 + Math.round(22 * Math.sin(t * 2.6) + 18 * Math.sin(t * 5.3))));` },
   // The play button by the time, as on the site, through a winter night with a storm.
   "time-play": { ...KIRUNA, date: "2026-12-18", time: "13:00", kp: "9", seconds: 15, start: `e.play(14, Infinity);`, each: `` },
+  // Winter in Jönköping, where hills stand to the south-west and the south-east: the sun goes down
+  // behind them and comes up from behind them, the time playing slowly.
+  "hill-sunset": { ...JONKOPING, date: "2026-12-19", time: "14:40", weather: CLEAR, seconds: 10, each: clock(880, 5) },
+  "hill-sunrise": { ...JONKOPING, date: "2026-12-19", time: "08:50", weather: CLEAR, seconds: 15, each: clock(530, 5) },
   // The time slider dragged quickly back and forth.
   "time-scrub": { ...STOCKHOLM, date: "2026-08-20", time: "12:00", seconds: 5, each: `{ const m = Math.round(720 + 420 * Math.sin(t * 2.2) + 200 * Math.sin(t * 5.1)); e.setAttribute("time", String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0")); }` },
 };
@@ -161,6 +170,7 @@ async function main() {
       e.setAttribute("timezone", ${JSON.stringify(f.tz)}); e.setAttribute("lat", ${f.lat}); e.setAttribute("lon", ${f.lon});
       e.setAttribute("date", ${JSON.stringify(f.date)}); e.setAttribute("time", ${JSON.stringify(f.time)});
       ${f.kp === undefined ? "" : `e.setAttribute("kp", ${JSON.stringify(f.kp)});`}
+      ${f.weather === undefined ? "" : `e.weather = ${JSON.stringify(f.weather)};`}
       document.body.append(e);
       return true;`);
     // Every program is built, and the moon's ground is painted, before the clock is taken over.

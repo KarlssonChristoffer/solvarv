@@ -21,6 +21,9 @@ uniform float uOver;
 const float SHORE = 0.36, BASE = 0.325;
 vec3 top, low, amb, key, leaf, white, shimmer;
 float a, day, dark, lights, K, edge, veil;
+// How much of the sun the hills hide, for the lake and the land in their shadow. Only the picture
+// itself reads it, from the far shores' picture: the sky's clouds stay lit.
+float hidden = 0.0;
 vec2 sun;
 
 float heightOf(float a) { return SHORE + (a + 0.833) / uTop * (uCeil - SHORE); }
@@ -280,7 +283,7 @@ const LIGHT = `void light() {
   vec3 lead = mix(dot(mix(top, low, 0.5), vec3(0.34)) * vec3(0.90, 0.98, 1.14), vec3(0.50, 0.58, 0.70) * (0.12 + 0.88 * day), 0.5) * (1.0 - 0.18 * max(uFall.x, uFall.y));
   top = mix(top, lead * 0.92, veil * 0.85);
   low = mix(low, lead * 1.1, veil * 0.75);
-  key *= 1.0 - 0.65 * veil;
+  key *= (1.0 - 0.65 * veil) * (1.0 - hidden);
   amb = mix(amb, lead * 0.72 + uNight * 0.07 * dark, veil * 0.8);
   white = lit(vec3(1.25), 0.45);
   white = mix(vec3(dot(white, vec3(0.34))), white, mix(0.62, 0.85, dark)) * vec3(0.97, 1.0, 1.05);
@@ -288,6 +291,7 @@ const LIGHT = `void light() {
 }
 `;
 const ALL = `void main() {
+  hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
   light();
   vec2 p = vAt;
   // Across in picture heights, fixed to the world as the camera turns: the water's patterns go with the land.
@@ -381,7 +385,7 @@ const ALL = `void main() {
       float ring = bell((length(fract(q) - 0.5 - (vec2(h1, fract(h1 * 17.0)) - 0.5) * 0.3) - 0.32 * age) / 0.09) * (1.0 - age) * step(1.0 - 0.75 * uFall.x, fract(h1 * 41.0 + floor(uTime * 1.4 + h1 * 7.0) * 0.37));
       c += low * ring * wet_ * 0.22 * smoothstep(0.03, 0.4, deep);
     }
-    float road = bell((p.x - sun.x) * uWide / ((0.035 + deep * 0.16 + 0.1 * smoothstep(0.0, 40.0, a)) * (0.6 + 0.4 * chop_))) * smoothstep(-4.0, 0.5, a);
+    float road = bell((p.x - sun.x) * uWide / ((0.035 + deep * 0.16 + 0.1 * smoothstep(0.0, 40.0, a)) * (0.6 + 0.4 * chop_))) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden);
     float pale = bell((p.x - uLuna.x) * uWide / (0.03 + deep * 0.12)) * uLuna.z * (1.0 - day);
     vec3 shine = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * road * (1.0 - 0.35 * uAir.x) * (1.0 - 0.7 * veil) + (uNight * 0.4 + 0.45) * pale * 0.8;
     c += shine * (0.5 + open * (1.15 * smoothstep(0.1, 0.4, wave + swell * 0.5) - 0.4) * min(1.25, chop_)) * (1.0 - 0.5 * deep);
@@ -487,7 +491,8 @@ export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
   if (vAt.y > SHORE + 0.14) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 0.0); return; }
   light();
   vec3 c = far(vAt, 0.06);
-  oColour = vec4(c, isle_);
+  // Under the waterline, where no islet is, it keeps how much of the sun the hills hide.
+  oColour = vec4(c, vAt.y < SHORE - 0.015 ? hidden : isle_);
 }
 `;
 /** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim

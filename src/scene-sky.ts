@@ -174,7 +174,9 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   vec3 hot = mix(mix(uDusk, vec3(1.0, 0.58, 0.26), 0.45) * 1.12, vec3(1.0, 0.95, 0.80), smoothstep(0.5, 7.0, a));
   hot = mix(hot, vec3(1.0, 0.995, 0.97), smoothstep(7.0, 24.0, a)) * (1.0 - 0.14 * flat_ * flat_ * (1.0 - smoothstep(2.0, 8.0, a)));
   vec3 halo = mix(mix(uDusk, uDay, 0.6), vec3(1.0, 0.97, 0.88), smoothstep(0.0, 18.0, a));
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, r - size) * 17.0) * mix(0.4, 0.62, smoothstep(0.0, 14.0, a)) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a) * (1.0 - 0.6 * veil) * (1.0 - 0.6 * shut));
+  // The glow close round it is as flat as the disc, so that behind a hill no ring of it stands over
+  // the ridge where the disc is not.
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, flat_ - 1.0) * size * 17.0) * mix(0.4, 0.62, smoothstep(0.0, 14.0, a)) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a) * (1.0 - 0.6 * veil) * (1.0 - 0.6 * shut));
   float out_ = max(0.0, r - size * 0.8);
   c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - vec3(1.0, 0.99, 0.96) * (exp(-out_ * 55.0) * 0.9 * open_ + exp(-out_ * 16.0) * 0.3 * (1.0 - 0.5 * shut)) * high);
   c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(hot, vec3(1.0, 0.98, 0.94), 0.5) * (exp(-r * 22.0) * 0.55 + exp(-r * 7.0) * 0.2) * shut * (1.0 - open_ * 0.5) * smoothstep(-2.0, 2.0, a) * (1.0 - 0.4 * veil));
@@ -361,12 +363,31 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   // The mist thins through the morning and is gone a little after noon: it never goes all at once.
   float mist = smoothstep(-9.0, 0.0, a) * (1.0 - smoothstep(6.0, 18.0, a)) * (1.0 - smoothstep(uNoon - 150.0, uNoon + 30.0, uMinute)) * (1.0 - uYear.x);
   c = mix(c, mix(low, vec3(1.0), 0.25) * 0.92, mist * 0.65 * exp(-y * 34.0));
-  // A sun just behind the hills still shines over them. Whether it is behind them is told by the
-  // ridge where the sun stands, without its treetops, the same for every pixel: told by the ridge
-  // under each pixel, the treetops switched the glow on and off from one column to the next.
-  float ts = sunTurn(uMinute), hs = (0.018 + (0.034 + 0.055 * backOf(ts)) * hillR(ts, 2.1, 3.0)) * low_;
-  float behind = smoothstep(-2.0, 0.3, a) * (1.0 - smoothstep(3.0, 8.0, a)) * (1.0 - smoothstep(-0.006, 0.006, heightOf(a) - SHORE - hs - 0.004));
+  // A sun just behind the hills. Whether it is behind them is told by the two ridges where the sun
+  // stands, without their treetops, the same for every pixel: told by the ridge under each pixel,
+  // the treetops switched the glow on and off from one column to the next. sunk is how far its
+  // middle is under them.
+  float ts = sunTurn(uMinute), sunk = SHORE + 0.004 - heightOf(a) + low_ * max(0.018 + (0.034 + 0.055 * backOf(ts)) * hillR(ts, 2.1, 3.0), 0.02 + (0.032 + 0.06 * backOf(ts)) * hillR(ts, 1.25, 40.0));
+  float lowSun = smoothstep(-2.0, 0.3, a) * (1.0 - smoothstep(3.0, 8.0, a));
+  float behind = lowSun * smoothstep(-0.006, 0.006, sunk) * (1.0 - 0.6 * veil);
+  hidden = smoothstep(-0.028, 0.028, sunk);
   float r = length(d);
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5) * behind * (exp(-r * 34.0) * 0.95 + exp(-r * 9.0) * 0.24));
+  // The hill stands dark against it. The sky over the ridge glows, brightest and palest just over
+  // the sun and fading up and to the sides, and over the hill there is only a faint glare in the
+  // air in front of it, more of it when the air is wet. It is gone before the top of this picture,
+  // where the sky is only copied.
+  float line_ = max(max(max(h0, h1), max(h2, h3)), h4), open_ = 1.0 - under(y - line_);
+  vec3 glare = mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5), hot = vec3(1.0, 0.9, 0.72);
+  vec3 glow = (glare * mix(exp(-r * 9.0) * (0.05 + 0.22 * thick), exp(-r * 34.0) * 0.95 + exp(-r * 9.0) * 0.24, open_) + hot * exp(-r * 42.0) * 0.6 * open_) * behind * (1.0 - smoothstep(0.07, 0.14, y));
+  // Where the ridge crosses the sun or lies just over it, the treetops are lit from behind in a
+  // thin bright edge, and the light gets through the gaps between them in specks that change as the
+  // sun goes along behind. It starts as the ridge reaches the sun and is gone once it has sunk a
+  // little further. What still shows of the sun over the ridge is blinding, not a dim disc.
+  float crossing = smoothstep(-2.0, 0.3, a) * smoothstep(-0.034, -0.012, sunk) * exp(-max(0.0, sunk) / 0.035) * (1.0 - veil);
+  float across = length(vec2(d.x, SHORE + line_ - sun.y)) / 0.032;
+  float specks = 0.55 + 0.9 * smoothstep(0.35, 0.8, noise(vec2(t * steps_(290.0) * 0.7, ts * 900.0 + (sun.y - SHORE) * 300.0)));
+  float rim = exp(-abs(y - line_) / (edge * 1.2)) * exp(-max(0.0, across - 0.8) * 2.2) * specks;
+  float sliver = (1.0 - smoothstep(0.9, 1.08, length(d * vec2(1.0, mix(1.22, 1.0, smoothstep(0.0, 5.0, a)))) / mix(0.034, 0.027, smoothstep(0.0, 20.0, a)))) * open_ * smoothstep(-0.014, 0.004, sunk);
+  c = screen_(c, glow + hot * (rim * 1.3 + sliver * 0.6) * crossing);
   return islet(c, p, t, y, haze, thick);
 }`;
