@@ -2,7 +2,7 @@ import { INKS, NOISE, SKY, SUN } from "./gl.js";
 import { CURTAINS } from "./lights.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL } from "./scene-fall.js";
-import { BEYOND } from "./scene-sky.js";
+import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 
 /** uYear: snow, autumn, bare trees, fresh leaves. uLand: ice, how tall trees grow, how much of the northern lights gets here,
  *  and 1 where it is warm all year, for broadleaves and palms.
@@ -15,8 +15,9 @@ import { BEYOND } from "./scene-sky.js";
 const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
-uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind;
-uniform sampler2D uGround; uniform mat3 uTurn;
+uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape;
+uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uScene; uniform mat3 uTurn;
+uniform float uOver;
 const float SHORE = 0.36, BASE = 0.325;
 vec3 top, low, amb, key, leaf, white, shimmer;
 float a, day, dark, lights, K, edge, veil;
@@ -54,8 +55,8 @@ float under(float d) { return 1.0 - smoothstep(-edge, edge, d); }
 float bell(float x) { return exp(-x * x); }
 void lay(inout vec4 c, vec3 ink, float on) { c = mix(c, vec4(ink, 1.0), on); }`;
 
-/** The near point: spruces in tiers that narrow upward, two birches that show the season,
- *  and a jetty. Returns light and cover. At 0, 0 is the left edge
+/** The near point: spruces in tiers that narrow upward, and two birches that show the
+ *  season. Returns light and cover. At 0, 0 is the left edge
  *  and the water. */
 const POINT = `// How hard it blows just now at a place across the picture, in picture heights from the left: the
 // gusts come one after another and travel with the wind. Nothing in a calm, 1 and over in a gale.
@@ -79,6 +80,9 @@ vec4 shore(vec2 p, float soft) {
   // The boughs shiver in a gust.
   float here = gustAt(x * K);
   float rag = noise(p * vec2(260.0, 420.0) + vec2(here * here * 0.5 * sin(uTime * 9.0 + y * 70.0), 0.0));
+  // Low growth under the trees, young spruce and juniper, so the point is a wood and not a row of trees.
+  float brush = (0.022 + 0.026 * row(x * 150.0) * (0.45 + 0.55 * one(x * 37.0))) * (1.0 - smoothstep(0.19, 0.31, x)) * uLand.y * (1.0 - uLand.w);
+  lay(c, mix(lit(vec3(0.06, 0.12, 0.09) * (0.65 + 0.5 * rag), 0.25), white * 0.85, uYear.x * smoothstep(0.45, 0.7, rag) * 0.7), under(y - brush));
   for (int i = 0; i < 12; i++) {
     float n = float(i), h = hash(vec2(n, 5.0));
     float back = step(n, 4.5);
@@ -98,11 +102,18 @@ vec4 shore(vec2 p, float soft) {
       continue;
     }
     float tier = fract(t * sqrt(t) * (9.0 + 4.0 * h) + abs(off) * 26.0 + step(0.0, off) * h + rag * 0.35);
-    float wide = tall * (0.17 + 0.07 * h) * (1.0 - t) * (1.0 - 0.4 * tier) * (0.72 + 0.5 * rag) + 0.001;
-    float facing = smoothstep(-0.6, 1.0, off * toSun / wide);
-    vec3 bough = lit(vec3(0.08, 0.15, 0.1) * (0.7 + 0.5 * h) * (1.25 - 0.7 * tier), 0.75 * facing);
+    // The lowest boughs have died off, so the stem shows at the foot.
+    float wide = tall * (0.17 + 0.07 * h) * (1.0 - t) * (1.0 - 0.4 * tier) * (0.72 + 0.5 * rag) * mix(0.3, 1.0, smoothstep(0.02, 0.09 + 0.07 * h, t)) + 0.001;
+    float across = off / wide, facing = smoothstep(-0.6, 1.0, across * toSun);
+    // Each spruce has a green of its own, some bluer, some more yellow. The ends of the boughs catch
+    // the light; in by the stem and low down it is dark.
+    vec3 needle = mix(vec3(0.065, 0.15, 0.12), vec3(0.1, 0.165, 0.07), hash(vec2(n, 13.0))) * (0.75 + 0.45 * h);
+    float tip = smoothstep(0.3, 0.95, abs(across));
+    vec3 bough = lit(needle * (1.25 - 0.7 * tier) * (0.6 + 0.35 * t + 0.3 * tip), 0.75 * facing * (0.5 + 0.5 * tip));
     bough = mix(bough, white * (0.62 + 0.38 * facing), uYear.x * smoothstep(0.3, 0.6, rag * 0.6 + 0.5 - 0.5 * tier) * 0.85);
-    lay(c, mix(bough, mix(low, top, 0.4), back * 0.16), under(abs(off) - wide));
+    vec3 air_ = mix(low, top, 0.4);
+    lay(c, mix(lit(vec3(0.17, 0.12, 0.1), 0.2 + 0.4 * facing), air_, back * 0.16), under(abs(off) - tall * (0.008 + 0.008 * (1.0 - t))) * step(t, 0.35));
+    lay(c, mix(bough, air_, back * 0.16), under(abs(off) - wide));
   }
   for (int i = 0; i < 2; i++) {
     if (uLand.w <= 0.5) break;
@@ -127,20 +138,47 @@ vec4 shore(vec2 p, float soft) {
     float up = clamp((y - 0.008) / max(tall, 0.001), 0.0, 1.3);
     vec2 s = vec2(x - at - 0.004 * sin(y * 40.0 + n * 2.0) - tall * 0.1 * bent(at * K, 0.3 + 0.4 * n) * up * up, y - 0.008);
     if (abs(s.x) > 0.05 || s.y < 0.0 || s.y > tall * 1.3) continue;
-    float trunk = under(abs(s.x) - 0.0016 * (1.2 - s.y / tall));
-    vec2 crown = (s - vec2(0.0, tall * 0.68)) / vec2(0.03 - 0.005 * n, tall * 0.5);
+    float u = s.y / tall, thick = 0.0019 * (1.25 - u);
+    vec2 crown = (s - vec2(0.0, tall * 0.7)) / vec2(0.034 - 0.006 * n, tall * 0.48);
     vec2 flutter = here * 0.45 * vec2(sin(uTime * 5.0 + s.y * 190.0), cos(uTime * 4.3 + s.x * 190.0));
     float lace = noise(s * 260.0 + flutter) * 0.6 + noise(s * 110.0 + n + flutter * 0.4) * 0.6;
-    float full = 1.0 - smoothstep(0.55, 1.0, length(crown) + (lace - 0.6) * 0.7);
-    full *= max(0.45 * uYear.z * smoothstep(0.3, 0.8, lace), step(uYear.z + 0.02, lace + 0.35 * (1.0 - uYear.z)));
-    lay(c, lit(vec3(0.7), 0.5), trunk * step(s.y, tall));
+    // The crown hangs in clumps with sky between them; its edge is ragged, not soft.
+    float inside = 1.0 - smoothstep(0.82, 0.94, length(crown) + (lace - 0.6) * 0.75);
+    // Bare, the crown is a haze of fine hanging twigs, brown with a hint of purple.
+    float hang = noise(vec2(s.x * 1100.0 + flutter.x * 3.0, s.y * 140.0));
+    float twigs = 1.0 - smoothstep(0.35, 1.0, length(crown) + (lace - 0.6) * 0.5);
+    lay(c, lit(vec3(0.26, 0.18, 0.17), 0.3), twigs * (0.12 + 0.3 * smoothstep(0.3, 0.8, hang)) * uYear.z);
+    // Boughs go up and out from the stem, and droop toward their ends.
+    float bough = 0.0;
+    for (int j = 0; j < 5; j++) {
+      float m = float(j), side = mod(m + n, 2.0) * 2.0 - 1.0, long_ = tall * (0.3 - 0.035 * m);
+      vec2 r = vec2(s.x * side, s.y - tall * (0.36 + 0.11 * m));
+      float along = clamp(r.x / long_, 0.0, 1.0);
+      bough = max(bough, under(abs(r.y - long_ * (1.3 * along - 0.75 * along * along)) - 0.0006 * (1.0 - 0.6 * along)) * step(0.0, r.x) * step(r.x, long_) * (1.0 - 0.5 * along));
+    }
+    lay(c, lit(vec3(0.36, 0.3, 0.28), 0.35), bough * (0.5 + 0.5 * uYear.z));
+    // White bark with black marks across it, dark and rough at the foot, rounder in the light.
+    float mark = step(0.74, hash(vec2(floor(s.y * 460.0), n + 4.0))) * step(s.x * sign(hash(vec2(floor(s.y * 460.0), n + 7.0)) - 0.5), thick * 0.4);
+    vec3 bark = mix(vec3(0.84, 0.82, 0.78), vec3(0.08, 0.07, 0.07), max(mark * 0.85, 1.0 - smoothstep(0.03, 0.15, u)));
+    lay(c, lit(bark, 0.25 + 0.6 * smoothstep(-1.0, 1.0, s.x / thick * toSun)), under(abs(s.x) - thick) * step(u, 1.0));
+    float full = inside * step(uYear.z + 0.02, lace + 0.35 * (1.0 - uYear.z));
     lay(c, lit(leaf * (0.55 + 0.7 * lace), 0.15 + 0.8 * smoothstep(-0.8, 0.9, crown.x * toSun + crown.y * 0.5)), full);
   }
   vec3 earth = mix(lit(mix(vec3(0.1, 0.15, 0.06), leaf * 0.6, 0.45) * (0.7 + 0.6 * rag), 0.4), white * (0.8 + 0.2 * clamp(y / max(bank, 0.001), 0.0, 1.0)), uYear.x * smoothstep(0.001, 0.004, y));
   lay(c, earth, under(y - bank));
-  float plankY = abs(y - 0.0105) - 0.0016, pier = step(0.31, x) * step(x, 0.435);
-  float post = step(abs(fract((x - 0.318) / 0.037) - 0.5), 0.035) * step(y, 0.0105);
-  lay(c, mix(lit(vec3(0.24, 0.2, 0.18), 0.4), white, uYear.x * step(0.0105, y)), pier * max(post, under(plankY)));
+  // Rounded granite boulders lie along the water, lit from above, dark and wet at the waterline.
+  for (int j = -1; j < 2; j++) {
+    float cell = floor(x / 0.03) + float(j), g = hash(vec2(cell, 21.0)), big = g * g;
+    float cx = (cell + 0.5 + (hash(vec2(cell, 22.0)) - 0.5) * 0.7) * 0.03, r = 0.004 + 0.014 * big;
+    if (g < 0.4 || cx > 0.33) continue;
+    vec2 k = vec2(x - cx, y + r * (0.15 + 0.3 * hash(vec2(cell, 24.0)))) / vec2(r, r * (0.5 + 0.2 * g));
+    float lump = length(k) - 1.0 + 0.07 * sin(atan(k.y, k.x) * 4.0 + g * 30.0) + 0.05 * (rag - 0.5);
+    // Granite: grey with a little pink, lighter on top and toward the sun, dark underneath.
+    float face = clamp(k.y * 0.6 + k.x * toSun * 0.45 + 0.2, 0.0, 1.0);
+    vec3 rock = lit(vec3(0.4, 0.37, 0.36) * (0.7 + 0.4 * hash(vec2(cell, 23.0))) * (0.8 + 0.35 * rag) * (0.55 + 0.45 * face), 0.1 + 0.85 * face);
+    rock = mix(rock * mix(0.55, 1.0, smoothstep(0.0, 0.0025, y)), white, uYear.x * smoothstep(0.1, 0.35, k.y) * 0.9);
+    lay(c, rock, under(lump * r * 0.6));
+  }
   return c;
 }`;
 
@@ -176,7 +214,14 @@ const REEDS = `vec4 reeds(vec2 p) {
 
 /** Puts the parts together: the lake with its wind, ice and ski track, the near point and its mirror
  *  image, and the sun's path as a bead for every hour and the light it leaves behind. */
-const ALL = `void main() {
+// The last of every picture: darker toward its edges, and a little grain against bands in the sky.
+const LAST = `  vec2 v = vAt - 0.5;
+  c *= 1.0 - dot(v, v) * 0.32;
+  c += (hash(vAt * 771.0 + fract(uTime)) - 0.5) / 170.0;
+  oColour = vec4(clamp(c, 0.0, 1.0), 1.0);
+`;
+/** The light of the hour, which every part of the picture is drawn in. */
+const LIGHT = `void light() {
   struck = strikeNow();
   a = sunAt(uMinute);
   sun = vec2(uMinute / 1440.0, heightOf(a));
@@ -200,13 +245,14 @@ const ALL = `void main() {
   white = lit(vec3(1.25), 0.45);
   white = mix(vec3(dot(white, vec3(0.34))), white, mix(0.62, 0.85, dark)) * vec3(0.97, 1.0, 1.05);
   leaf = mix(mix(mix(vec3(0.15, 0.27, 0.09), vec3(0.34, 0.46, 0.12), uYear.w), vec3(0.86, 0.4, 0.07), uYear.y), vec3(0.22, 0.17, 0.15), uYear.z);
-
+}
+`;
+const ALL = `void main() {
+  light();
   vec2 p = vAt;
   vec3 c;
   float wave = 0.0, deep = 0.0, mirror = 1.0;
-  // The sky is called from one place only, for the point itself or for its mirror image in the lake.
-  // Each call is a whole copy of the sky for the graphics driver to prepare, and on Windows that took
-  // a second or more for the second copy alone.
+  // The sky is a picture of its own, read here for the point itself or for its mirror image in the lake.
   bool water = p.y < SHORE;
   vec2 eye = p;
   float soft = 0.06, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x, chop_ = 1.0;
@@ -263,7 +309,14 @@ const ALL = `void main() {
   }
   // How steeply the water rises up the picture, and how wide a line of foam is.
   float rise = dFdy(wave + 0.45 * lap), thin_ = fwidth(row_);
-  c = sky(eye, soft);
+  // The mirror image is softer than the sky, more so on rough water.
+  c = textureLod(uSky, eye, water ? 1.0 + (soft - 0.5) * 4.0 : 0.0).rgb;
+  if (eye.y - SHORE < 0.14) edge = uPixel * (1.0 + soft * 4.0);
+  shimmer = vec3(0.0);
+  if (water && lights > 0.0) {
+    shimmer = textureLod(uGlow, eye, 0.0).rgb;
+    shimmer *= shimmer * lights * (1.0 - veil);
+  }
   if (water) {
     c *= mix(0.86, 0.6, deep);
     vec3 body = mix(top * 0.45, vec3(0.05, 0.2, 0.3) * (0.4 + key), 0.4 * day);
@@ -342,24 +395,46 @@ const ALL = `void main() {
   line = max(line * smoothstep(SHORE - 0.002, SHORE + 0.004, h), (1.0 - smoothstep(1.3, 2.3, ring)) * 0.85 * smoothstep(SHORE, SHORE + 0.004, bead));
   c = mix(c, mix(vec3(1.0), uDay + 0.1, 0.35 * trail), line * clear * uPath);
 
-#ifdef FALL
-  c = falling(c);
-#endif
-  vec2 v = vAt - 0.5;
-  c *= 1.0 - dot(v, v) * 0.32;
-  c += (hash(vAt * 771.0 + fract(uTime)) - 0.5) / 170.0;
-  oColour = vec4(clamp(c, 0.0, 1.0), 1.0);
-}`;
+  // On a day with fog, rain or snow that is laid over the picture after this, and finishes it.
+  if (uOver > 0.5) { oColour = vec4(c, 1.0); return; }
+${LAST}}`;
 
 /** The same shore every day of the year. Across is the time of day, and the sun follows its real
  *  path. The weather, the snow and the trees are made up; the sun, the moon's shape and the times
- *  are not. */
-const LANDSCAPE = WORLD + CURTAINS + CLOUDS + BEYOND + POINT + REEDS + FALL + ALL;
-
-/** The parts of the picture that not every day needs. The graphics card takes long to build the
- *  whole picture, so a picture is built with the parts its weather asks for, and the others are
- *  added when they are first needed. */
-export const PARTS = { lights: 1, storm: 2, fall: 4, mackerel: 8 };
-const NAMES = ["LIGHTS", "STORM", "FALL", "MACKEREL"];
-/** The picture with some of its parts, as the sum of their numbers in `PARTS`. */
-export const landscape = (parts: number) => NAMES.filter((_, i) => parts & (1 << i)).map((n) => `#define ${n}\n`).join("") + LANDSCAPE;
+ *  are not.
+ *
+ *  The picture is drawn as a few small programs, each to a picture of its own that the next one
+ *  reads, and not as one large program. The graphics card takes far longer to build one large
+ *  program than the same work in parts, and a browser can draw nothing else meanwhile. */
+export const LANDSCAPE = WORLD + LIGHT + POINT + REEDS + ALL;
+const SKYLINE = `void main() {
+  // Under the horizon there is no sky.
+  if (vAt.y < SHORE - 0.03) { oColour = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  light();
+  oColour = vec4(HALF(vAt, 0.06), 1.0);
+}
+`;
+/** The sky behind the clouds, as the clouds' program reads it from `uBack`. */
+export const BACK = WORLD + BEYOND + BEHIND + LIGHT + SKYLINE.replace("HALF", "behind");
+/** The whole sky with its clouds, as the far shores' program reads it from `uClear`. */
+export const HEAVENS = WORLD + CLOUDS + BEYOND + AHEAD + LIGHT + SKYLINE.replace("HALF", "sky");
+/** The sky with the far shores in front of it, as the picture reads it from `uSky`. Over the hills
+ *  the sky is only copied. */
+export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
+  if (vAt.y < SHORE - 0.03) { oColour = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  if (vAt.y > SHORE + 0.14) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 1.0); return; }
+  light();
+  oColour = vec4(far(vAt, 0.06), 1.0);
+}
+`;
+/** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim
+ *  light is stored finer than bright. */
+export const LIGHTS = WORLD + CURTAINS + `void main() { oColour = vec4(sqrt(clamp(curtains(vAt), 0.0, 1.0)), 1.0); }
+`;
+/** Fog, rain, snow and lightning, laid over the finished picture that it reads from `uScene`, on
+ *  the days that have them. */
+export const FALLING = WORLD + LIGHT + FALL + `void main() {
+  light();
+  vec3 c = falling(texture(uScene, vAt).rgb);
+${LAST}}
+`;
