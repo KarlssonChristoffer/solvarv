@@ -270,8 +270,11 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   // The mist thins through the morning and is gone a little after noon: it never goes all at once.
   float mist = smoothstep(-9.0, 0.0, a) * (1.0 - smoothstep(6.0, 18.0, a)) * (1.0 - smoothstep(uNoon - 150.0, uNoon + 30.0, uMinute)) * (1.0 - uYear.x);
   c = mix(c, mix(low, vec3(1.0), 0.25) * 0.92, mist * 0.65 * exp(-y * 34.0));
-  // A sun just behind the hills still shines over them.
-  float behind = smoothstep(-2.0, 0.3, a) * (1.0 - smoothstep(3.0, 8.0, a)) * under(heightOf(a) - SHORE - h1 - 0.004);
+  // A sun just behind the hills still shines over them. Whether it is behind them is told by the
+  // ridge where the sun stands, without its treetops, the same for every pixel: told by the ridge
+  // under each pixel, the treetops switched the glow on and off from one column to the next.
+  float xs = sun.x * uWide / K, hs = (0.018 + (0.034 + 0.055 * (1.0 - smoothstep(0.05, 0.75, xs))) * hill(xs * 2.1 + 3.0)) * low_;
+  float behind = smoothstep(-2.0, 0.3, a) * (1.0 - smoothstep(3.0, 8.0, a)) * (1.0 - smoothstep(-0.006, 0.006, heightOf(a) - SHORE - hs - 0.004));
   float r = length(d);
   c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5) * behind * (exp(-r * 34.0) * 0.95 + exp(-r * 9.0) * 0.24));
   return c;
