@@ -94,3 +94,9 @@ Version 1.0.0 is on the store as a beta app under the manifest's app id
 `8a68b93ac2b24e0395c282c22552b164`, which only the uploader's account can install.
 Garmin says a public release must be uploaded again under another app id in
 `manifest.xml`.
+
+## On the store
+
+The face is public on the Connect IQ Store at
+https://apps.garmin.com/apps/03816b07-d77e-4e7c-9217-35a1d0a91a35. Version 1.0.9
+went up on 19 December 2026 (1.0.8 was built but never uploaded).
