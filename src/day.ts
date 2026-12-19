@@ -6,7 +6,7 @@ import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airOf, dice } from "./air.js";
-import { BACK, FALLING, HEAVENS, LANDSCAPE, LIGHTS } from "./scene-day.js";
+import { BACK, FALLING, FAR, HEAVENS, LANDSCAPE, LIGHTS } from "./scene-day.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -53,14 +53,15 @@ export type DayTime = {
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
   protected readonly scene = LANDSCAPE;
-  /** The sky is two pictures of its own under this one, and the northern lights a third on the nights that have them. */
+  /** The sky is three pictures of its own under this one, the far shores in the last, and the northern lights a fourth on the nights that have them. */
   protected override under() {
     const { needs } = auroraAt(this.lat, this.lon, this.kp);
     const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
     return [
       { as: "uGlow", scene: night && needs <= 9 && this.kp > needs - 1.2 ? LIGHTS : null },
       { as: "uBack", scene: BACK, need: true },
-      { as: "uSky", scene: HEAVENS, need: true, mips: true },
+      { as: "uClear", scene: HEAVENS, need: true },
+      { as: "uSky", scene: FAR, need: true, mips: true },
     ];
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them. */

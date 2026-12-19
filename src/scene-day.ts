@@ -2,7 +2,7 @@ import { INKS, NOISE, SKY, SUN } from "./gl.js";
 import { CURTAINS } from "./lights.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL } from "./scene-fall.js";
-import { AHEAD, BEHIND, BEYOND } from "./scene-sky.js";
+import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 
 /** uYear: snow, autumn, bare trees, fresh leaves. uLand: ice, how tall trees grow, how much of the northern lights gets here,
  *  and 1 where it is warm all year, for broadleaves and palms.
@@ -16,7 +16,7 @@ const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape;
-uniform sampler2D uGround, uGlow, uBack, uSky, uScene; uniform mat3 uTurn;
+uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uScene; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36, BASE = 0.325;
 vec3 top, low, amb, key, leaf, white, shimmer;
@@ -80,6 +80,9 @@ vec4 shore(vec2 p, float soft) {
   // The boughs shiver in a gust.
   float here = gustAt(x * K);
   float rag = noise(p * vec2(260.0, 420.0) + vec2(here * here * 0.5 * sin(uTime * 9.0 + y * 70.0), 0.0));
+  // Low growth under the trees, young spruce and juniper, so the point is a wood and not a row of trees.
+  float brush = (0.022 + 0.026 * row(x * 150.0) * (0.45 + 0.55 * one(x * 37.0))) * (1.0 - smoothstep(0.19, 0.31, x)) * uLand.y * (1.0 - uLand.w);
+  lay(c, mix(lit(vec3(0.06, 0.12, 0.09) * (0.65 + 0.5 * rag), 0.25), white * 0.85, uYear.x * smoothstep(0.45, 0.7, rag) * 0.7), under(y - brush));
   for (int i = 0; i < 12; i++) {
     float n = float(i), h = hash(vec2(n, 5.0));
     float back = step(n, 4.5);
@@ -99,11 +102,18 @@ vec4 shore(vec2 p, float soft) {
       continue;
     }
     float tier = fract(t * sqrt(t) * (9.0 + 4.0 * h) + abs(off) * 26.0 + step(0.0, off) * h + rag * 0.35);
-    float wide = tall * (0.17 + 0.07 * h) * (1.0 - t) * (1.0 - 0.4 * tier) * (0.72 + 0.5 * rag) + 0.001;
-    float facing = smoothstep(-0.6, 1.0, off * toSun / wide);
-    vec3 bough = lit(vec3(0.08, 0.15, 0.1) * (0.7 + 0.5 * h) * (1.25 - 0.7 * tier), 0.75 * facing);
+    // The lowest boughs have died off, so the stem shows at the foot.
+    float wide = tall * (0.17 + 0.07 * h) * (1.0 - t) * (1.0 - 0.4 * tier) * (0.72 + 0.5 * rag) * mix(0.3, 1.0, smoothstep(0.02, 0.09 + 0.07 * h, t)) + 0.001;
+    float across = off / wide, facing = smoothstep(-0.6, 1.0, across * toSun);
+    // Each spruce has a green of its own, some bluer, some more yellow. The ends of the boughs catch
+    // the light; in by the stem and low down it is dark.
+    vec3 needle = mix(vec3(0.065, 0.15, 0.12), vec3(0.1, 0.165, 0.07), hash(vec2(n, 13.0))) * (0.75 + 0.45 * h);
+    float tip = smoothstep(0.3, 0.95, abs(across));
+    vec3 bough = lit(needle * (1.25 - 0.7 * tier) * (0.6 + 0.35 * t + 0.3 * tip), 0.75 * facing * (0.5 + 0.5 * tip));
     bough = mix(bough, white * (0.62 + 0.38 * facing), uYear.x * smoothstep(0.3, 0.6, rag * 0.6 + 0.5 - 0.5 * tier) * 0.85);
-    lay(c, mix(bough, mix(low, top, 0.4), back * 0.16), under(abs(off) - wide));
+    vec3 air_ = mix(low, top, 0.4);
+    lay(c, mix(lit(vec3(0.17, 0.12, 0.1), 0.2 + 0.4 * facing), air_, back * 0.16), under(abs(off) - tall * (0.008 + 0.008 * (1.0 - t))) * step(t, 0.35));
+    lay(c, mix(bough, air_, back * 0.16), under(abs(off) - wide));
   }
   for (int i = 0; i < 2; i++) {
     if (uLand.w <= 0.5) break;
@@ -128,17 +138,47 @@ vec4 shore(vec2 p, float soft) {
     float up = clamp((y - 0.008) / max(tall, 0.001), 0.0, 1.3);
     vec2 s = vec2(x - at - 0.004 * sin(y * 40.0 + n * 2.0) - tall * 0.1 * bent(at * K, 0.3 + 0.4 * n) * up * up, y - 0.008);
     if (abs(s.x) > 0.05 || s.y < 0.0 || s.y > tall * 1.3) continue;
-    float trunk = under(abs(s.x) - 0.0016 * (1.2 - s.y / tall));
-    vec2 crown = (s - vec2(0.0, tall * 0.68)) / vec2(0.03 - 0.005 * n, tall * 0.5);
+    float u = s.y / tall, thick = 0.0019 * (1.25 - u);
+    vec2 crown = (s - vec2(0.0, tall * 0.7)) / vec2(0.034 - 0.006 * n, tall * 0.48);
     vec2 flutter = here * 0.45 * vec2(sin(uTime * 5.0 + s.y * 190.0), cos(uTime * 4.3 + s.x * 190.0));
     float lace = noise(s * 260.0 + flutter) * 0.6 + noise(s * 110.0 + n + flutter * 0.4) * 0.6;
-    float full = 1.0 - smoothstep(0.55, 1.0, length(crown) + (lace - 0.6) * 0.7);
-    full *= max(0.45 * uYear.z * smoothstep(0.3, 0.8, lace), step(uYear.z + 0.02, lace + 0.35 * (1.0 - uYear.z)));
-    lay(c, lit(vec3(0.7), 0.5), trunk * step(s.y, tall));
+    // The crown hangs in clumps with sky between them; its edge is ragged, not soft.
+    float inside = 1.0 - smoothstep(0.82, 0.94, length(crown) + (lace - 0.6) * 0.75);
+    // Bare, the crown is a haze of fine hanging twigs, brown with a hint of purple.
+    float hang = noise(vec2(s.x * 1100.0 + flutter.x * 3.0, s.y * 140.0));
+    float twigs = 1.0 - smoothstep(0.35, 1.0, length(crown) + (lace - 0.6) * 0.5);
+    lay(c, lit(vec3(0.26, 0.18, 0.17), 0.3), twigs * (0.12 + 0.3 * smoothstep(0.3, 0.8, hang)) * uYear.z);
+    // Boughs go up and out from the stem, and droop toward their ends.
+    float bough = 0.0;
+    for (int j = 0; j < 5; j++) {
+      float m = float(j), side = mod(m + n, 2.0) * 2.0 - 1.0, long_ = tall * (0.3 - 0.035 * m);
+      vec2 r = vec2(s.x * side, s.y - tall * (0.36 + 0.11 * m));
+      float along = clamp(r.x / long_, 0.0, 1.0);
+      bough = max(bough, under(abs(r.y - long_ * (1.3 * along - 0.75 * along * along)) - 0.0006 * (1.0 - 0.6 * along)) * step(0.0, r.x) * step(r.x, long_) * (1.0 - 0.5 * along));
+    }
+    lay(c, lit(vec3(0.36, 0.3, 0.28), 0.35), bough * (0.5 + 0.5 * uYear.z));
+    // White bark with black marks across it, dark and rough at the foot, rounder in the light.
+    float mark = step(0.74, hash(vec2(floor(s.y * 460.0), n + 4.0))) * step(s.x * sign(hash(vec2(floor(s.y * 460.0), n + 7.0)) - 0.5), thick * 0.4);
+    vec3 bark = mix(vec3(0.84, 0.82, 0.78), vec3(0.08, 0.07, 0.07), max(mark * 0.85, 1.0 - smoothstep(0.03, 0.15, u)));
+    lay(c, lit(bark, 0.25 + 0.6 * smoothstep(-1.0, 1.0, s.x / thick * toSun)), under(abs(s.x) - thick) * step(u, 1.0));
+    float full = inside * step(uYear.z + 0.02, lace + 0.35 * (1.0 - uYear.z));
     lay(c, lit(leaf * (0.55 + 0.7 * lace), 0.15 + 0.8 * smoothstep(-0.8, 0.9, crown.x * toSun + crown.y * 0.5)), full);
   }
   vec3 earth = mix(lit(mix(vec3(0.1, 0.15, 0.06), leaf * 0.6, 0.45) * (0.7 + 0.6 * rag), 0.4), white * (0.8 + 0.2 * clamp(y / max(bank, 0.001), 0.0, 1.0)), uYear.x * smoothstep(0.001, 0.004, y));
   lay(c, earth, under(y - bank));
+  // Rounded granite boulders lie along the water, lit from above, dark and wet at the waterline.
+  for (int j = -1; j < 2; j++) {
+    float cell = floor(x / 0.03) + float(j), g = hash(vec2(cell, 21.0)), big = g * g;
+    float cx = (cell + 0.5 + (hash(vec2(cell, 22.0)) - 0.5) * 0.7) * 0.03, r = 0.004 + 0.014 * big;
+    if (g < 0.4 || cx > 0.33) continue;
+    vec2 k = vec2(x - cx, y + r * (0.15 + 0.3 * hash(vec2(cell, 24.0)))) / vec2(r, r * (0.5 + 0.2 * g));
+    float lump = length(k) - 1.0 + 0.07 * sin(atan(k.y, k.x) * 4.0 + g * 30.0) + 0.05 * (rag - 0.5);
+    // Granite: grey with a little pink, lighter on top and toward the sun, dark underneath.
+    float face = clamp(k.y * 0.6 + k.x * toSun * 0.45 + 0.2, 0.0, 1.0);
+    vec3 rock = lit(vec3(0.4, 0.37, 0.36) * (0.7 + 0.4 * hash(vec2(cell, 23.0))) * (0.8 + 0.35 * rag) * (0.55 + 0.45 * face), 0.1 + 0.85 * face);
+    rock = mix(rock * mix(0.55, 1.0, smoothstep(0.0, 0.0025, y)), white, uYear.x * smoothstep(0.1, 0.35, k.y) * 0.9);
+    lay(c, rock, under(lump * r * 0.6));
+  }
   float plankY = abs(y - 0.0105) - 0.0016, pier = step(0.31, x) * step(x, 0.435);
   float post = step(abs(fract((x - 0.318) / 0.037) - 0.5), 0.035) * step(y, 0.0105);
   lay(c, mix(lit(vec3(0.24, 0.2, 0.18), 0.4), white, uYear.x * step(0.0105, y)), pier * max(post, under(plankY)));
@@ -379,8 +419,17 @@ const SKYLINE = `void main() {
 `;
 /** The sky behind the clouds, as the clouds' program reads it from `uBack`. */
 export const BACK = WORLD + BEYOND + BEHIND + LIGHT + SKYLINE.replace("HALF", "behind");
-/** The whole sky, with its clouds and the far shores, as the picture reads it from `uSky`. */
+/** The whole sky with its clouds, as the far shores' program reads it from `uClear`. */
 export const HEAVENS = WORLD + CLOUDS + BEYOND + AHEAD + LIGHT + SKYLINE.replace("HALF", "sky");
+/** The sky with the far shores in front of it, as the picture reads it from `uSky`. Over the hills
+ *  the sky is only copied. */
+export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
+  if (vAt.y < SHORE - 0.03) { oColour = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  if (vAt.y > SHORE + 0.14) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 1.0); return; }
+  light();
+  oColour = vec4(far(vAt, 0.06), 1.0);
+}
+`;
 /** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim
  *  light is stored finer than bright. */
 export const LIGHTS = WORLD + CURTAINS + `void main() { oColour = vec4(sqrt(clamp(curtains(vAt), 0.0, 1.0)), 1.0); }
