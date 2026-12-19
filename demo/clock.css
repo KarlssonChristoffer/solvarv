@@ -4,16 +4,54 @@
 .clock-page { min-height: 100svh; display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 28px var(--edge) 0; --solvarv-surface: var(--space); }
 .clock-page nav strong a { padding: 0; }
 .clock-stage { display: grid; grid-template-columns: var(--column) minmax(0, 1fr); align-items: center; gap: 4vw; min-height: 0; }
-.clock-text h1 { font-size: clamp(32px, 3.5vw, 54px); line-height: 1; letter-spacing: -0.035em; }
-.clock-text h1 + p { margin-top: 20px; }
-.clock-text .seg.wrap, .clock-text .tools { margin-top: 24px; }
-.clock-text .turn { margin: 26px 0 0; padding: 0; }
-/* More choices than one row holds are buttons of their own, so a short last row leaves no empty corner. */
-.seg.wrap { flex-wrap: wrap; gap: 6px; padding: 0; border-radius: 0; background: none; }
-.seg.wrap button:not([aria-pressed="true"]) { background: var(--raised); }
-.seg.wrap button:not([aria-pressed="true"]):hover { background: var(--lift); }
+.clock-text h1 { font-size: clamp(32px, 3.5vw, 54px); line-height: 1.04; letter-spacing: -0.035em; text-wrap: nowrap; }
+/* What it shows the sky of is the one thing to choose, so the name in the headline is where it is chosen. */
+.head { position: relative; }
+.where { display: block; }
+#where { font-size: inherit; display: inline-flex; align-items: center; gap: .22em; max-width: 100%; min-height: 0; padding: 0; border-radius: 4px; background: none; letter-spacing: inherit; text-decoration: underline; text-decoration-thickness: .055em; text-underline-offset: .16em; text-decoration-color: color-mix(in srgb, var(--text) 32%, transparent); transition: text-decoration-color .15s; }
+#where:hover, #where[aria-expanded="true"] { background: none; text-decoration-color: var(--text); }
+#where span { overflow: hidden; text-overflow: ellipsis; padding-bottom: .12em; }
+#where svg { flex: none; width: .4em; height: .27em; color: var(--soft); transition: transform .15s; }
+#where[aria-expanded="true"] svg { transform: rotate(180deg); }
+.places { position: absolute; z-index: 3; left: -8px; top: calc(100% + 8px); width: min(336px, calc(100vw - 2 * var(--edge) + 16px)); display: grid; gap: 4px; padding: 8px; border-radius: 20px; background: var(--raised); box-shadow: 0 18px 50px rgb(0 0 0 / .45), inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent); }
+.places[hidden] { display: none; }
+.places label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.places input { width: 100%; min-height: 44px; border: 0; border-radius: 12px; padding: 0 12px; background: var(--space); color: var(--text); font: inherit; }
+.places input::placeholder { color: var(--soft); opacity: 1; }
+#found { display: grid; }
+#found button { display: block; min-height: 40px; padding: 0 12px; border-radius: 12px; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+#found button:hover, #found button:focus-visible { background: var(--lift); outline: 0; }
+#found button[aria-selected="true"] { background: color-mix(in srgb, var(--text) 9%, transparent); }
+#found button small { color: var(--soft); font-size: inherit; }
+#found p { padding: 8px 12px; color: var(--soft); font-size: 16px; }
+/* Over the headline: whether this is the sky now, or how far the day has been turned. */
+.when { display: flex; align-items: center; gap: 12px; min-height: 28px; margin-bottom: 12px; color: var(--soft); font-size: 16px; font-variant-numeric: tabular-nums; }
+.when button { min-height: 28px; padding: 0; border-radius: 4px; background: none; color: var(--text); font-size: 16px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--text) 40%, transparent); }
+.when button:hover { background: none; text-decoration-color: var(--text); }
+.when button[hidden] { display: none; }
+.reading { margin-top: 20px; min-height: 3em; font-variant-numeric: tabular-nums; }
+.key { display: grid; gap: 8px; margin: 24px 0 0; padding: 20px 0 0; border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); list-style: none; color: var(--soft); font-size: 16px; line-height: 1.4; }
+.key li { display: grid; grid-template-columns: 20px 1fr; align-items: start; gap: 12px; }
+.key svg { width: 20px; height: 20px; margin-top: 1px; }
+.key strong { margin-right: 6px; color: var(--text); font-weight: 500; }
 .clock-orb { height: 100%; min-height: 320px; display: grid; place-items: center; container-type: size; }
 .clock-orb solvarv-clock { width: min(88cqw, 88cqh); }
+
+/* ---- In use: the same clock on a wrist ---- */
+/* The photo is kept whole in width or in height, whichever is the larger, and slid so the watch stays in view. */
+.worn { position: relative; height: min(56.25vw, 100svh); min-height: 460px; overflow: hidden; container-type: size; background: #050608; --x: .7129; --solvarv-surface: #111315; }
+.plate { --w: max(100cqw, 177.78cqh); position: absolute; width: var(--w); aspect-ratio: 16 / 9; left: clamp(100cqw - var(--w), var(--x) * 100cqw - .7129 * var(--w), 0px); top: clamp(100cqh - .5625 * var(--w), 50cqh - .2694 * var(--w), 0px); }
+.plate img { display: block; width: 100%; height: 100%; }
+/* The dial in the photo is a circle 95 of its 1280 pixels in radius. The clock's own edge is laid on the dial's,
+   and it is turned as the watch is on the wrist: its crown and lugs put twelve o'clock 12 degrees left of straight up. */
+.plate solvarv-clock { position: absolute; left: 71.29%; top: 47.89%; width: 17.4%; translate: -50% -50%; rotate: -12deg; pointer-events: none; }
+/* A screen sheds no light past its own edge, and in a dim room it is turned down to suit. The glass over it is the photo's, so it gets a little of the room's dusk back. */
+.plate solvarv-clock { clip-path: circle(43.2%); filter: brightness(.72) saturate(.85) contrast(.96); }
+.worn::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 22%; background: linear-gradient(var(--space), transparent); pointer-events: none; }
+.worn-text { position: absolute; z-index: 2; left: var(--edge); top: clamp(48px, 16cqh, 160px); width: var(--column); }
+.worn-text h2 { font-size: clamp(28px, 2.7vw, 42px); line-height: 1.05; font-weight: 600; letter-spacing: -0.03em; }
+.worn-text p { margin-top: 16px; }
+.worn-text .aside { margin-top: 12px; color: var(--soft); font-size: 16px; }
 
 /* One column: the clock has the top, and its words and settings come under it. */
 @media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
@@ -22,9 +60,17 @@
   .clock-page nav strong { font-size: 26px; }
   .clock-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
   .clock-orb { order: -1; min-height: 240px; }
-  .clock-text h1 { font-size: 22px; line-height: 1.12; }
-  .clock-text h1 + p { margin-top: 6px; font-size: 15.5px; line-height: 1.45; }
-  .clock-text .seg.wrap, .clock-text .tools { margin-top: 10px; }
-  .seg.wrap button { min-height: 38px; }
-  .clock-text .turn { margin-top: 8px; min-height: 0; }
+  .clock-text h1 { font-size: 26px; line-height: 1.15; }
+  .where { display: inline-block; }
+  .places { right: -8px; top: auto; bottom: calc(100% + 8px); width: auto; }
+  .when { min-height: 24px; margin-bottom: 4px; font-size: 15px; }
+  .when button { font-size: 15px; }
+  .reading { margin-top: 8px; min-height: 2.9em; font-size: 15.5px; line-height: 1.45; }
+  .key { gap: 4px; margin-top: 12px; padding-top: 12px; font-size: 15px; }
+  .worn { height: 82svh; --x: .5; }
+  .worn::before { height: 46%; background: linear-gradient(var(--space) 10%, color-mix(in srgb, var(--space) 70%, transparent) 60%, transparent); }
+  .worn-text { top: 32px; width: auto; right: var(--edge); }
+  .worn-text h2 { font-size: 24px; }
+  .worn-text p { margin-top: 8px; font-size: 15.5px; line-height: 1.45; }
+  .worn-text .aside { font-size: 15px; }
 }
