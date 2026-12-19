@@ -31,6 +31,17 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   // The same with depth: a little of the light always falls on the side we see.
   vec3 l3 = normalize(vec3(l, 0.5));
   float glare = exp(-dot(ray, ray) * 3.5) * smoothstep(-6.0, 2.0, a);
+  // The light of a low sun on a cloud: the page's dusk colour at full strength, red with the sun on
+  // the horizon, gold a little above it and white high up, and pinker the further from the sun.
+  // The page's colour is only its hue: a dark dusk ink would make every sunset cloud brown.
+  vec3 hue_ = mix(uDusk / max(max(uDusk.r, uDusk.g), max(uDusk.b, 0.02)), vec3(1.0, 0.7, 0.6), 0.3);
+  vec3 beam = mix(hue_ * vec3(1.0, 0.84, 0.82), mix(hue_, vec3(1.0, 0.9, 0.72), 0.55), smoothstep(-2.0, 7.0, a));
+  beam = mix(beam, vec3(1.0, 0.98, 0.95), smoothstep(7.0, 28.0, a)) * mix(vec3(1.0, 0.86, 0.93), vec3(1.0), side);
+  // What the light does not reach is the blue grey of the sky overhead, not the orange low down.
+  vec3 slate = mix(top, low, 0.2);
+  slate = mix(slate, vec3(dot(slate, vec3(0.3, 0.55, 0.15))), 0.35) * 0.85;
+  // High clouds keep the sun a while after it has set for the lake, low ones lose it at once.
+  float hi = smoothstep(-6.5, -0.5, a), dusk_ = golden * thin;
 
   // High clouds are thin streaks, and the middle ones fill them out to a sheet.
   float sheet = max(uDeck.z, uDeck.y * 0.8);
@@ -46,11 +57,15 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   }
   cloud = mix(min(cloud, 1.0), uAir.x * 0.5, uAir.w);
   float core = smoothstep(from + 0.12, from + 0.46, thick);
-  vec3 fire = mix(mix(top, low, 0.4) * 0.8, mix(uDusk * vec3(1.15, 0.72, 0.62), uDay, smoothstep(0.0, 12.0, a)), golden * (0.35 + 0.65 * side));
+  vec3 fire = mix(slate, beam * 0.95, hi);
   vec3 plain = mix(mix(near, top, 0.35), vec3(1.0, 0.99, 0.97), smoothstep(6.0, 25.0, a) * 0.85 * thin);
-  vec3 wool = mix(plain, fire, golden * thin);
+  vec3 wool = mix(plain, fire, dusk_);
   vec3 under_ = mix(top, low, 0.45) * mix(mix(0.62, 0.86, smoothstep(5.0, 30.0, a)), 0.9, veil);
-  wool = mix(wool, under_, core * (0.35 + 0.5 * sheet));
+  under_ = mix(under_, slate * 0.8, dusk_);
+  // A low sun shines up into them, so they are not dark in the middle, except toward the sun,
+  // where they stand against the light: dark, with a bright edge where they thin out.
+  wool = mix(wool, under_, core * (0.35 + 0.5 * sheet) * mix(1.0, 0.25 + 0.75 * side, dusk_ * hi));
+  wool = mix(wool, beam + 0.12, glare * (1.0 - core) * 0.6 * dusk_);
   float lit_ = mix(0.3, 1.0, smoothstep(-12.0, -2.0, a));
   lay_(c, wool, cloud * mix(0.74, 0.92, sheet) * lit_);
 
@@ -99,7 +114,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     lay_(c, mix(shade_, glow, mix(pale, 0.7, tiny)), flock * uKind.z * 0.9 * lit_ * (1.0 - uAir.w));
   }
   if ((uDeck.x > 0.02 || uKind.y > 0.01) && uAir.w < 0.99) {
-    vec3 sunny = mix(plain, fire, golden * 0.6 * thin);
+    vec3 sunny = mix(plain, beam * 0.88, dusk_);
     vec3 dull = mix(under_, vec3(dot(under_, vec3(0.34))), 0.45) * mix(0.9, 1.0, veil);
     // The moon and the northern lights on a cloud by night.
     vec3 pale_ = (uNight * 0.5 + 0.28) * uLuna.z * 0.22, green = vec3(0.08, 0.5, 0.32) * lights * uOval.z * uOval.w * 0.3;
@@ -199,12 +214,16 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       float roll = smoothstep(0.3, 0.72, noise(h * vec2(0.45, 0.8) + 21.0));
       vec3 grey = dull * mix(1.0, 0.76, roll) * mix(1.12, 1.0, smoothstep(0.0, 0.3, e));
       // A low sun shines on their undersides, so then they are not dark there.
-      // Low clouds are in the shadow of the Earth until the sun is up: grey, with no sunrise on
-      // them yet. Then only the parts the low sun reaches take its colour, the rest stays grey.
-      float risen = smoothstep(-1.0, 2.5, a);
+      // Low clouds stand a kilometre or two up, so the sun still reaches them for a little while after
+      // it has set for the lake. Then they are in the shadow of the Earth: grey, with no sunset on them.
+      float risen = smoothstep(-2.2, 0.3, a);
       vec3 sunlit = mix(dull * 1.1, sunny, mix(1.0, risen, golden));
-      float shade = belly * mix(0.72, 0.84, veil) - lump * (0.4 + 0.25 * golden) * thin - (fine_ - 0.5) * 0.5 * (1.0 - veil);
+      // A sun on the horizon shines in under them, so away from it their bases glow; toward it
+      // they stand against the light, dark, and only their thin edges shine.
+      float reach_ = dusk_ * risen;
+      float shade = belly * mix(0.72, 0.84, veil) * mix(1.0, 0.55 + 0.45 * side, reach_) - lump * (0.4 + 0.25 * golden) * thin - (fine_ - 0.5) * 0.5 * (1.0 - veil);
       vec3 belly_ = mix(sunlit * mix(1.0, 1.08, veil), grey, clamp(shade, 0.0, 1.0));
+      belly_ = mix(belly_, beam * 1.05 + 0.06, (1.0 - belly) * (1.0 - belly) * side * reach_ * 0.7);
       // Far off there is more air in front of them: paler, nearer the colour of the sky low down.
       belly_ = mix(belly_, mix(low, top, 0.2), 0.5 * (1.0 - smoothstep(0.03, 0.4, e)) * (1.0 - veil));
       // By night the moon lights them a little.
