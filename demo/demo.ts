@@ -669,7 +669,7 @@ let lifting = 0;
 let opening: ReturnType<typeof setTimeout>;
 let prebuilding: ReturnType<typeof setTimeout> | undefined;
 /** Rides to a floor in a fixed time, however far, and stops level with it. The browser's snap waits meanwhile, or it would pull each step back. */
-function ride(i: number, target?: HTMLElement) {
+function ride(i: number, target?: HTMLElement, time = 620) {
   const aim = Math.max(0, Math.min(stops.length - 1, i));
   const goal = () => (target ? Math.min(top(target), Math.max(top(stops[aim]!), top(stops[aim]!) + stops[aim]!.offsetHeight - innerHeight)) : top(stops[aim]!));
   // The lift knows where it is going, so a push during the ride goes on from there.
@@ -707,7 +707,6 @@ function ride(i: number, target?: HTMLElement) {
   root.style.scrollSnapType = "none";
   root.style.scrollBehavior = "auto";
   const start = performance.now();
-  const time = 620;
   const step = (now: number) => {
     const t = Math.min(1, (now - start) / time);
     const eased = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -738,7 +737,7 @@ function mark(i: number) {
   floor = i;
   floors.forEach((li, n) => li.firstElementChild!.toggleAttribute("aria-current", n === floor));
   $("lift-at").textContent = String(floor + 1);
-  $<HTMLButtonElement>("lift-up").disabled = floor === 0;
+  $<HTMLButtonElement>("lift-top").disabled = $<HTMLButtonElement>("lift-up").disabled = floor === 0;
   $<HTMLButtonElement>("lift-down").disabled = floor === stops.length - 1;
 }
 /** The floor is the stop whose top is nearest the top of the screen. */
@@ -762,16 +761,17 @@ addEventListener("scroll", () => {
   looking = requestAnimationFrame(whereAmI);
 }, { passive: true });
 addEventListener("resize", whereAmI);
-// A wheel or a key moves one floor and no further, however hard the push. The browser's own snap is the fallback, for touch.
+// A push of the wheel or a key moves one floor. A wheel that keeps turning goes on, floor after floor. The browser's own snap is the fallback, for touch.
 const paging = matchMedia("(min-width: 640px) and (min-height: 480px), (min-width: 960px)");
 let riding = false;
 let quiet: ReturnType<typeof setTimeout>;
-/** Rides one floor up or down, and holds until the wheel has been still a moment, so one push is one floor. */
-function page(by: number) {
+/** Rides one floor up or down, and holds until the wheel has been still a moment, so one push is one floor. With `on`, the wheel is still turning after a ride, and the next one starts at once and goes faster. */
+function page(by: number, on = false) {
   clearTimeout(quiet);
   quiet = setTimeout(() => (riding = false), 260);
-  if (riding) return;
+  if (riding && !on) return;
   riding = true;
+  const [glideTime, rideTime] = on ? [300, 340] : [560, 620];
   // A floor taller than the screen is seen to its end before the lift moves on.
   const here = stops[floor]!;
   const [start, end] = [top(here), top(here) + here.offsetHeight];
@@ -786,16 +786,16 @@ function page(by: number) {
   const go = (to: number) => {
     const d = to - scrollY;
     // A screen and a hair is still a screen: the page often rests a fraction of a pixel off.
-    return glide(Math.abs(d) <= innerHeight + 4 ? to : scrollY + d / Math.ceil(Math.abs(d) / reach));
+    return glide(Math.abs(d) <= innerHeight + 4 ? to : scrollY + d / Math.ceil(Math.abs(d) / reach), glideTime);
   };
   if (by > 0 && scrollY < last - 2) return go(Math.min(...lands.filter((y) => y > scrollY + 2)));
   if (by < 0 && scrollY > start + 2) return go(Math.max(...lands.filter((y) => y < scrollY - 2)));
   // Back up into a floor of scenes, and it shows its last one, as if the scrolling went on backwards.
   const back = by < 0 ? [...(stops[floor - 1]?.querySelectorAll<HTMLElement>(".scene-mark") ?? [])].at(-1) : undefined;
-  ride(floor + by, back);
+  ride(floor + by, back, rideTime);
 }
 /** Moves within one floor, without changing it, in a set time. The browser's snap waits meanwhile, or it would pull back. */
-function glide(y: number) {
+function glide(y: number, lasts = 560) {
   moving = true;
   // The next scene starts to come in at once, not when the page is halfway there.
   const box = aroundPart.getBoundingClientRect();
@@ -806,7 +806,7 @@ function glide(y: number) {
   cancelAnimationFrame(gliding);
   const from = scrollY;
   const start = performance.now();
-  const time = still.matches ? 0 : 560;
+  const time = still.matches ? 0 : lasts;
   const step = (now: number) => {
     const t = time ? Math.min(1, (now - start) / time) : 1;
     const eased = 1 - (1 - t) ** 3;
@@ -822,6 +822,7 @@ function glide(y: number) {
   gliding = requestAnimationFrame(step);
 }
 let gliding = 0;
+let pushed = 0;
 /** Whether a wheel over this element should scroll it instead, as in a code sheet or a long text box. */
 function scrollsItself(el: EventTarget | null, down: boolean): boolean {
   for (let n = el instanceof Element ? el : null; n && n !== document.documentElement; n = n.parentElement) {
@@ -837,7 +838,11 @@ addEventListener("wheel", (e) => {
   if (scrollsItself(e.target, e.deltaY > 0)) return;
   e.preventDefault();
   if (Math.abs(e.deltaY) < 4) return;
-  page(Math.sign(e.deltaY));
+  // A notch of a mouse wheel is as large as the one before it. The coast of a trackpad fades, so it is not taken for more turning.
+  const push = e.deltaMode ? 100 : Math.abs(e.deltaY);
+  const on = riding && !moving && push >= 50 && push >= pushed;
+  pushed = push;
+  page(Math.sign(e.deltaY), on);
 }, { passive: false });
 const KEYS: Record<string, number> = { PageDown: 1, PageUp: -1, ArrowDown: 1, ArrowUp: -1, " ": 1, Home: -99, End: 99 };
 addEventListener("keydown", (e) => {
@@ -878,6 +883,7 @@ places.addEventListener("keydown", (e) => {
   places.open = false;
   places.querySelector("summary")!.focus();
 });
+$("lift-top").addEventListener("click", () => ride(0));
 $("lift-up").addEventListener("click", () => ride(floor - 1));
 $("lift-down").addEventListener("click", () => ride(floor + 1));
 whereAmI();
