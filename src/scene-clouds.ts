@@ -25,9 +25,13 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   // the light falls from above and leans to its side. Low, it shines from the side. By night it is
   // the moon, or the sky straight up.
   vec2 ray = (sun - p) * vec2(uWide, 1.0);
-  vec2 sunward = normalize(normalize(ray + vec2(0.0, 1e-3)) + vec2(0.0, 0.3 + 1.5 * smoothstep(2.0, 35.0, a)));
+  // Straight over a sun that is some way up, the way to it and the lean upward cancel. There the
+  // light is left short instead of stretched to full length, so it falls flat on the clouds: at
+  // full length it would turn from one side to the other in a thin strip, a line up from the sun.
+  vec2 sunward = normalize(ray + vec2(0.0, 1e-3)) + vec2(0.0, 0.3 + 1.5 * smoothstep(2.0, 35.0, a));
+  sunward /= sqrt(dot(sunward, sunward) + 0.12);
   vec2 moonward = normalize((uLuna.xy - p) * vec2(uWide, 1.0) + vec2(0.0, 0.25));
-  vec2 l = normalize(mix(sunward, mix(vec2(0.0, 1.0), moonward, min(1.0, uLuna.z * 2.0)), dark) + vec2(0.0, 1e-3));
+  vec2 l = mix(sunward, mix(vec2(0.0, 1.0), moonward, min(1.0, uLuna.z * 2.0)), dark);
   // The same with depth: a little of the light always falls on the side we see.
   vec3 l3 = normalize(vec3(l, 0.5));
   float glare = exp(-dot(ray, ray) * 3.5) * smoothstep(-6.0, 2.0, a);
