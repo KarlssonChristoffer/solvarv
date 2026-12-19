@@ -136,6 +136,7 @@ class SolvarvView extends WatchUi.WatchFace {
             cy += s[1];
             drawLight(dc, cx, cy, true);
             drawSun(dc, cx, cy, minute, true);
+            drawDate(dc, cx, cy, clock, true);
             drawTime(dc, cx, cy, time, true);
             drawLine(dc, cx, cy, next, true);
             return;
@@ -150,6 +151,8 @@ class SolvarvView extends WatchUi.WatchFace {
         }
         drawShine(dc, cx, cy);
         drawSun(dc, cx, cy, minute, false);
+        drawSecond(dc, cx, cy, clock.sec);
+        drawDate(dc, cx, cy, clock, false);
         drawTime(dc, cx, cy, time, false);
         drawLine(dc, cx, cy, next, false);
     }
@@ -180,13 +183,24 @@ class SolvarvView extends WatchUi.WatchFace {
             dc.setColor(mix(BAND, BAND_LIT, light * near), Graphics.COLOR_TRANSPARENT);
             dc.drawArc(cx, cy, R_LINE, Graphics.ARC_CLOCKWISE, 90 - a, 90 - a - 5.5);
         }
-        // The bronze rings, lit toward the sun.
-        dc.setPenWidth(4);
+        // The bronze rings, bevelled: a dark body, a lit crest, lit toward the sun.
         for (var a = 0; a < 360; a += 5) {
             var near = Math.pow(Math.cos(gap(a + 2.5, sunAngle) * Sun.RAD / 2), 6);
-            dc.setColor(mix(BRONZE_DARK, BRONZE_LIT, 0.12 + 0.88 * light * near), Graphics.COLOR_TRANSPARENT);
-            dc.drawArc(cx, cy, 221, Graphics.ARC_CLOCKWISE, 90 - a, 90 - a - 5.5);
-            dc.drawArc(cx, cy, 177, Graphics.ARC_CLOCKWISE, 90 - a, 90 - a - 5.5);
+            var lit = 0.12 + 0.88 * light * near;
+            var from = 90 - a;
+            var to = from - 5.5;
+            dc.setPenWidth(7);
+            dc.setColor(mix(0x0C0A0A, BRONZE_DARK, 0.6 + lit), Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(cx, cy, 221, Graphics.ARC_CLOCKWISE, from, to);
+            dc.drawArc(cx, cy, 178, Graphics.ARC_CLOCKWISE, from, to);
+            dc.setPenWidth(3);
+            dc.setColor(mix(BRONZE_DARK, BRONZE_LIT, lit), Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(cx, cy, 222, Graphics.ARC_CLOCKWISE, from, to);
+            dc.drawArc(cx, cy, 179, Graphics.ARC_CLOCKWISE, from, to);
+            dc.setPenWidth(1);
+            dc.setColor(mix(BRONZE_LIT, 0xFFF0DC, lit * 0.8), Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(cx, cy, 223, Graphics.ARC_CLOCKWISE, from, to);
+            dc.drawArc(cx, cy, 180, Graphics.ARC_CLOCKWISE, from, to);
         }
         drawLight(dc, cx, cy, false);
         drawMarks(dc, cx, cy);
@@ -235,14 +249,14 @@ class SolvarvView extends WatchUi.WatchFace {
         var strength = day + (1 - day) * (0.25 + 0.55 * full);
         var lamp = at(cx, cy, R_LINE, sunAngle * 4 - 720);
         // The glow round the lamp, over the rim and into the glass.
-        var glowId = up < -1 ? :moon : up < 8 ? :low : up < 20 ? :mid : :high;
+        var glowId = up < -5 ? :moon : up < 8 ? :low : up < 20 ? :mid : :high;
         if (glowId != glowShown) {
             glowShown = glowId;
             glow = null;
             glow = WatchUi.loadResource({:moon => Rez.Drawables.GlowMoon, :low => Rez.Drawables.GlowLow,
                 :mid => Rez.Drawables.GlowMid, :high => Rez.Drawables.GlowHigh}[glowId]);
         }
-        if (glow != null && (up > -1 || full > 0.25)) {
+        if (glow != null && (up > -5 || full > 0.25)) {
             dc.drawBitmap(lamp[0] - 124, lamp[1] - 124, glow);
         }
         // The glint on the glass edge facing it, and the light gathered on the far side.
@@ -262,6 +276,22 @@ class SolvarvView extends WatchUi.WatchFace {
             dc.setPenWidth(2);
             tint(dc, argb(mix(colour, 0x80B0FF, 0.5), gather * 0.7));
             dc.drawArc(cx, cy, 146, Graphics.ARC_CLOCKWISE, far, far - 4);
+        }
+    }
+
+    //! The second, as a light running round the glass edge once a minute with a tail behind it,
+    //! as on the web clock. Shown while the watch is awake; asleep it would only cost power.
+    function drawSecond(dc as Graphics.Dc, cx as Number, cy as Number, sec as Number) as Void {
+        if (!(dc has :setFill)) {
+            return;
+        }
+        var head = sec * 6;
+        for (var k = 0; k < 18; k++) {
+            var a = 90 - head + k * 3;
+            var fade = Math.pow(1 - k / 18.0, 2);
+            dc.setPenWidth(k < 2 ? 4 : 3);
+            tint(dc, argb(k < 2 ? 0xFFFFFF : 0xD8E0FF, 0.95 * fade));
+            dc.drawArc(cx, cy, 158, Graphics.ARC_COUNTER_CLOCKWISE, a, a + 3);
         }
     }
 
@@ -364,6 +394,9 @@ class SolvarvView extends WatchUi.WatchFace {
                     free = false;
                 }
             }
+            if (gap(sunAngle, m / 4.0 + 180) < 16) {
+                free = false;
+            }
             if (free) {
                 labels.add([m, q == 0 ? "24" : (q * 6).toString()]);
             }
@@ -388,6 +421,13 @@ class SolvarvView extends WatchUi.WatchFace {
         }
         if (up > -1.0d && sunBitmap != null) {
             dc.drawBitmap(p[0] - 64, p[1] - 64, sunBitmap);
+        } else if (up > -5.0d) {
+            // Twilight: the sun is just gone and the moon not yet the lamp, a hollow ring.
+            dc.setColor(BAND, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(p[0], p[1], 10);
+            dc.setColor(0xE0A080, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(2);
+            dc.drawCircle(p[0], p[1], 8);
         } else {
             drawMoon(dc, p[0], p[1], 18);
         }
@@ -466,6 +506,21 @@ class SolvarvView extends WatchUi.WatchFace {
         dc.drawText(left, top + 2, font, time, left_);
         dc.setColor(0xF6F4F0, Graphics.COLOR_TRANSPARENT);
         dc.drawText(left, top, font, time, left_);
+    }
+
+    //! The day and date over the time, quietly: "sat 19 dec".
+    function drawDate(dc as Graphics.Dc, cx as Number, cy as Number, clock as Time.Gregorian.Info, dim as Boolean) as Void {
+        var days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+        var months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+        var text = days[(clock.day_of_week as Number) - 1] + " " + clock.day + " " + months[(clock.month as Number) - 1];
+        var y = cy - 66;
+        var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        if (!dim) {
+            dc.setColor(shade(0.6), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, y + 2, fonts[:lineShadow], text, justify);
+        }
+        dc.setColor(dim ? 0x5A6078 : 0xC4C8D8, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, y, fonts[:line], text, justify);
     }
 
     function drawLine(dc as Graphics.Dc, cx as Number, cy as Number, text as String, dim as Boolean) as Void {
