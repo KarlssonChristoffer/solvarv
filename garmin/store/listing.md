@@ -55,3 +55,10 @@ Venu 3 only, for now.
 Category Nature, collects no user data, no ANT+, no regional limits, no money, no
 companion app. App Migration off: the layout is drawn for a 454 px screen. Version
 1.0.0 was sent as a beta app first, to try on a Venu 3 before going public.
+
+## Beta, then public
+
+Version 1.0.0 is on the store as a beta app under the manifest's app id
+`8a68b93ac2b24e0395c282c22552b164`, which only the uploader's account can install.
+Garmin says a public release must be uploaded again under another app id in
+`manifest.xml`.
