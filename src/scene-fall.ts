@@ -4,7 +4,7 @@
  *  hour, uFall, uKind, strike), and is called last in `main`, before the picture's edge is darkened.
  *  With no fog, nothing falling and no thunder it gives the colour back untouched. */
 export const FALL = `vec3 falling(vec3 c) {
-  vec2 g = vec2(vAt.x * uWide, vAt.y);
+  vec2 g = vec2(vAt.x * uWide + uLook, vAt.y);
   float up_ = vAt.y - SHORE, X = (vAt.x - 0.5) * uWide, deep = max(0.0, -up_) / SHORE;
   float rain = uFall.x, snow = uFall.y, wind = uFall.z, way = uFall.w;
   vec3 grey = mix(top, low, 0.5);
@@ -13,7 +13,8 @@ export const FALL = `vec3 falling(vec3 c) {
   float flash = bolt.x * (0.3 + 0.7 * exp(-abs(X - bolt.y) * 1.4)) * mix(1.0, 0.5, day);
   vec3 blue = vec3(0.66, 0.75, 1.0);
   // What stands on the near point is this side of the fog and of most of the rain, and stays dark.
-  float front = (1.0 - smoothstep(0.26, 0.34, g.x / K)) * smoothstep(BASE - 0.012, BASE, vAt.y) * (1.0 - smoothstep(0.3, 0.7, dot(c, vec3(0.333)) / (dot(grey, vec3(0.333)) + 0.02)));
+  float point = (vAt.x * uWide - cape) / K;
+  float front = (1.0 - smoothstep(0.26, 0.34, point)) * smoothstep(-0.62, -0.42, point) * smoothstep(BASE - 0.012, BASE, vAt.y) * (1.0 - smoothstep(0.3, 0.7, dot(c, vec3(0.333)) / (dot(grey, vec3(0.333)) + 0.02)));
 
   // Fog is a cloud on the ground: banks at three distances along the far shore, each with its own
   // uneven top and its own slow drift, thinning upward and toward the eye.
@@ -30,7 +31,7 @@ export const FALL = `vec3 falling(vec3 c) {
       tone = 1.0 + 0.05 * b1 - 0.05 * b2 * (1.0 - b1);
     } else {
       // Over the water it lies in long wisps, and one looks through less of it close by.
-      float wisp = noise(vec2(g.x * (2.6 - 1.3 * deep) + uTime * 0.03, sqrt(deep) * 10.0 - uTime * 0.006));
+      float wisp = noise(onLayer(vAt.x, 1.0 / (deep + 0.3)) * 2.2 + vec2(uTime * 0.03, -uTime * 0.006));
       bank = exp(up_ * mix(9.0, 3.2, f)) * (0.78 + 0.4 * mid_) * 1.08 + smoothstep(0.45, 0.8, wisp) * 0.3 * exp(-deep * 2.2) * smoothstep(0.0, 0.05, deep);
     }
     vec3 mist = mix(low, vec3(dot(top + low, vec3(0.17))), 0.5) * 1.04 + 0.03;

@@ -33,28 +33,37 @@ function write({ tag, attributes, css, moments, people }: Piece, lang: Lang): st
 const blocks: (() => void)[] = [];
 let lang: Lang = "html";
 
-/** Fills a box with code and a button that copies it. A piece is written in the language of choice, text as it is. */
-export function codeBlock(box: HTMLElement, source: () => Piece | string) {
+/** A choice above a box of text: its names, the one that is picked, and what picking one does. */
+export type Tabs = { label: string; names: string[]; at: () => number; pick: (i: number) => void };
+const LANG_TABS: Tabs = {
+  label: "Language",
+  names: Object.values(LANGS),
+  at: () => Object.keys(LANGS).indexOf(lang),
+  pick: (i) => (lang = Object.keys(LANGS)[i] as Lang),
+};
+
+/** Fills a box with code and a button that copies it. A piece is written in the language of choice, text as it is,
+ *  unless it comes with a choice of its own. */
+export function codeBlock(box: HTMLElement, source: () => Piece | string, tabs: Tabs | null = typeof source() === "string" ? null : LANG_TABS) {
   const text = () => {
     const s = source();
     return typeof s === "string" ? s : write(s, lang);
   };
   const head = document.createElement("div");
   head.className = "code-head";
-  const buttons = typeof source() === "string" ? [] : (Object.keys(LANGS) as Lang[]).map((l) => {
-    const b = Object.assign(document.createElement("button"), { type: "button", textContent: LANGS[l] });
+  const buttons = (tabs?.names ?? []).map((name, i) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: name });
     b.addEventListener("click", () => {
-      lang = l;
+      tabs!.pick(i);
       refreshCode();
     });
-    b.dataset.lang = l;
     return b;
   });
   if (buttons.length) {
     const seg = document.createElement("div");
     seg.className = "seg";
     seg.role = "group";
-    seg.ariaLabel = "Language";
+    seg.ariaLabel = tabs!.label;
     seg.append(...buttons);
     head.append(seg);
   }
@@ -77,7 +86,7 @@ export function codeBlock(box: HTMLElement, source: () => Piece | string) {
     setTimeout(() => (copy.textContent = "Copy"), 1600);
   });
   const fill = () => {
-    for (const b of buttons) b.ariaPressed = String(b.dataset.lang === lang);
+    buttons.forEach((b, i) => (b.ariaPressed = String(i === tabs!.at())));
     code.replaceChildren(...text().split(/("[^"\n]*")/).map((part, i) => {
       if (i % 2 === 0) return part;
       return Object.assign(document.createElement("span"), { textContent: part });
@@ -91,8 +100,8 @@ export const refreshCode = () => blocks.forEach((fill) => fill());
 
 /** Fills each `[data-code]` box, and puts the code for each `[data-get]` button behind it, in a
  *  sheet made the first time it is asked for. */
-export function codeSheets(code: Record<string, () => Piece | string>) {
-  for (const box of document.querySelectorAll<HTMLElement>("[data-code]")) codeBlock(box, code[box.dataset.code!]!);
+export function codeSheets(code: Record<string, () => Piece | string>, tabs: Record<string, Tabs> = {}) {
+  for (const box of document.querySelectorAll<HTMLElement>("[data-code]")) codeBlock(box, code[box.dataset.code!]!, tabs[box.dataset.code!]);
   const sheets = new Map<string, HTMLDialogElement>();
   for (const button of document.querySelectorAll<HTMLElement>("[data-get]")) button.addEventListener("click", () => {
     const key = button.dataset.get!;

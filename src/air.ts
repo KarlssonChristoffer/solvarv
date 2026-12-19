@@ -18,6 +18,9 @@ export interface Air {
   /** What kind the clouds are, each 0 to 1: how much the heaps tower, a thunderhead, how much the
    *  middle clouds are small ones in rows, and fog. */
   kind: number[];
+  /** Which way the wind goes, in turns from north through east. Where it is not known, east: the
+   *  wind from the west that is most common far from the equator. */
+  toward: number;
 }
 
 /** What falls and blows, and the clouds by their height, for a sky `cloud` covered. Weather that
@@ -47,6 +50,7 @@ export function airOf(weather: Weather | null, cloud: number, day: number, south
       fall: [falls * (1 - white), falls * white, 0.15 + 0.4 * dice(day, 6) ** 2 + 0.2 * wet, -1],
       // Thunder comes from a broken sky of towers, not from under a full cover.
       deck: [(low + (Math.max(low, 0.92) - low) * Math.min(1, wet * 3)) * (1 - 0.3 * thunder), cloud * 0.5, cloud * (0.4 + 0.6 * kind)],
+      toward: 0.25,
     };
   }
   const hour = weather.ahead.filter((h) => h.low !== undefined && h.mid !== undefined && h.high !== undefined)
@@ -63,5 +67,7 @@ export function airOf(weather: Weather | null, cloud: number, day: number, south
   const fog = Math.max(code === 45 || code === 48 ? 1 : 0, Number.isFinite(weather.visibility) ? ramp(4000, 400, weather.visibility) : 0);
   // Only middle clouds that are known to be there: a guess at the heights says nothing of their kind.
   const ripple = !layered ? 0 : ramp(0.25, 0.45, deck[1]!) * (1 - ramp(0.7, 0.95, deck[1]!)) * (1 - ramp(0.5, 0.9, deck[0]!)) * (1 - tower);
-  return { fall: [Math.min(1, Math.sqrt(weather.rain / 5)), Math.min(1, Math.sqrt(weather.snowfall / 2)), wind, across], deck, kind: [tower, thunder, ripple, fog] };
+  // The weather says where the wind comes from.
+  const toward = Number.isFinite(weather.direction) ? ((weather.direction / 360 + 0.5) % 1 + 1) % 1 : 0.25;
+  return { fall: [Math.min(1, Math.sqrt(weather.rain / 5)), Math.min(1, Math.sqrt(weather.snowfall / 2)), wind, across], deck, kind: [tower, thunder, ripple, fog], toward };
 }
