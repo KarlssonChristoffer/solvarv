@@ -7,5 +7,6 @@ module Debug {
     const AT = -1; // minutes past midnight, or -1 for the real time
     const SKY = null; // :clear, :partly, :cloudy, :rain, :snow or :fog, or null for the real weather
     const STOCKHOLM = true;
+    const DIM = false; // true to show always-on mode, as asleep
     const HEADING = null; // degrees the watch faces, or null for its own compass
 }

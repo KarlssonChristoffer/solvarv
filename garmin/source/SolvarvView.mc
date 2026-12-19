@@ -1,7 +1,8 @@
 // The solvarv clock as a watch face, drawn after the web clock. A 24-hour dial: noon at the top,
-// midnight at the bottom, the day running clockwise. A thin line in the dark rim band is today's
-// light, orange at the horizon and gold toward noon, violet at night. The sun blooms on it at the
-// hour, and the glass in the middle is the sky overhead, taken from the web clock's own shader.
+// midnight at the bottom, the day running clockwise. The whole face is the glass: the sky
+// overhead, taken from the web clock's own shader. Near the edge the sky goes dark, and a thin line
+// there is today's light, orange at the horizon and gold toward noon, violet at night. The sun
+// blooms on it at the hour.
 
 import Toybox.Activity;
 import Toybox.Application;
@@ -19,16 +20,17 @@ class SolvarvView extends WatchUi.WatchFace {
     // The web clock's colours, read off its picture.
     const BACK = 0x07080F;
     const BAND = 0x121013;
-    const NIGHT = 0x4A4160;
+    const NIGHT = 0x5A5076;
     const HORIZON_GLOW = 0xFF8959;
     const NOON_GLOW = 0xFFD59B;
     const HIGH_GLOW = 0xFFECCB;
     const MARKS = 0x8C8C96;
 
-    // Where things are on a 454 px face, scaled from the web clock (its outer bronze ring at 223).
-    const R_LINE = 201;
-    const R_LABELS = 211;
-    const R_GLASS = 186;
+    // Where things are on a 454 px face, from the middle out.
+    const R_COMPASS = 185;
+    const R_EDGE = 199; // where the seconds run and the glass glints
+    const R_LINE = 210; // the day's light, and the sun on it
+    const R_LABELS = 220;
 
     // In always-on mode everything moves a few pixels each minute, so no pixel stays lit for long.
     const SHIFT = [[-3, 0], [0, 3], [3, 0], [0, -3]];
@@ -48,7 +50,7 @@ class SolvarvView extends WatchUi.WatchFace {
     // The sun's height through the day, every 10 minutes, worked out once a day.
     var dayKey as String = "";
     var heights as Array<Double> = [];
-    // The rim and the glass, drawn once a minute and kept.
+    // The glass and what is written on it, drawn once a minute and kept.
     var face = null;
     var faceKey as String = "";
     var glassId = null;
@@ -58,7 +60,6 @@ class SolvarvView extends WatchUi.WatchFace {
     var glow = null;
     // The compass heading shown, in degrees, eased toward the watch's own; null without one.
     var heading as Double? = null;
-    var rim = null;
     // The weather, read once a minute: what the glass shows, and the temperature.
     var weatherMin as Number = -1;
     var sky as Symbol = :clear;
@@ -95,7 +96,7 @@ class SolvarvView extends WatchUi.WatchFace {
 
     function onUpdate(dc as Graphics.Dc) as Void {
         var settings = System.getDeviceSettings();
-        var dim = asleep && (settings has :requiresBurnInProtection) && settings.requiresBurnInProtection;
+        var dim = (asleep || forcedDim()) && (settings has :requiresBurnInProtection) && settings.requiresBurnInProtection;
         var moment = Time.now().add(new Time.Duration(offset()));
         var clock = Time.Gregorian.info(moment, Time.FORMAT_SHORT);
         var secs = moment.value().toDouble();
@@ -120,7 +121,7 @@ class SolvarvView extends WatchUi.WatchFace {
 
         if (place == null) {
             // Until the watch knows where it is there is no sunrise or sunset to show, but the
-            // dial and a daylit glass are drawn all the same, the rings lit from the top.
+            // dial and a daylit glass are drawn all the same, lit from the top.
             if (!dim) {
                 if (!("waiting" + sky).equals(faceKey) || face == null) {
                     faceKey = "waiting" + sky;
@@ -205,15 +206,6 @@ class SolvarvView extends WatchUi.WatchFace {
         dc.setColor(BACK, BACK);
         dc.clear();
 
-        // The bronze rim and the dark band between its two rings, lit by the room. The sun's own
-        // light goes on top with the rest of what moves, in drawShine().
-        if (rim == null) {
-            rim = WatchUi.loadResource(Rez.Drawables.Rim);
-        }
-        dc.drawBitmap(cx - 227, cy - 227, rim);
-        drawLight(dc, cx, cy, false);
-        drawMarks(dc, cx, cy);
-
         // The glass: the sky overhead, as the web clock shows it at about this height of the sun,
         // under cloud when the weather says so.
         var tone = up < -9 ? :night : up < -3 ? (morning ? :duskAm : :dusk) : up < 3 ? (morning ? :goldenAm : :golden) : up < 12 ? :low : :high;
@@ -241,7 +233,7 @@ class SolvarvView extends WatchUi.WatchFace {
         }
         glassTone = cloudy ? :cloudy : id;
         if (glass != null) {
-            dc.drawBitmap(cx - R_GLASS, cy - R_GLASS, glass);
+            dc.drawBitmap(0, 0, glass);
         }
         // What falls in front of it.
         var falls = sky == :rain || sky == :snow || sky == :fog ? sky : null;
@@ -253,8 +245,13 @@ class SolvarvView extends WatchUi.WatchFace {
             }
         }
         if (over != null) {
-            dc.drawBitmap(cx - R_GLASS, cy - R_GLASS, over);
+            dc.drawBitmap(0, 0, over);
         }
+
+        // The day's light and its labels, on the dark outer part of the sky. The sun's own light
+        // goes on top with the rest of what moves, in drawShine().
+        drawLight(dc, cx, cy, false);
+        drawMarks(dc, cx, cy);
     }
 
     //! N, E, S and W round the glass. When the watch has a compass heading they turn with it, so N
@@ -285,13 +282,13 @@ class SolvarvView extends WatchUi.WatchFace {
         dc.setColor(0xB4B9CC, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < 4; i++) {
             var a = (i * 90 + turn) * Sun.RAD;
-            dc.drawText(cx + 171 * Math.sin(a), cy - 171 * Math.cos(a), fonts[:compass], letters[i],
+            dc.drawText(cx + R_COMPASS * Math.sin(a), cy - R_COMPASS * Math.cos(a), fonts[:compass], letters[i],
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
     }
 
     //! All light falls from one lamp, as on the web clock: the sun, or what the moon gives at night.
-    //! It lights the rim and the glass around it, glints on the glass edge that faces it, and
+    //! It lights the sky around it, glints on the glass edge that faces it, and
     //! gathers in a thin split ring on the far side, where it comes out of the lens.
     function drawShine(dc as Graphics.Dc, cx as Number, cy as Number) as Void {
         if (!(Graphics has :createColor) || !(dc has :setFill)) {
@@ -303,18 +300,6 @@ class SolvarvView extends WatchUi.WatchFace {
         var strength = day + (1 - day) * (0.25 + 0.55 * full);
         var veiled = sky == :cloudy || sky == :rain || sky == :snow || sky == :fog;
         var lamp = at(cx, cy, R_LINE, sunAngle * 4 - 720);
-        // The bronze catches it: both rings brighten toward the lamp.
-        var metal = mix(0xFFC890, 0xFFF0DC, clamp(up / 30));
-        for (var d = -72; d < 72; d += 6) {
-            var near = Math.pow(Math.cos(d * Sun.RAD * 1.2), 4) * strength * (veiled ? 0.55 : 0.85);
-            var a = 90 - (sunAngle + d);
-            dc.setPenWidth(5);
-            tint(dc, argb(metal, near * 0.55));
-            dc.drawArc(cx, cy, 222, Graphics.ARC_CLOCKWISE, a, a - 6);
-            dc.setPenWidth(4);
-            tint(dc, argb(metal, near * 0.5));
-            dc.drawArc(cx, cy, 190, Graphics.ARC_CLOCKWISE, a, a - 6);
-        }
         if (veiled) {
             // Behind cloud the light comes through soft: no glint, no light gathered in the glass.
             if (glow != null && up > -5) {
@@ -322,7 +307,7 @@ class SolvarvView extends WatchUi.WatchFace {
             }
             return;
         }
-        // The glow round the lamp, over the rim and into the glass.
+        // The glow round the lamp, over the edge and into the glass.
         var glowId = up < -5 ? :moon : up < 8 ? :low : up < 20 ? :mid : :high;
         if (glowId != glowShown) {
             glowShown = glowId;
@@ -341,15 +326,15 @@ class SolvarvView extends WatchUi.WatchFace {
             var a = 90 - (sunAngle + d);
             dc.setPenWidth(2);
             tint(dc, argb(mix(colour, 0xFFFFFF, 0.4), (glint > 1 ? 1 : glint) * strength));
-            dc.drawArc(cx, cy, 181, Graphics.ARC_CLOCKWISE, a, a - 4);
+            dc.drawArc(cx, cy, R_EDGE + 1, Graphics.ARC_CLOCKWISE, a, a - 4);
             var gather = 0.75 * Math.pow(back, 5) * strength;
             var far = a + 180;
             dc.setPenWidth(3);
             tint(dc, argb(mix(colour, 0xFF9070, 0.3), gather));
-            dc.drawArc(cx, cy, 164, Graphics.ARC_CLOCKWISE, far, far - 4);
+            dc.drawArc(cx, cy, R_EDGE - 16, Graphics.ARC_CLOCKWISE, far, far - 4);
             dc.setPenWidth(2);
             tint(dc, argb(mix(colour, 0x80B0FF, 0.5), gather * 0.7));
-            dc.drawArc(cx, cy, 167, Graphics.ARC_CLOCKWISE, far, far - 4);
+            dc.drawArc(cx, cy, R_EDGE - 13, Graphics.ARC_CLOCKWISE, far, far - 4);
         }
     }
 
@@ -365,11 +350,11 @@ class SolvarvView extends WatchUi.WatchFace {
             var fade = Math.pow(1 - k / 18.0, 2);
             dc.setPenWidth(k < 2 ? 4 : 3);
             tint(dc, argb(k < 2 ? 0xFFFFFF : 0xD8E0FF, 0.95 * fade));
-            dc.drawArc(cx, cy, 180, Graphics.ARC_COUNTER_CLOCKWISE, a, a + 3);
+            dc.drawArc(cx, cy, R_EDGE, Graphics.ARC_COUNTER_CLOCKWISE, a, a + 3);
         }
     }
 
-    //! The colour of the light with the sun this high, as on the line along the rim.
+    //! The colour of the light with the sun this high, as on the line along the edge.
     function lightColour(h as Double) as Number {
         if (h < Sun.HORIZON) {
             return mix(0x6A4A68, HORIZON_GLOW, clamp((h - Sun.DUSK) / (Sun.HORIZON - Sun.DUSK)));
@@ -390,7 +375,7 @@ class SolvarvView extends WatchUi.WatchFace {
         return Graphics.createColor(a, (colour >> 16) & 0xFF, (colour >> 8) & 0xFF, colour & 0xFF);
     }
 
-    //! The day's light as a line on the rim, every ten minutes coloured by how high the sun is then.
+    //! The day's light as a line along the edge, every ten minutes coloured by how high the sun is then.
     function drawLight(dc as Graphics.Dc, cx as Number, cy as Number, dim as Boolean) as Void {
         if (heights.size() < 145) {
             return;
@@ -687,6 +672,17 @@ class SolvarvView extends WatchUi.WatchFace {
     (:release)
     function forcedSky() as Symbol? {
         return null;
+    }
+
+    //! Only in debug builds: always-on mode without waiting for the simulator to sleep.
+    (:debug)
+    function forcedDim() as Boolean {
+        return Debug.DIM;
+    }
+
+    (:release)
+    function forcedDim() as Boolean {
+        return false;
     }
 
     //! Only in debug builds: a compass heading in degrees to show, as the simulator has none.

@@ -12,19 +12,23 @@ solvarv
 
 ## Short description
 
-A 24-hour sky clock: today's daylight round the rim, the sun on it at the hour, and the sky overhead in the glass.
+A 24-hour sky clock: the sky overhead across the whole face, today's daylight round its edge, and the sun on it at the hour.
 
 ## Description
 
-solvarv is a 24-hour dial with noon at the top and midnight at the bottom. The thin line round the rim is today's light where you are: orange at sunrise and sunset, gold toward noon, violet at night. The sun stands on it at the current hour and lights the bronze rings and the glass around it. In twilight it becomes a hollow ring, and at night the moon takes its place, showing its real phase.
+solvarv is a 24-hour dial with noon at the top and midnight at the bottom. The thin line round the edge is today's light where you are: orange at sunrise and sunset, gold toward noon, violet at night. The sun stands on it at the current hour and lights the sky around it. In twilight it becomes a hollow ring, and at night the moon takes its place, showing its real phase.
 
-The glass in the middle is the sky overhead, from deep blue at midday through golden hour and dusk to stars at night. It follows the weather your watch gets from the phone: cloud, rain, snow and mist show in it too. Over the time is the date, and under it, what the sun does next: "sunset in 2 h 5 min", "sunrise in 8 h 34 min", or far north in winter, "no sun for 23 days".
+The rest of the face is the sky overhead, from deep blue at midday through golden hour and dusk to stars at night. It follows the weather your watch gets from the phone: cloud, rain, snow and mist show in it too. Over the time is the date, and under it, what the sun does next: "sunset in 2 h 5 min", "sunrise in 8 h 34 min", or far north in winter, "no sun for 23 days".
 
 Sunrise and sunset are worked out on the watch from its last known position, so it works without the phone. Until the watch knows where it is, the face says "waiting for a position": do one GPS activity or let the watch get weather from the phone.
 
 Always-on mode shows the day's light as a thin line, the sun as a dot, and the time in outline, moving a few pixels each minute to protect the screen.
 
 The time is set in Familjen Grotesk (SIL Open Font License 1.1).
+
+## What's new (1.0.5)
+
+The sky fills the whole face. The bronze rings and the dark band are gone: the day's light runs on the dark outer part of the sky.
 
 ## What's new (1.0.4)
 

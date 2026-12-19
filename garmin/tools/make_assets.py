@@ -31,10 +31,11 @@ CENTRE = 600
 SCALE = 223 / 475
 GLASS = 350  # web px: the glass, inside the lip that reflects the rim
 COMPASS = 319  # web px: where N, E, S and W are written in the glass
+R_GLASS = 227  # watch px: the glass fills the whole face
 
 
 def glass(captures: Path) -> None:
-    side = 372  # the glass on the watch: 186 px across the middle
+    side = 2 * R_GLASS
     for name in ["night", "dusk", "golden", "low", "high"]:
         im = Image.open(captures / f"{name}.png").convert("RGB")
         px = im.load()
@@ -144,7 +145,7 @@ def smooth(a: float, b: float, x: np.ndarray) -> np.ndarray:
 def weather() -> None:
     """What falls in front of a cloudy sky, laid over the glass: rain, snow and mist. Each is one
     picture with see-through parts, the same by day and night."""
-    n, k = 372, 3
+    n, k = 2 * R_GLASS, 3
     big = n * k
     rng = np.random.default_rng(5)
     mask = Image.new("L", (big, big), 0)
@@ -201,70 +202,17 @@ def weather() -> None:
 
 def save_over(im: Image.Image, mask: Image.Image, n: int, name: str) -> None:
     alpha = np.asarray(im.getchannel("A")).astype(float) * np.asarray(mask).astype(float) / 255
+    # Thinned out over the dark outer part of the sky, where the day's light and its labels are.
+    y, x = np.mgrid[0 : alpha.shape[0], 0 : alpha.shape[1]]
+    e = np.hypot(x + 0.5 - alpha.shape[1] / 2, y + 0.5 - alpha.shape[0] / 2) / (alpha.shape[0] / 2)
+    alpha *= 1 - 0.85 * smooth(0.80, 0.93, e)
     im.putalpha(Image.fromarray(np.uint8(alpha)))
     im.resize((n, n), Image.LANCZOS).save(OUT / "drawables" / f"weather_{name}.png")
 
 
-def rim() -> None:
-    """The rim, a ring of cast bronze in two parts with a dark band between: bevelled, brushed
-    round, lit by the room from the upper left, and shadowed where the band meets the metal. The
-    sun's own light is laid on by the watch, where the sun is."""
-    n, k = 454, 3
-    big = n * k
-    y, x = np.mgrid[0:big, 0:big]
-    dx, dy = (x + 0.5 - big / 2) / k, (y + 0.5 - big / 2) / k
-    r = np.hypot(dx, dy)
-    ux, uy = dx / np.maximum(r, 1e-6), dy / np.maximum(r, 1e-6)
-    out = np.zeros((big, big, 3))
-    light = np.array([-0.55, -0.62, 0.56])
-    light /= np.linalg.norm(light)
-    half = light + np.array([0, 0, 1.0])
-    half /= np.linalg.norm(half)
-    grain = Noise(41, 3, 48)
-    brushed = grain(np.clip(r / 240, 0, 1), np.full_like(r, 0.5))
-    brushed = (brushed - brushed.mean()) / brushed.std()
-    angle = np.arctan2(dx, -dy)
-
-    def ring(a: float, b: float, tall: float) -> np.ndarray:
-        t = np.clip((r - a) / (b - a), 0, 1)
-        # A rounded bevel: steep at both edges, flat on top.
-        slope = tall * math.pi * np.cos(math.pi * t) / (b - a)
-        nx, ny, nz = -slope * ux, -slope * uy, np.ones_like(r)
-        size = np.sqrt(nx**2 + ny**2 + nz**2)
-        nx, ny, nz = nx / size, ny / size, nz / size
-        diffuse = np.clip(nx * light[0] + ny * light[1] + nz * light[2], 0, 1)
-        spec = np.clip(nx * half[0] + ny * half[1] + nz * half[2], 0, 1) ** 30
-        # Metal shows its surroundings more than its own colour: dark bronze, warm where it
-        # turns to the light, and a pale highlight.
-        dark, mid, pale = np.array([0.16, 0.105, 0.075]), np.array([0.78, 0.57, 0.37]), np.array([1.0, 0.92, 0.78])
-        # Polished: even the top, facing straight out, shows a good deal of warm metal.
-        c = dark + (mid - dark) * (0.30 + 0.70 * diffuse**1.2)[..., None]
-        c = c + (pale - c) * (spec * 0.9)[..., None]
-        # A cool light thrown back from below right, so the shaded side is not dead.
-        back = np.clip(nx * 0.6 + ny * 0.6 + nz * 0.2, 0, 1)
-        c = c + np.array([0.10, 0.11, 0.15]) * (back**2)[..., None]
-        # Brushed round: fine lines that follow the ring, and a broad sheen where the room is.
-        c *= (1 + 0.07 * brushed + 0.10 * np.cos(angle * 2 + 0.8) * 0.5)[..., None]
-        # Dark at the very edges, where the bevel meets the band.
-        c *= (0.30 + 0.70 * smooth(0, 0.10, t) * smooth(1, 0.90, t))[..., None]
-        return c
-
-    band = (r >= 195.5) & (r < 217.0)
-    near = np.minimum(r - 195.5, 217.0 - r)
-    tone = np.array([0.060, 0.055, 0.066]) * (1 + 0.04 * brushed)[..., None]
-    tone = tone * (1 - 0.65 * np.exp(-near / 2.6))[..., None]
-    out[band] = tone[band]
-    inner = (r >= 184.0) & (r < 195.5)
-    out[inner] = ring(184.0, 195.5, 3.2)[inner]
-    outer = r >= 217.0
-    out[outer] = ring(217.0, 228.5, 3.4)[outer]
-    im = Image.fromarray(np.uint8(np.clip(out, 0, 1) * 255 + 0.5)).resize((n, n), Image.LANCZOS)
-    im.save(OUT / "drawables" / "rim.png", optimize=True)
-
-
 def drawables() -> None:
     """drawables.xml, for the pictures made here."""
-    rows = [("LauncherIcon", "launcher_icon.png", False), ("Rim", "rim.png", True), ("Sun", "sun.png", True)]
+    rows = [("LauncherIcon", "launcher_icon.png", False), ("Sun", "sun.png", True)]
     tones = [("Night", "night"), ("Dusk", "dusk"), ("DuskAm", "dusk_am"), ("Golden", "golden"), ("GoldenAm", "golden_am"), ("Low", "low"), ("High", "high")]
     for rid, name in tones:
         rows.append((f"Glass{rid}", f"glass_{name}.png", True))
@@ -291,6 +239,10 @@ def dome(disc: Image.Image) -> None:
             r, g, b = px[x, y][:3]
             t = max(0.0, min(1.0, (e - 0.5) / 0.47))
             dark = 1 - 0.34 * t * t * (3 - 2 * t)
+            # The outer part of the sky goes dark toward the edge, so the day's light and the
+            # labels written there read on it without a band of their own.
+            u = max(0.0, min(1.0, (e - 0.80) / 0.15))
+            dark *= 1 - 0.62 * u * u * (3 - 2 * u)
             # The sheen: a broad soft crescent, brightest a little inside the rim at the upper left.
             along = max(0.0, (-dx - dy) / math.sqrt(2) / max(e, 1e-6)) if e > 0 else 0
             sheen = 0.16 * along ** 3 * math.exp(-(((e - 0.80) / 0.11) ** 2))
@@ -299,7 +251,7 @@ def dome(disc: Image.Image) -> None:
 
 
 def sun() -> None:
-    """The sun on the rim: a white-hot core, a warm bloom and a faint flare, on transparency."""
+    """The sun on the edge: a white-hot core, a warm bloom and a faint flare, on transparency."""
     n, k = 128, 3
     big = n * k
     im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
@@ -451,7 +403,6 @@ if __name__ == "__main__":
     (OUT / "fonts").mkdir(exist_ok=True)
     glass(Path(sys.argv[1]))
     weather()
-    rim()
     sun()
     glows()
     drawables()
