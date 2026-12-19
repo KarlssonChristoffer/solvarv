@@ -86,6 +86,9 @@ export class SolvarvDay extends SolvarvPicture {
   #said = "";
   #cloud = NaN;
   #rush = 0;
+  /** How far the fog, rain and snow have come in, 0 to 1. They are drawn by a part of the program that
+   *  is built only when they are asked for, and they fade in once it is there instead of showing at once. */
+  #falls = 1;
   #feed = new Feed(this);
   #real = 0;
   #told: Weather | null = null;
@@ -351,6 +354,9 @@ export class SolvarvDay extends SolvarvPicture {
     this.#real += (real - this.#real) * ease;
     this.#cloud += (cloud - this.#cloud) * ease;
     this.#rush += (rush - this.#rush) * ease;
+    const falls = this.#parts & PARTS.fall ? 1 : 0;
+    this.#falls = quiet ? falls : this.#falls + (falls - this.#falls) * (1 - Math.exp(-passed * 1.2));
+    if (Math.abs(falls - this.#falls) > 0.004) moving = true;
     if (Math.abs(cloud - this.#cloud) + Math.abs(rush - this.#rush) + Math.abs(real - this.#real) > 0.004) moving = true;
 
     // The ring of the lights moves to where a new storm puts it, and does not jump there.
@@ -383,6 +389,10 @@ export class SolvarvDay extends SolvarvPicture {
     if (parts !== this.#parts) {
       if (this.has(landscape(parts))) this.#parts = parts;
       moving = true;
+    } else if (!(parts & PARTS.lights) && this.works && this.#altitude < -4 && sight.needs <= 9) {
+      // The lights take seconds to build. Where a dark sky can have them they are got ready before a
+      // storm asks for them, so they are there when it does.
+      this.has(landscape(parts | PARTS.lights));
     }
     return { day: this.#day, minute: this.#shown, moving };
   }
@@ -434,7 +444,8 @@ export class SolvarvDay extends SolvarvPicture {
     const ice = ramp(0.55, 1, -warm) * ramp(48, 58, north);
     // From too far off their tops would still stand over the horizon, but the air there puts them out.
     const { needs, above } = auroraAt(this.lat, this.lon, kp);
-    const reach = needs > 9 ? 0 : ramp(needs - 1.2, needs, kp);
+    // Until the sky has them, the lake has no light from them either.
+    const reach = needs > 9 || !(this.#parts & PARTS.lights) ? 0 : ramp(needs - 1.2, needs, kp);
     gl.uniform4f(p.at("uLand"), Math.max(ice, ramp(78, 84, north)), 1 - ramp(70, 74, north), reach, 1 - ramp(35, 37, north));
     // Their shape follows the hour of the night, counted from when the sun is lowest.
     const hours = ((((this.#shown - noon) / 60) % 24) + 24) % 24 - 12;
@@ -443,8 +454,9 @@ export class SolvarvDay extends SolvarvPicture {
     // No two nights have the lights in the same places.
     gl.uniform4f(p.at("uShape"), shape.rays, shape.folds, shape.patches, dice(night, 9));
     gl.uniform4f(p.at("uAir"), this.#cloud, sway(day, 365) * 60, sway(day, 97) * 7, this.#rush);
-    gl.uniform4f(p.at("uFall"), this.#fall[0]! * (1 - this.#rush), this.#fall[1]! * (1 - this.#rush), this.#fall[2]!, this.#fall[3]!);
-    gl.uniform4f(p.at("uKind"), this.#kind[0]!, this.#kind[1]! * (1 - this.#rush), this.#kind[2]!, this.#kind[3]! * (1 - this.#rush));
+    const falls = this.#falls * (1 - this.#rush);
+    gl.uniform4f(p.at("uFall"), this.#fall[0]! * falls, this.#fall[1]! * falls, this.#fall[2]!, this.#fall[3]!);
+    gl.uniform4f(p.at("uKind"), this.#kind[0]!, this.#kind[1]! * (1 - this.#rush), this.#kind[2]!, this.#kind[3]! * falls);
     gl.uniform4f(p.at("uDeck"), this.#deck[0]!, this.#deck[1]!, this.#deck[2]!, this.#drift);
 
     // The moon stands where the sun will be in as many months as the moon is weeks past new.

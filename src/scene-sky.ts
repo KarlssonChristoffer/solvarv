@@ -34,6 +34,9 @@ vec3 sky(vec2 p, float soft) {
   c = mix(c, mix(low, vec3(1.0), 0.45), exp(-e * 8.0) * day * (0.16 + 0.3 * wet) * (1.0 - 0.5 * golden));
   // Round sunrise and sunset the high air turns blue, and stays so through the blue hour,
   // while the horizon under the sun goes from yellow through orange to pink.
+  float away = smoothstep(0.55, 1.35, abs(d.x)) * thin;
+  // None of it is there by day or deep in the night.
+  if (a < 11.0 && a > -18.0) {
   float dusk = smoothstep(-18.0, -10.0, a) * (1.0 - smoothstep(1.0, 11.0, a)) * thin;
   float sunside = exp(-d.x * d.x * 0.45);
   vec3 blue = mix(vec3(0.17, 0.27, 0.60), vec3(0.30, 0.46, 0.80), smoothstep(-6.0, 4.0, a));
@@ -45,10 +48,10 @@ vec3 sky(vec2 p, float soft) {
   c = screen_(c, vec3(1.0, 0.86, 0.42) * exp(-e * 22.0) * sunside * sunside * 0.45 * glowing);
   // Away from the sun the shadow of the earth rises dark blue from the horizon as the sun goes
   // down, with a pink belt over it where the last red light still reaches the air.
-  float away = smoothstep(0.55, 1.35, abs(d.x)) * thin;
   float edge_ = clamp((0.6 - a) / uTop * 2.2, 0.0, 0.3), belt = smoothstep(-7.5, -4.0, a) * (1.0 - smoothstep(0.0, 3.0, a)) * away;
   c = screen_(c, vec3(0.95, 0.52, 0.60) * bell((e - edge_ - 0.10) / 0.10) * 0.26 * belt);
   c = mix(c, vec3(0.20, 0.28, 0.46) * grey(c) / 0.35, (1.0 - smoothstep(edge_ - 0.07, edge_ + 0.10, e)) * 0.5 * belt * smoothstep(0.5, 2.5, -a));
+  }
   // Under a thunderstorm the sky loses its colour and darkens, most where the storm stands.
   float sx = (p.x - 0.5) * uWide - stormAt();
   float gloom = uKind.y * (0.35 + 0.65 * exp(-sx * sx * 0.9));
@@ -152,12 +155,17 @@ vec3 sky(vec2 p, float soft) {
   float high = smoothstep(4.0, 26.0, a) * thin;
   float blur = soft + veil * 0.9 + high * 0.3;
   float disc = (1.0 - smoothstep(-blur, blur, flat_ - 1.0)) * smoothstep(-2.5, -0.5, a) * (1.0 - 0.45 * veil);
+  // The sun is behind the clouds. A thin one dims it, a thick one hides it, and what light gets
+  // through lights the cloud round it in a soft spot.
+  float open_ = 1.0 - smoothstep(0.12, 0.9, shut);
+  disc *= open_;
   vec3 hot = mix(mix(uDusk, vec3(1.0, 0.58, 0.26), 0.45) * 1.12, vec3(1.0, 0.95, 0.80), smoothstep(0.5, 7.0, a));
   hot = mix(hot, vec3(1.0, 0.995, 0.97), smoothstep(7.0, 24.0, a)) * (1.0 - 0.14 * flat_ * flat_ * (1.0 - smoothstep(2.0, 8.0, a)));
   vec3 halo = mix(mix(uDusk, uDay, 0.6), vec3(1.0, 0.97, 0.88), smoothstep(0.0, 18.0, a));
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, r - size) * 17.0) * mix(0.4, 0.62, smoothstep(0.0, 14.0, a)) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a) * (1.0 - 0.6 * veil));
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, r - size) * 17.0) * mix(0.4, 0.62, smoothstep(0.0, 14.0, a)) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a) * (1.0 - 0.6 * veil) * (1.0 - 0.6 * shut));
   float out_ = max(0.0, r - size * 0.8);
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - vec3(1.0, 0.99, 0.96) * (exp(-out_ * 55.0) * 0.9 + exp(-out_ * 16.0) * 0.3) * high);
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - vec3(1.0, 0.99, 0.96) * (exp(-out_ * 55.0) * 0.9 * open_ + exp(-out_ * 16.0) * 0.3 * (1.0 - 0.5 * shut)) * high);
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(hot, vec3(1.0, 0.98, 0.94), 0.5) * (exp(-r * 22.0) * 0.55 + exp(-r * 7.0) * 0.2) * shut * (1.0 - open_ * 0.5) * smoothstep(-2.0, 2.0, a) * (1.0 - 0.4 * veil));
   c = min(mix(c, mix(hot, vec3(1.0, 0.985, 0.96), max(veil * 0.7, high)), disc), 1.0);
   float y = p.y - SHORE;
   if (y < 0.14) {
@@ -190,12 +198,15 @@ vec3 sky(vec2 p, float soft) {
     c = mix(c, mix(lit(mixed * 0.8, 0.5), haze, mix(0.30 + 0.34 * (1.0 - clamp(y / max(h2, 0.001), 0.0, 1.0)), 0.86, thick)), under(y - h2));
     vec3 bank = mix(lit(mix(mixed, leaf, uYear.y * 0.3) * 0.5, 0.35), white, uYear.x * (1.0 - smoothstep(0.002, 0.006, y)) * 0.8);
     c = mix(c, mix(bank, haze, 0.07 + 0.5 * thick), under(y - h3));
-    float mist = smoothstep(-9.0, 0.0, a) * (1.0 - smoothstep(6.0, 18.0, a)) * step(uMinute, uNoon) * (1.0 - uYear.x);
-    c = mix(c, mix(low, vec3(1.0), 0.25) * 0.92, mist * 0.65 * exp(-y * 34.0));
+    // The mist thins through the morning and is gone a little after noon: it never goes all at once.
+    float mist = smoothstep(-9.0, 0.0, a) * (1.0 - smoothstep(6.0, 18.0, a)) * (1.0 - smoothstep(uNoon - 150.0, uNoon + 30.0, uMinute)) * (1.0 - uYear.x);
+    // This part of the sky ends a little way up, so all that is laid on here is gone before it does.
+    float top_ = 1.0 - smoothstep(0.07, 0.135, y);
+    c = mix(c, mix(low, vec3(1.0), 0.25) * 0.92, mist * 0.65 * exp(-y * 34.0) * top_);
     // A sun just behind the hills still shines over them.
     float behind = smoothstep(-2.0, 0.3, a) * (1.0 - smoothstep(3.0, 8.0, a)) * under(heightOf(a) - SHORE - h1 - 0.004);
     float r = length(d);
-    c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5) * behind * (exp(-r * 34.0) * 0.95 + exp(-r * 9.0) * 0.24));
+    c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5) * behind * top_ * (exp(-r * 34.0) * 0.95 + exp(-r * 9.0) * 0.24));
   }
   return c;
 }`;

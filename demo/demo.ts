@@ -8,7 +8,7 @@ import { codeBlock, codeSheets, refreshCode, rule } from "./code";
 import { fly } from "./flight";
 import { disturbs } from "../src/gl";
 import { paintSwatches, pickers } from "./picker";
-import { AROUND, PLACES } from "./places";
+import { AROUND, PLACES, type Spot, findPlaces, guessPlace } from "./places";
 import { sample as made } from "./sample";
 import { holdSun } from "./sun";
 import { turner } from "./turn";
@@ -57,7 +57,11 @@ const lake = () => document.querySelector<SolvarvDay>("#day");
 const moon = () => document.querySelector<SolvarvMoon>("#moon");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-let place = PLACES[0]!;
+let place: Spot = PLACES[0]!;
+/** Where the page starts: the visitor's own place once it is known. */
+let home: Spot = PLACES[0]!;
+/** Every place there has been a name for: the ones given, and the ones found. */
+const spots: Spot[] = [...PLACES];
 let own: string[] | null = null;
 let look: SolvarvYear["view"] = "orbit"; // what the visitor chose, while the text before it has its own
 let step = 0;
@@ -156,12 +160,25 @@ function setInks() {
   paintSwatches();
 }
 
-function setPlace(name: string) {
-  place = PLACES.find((p) => p.name === name)!;
-  for (const s of all("select.place")) (s as HTMLSelectElement).value = name;
+function setPlace(to: Spot | string, keep = false) {
+  place = typeof to === "string" ? spots.find((p) => p.name === to) ?? place : to;
+  if (!spots.some((p) => p.name === place.name)) spots.push(place);
+  for (const s of all("select.place") as HTMLSelectElement[]) {
+    if (![...s.options].some((o) => o.value === place.name)) s.append(new Option(place.name));
+    s.value = place.name;
+  }
+  const find = document.querySelector<HTMLInputElement>("#find");
+  if (find && document.activeElement !== find) find.value = place.name;
   $("lat").value = String(place.lat);
+  if (keep) try { localStorage.setItem("solvarv-place", JSON.stringify(place)); } catch { /* private mode */ }
   fill();
   show();
+  // The date and the time are the place's own today and now, unless some other was chosen.
+  if (following) {
+    setDate(today());
+    $("when").value = String(today() - january());
+  }
+  showTime();
 }
 
 function reset() {
@@ -169,7 +186,7 @@ function reset() {
   $("dot").value = "1.4";
   $("light").checked = false;
   setInks();
-  setPlace(PLACES[0]!.name);
+  setPlace(home);
 }
 
 // The picture stays while the text goes by, and shows what the text is about.
@@ -191,6 +208,133 @@ for (const s of all("select.place")) {
   s.addEventListener("change", () => setPlace((s as HTMLSelectElement).value));
 }
 for (const id of ["lat", "field", "dot", "night", "dusk", "noon"]) $(id).addEventListener("input", show);
+
+// ---- Finding a place ----
+
+// The places that fit what is typed: the ones given first, then the ones the weather service knows.
+// With nothing typed, the visitor can be found where they are, if they let the browser say.
+const MINE = "My location";
+function finder() {
+  const box = document.querySelector<HTMLInputElement>("#find");
+  const list = document.querySelector<HTMLUListElement>("#found");
+  if (!box || !list || box.dataset.ready) return;
+  box.dataset.ready = "1";
+  box.value = place.name;
+  box.placeholder = "Find a place";
+  let shown: (Spot | typeof MINE)[] = [];
+  let lit = -1;
+  let asking: AbortController | null = null;
+  let wait: ReturnType<typeof setTimeout>;
+  const open = (on: boolean) => {
+    list.hidden = !on;
+    box.ariaExpanded = String(on);
+    if (!on) box.removeAttribute("aria-activedescendant");
+  };
+  const light = (i: number) => {
+    lit = i;
+    [...list.children].forEach((li, j) => li.setAttribute("aria-selected", String(j === i)));
+    if (i >= 0) box.setAttribute("aria-activedescendant", `found-${i}`);
+  };
+  const paint = (items: typeof shown, note?: string) => {
+    shown = items;
+    list.replaceChildren(...items.map((it, i) => {
+      const li = document.createElement("li");
+      li.id = `found-${i}`;
+      li.role = "option";
+      if (it === MINE) li.textContent = MINE;
+      else {
+        li.textContent = it.name;
+        const more = it.where ?? (it.lat === place.lat && it.lon === place.lon ? "" : undefined);
+        if (more) li.append(Object.assign(document.createElement("small"), { textContent: more }));
+      }
+      li.addEventListener("pointerdown", (e) => { e.preventDefault(); pick(i); });
+      return li;
+    }));
+    if (note) list.append(Object.assign(document.createElement("li"), { className: "quiet", textContent: note }));
+    light(items.length ? 0 : -1);
+    open(list.children.length > 0);
+  };
+  const local = (q: string) => spots.filter((p) => p.name.toLowerCase().startsWith(q.toLowerCase()));
+  const search = () => {
+    const q = box.value.trim();
+    asking?.abort();
+    clearTimeout(wait);
+    if (!q) return paint(["geolocation" in navigator ? MINE : null, ...spots.slice(0, 7)].filter(Boolean) as typeof shown);
+    const near = local(q);
+    paint(near, q.length >= 2 ? "Looking…" : undefined);
+    if (q.length < 2) return;
+    wait = setTimeout(() => {
+      asking = new AbortController();
+      findPlaces(q, asking.signal).then((found) => {
+        const fresh = found.filter((f) => !near.some((n) => n.name === f.name && Math.abs(n.lat - f.lat) < 0.2));
+        paint([...near, ...fresh], near.length + fresh.length ? undefined : "No place by that name");
+      }, (e) => { if (e.name !== "AbortError") paint(near, "Places cannot be looked up just now"); });
+    }, 220);
+  };
+  const pick = (i: number) => {
+    const it = shown[i];
+    if (!it) return;
+    if (it === MINE) {
+      box.value = "Finding you…";
+      open(false);
+      box.blur();
+      navigator.geolocation.getCurrentPosition(
+        (at) => setPlace({ name: MINE, lat: Math.round(at.coords.latitude * 100) / 100, lon: Math.round(at.coords.longitude * 100) / 100, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }, true),
+        () => { box.value = place.name; },
+        { maximumAge: 600_000, timeout: 15_000 },
+      );
+      return;
+    }
+    open(false);
+    box.value = it.name;
+    box.blur();
+    setPlace(it, true);
+  };
+  box.addEventListener("focus", () => { box.select(); search(); });
+  box.addEventListener("input", search);
+  box.addEventListener("blur", () => {
+    open(false);
+    asking?.abort();
+    if (box.value !== "Finding you…") box.value = place.name;
+  });
+  box.addEventListener("keydown", (e) => {
+    const n = shown.length;
+    if (e.key === "ArrowDown" && n) { e.preventDefault(); if (list.hidden) open(true); light((lit + 1) % n); }
+    else if (e.key === "ArrowUp" && n) { e.preventDefault(); light((lit - 1 + n) % n); }
+    else if (e.key === "Enter") { e.preventDefault(); if (lit >= 0) pick(lit); }
+    else if (e.key === "Escape") { e.preventDefault(); box.blur(); }
+  });
+}
+
+/** The page starts at the place the visitor picked last time, else where their clock says they are. */
+function findHome() {
+  let kept: Spot | null = null;
+  try { kept = JSON.parse(localStorage.getItem("solvarv-place") ?? "null"); } catch { /* none */ }
+  const ok = (p: Spot | null): p is Spot => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && typeof p.zone === "string";
+  if (ok(kept)) {
+    home = kept;
+    return setPlace(kept);
+  }
+  guessPlace().then((p) => {
+    if (!p || place !== home) return;
+    home = p;
+    setPlace(p);
+  }, () => {});
+}
+
+// The controls for the time, the date and the storm are tucked away until asked for.
+function adjuster() {
+  const button = document.querySelector<HTMLButtonElement>("#adjust");
+  const dock = document.querySelector<HTMLElement>("#dock");
+  if (!button || !dock || button.dataset.ready) return;
+  button.dataset.ready = "1";
+  button.addEventListener("click", () => {
+    const on = dock.hidden;
+    dock.hidden = !on;
+    button.ariaExpanded = String(on);
+    button.ariaPressed = String(on);
+  });
+}
 pickers();
 for (const b of all("[data-look]")) b.addEventListener("click", () => {
   look = b.dataset.look as typeof look;
@@ -256,6 +400,8 @@ let date: DayNumber = today();
 let running = 0;
 /** The time that was chosen, as on the wall. Null is where the light is at its best. */
 let minute: number | null = null;
+/** True while the lake shows the time it is now at the place, which is how it starts. */
+let following = true;
 /** The strength of the storm that was chosen. Null is the one measured last. */
 let storm: string | null = null;
 let sight: AuroraSight | null = null;
@@ -309,12 +455,15 @@ tall.addEventListener("change", fitLake);
 function showTime() {
   const el = lake();
   if (!el) return;
-  if (minute === null) el.removeAttribute("time");
+  const now = following && minute === null && date === today();
+  el.toggleAttribute("now", now);
+  if (minute === null || now) el.removeAttribute("time");
   else el.setAttribute("time", clockTime(minute));
 }
 function setTime(to: number | null) {
   stopDays();
   clearTimeout(resting);
+  following = false;
   minute = to;
   showTime();
 }
@@ -387,9 +536,13 @@ $("time").addEventListener("input", () => setTime(Number($("time").value)));
 for (const b of all("[data-jump]")) b.addEventListener("click", () => {
   const to = b.dataset.jump as "sunrise" | "sunset" | "noon" | "now";
   if (to === "now") {
+    stopDays();
+    clearTimeout(resting);
     $("when").value = String(today() - january());
     setDate(today());
-    return setTime(Math.floor(wallClock(Date.now(), place.zone).minute));
+    following = true;
+    minute = null;
+    return showTime();
   }
   const at = to === "noon" ? solarDay(date, steady()).noon : sunDay(date, steady())[to];
   if (at !== null) setTime(wall(at));
@@ -464,13 +617,17 @@ $("to-today").addEventListener("click", () => {
   setDate(today());
 });
 // The weather that is there now, on today's date. Any other day keeps its made-up weather.
-let realWeather = false;
+let realWeather = true;
 function showWeather(weather?: Weather | null) {
   const button = $("weather-now");
   button.ariaPressed = String(realWeather);
   lake()?.toggleAttribute("live", realWeather);
   const w = weather === undefined ? lake()?.weather : weather;
-  button.textContent = realWeather && w ? `Now: ${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}°, ` : ""}${{ clear: w.cloud < 0.2 ? "clear" : "some clouds", cloudy: "cloudy", rain: "rain", snow: "snow" }[weatherWord(w)]}` : "Weather now";
+  if (!(realWeather && w)) return void (button.textContent = "Weather now");
+  // On a narrow screen only the warmth is shown, or the word if there is no warmth.
+  const warm = Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}°` : "";
+  const word = { clear: w.cloud < 0.2 ? "clear" : "some clouds", cloudy: "cloudy", rain: "rain", snow: "snow" }[weatherWord(w)];
+  button.innerHTML = `<span class="long">Now: </span>${warm}<span class="${warm ? "long" : ""}">${warm ? ", " : ""}${word}</span>`;
 }
 $("weather-now").addEventListener("click", () => {
   realWeather = !realWeather;
@@ -635,7 +792,8 @@ const CODE: Record<string, Parameters<typeof codeBlock>[1]> = {
   day: () => {
     const live = realWeather && date === today();
     const attributes: [string, string][] = [...where(), live ? ["live", ""] : ["date", isoDay(date)]];
-    if (minute !== null) attributes.push(["time", clockTime(minute)]);
+    if (following && minute === null && date === today()) attributes.push(["now", ""]);
+    else if (minute !== null) attributes.push(["time", clockTime(minute)]);
     if (storm !== null) attributes.push(["kp", storm]);
     else if (!live) attributes.push(["kp", "live"]);
     return { tag: "solvarv-day", attributes, css: ["--solvarv-height: 100svh;", "--solvarv-radius: 0;"] };
@@ -874,6 +1032,9 @@ whereAmI();
 // ---- Start ----
 
 reset();
+findHome();
+finder();
+adjuster();
 at(0);
 $("play").hidden = still.matches;
 codeSheets(CODE);
@@ -895,6 +1056,8 @@ function build(target: Element) {
       el.setAttribute("to", isoDay(today()));
     }
     if (target.querySelector("#day")) {
+      finder();
+      adjuster();
       show();
       setDate(date);
       showWeather();

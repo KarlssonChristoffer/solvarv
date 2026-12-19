@@ -230,6 +230,20 @@ th { color: var(--soft); font-weight: 400; }
 /* Over a picture the list is always the dark one. */
 .lake-set select { --raised: #1a1c2b; --lift: #282b40; --text: #f3f2f8; --ember: #f0976c; }
 .lake-set select:open { background: #24273a; }
+/* The place is found by its name: what is typed, and under it what was found. */
+.find { position: relative; }
+.find input { height: 44px; width: 12em; padding: 0 18px 0 40px; border: 0; border-radius: 22px; font: inherit; color: #f3f2f8; background: #10111dd9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23c9cbe0' stroke-width='1.6'%3E%3Ccircle cx='7' cy='7' r='4.6'/%3E%3Cpath d='m10.4 10.4 3.4 3.4'/%3E%3C/svg%3E") no-repeat 16px 50% / 16px; text-overflow: ellipsis; }
+.find input:hover { background-color: #24273a; }
+.find input:focus { outline: 2px solid #f0976c; outline-offset: 1px; background-color: #1a1c2b; }
+.find input::placeholder { color: #aeb2c8; }
+.find input::-webkit-search-cancel-button { display: none; }
+.find ul { position: absolute; z-index: 3; top: calc(100% + 6px); left: 0; min-width: 100%; width: max-content; max-width: min(22em, 80vw); margin: 0; padding: 6px; list-style: none; border-radius: 18px; background: #1a1c2bf2; box-shadow: 0 10px 40px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 255 255 / .08); }
+.find li { padding: 9px 12px; border-radius: 12px; cursor: pointer; line-height: 1.2; }
+.find li small { display: block; color: #aeb2c8; font-size: 13px; }
+.find li[aria-selected="true"], .find li:hover { background: #2b2e44; }
+.find li.quiet { cursor: default; color: #aeb2c8; }
+.find li.quiet:hover { background: none; }
+.dock[hidden] { display: none !important; }
 .lake-set .strong, .lake-set .strong:hover, .lake-set [aria-pressed="true"], .lake-set [aria-pressed="true"]:hover { background: #f3f2f8; color: #07080f; }
 
 /* The time, the date and the storm: one row each, and the same parts in the same place in every row. */
@@ -460,6 +474,10 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .lake-set { left: var(--edge); top: 12px; flex-wrap: nowrap; justify-content: flex-start; gap: 6px; }
   .lake-set button, .lake-set select { padding: 0 12px; }
   .lake-set select { flex: 0 1 150px; min-width: 0; }
+  .find { flex: 1 1 140px; min-width: 118px; }
+  .lake-set button { flex: none; }
+  .lake-set .long { display: none; }
+  .find input { width: 100%; padding-right: 10px; }
   .lake-head { top: 66px; }
   /* One row at a time: the tabs say what each is at, and the one that is picked has its rail under them. */
   .dock { display: block; left: 8px; right: 8px; bottom: 8px; padding: 6px; border-radius: 20px; }
