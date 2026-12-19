@@ -12,6 +12,8 @@ const RAD = Math.PI / 180;
 const LEAN = 0.27;
 /** The face goes out to 1.12 in the picture's own measure, where the clock's edge is just under 1. */
 const FACE = 1.12;
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 /** What comes next for the sun at a place, said as how long there is to it: "sunset in 1 h 33 min".
  *  Where the sun does not rise or set that day, it is how many days that lasts. */
@@ -81,15 +83,17 @@ function watch() {
  * @attr {string} time - A date and time to hold it still at. The light glides there.
  * @attr {boolean} live - The clouds are those that are there now, from Open-Meteo.
  * @attr {number} flare - How much the sun spills its light over what is near it, 0 to 1. Default 1. Lower it where the clock is small, or is to sit in a picture.
+ * @attr {boolean} worn - As it is on a watch: the date over the time, no sun once it has set, and what is written round the rim at any size.
  *
  * @fires {CustomEvent<Turn>} solvarv-turn - The sun was taken round the rim. `detail.time` is where to, or null for back to now. Set `time` to it and the clock stays there.
  *
  * @csspart face - The clock.
+ * @csspart date - The day and the date, when it is worn.
  * @csspart time - The time.
  * @csspart next - How long there is to the next sunrise or sunset.
  */
 export class SolvarvClock extends SolvarvPicture {
-  static override observedAttributes = [...SolvarvPicture.observedAttributes, "time", "live", "flare"];
+  static override observedAttributes = [...SolvarvPicture.observedAttributes, "time", "live", "flare", "worn"];
   protected readonly scene = DIAL;
   protected readonly sharpest = 2;
 
@@ -185,13 +189,17 @@ export class SolvarvClock extends SolvarvPicture {
       .marks text { fill: var(--_ink); font-size: 5.1px; font-weight: 500; letter-spacing: .02em; opacity: .66; text-anchor: middle; }
       .marks .hour { opacity: .4; }
       @container (max-width: 399px) { .marks { display: none; } }
+      .date { display: none; margin-bottom: .6cqw; font-size: 4.1cqw; line-height: 1.2; font-weight: 500; white-space: pre; }
+      :host([worn]) .date { display: block; }
+      :host([worn]) .next { display: block; margin-top: .6cqw; font-size: 4.1cqw; }
+      :host([worn]) .face:not(.plain) .marks { display: block; }
       .name { position: absolute; left: 0; top: 0; pointer-events: none; }
       .name i { position: absolute; left: -1.5cqw; top: -1.5cqw; width: 3cqw; height: 3cqw; box-sizing: border-box; border: 1px solid rgb(255 255 255 / .75); border-radius: 50%; }
       .name.moon i { left: -6.2cqw; top: -6.2cqw; width: 12.4cqw; height: 12.4cqw; }
       .name span { position: absolute; left: 0; bottom: 2.4cqw; translate: -50% 0; padding: .25em .7em; border-radius: 99px; background: rgb(4 8 24 / .72); color: #fff; font-size: max(11px, 2.5cqw); font-weight: 500; line-height: 1.3; white-space: nowrap; }
       .name.moon span { bottom: 7.2cqw; }
     </style>
-    <div class="face" part="face" role="slider" tabindex="0" aria-label="The day" aria-valuemin="0" aria-valuemax="1439"><canvas part="canvas"></canvas><div class="text" aria-hidden="true"><time part="time"></time><span class="next" part="next"></span></div><svg class="marks" viewBox="-112 -112 224 224" aria-hidden="true"><defs></defs><g></g></svg><svg class="rim" viewBox="-112 -112 224 224" aria-hidden="true"><circle r="88.4" fill="none" stroke="transparent" stroke-width="22"/></svg><div class="name" aria-hidden="true" hidden><i></i><span></span></div></div>`;
+    <div class="face" part="face" role="slider" tabindex="0" aria-label="The day" aria-valuemin="0" aria-valuemax="1439"><canvas part="canvas"></canvas><div class="text" aria-hidden="true"><span class="date" part="date"></span><time part="time"></time><span class="next" part="next"></span></div><svg class="marks" viewBox="-112 -112 224 224" aria-hidden="true"><defs></defs><g></g></svg><svg class="rim" viewBox="-112 -112 224 224" aria-hidden="true"><circle r="88.4" fill="none" stroke="transparent" stroke-width="22"/></svg><div class="name" aria-hidden="true" hidden><i></i><span></span></div></div>`;
   }
 
   protected override ready() {
@@ -414,7 +422,8 @@ export class SolvarvClock extends SolvarvPicture {
     let left = moment - this.#shown;
     // The light takes the short way to a new time: never more than one turn. The figures count along with it.
     left %= DAY;
-    if (first || still() || this.#grip || this.#keyed || Math.abs(left) < 500) this.#gliding = false;
+    // A calm one is drawn only now and then, so it would glide for a long while: it goes straight there.
+    if (first || still() || this.hasAttribute("calm") || this.#grip || this.#keyed || Math.abs(left) < 500) this.#gliding = false;
     this.#shown = this.#gliding ? moment - left * Math.exp(-passed * 5) : moment;
     this.#write(this.#gliding ? this.#shown : moment);
 
@@ -434,6 +443,8 @@ export class SolvarvClock extends SolvarvPicture {
     this.#sure += (sure - this.#sure) * soon;
     const drifting = Math.abs(sure - this.#sure) > 0.004 || (cloud >= 0 && Math.abs(cloud - this.#cloud) > 0.004);
 
+    // How warm it is, is known for now only: not for an hour the clock was turned to.
+    this.#date(weather && (this.#feed.own || Math.abs(this.#shown - Date.now()) < 3_600_000) ? weather.temperature : NaN);
     if (this.#point) this.#name();
     // What is written round the rim leans with the clock: the eye is nine of its half-widths away, as in the picture.
     const leant = `perspective(${(900 / (2 * FACE)).toFixed(1)}cqw) rotateX(${Math.atan(this.#tilt[1]).toFixed(4)}rad) rotateY(${Math.atan(this.#tilt[0]).toFixed(4)}rad)`;
@@ -454,6 +465,7 @@ export class SolvarvClock extends SolvarvPicture {
     const flare = Number(this.getAttribute("flare") ?? 1);
     gl.uniform1f(p.at("uFlare"), Number.isFinite(flare) ? Math.min(1, Math.max(0, flare)) : 1);
     gl.uniform2f(p.at("uCloud"), this.#cloud, this.#sure);
+    gl.uniform1f(p.at("uWorn"), this.hasAttribute("worn") ? 1 : 0);
 
     const sky = this.#over();
     gl.uniform4fv(p.at("uMoonAt"), sky.moon);
@@ -530,7 +542,8 @@ export class SolvarvClock extends SolvarvPicture {
     // The stars are out of sight until the sun is well down, and move a hair in half a minute.
     const starry = sunAltitude(at, lat, lon) < -4;
     const time = this.root.querySelector("time")!, next = this.root.querySelector<HTMLElement>(".next")!;
-    const key = `${side}|${size(face).width}|${this.#fonts}|${time.textContent}|${next.textContent}|${starry ? `${Math.round((turned / RAD) * (moving ? 40 : 8))},${lat}` : ""}`;
+    const date = this.root.querySelector<HTMLElement>(".date")!, worn = this.hasAttribute("worn");
+    const key = `${side}|${size(face).width}|${this.#fonts}|${worn ? date.textContent : ""}|${time.textContent}|${next.textContent}|${starry ? `${Math.round((turned / RAD) * (moving ? 40 : 8))},${lat}` : ""}`;
     if (key === this.#sheetKey) return;
     this.#sheetKey = key;
     const sheet = (this.#sheet ??= document.createElement("canvas"));
@@ -542,8 +555,8 @@ export class SolvarvClock extends SolvarvPicture {
     pen.fillRect(0, 0, side, side);
     pen.globalCompositeOperation = "lighter";
     if (starry) this.#stars(pen, side, turned, lat);
-    this.#figures = this.#letters(pen, side, face, [time, next]);
-    if (this.#figures && size(face).width >= 240) this.#compass(pen, side, getComputedStyle(time).fontFamily);
+    this.#figures = this.#letters(pen, side, face, [date, time, next]);
+    if (this.#figures && (worn || size(face).width >= 240)) this.#compass(pen, side, getComputedStyle(time).fontFamily);
     this.#stamp++;
   }
 
@@ -610,12 +623,13 @@ export class SolvarvClock extends SolvarvPicture {
     const box = face.getBoundingClientRect();
     if (!box.width) return false;
     const scale = (FACE * side) / (box.width * FIGURES), half = side / 2;
-    pen.fillStyle = "#f00";
     pen.textAlign = "center";
     pen.textBaseline = "alphabetic";
     for (const line of lines) {
       const at = line.getBoundingClientRect(), text = line.textContent ?? "";
       if (!at.width || !text) continue;
+      // The date is the quiet one of the three.
+      pen.fillStyle = line.classList.contains("date") ? "rgb(205 0 0)" : "#f00";
       const style = getComputedStyle(line);
       pen.font = `${style.fontStyle} ${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
       const spaced = parseFloat(style.letterSpacing) || 0;
@@ -628,6 +642,19 @@ export class SolvarvClock extends SolvarvPicture {
     }
     if ("letterSpacing" in pen) pen.letterSpacing = "0px";
     return true;
+  }
+
+  /** The day and the date over the time, as on the watch, with how warm it is when that is known: "sat 19 dec  ·  3°". */
+  #date(warm: number) {
+    const date = this.root.querySelector(".date");
+    if (!date) return;
+    let text = "";
+    if (this.hasAttribute("worn")) {
+      const { day } = wallClock(this.#shown || this.moment, this.timezone), on = new Date(day * DAY);
+      text = `${DAYS[on.getUTCDay()]} ${on.getUTCDate()} ${MONTHS[on.getUTCMonth()]}`;
+      if (Number.isFinite(warm)) text += `  \u00b7  ${Math.round(warm) || 0}\u00b0`;
+    }
+    if (date.textContent !== text) date.textContent = text;
   }
 
   #write(moment: number) {
