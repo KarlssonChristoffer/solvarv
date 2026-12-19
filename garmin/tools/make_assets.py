@@ -206,7 +206,7 @@ def save_over(im: Image.Image, mask: Image.Image, n: int, name: str) -> None:
     # Thinned out over the dark outer part of the sky, where the day's light and its labels are.
     y, x = np.mgrid[0 : alpha.shape[0], 0 : alpha.shape[1]]
     e = np.hypot(x + 0.5 - alpha.shape[1] / 2, y + 0.5 - alpha.shape[0] / 2) / (alpha.shape[0] / 2)
-    alpha *= 1 - 0.85 * smooth(0.80, 0.93, e)
+    alpha *= 1 - 0.85 * smooth(0.89, 0.97, e)
     im.putalpha(Image.fromarray(np.uint8(alpha)))
     im.resize((n, n), Image.LANCZOS).save(OUT / "drawables" / f"weather_{name}.png")
 
@@ -243,10 +243,10 @@ def dome(disc: Image.Image) -> None:
             r, g, b = px[x, y][:3]
             t = max(0.0, min(1.0, (e - 0.5) / 0.47))
             dark = 1 - 0.34 * t * t * (3 - 2 * t)
-            # The outer part of the sky goes dark toward the edge, so the day's light and the
-            # labels written there read on it without a band of their own.
-            u = max(0.0, min(1.0, (e - 0.80) / 0.15))
-            dark *= 1 - 0.62 * u * u * (3 - 2 * u)
+            # Only the outermost sky goes dark, under the day's light near the screen's edge, so
+            # the line reads on it without a band of its own.
+            u = max(0.0, min(1.0, (e - 0.89) / 0.09))
+            dark *= 1 - 0.55 * u * u * (3 - 2 * u)
             # The sheen: a broad soft crescent, brightest a little inside the rim at the upper left.
             along = max(0.0, (-dx - dy) / math.sqrt(2) / max(e, 1e-6)) if e > 0 else 0
             sheen = 0.16 * along ** 3 * math.exp(-(((e - 0.80) / 0.11) ** 2))

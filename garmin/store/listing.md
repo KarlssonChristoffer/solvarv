@@ -26,6 +26,10 @@ Always-on mode shows the day's light as a thin line, the sun as a dot, and the t
 
 The time is set in Familjen Grotesk (SIL Open Font License 1.1).
 
+## What's new (1.0.9)
+
+More sky: the hour figures and the sunrise and sunset times are gone from the rim, and the sky and the day's light reach out to the edge of the screen.
+
 ## What's new (1.0.8)
 
 The time is plain white, with no shadow round the figures.

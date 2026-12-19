@@ -24,13 +24,11 @@ class SolvarvView extends WatchUi.WatchFace {
     const HORIZON_GLOW = 0xFF8959;
     const NOON_GLOW = 0xFFD59B;
     const HIGH_GLOW = 0xFFECCB;
-    const MARKS = 0x8C8C96;
 
     // Where things are on a 454 px face, from the middle out.
     const R_COMPASS = 185;
-    const R_SECONDS = 199;
-    const R_LINE = 210; // the day's light, and the sun on it
-    const R_LABELS = 220;
+    const R_SECONDS = 207;
+    const R_LINE = 219; // the day's light, and the sun on it, as near the screen's edge as it goes
     const R_WINDOW = 205; // the sky in the glass, as the web clock's window: the horizon at 0.9 of it
 
     // In always-on mode everything moves a few pixels each minute, so no pixel stays lit for long.
@@ -40,7 +38,6 @@ class SolvarvView extends WatchUi.WatchFace {
 
     // Worked out once a minute.
     var key as String = "";
-    var sun as Array = [];
     var next as String = "";
     var up as Double = 0.0d;
     var morning as Boolean = true;
@@ -148,7 +145,6 @@ class SolvarvView extends WatchUi.WatchFace {
         var now = start + "," + clock.hour + ":" + clock.min + "," + lat + "," + lon + "," + sky;
         if (!now.equals(key)) {
             key = now;
-            sun = Sun.day(start, lat, lon, Sun.HORIZON);
             next = Sun.ahead(start, minute, lat, lon);
             up = Sun.altitude(secs, lat, lon);
             morning = Sun.half(Sun.position(secs, lon)[1]) < 0;
@@ -256,10 +252,10 @@ class SolvarvView extends WatchUi.WatchFace {
             dc.drawBitmap(0, 0, over);
         }
 
-        // The day's light and its labels, on the dark outer part of the sky. The sun's own light
-        // goes on top with the rest of what moves, in drawShine().
+        // The day's light, near the screen's edge on the darker outer sky. There are no hour figures
+        // or sunrise and sunset times round it: the bezel has the hours, and the line under the time
+        // says what the sun does next. The sun's own light goes on top, in drawShine().
         drawLight(dc, cx, cy, false);
-        drawMarks(dc, cx, cy);
     }
 
     //! N, E, S and W round the glass. When the watch has a compass heading they turn with it, so N
@@ -391,50 +387,6 @@ class SolvarvView extends WatchUi.WatchFace {
                 var from = 90 - (i * 10 / 4.0 + 180);
                 dc.drawArc(cx, cy, R_LINE, Graphics.ARC_CLOCKWISE, from, from - 2.7);
             }
-        }
-    }
-
-    //! Hour marks on the outer edge, and the hours at the quarters and the sunrise and sunset written
-    //! along the band, as on the web clock. An hour gives way to a sunrise or sunset near it.
-    function drawMarks(dc as Graphics.Dc, cx as Number, cy as Number) as Void {
-        if (!(dc has :drawRadialText) || !(Graphics has :getVectorFont)) {
-            return;
-        }
-        var font = Graphics.getVectorFont({:face => ["RobotoRegular", "Roboto"], :size => 14});
-        if (font == null) {
-            return;
-        }
-        var labels = [];
-        if (sun.size() >= 2 && sun[0] != null) {
-            labels.add([sun[0], "sunrise " + clockText(sun[0])]);
-        }
-        if (sun.size() >= 2 && sun[1] != null) {
-            labels.add([sun[1], "sunset " + clockText(sun[1])]);
-        }
-        var named = labels.size();
-        for (var q = 0; q < 4; q++) {
-            var m = q * 360;
-            var free = true;
-            for (var i = 0; i < named; i++) {
-                if (gap(labels[i][0] / 4.0, m / 4.0) < 28) {
-                    free = false;
-                }
-            }
-            if (gap(sunAngle, m / 4.0 + 180) < 16) {
-                free = false;
-            }
-            if (free) {
-                labels.add([m, q == 0 ? "24" : (q * 6).toString()]);
-            }
-        }
-        dc.setColor(MARKS, Graphics.COLOR_TRANSPARENT);
-        for (var i = 0; i < labels.size(); i++) {
-            var m = labels[i][0];
-            var angle = 90 - (m / 4.0 + 180);
-            // Upright both ways: clockwise over the top, the other way round along the bottom.
-            var top = Math.cos((m / 4.0 + 180) * Sun.RAD) > 0;
-            dc.drawRadialText(cx, cy, font, labels[i][1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER, angle, R_LABELS,
-                top ? Graphics.RADIAL_TEXT_DIRECTION_CLOCKWISE : Graphics.RADIAL_TEXT_DIRECTION_COUNTER_CLOCKWISE);
         }
     }
 
@@ -792,19 +744,8 @@ class SolvarvView extends WatchUi.WatchFace {
         return [(cx + r * Math.sin(a)).toFloat(), (cy - r * Math.cos(a)).toFloat()];
     }
 
-    //! How far apart two angles are, in degrees, 0 to 180.
-    function gap(a as Numeric, b as Numeric) as Double {
-        var d = Sun.wrap((a - b).toDouble(), 360.0d);
-        return d > 180 ? 360 - d : d;
-    }
-
     function clamp(x as Numeric) as Double {
         return (x < 0 ? 0 : x > 1 ? 1 : x).toDouble();
-    }
-
-    function clockText(minute as Numeric) as String {
-        var m = Math.round(minute).toNumber() % 1440;
-        return (m / 60).format("%02d") + ":" + (m % 60).format("%02d");
     }
 
     //! Always on a 24-hour clock, as the dial is.
