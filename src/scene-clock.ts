@@ -4,14 +4,14 @@ import { INKS, NOISE, SUN } from "./gl.js";
 export const FIGURES = 0.8;
 /** How far from the middle of the window the horizon is, where the window's own edge is at 1. */
 export const HORIZON_AT = 0.9;
-/** How far out the window goes, how deep down its sky lies, and where the glass turns the sky around at its lip. */
-export const PANE = 0.755, DEEP = 0.26, LIP = 0.925;
+/** How far out the window goes, how deep down its sky lies, and where the sky on its floor ends. */
+export const PANE = 0.952, DEEP = 0.26, LIP = 1;
 
-/** A puck of thick dark glass that can lean. Its window is the sky over the place as it looks from
- *  the ground, north at the top and the horizon at its edge, with the figures under the glass and
- *  the sky deeper down. The sun goes round the rim once a day: noon at the top, midnight at the
- *  bottom. The band it runs along is the day's light, and it is as thick as the sun is high. All
- *  that shines on the clock comes from the sun, or at night from the moon in the window. */
+/** A puck of thick glass that can lean, all of it a window on the sky over the place as it looks
+ *  from the ground: north at the top and the horizon at its edge, with the figures under the glass
+ *  and the sky deeper down. The sun goes round the edge of that sky once a day: noon at the top,
+ *  midnight at the bottom. The line it runs along is the day's light, and it is as thick as the
+ *  sun is high. All that shines on the clock comes from the sun, or at night from the moon. */
 export const DIAL = `${INKS}${NOISE}${SUN}
 in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uSecond; // uSecond is how far the minute has gone, or under 0 for no second
@@ -23,7 +23,7 @@ uniform vec3 uMoonSun;       // the way from the moon to the sun, with z toward 
 uniform vec3 uGalaxy, uCore; // the pole of the Milky Way and its middle: x west, y north, z up
 uniform float uFlare;        // how much the sun spills over what is near it: 1 as the eye sees it, 0 for none
 uniform vec2 uCloud;         // how much of the sky is covered, and how sure that is: 0 when it is made up from the date
-const float EDGE = 0.97, PANE = ${PANE}, TRACK = 0.862;
+const float EDGE = 0.97, PANE = ${PANE}, TRACK = 0.884;
 const float DEEP = ${DEEP}, UNDER = 0.05, THICK = 0.17, MOON = 0.105;
 
 // A colour as light. The inks for a light page are dark, so they get some white first.
@@ -38,7 +38,7 @@ vec3 hourLight(float a, vec3 N, vec3 D, vec3 Y) {
   c = mix(c, mix(D, Y, 0.55), smoothstep(-0.8, 6.0, a));
   return mix(c, mix(Y, vec3(1.0), 0.22), smoothstep(5.0, 32.0, a));
 }
-float thick(float a) { return 0.0045 + 0.060 * pow(max(0.0, sin(radians(a + 0.8))), 0.62); }
+float thick(float a) { return 0.0042 + 0.030 * pow(max(0.0, sin(radians(a + 0.8))), 0.62); }
 
 // The sheet is read by hand, as the glass bends the way to it.
 vec4 sheet(vec2 at, float blur) { return textureLod(uSheet, vec2(0.5 + at.x * 0.5, 0.5 - at.y * 0.5), blur); }
@@ -106,7 +106,8 @@ vec3 sky(vec2 z, vec2 spot, vec2 way, float a, vec3 N, vec3 D, vec3 Y, float px)
     float dark = 1.0 - day;
     c = add(c, mix(N, vec3(1.0), 0.6) * uMoonAt.w * (0.55 * exp(-max(0.0, md - 1.0) * 2.6) + 0.14 * exp(-md * 0.55)) * dark * there);
     vec3 nightly = mix(deep * 0.6 + N * (0.035 + 0.05 * pow(md, 6.0)), stone, lighted);
-    vec3 daily = mix(c, mix(c, vec3(1.0), 0.78) * (0.90 + 0.10 * seas), lighted);
+    // By day the lit part is chalk on the blue, with its seas, and the rest is the blue itself.
+    vec3 daily = mix(c, mix(c, vec3(1.0), 0.88) * (0.84 + 0.16 * seas) * (0.92 + 0.08 * n.z), lighted);
     c = mix(c, mix(daily, nightly, dark), in_);
   }
 
@@ -162,27 +163,11 @@ void main() {
   float off = abs(r - TRACK);
   // Smoked glass on a dark page, slate on a light one, so it does not sit there like a hole.
   vec3 c = mix(N * 0.030 + 0.006, N * 0.062 + 0.012, smoothstep(-1.0, 1.0, p.y)) + (N * 0.12 + 0.2) * (1.0 - uDark);
-  float sheen = pow(abs(dot(dir, way)), 14.0);
-  c = add(c, shine * (0.50 * exp(-far * 3.2) + sheen * 0.10 + 0.02 + flat_ * 0.34));
-  // Both its edges are cut at a slant. The outer looks out, the inner looks in.
-  float outer = smoothstep(EDGE - 0.020 - px, EDGE - 0.020, r), inner = smoothstep(PANE + 0.016 + px, PANE + 0.016, r);
+  // Only a hair of the glass shows round the sky: its edge, cut at a slant, catching the lamp.
   float slantOut = pow(max(dot(reflect(v, normalize(vec3(dir, 1.0))), glare), 0.0), 7.0);
-  float slantIn = pow(max(dot(reflect(v, normalize(vec3(-dir, 1.0))), glare), 0.0), 7.0);
-  c = mix(c, N * 0.05 + shine * (0.10 + 0.70 * pow(facing, 3.0) + 0.22 * pow(max(0.0, -dot(dir, way)), 10.0) + 0.9 * slantOut), outer * 0.8);
-  c = mix(c, N * 0.03 + shine * (0.03 + 0.40 * pow(max(0.0, -dot(dir, way)), 4.0) + 0.7 * slantIn), inner);
-  // Hours, cut fine. Every sixth is longer.
-  float hour = turn * 24.0, close = abs(fract(hour + 0.5) - 0.5) / 24.0 * TAU * r;
-  float sixth = step(abs(fract(hour / 6.0 + 0.5) - 0.5), 0.02);
-  float tick = clamp((0.0056 + 0.0016 * sixth) / px, 0.0, 1.0) * coat(close - max(0.0028 + 0.0008 * sixth, px * 0.5), px);
-  tick *= coat(abs(r - 0.936) - mix(0.0075, 0.0125, sixth), px);
-  c = mix(c, mix(N * 0.42 + 0.16, band, 0.5) + shine * (exp(-far * 3.0) + flat_), tick * (0.65 + 0.35 * sixth));
-  // The band of light, and what it throws on the glass around it.
+  c = add(c, mix(vec3(dot(shine, vec3(0.33))), shine, 0.35) * (0.02 + 0.16 * pow(facing, 3.0) + 0.25 * slantOut) * smoothstep(PANE - 0.004, EDGE - 0.004, r));
   float lum = smoothstep(-8.0, 3.0, ha);
-  float bodyOf = coat(off - max(w, px * 0.5), px);
-  float hot = 1.0 - smoothstep(0.0, 1.0, off / max(w, 0.001));
-  vec3 spill = band * (lum * (0.10 + 0.45 * smoothstep(0.0, 30.0, ha)) + 0.02) * exp(-max(0.0, off - w) * 22.0);
-  c = add(c, spill);
-  c = mix(c, band * (0.84 + 0.16 * hot) + 0.07 * hot * lum, bodyOf * mix(0.75, 0.96, lum));
+  vec3 spill = band * (lum * (0.10 + 0.45 * smoothstep(0.0, 30.0, ha)) + 0.02) * exp(-max(0.0, off - w) * 30.0);
 
   // The window. Its top is a low dome, which bends the ray on its way down: first to the figures,
   // just under the glass, then to the sky on the floor of the well.
@@ -192,14 +177,14 @@ void main() {
     vec3 bent = refract(v, dome, 0.667);
     vec2 slide = bent.xy / -bent.z;
     vec2 floor_ = p + slide * DEEP;
-    float e = length(floor_) / PANE, lip = step(0.925, e);
+    float e = length(floor_) / PANE;
     vec2 fdir = floor_ / max(length(floor_), 0.0001);
-    // A lens: the sky is drawn out toward its edge, and turned around in the last bit.
-    vec2 z = fdir * mix(e * (0.80 + 0.20 * e * e * e), -1.0 + 9.0 * max(0.0, e - 0.925), lip);
+    // A lens: the sky is drawn out toward its edge.
+    vec2 z = fdir * e * (0.80 + 0.20 * e * e * e);
     vec3 s = sky(z, floor_ / PANE, sunWay, a, N, D, Y, px / PANE);
     float ahead = max(0.0, dot(fdir, way)), back = max(0.0, -dot(fdir, way));
-    s *= 1.0 - 0.55 * coat(abs(e - 0.925) - px * 0.6, px * 1.4);
-    s *= mix(1.0 - 0.30 * smoothstep(0.55, 0.925, e) * (1.0 - 0.7 * ahead), 0.62, lip);
+    // Toward the horizon the sky goes darker, so the line of the day reads on it.
+    s *= 1.0 - (0.20 * smoothstep(0.50, 0.84, e) + 0.52 * smoothstep(0.84, 1.0, e)) * (1.0 - 0.4 * ahead * smoothstep(-6.0, 4.0, a));
 
     // The figures stand over the sky, so they shade it on the side away from the lamp.
     if (uFigures > 0.5) {
@@ -220,16 +205,14 @@ void main() {
     }
 
     // The wall of the well shows where the clock leans away.
-    float wallOf = 1.0 - coat((e - 1.0) * PANE, px);
+    float wallOf = smoothstep(0.995, 1.05, e);
     s = mix(s, N * 0.022 + 0.004 + shine * (0.02 + 0.30 * pow(back, 2.0)), wallOf);
 
-    // The light goes in at the lamp, and gathers on the far side, split a little.
-    float eye_ = r / PANE, behind = max(0.0, -dot(dir, way));
-    vec3 split = (vec3(0.872, 0.880, 0.890) - eye_) / 0.030;
-    s = add(s, shine * exp(-split * split) * pow(behind, 5.0) * 0.55);
-    s = add(s, shine * exp(-far * 5.0) * 0.75 * (1.0 - dark));
-    float glint = exp(-pow((eye_ - 0.968) / 0.012, 2.0));
-    s = add(s, shine * glint * (1.5 * pow(facing, 8.0) + 0.5 * pow(behind, 24.0)));
+    // The light goes in at the lamp.
+    float eye_ = r / PANE;
+    s = add(s, shine * exp(-far * 5.0) * 0.6 * (1.0 - dark));
+    // The dome's own rim catches the lamp on the near side only.
+    s = add(s, shine * exp(-pow((eye_ - 0.992) / 0.010, 2.0)) * 0.9 * pow(facing, 6.0));
     // The dome throws the bright sky back in a soft patch that slides as the clock leans.
     float mirror = 0.04 + 0.96 * pow(1.0 - max(dot(-v, dome), 0.0), 5.0);
     float patch_ = pow(max(dot(reflect(v, dome), glare), 0.0), 16.0);
@@ -237,13 +220,27 @@ void main() {
     if (uSecond >= 0.0) {
       float late = fract(uSecond - atan(p.x, p.y) / TAU);
       float run = exp(-late * 16.0) * 0.55 + exp(-pow(min(late, 1.0 - late) / 0.006, 2.0));
-      s = add(s, mix(N, vec3(1.0), 0.75) * run * exp(-pow((eye_ - 0.962) / 0.016, 2.0)) * 1.1);
+      s = add(s, mix(N, vec3(1.0), 0.75) * run * exp(-pow((r - TRACK + 0.034) / 0.010, 2.0)) * 0.9);
     }
     c = mix(c, s, pane);
   }
 
+  // Hours, fine marks just outside the line of the day. Every sixth is longer.
+  float hour = turn * 24.0, close = abs(fract(hour + 0.5) - 0.5) / 24.0 * TAU * r;
+  float sixth = step(abs(fract(hour / 6.0 + 0.5) - 0.5), 0.02);
+  float tick = clamp((0.0050 + 0.0016 * sixth) / px, 0.0, 1.0) * coat(close - max(0.0024 + 0.0008 * sixth, px * 0.5), px);
+  tick *= coat(abs(r - 0.928) - mix(0.006, 0.011, sixth), px);
+  c = mix(c, mix(N * 0.5 + 0.35, band, 0.35), tick * (0.40 + 0.30 * sixth));
+  // The line of the day, drawn on the sky, and its light on the sky around it.
+  float bodyOf = coat(off - max(w, px * 0.6), px);
+  float hot = 1.0 - smoothstep(0.0, 1.0, off / max(w, 0.001));
+  c = add(c, spill * 0.8);
+  // By night the line is the violet of the night, lit enough to be seen among the stars.
+  vec3 line = mix(mix(N, vec3(1.0), 0.18) * 0.62, band * (0.84 + 0.16 * hot) + 0.07 * hot * lum, smoothstep(-14.0, -2.0, ha));
+  c = mix(c, line, bodyOf * mix(0.80, 0.96, lum));
+
   // The sun on its track. Under the horizon it is a dark ball with a thin warm edge, still showing the hour.
-  const float SIZE = 0.07;
+  const float SIZE = 0.055;
   vec2 toSun = sun - p; float away = length(toSun), md = away / SIZE;
   float disc = coat(away - SIZE, px) * onFace;
   vec3 heat = mix(D, Y, smoothstep(-1.0, 12.0, a));

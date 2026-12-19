@@ -191,7 +191,7 @@ export class SolvarvClock extends SolvarvPicture {
       .name span { position: absolute; left: 0; bottom: 2.4cqw; translate: -50% 0; padding: .25em .7em; border-radius: 99px; background: rgb(4 8 24 / .72); color: #fff; font-size: max(11px, 2.5cqw); font-weight: 500; line-height: 1.3; white-space: nowrap; }
       .name.moon span { bottom: 7.2cqw; }
     </style>
-    <div class="face" part="face" role="slider" tabindex="0" aria-label="The day" aria-valuemin="0" aria-valuemax="1439"><canvas part="canvas"></canvas><div class="text" aria-hidden="true"><time part="time"></time><span class="next" part="next"></span></div><svg class="marks" viewBox="-112 -112 224 224" aria-hidden="true"><defs></defs><g></g></svg><svg class="rim" viewBox="-112 -112 224 224" aria-hidden="true"><circle r="86.2" fill="none" stroke="transparent" stroke-width="24"/></svg><div class="name" aria-hidden="true" hidden><i></i><span></span></div></div>`;
+    <div class="face" part="face" role="slider" tabindex="0" aria-label="The day" aria-valuemin="0" aria-valuemax="1439"><canvas part="canvas"></canvas><div class="text" aria-hidden="true"><time part="time"></time><span class="next" part="next"></span></div><svg class="marks" viewBox="-112 -112 224 224" aria-hidden="true"><defs></defs><g></g></svg><svg class="rim" viewBox="-112 -112 224 224" aria-hidden="true"><circle r="88.4" fill="none" stroke="transparent" stroke-width="22"/></svg><div class="name" aria-hidden="true" hidden><i></i><span></span></div></div>`;
   }
 
   protected override ready() {
@@ -503,8 +503,8 @@ export class SolvarvClock extends SolvarvPicture {
     const moon = spot(overhead(0, Math.sin(m.over.lat * RAD), Math.cos(m.over.lat * RAD), (lon - m.over.lon) * RAD, lat));
     // The glass draws the sky out toward its edge. The moon is put where that leaves it, and stays round.
     const out = Math.hypot(moon[0], moon[1]);
-    let e = Math.min(out, 0.925);
-    for (let i = 0; i < 6; i++) e -= (e * (0.8 + 0.2 * e ** 3) - Math.min(out, 0.886)) / (0.8 + 0.8 * e ** 3);
+    let e = Math.min(out, 1);
+    for (let i = 0; i < 6; i++) e -= (e * (0.8 + 0.2 * e ** 3) - Math.min(out, 0.97)) / (0.8 + 0.8 * e ** 3);
     const floor: [number, number] = [(moon[0] / (out || 1)) * e, (moon[1] / (out || 1)) * e];
     const height = sunAltitude(at, lat, lon) * RAD, side = sunAzimuth(at, lat, lon) * RAD;
     const sun = spot({ east: Math.sin(side) * Math.cos(height), north: Math.cos(side) * Math.cos(height), up: Math.sin(height) });
@@ -595,7 +595,7 @@ export class SolvarvClock extends SolvarvPicture {
 
   /** North, east, south and west at the edge of the window, faint, as on a map of the sky: east is to the left. */
   #compass(pen: CanvasRenderingContext2D, side: number, family: string) {
-    const half = side / 2, out = (0.648 / FIGURES) * half;
+    const half = side / 2, out = (0.735 / FIGURES) * half;
     pen.fillStyle = "rgb(150 0 0)";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
