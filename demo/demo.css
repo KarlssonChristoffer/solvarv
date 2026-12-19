@@ -302,6 +302,9 @@ th { color: var(--soft); font-weight: 400; }
 .dial-mid span { margin-top: 5px; font-size: 12px; line-height: 1; color: #c3c6d8; white-space: nowrap; }
 .dock .dial-row .round { position: absolute; left: -2px; bottom: 2px; margin: 0; }
 .dial-sun { display: none; }
+/* With the dock open, sunrise and sunset in the picture go above the horizon, so the dock does not cover them. */
+.lake solvarv-day::part(times) { transition: translate .22s; }
+.lake.open solvarv-day::part(times) { translate: 0 -64px; }
 
 .rail { position: relative; height: 36px; margin-bottom: 18px; }
 .rail canvas { position: absolute; inset: 7px 0; width: 100%; height: calc(100% - 14px); border-radius: 6px; background: #0b0c1c8c; image-rendering: auto; }
@@ -633,6 +636,8 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .hero h1 { font-size: 30px; margin-top: 12px; }
   .lead { width: 18em; font-size: 14.5px; }
   .year[data-at="0"] .ring { left: 42vw; top: 50px; --tall: calc(100svh - 136px); }
+  .dial { --size: 136px; }
+  .dial-row .dial-mid output { font-size: 21px; }
 }
 @media (max-width: 359px) {
   .seg button { padding: 0 11px; }
