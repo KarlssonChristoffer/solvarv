@@ -266,14 +266,14 @@ th { color: var(--soft); font-weight: 400; }
 /* The time, the date and the storm: one row each, and the same parts in the same place in every row. */
 .dock {
   position: absolute; left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 2px 14px;
-  padding: 10px 16px 6px 20px; border-radius: 22px; font-size: 16px;
+  display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; gap: 2px 14px;
+  padding: 10px 16px 6px 12px; border-radius: 22px; font-size: 16px;
   background: rgb(11 12 26 / .5); backdrop-filter: blur(12px) saturate(1.25); -webkit-backdrop-filter: blur(12px) saturate(1.25);
   box-shadow: 0 0 0 1px rgb(255 255 255 / .09);
   transition: opacity .22s, translate .22s, visibility 0s;
 }
 .lake:not(.open) .dock { opacity: 0; translate: 0 12px; visibility: hidden; pointer-events: none; transition: opacity .18s, translate .18s, visibility 0s .18s; }
-.row { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: start; }
+.row { display: grid; grid-template-columns: subgrid; grid-column: 2 / -1; align-items: start; }
 .row > * { min-height: 36px; align-content: center; }
 .row-name { font-weight: 600; line-height: 36px; }
 .row output { width: 9.6em; line-height: 36px; color: #d3d6e6; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -289,6 +289,19 @@ th { color: var(--soft); font-weight: 400; }
 .dock .tabs { display: none; }
 /* The storm has no play button: its rail starts where the others do. */
 .storm-slide { grid-column: 3; }
+
+/* The time is a ring: the horizon seen from above, north at the top, lit where the sun is up that day.
+   The sun is pulled round it and the picture turns with it. It stands at the left, beside the other rows. */
+.dock .dial-row { grid-column: 1; grid-row: 1 / span 2; display: block; position: relative; align-self: center; margin: -2px 6px -2px 0; }
+.dial { --size: 180px; position: relative; width: var(--size); height: var(--size); border-radius: 50%; outline: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.dial.held { cursor: grabbing; }
+.dial:focus-visible { box-shadow: 0 0 0 2px #f3f2f8; }
+.dial canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dial-mid { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; pointer-events: none; }
+.dial-row .dial-mid output { width: auto; line-height: 1; font-size: 27px; font-weight: 600; letter-spacing: -0.03em; color: #fff; }
+.dial-mid span { margin-top: 5px; font-size: 12px; line-height: 1; color: #c3c6d8; white-space: nowrap; }
+.dock .dial-row .round { position: absolute; left: -2px; bottom: 2px; margin: 0; }
+.dial-sun { display: none; }
 
 .rail { position: relative; height: 36px; margin-bottom: 18px; }
 .rail canvas { position: absolute; inset: 7px 0; width: 100%; height: calc(100% - 14px); border-radius: 6px; background: #0b0c1c8c; image-rendering: auto; }
@@ -518,6 +531,18 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .dock .row button { height: 36px; margin: 0 0 16px; padding: 0 12px; font-size: 14px; }
   .dock .row .round { width: 36px; }
   .rail, .rail.scrub { height: 36px; margin-bottom: 16px; }
+  /* The ring has the middle of its tab, with the play button low at its side. */
+  /* The ring at the left of its tab, and beside it when the sun comes up and goes down, and the play button. */
+  .dock[data-tab="time"] .dial-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 16px; margin: 0; padding: 2px 8px 2px 2px; }
+  .dial { --size: 150px; }
+  .dial-row .dial-mid output { display: block; font-size: 21px; }
+  .dial-mid span { font-size: 10px; margin-top: 3px; }
+  .dial-side { display: grid; gap: 12px; justify-items: start; }
+  .dial-sun { display: block; margin: 0; font-size: 14px; line-height: 1.45; color: #d3d6e6; font-variant-numeric: tabular-nums; }
+  .dial-sun b { font-weight: 600; color: #fff; }
+  .dock .dial-row .round { position: static; margin: 0; }
+  /* The ring says when the sun comes up and goes down, so the picture's own times would only stand on the dock. */
+  .lake.open solvarv-day::part(times) { opacity: 0; }
   .marks { font-size: 11px; line-height: 16px; }
   #months span:nth-child(even) { display: none; }
 

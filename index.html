@@ -135,15 +135,15 @@
               <button type="button" data-tab="date" aria-pressed="false"><b>Date</b><span data-says="date-out"></span></button>
               <button type="button" data-tab="aurora" aria-pressed="false"><b>Storm</b><span data-says="kp-out"></span></button>
             </div>
-            <div class="row" data-row="time">
-              <label class="row-name" for="time">Time</label>
-              <button type="button" class="round" id="play-hours" aria-label="Play the day" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M4.5 2.6v10.8L13.4 8z"/><path class="halt" d="M3.6 2.8h3.2v10.4H3.6zM9.2 2.8h3.2v10.4H9.2z"/></svg></button>
-              <div class="rail">
-                <canvas id="hours" width="288" height="1" aria-hidden="true"></canvas>
-                <input id="time" type="range" min="0" max="1439" step="1" />
-                <div class="marks" id="hour-marks" aria-hidden="true"></div>
+            <div class="row dial-row" data-row="time">
+              <div class="dial" id="dial" role="slider" tabindex="0" aria-label="Time of day: turn the sun round the horizon" aria-valuemin="0" aria-valuemax="1439">
+                <canvas aria-hidden="true"></canvas>
+                <div class="dial-mid"><output id="time-out"></output><span id="dial-way" aria-hidden="true"></span></div>
               </div>
-              <output id="time-out" for="time"></output>
+              <div class="dial-side">
+                <p class="dial-sun" id="dial-sun"></p>
+                <button type="button" class="round" id="play-hours" aria-label="Play the day" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M4.5 2.6v10.8L13.4 8z"/><path class="halt" d="M3.6 2.8h3.2v10.4H3.6zM9.2 2.8h3.2v10.4H9.2z"/></svg></button>
+              </div>
             </div>
             <div class="row" data-row="date">
               <label class="row-name" for="when">Date</label>

@@ -14,6 +14,7 @@ import { betterPlace, finders, keptPlace, MINE, zonePlace, type Spot } from "./f
 import { sample as made } from "./sample";
 import { holdSun } from "./sun";
 import { turner } from "./turn";
+import { compassRing } from "./compass";
 
 const INKS = {
   dark: { night: "#7d83ee", dusk: "#f0976c", noon: "#f5d391" },
@@ -266,6 +267,26 @@ let minute: number | null = null;
 let storm: string | null = null;
 let sight: AuroraSight | null = null;
 
+/** The time is a ring to turn: the horizon from above, with the sun on it where it stands. */
+const ring = compassRing($("dial"), {
+  day: () => ({ date, place: steady(), ahead: summer() }),
+  minute: () => lake()?.minute ?? null,
+  view: () => {
+    const box = lake()?.getBoundingClientRect();
+    return box?.height ? Math.min(0.9, box.width / box.height / 6.4) : 0.3;
+  },
+  grab: () => {
+    stopDays();
+    clearTimeout(resting);
+    lake()?.hold();
+  },
+  pull: (m) => lake()?.hold(m, true),
+  rest: (m) => lake()?.hold(m),
+  step: (m) => setTime(Math.round(m) % 1440),
+  ink: (altitude) => ink(lightAt(altitude)),
+  clock: (m) => clockTime(Math.round(m) % 1440),
+});
+
 const steady = (): Place => ({ ...here(), steady: true });
 const summer = () => summerTime(date, place.zone);
 /** The minute on the wall for a minute of the picture, which keeps winter time all year. */
@@ -289,7 +310,7 @@ function writeDay() {
   $("date-out").textContent = text({ day: "numeric", month: "short" });
   $("sun").textContent = sunText(sun);
   $("when").setAttribute("aria-valuetext", `${$("date").textContent}, ${$("sun").textContent}`);
-  drawHours();
+  ring.draw();
   showNow();
   writeLights();
 }
@@ -337,16 +358,6 @@ const ink = (light: number) => {
   const [from, to, t] = light < 0.5 ? [LIT[0]!, LIT[1]!, light * 2] : [LIT[1]!, LIT[2]!, light * 2 - 1];
   return from.map((v, i) => v + (to[i]! - v) * t);
 };
-/** The day on show as a strip of its light, by the clock on the wall. */
-function drawHours() {
-  const canvas = $<HTMLCanvasElement>("hours");
-  const { width } = canvas;
-  const curve = altitudes(date, steady(), width);
-  const image = new ImageData(width, 1);
-  const shift = Math.round((summer() / 1440) * width);
-  for (let x = 0; x < width; x++) image.data.set(ink(lightAt(curve[(x - shift + width) % width]!)), x * 4);
-  canvas.getContext("2d")!.putImageData(image, 0, 0);
-}
 let litKey = "";
 /** A year of light as a strip: a column is a day, a row twenty minutes. */
 function drawLit() {
@@ -373,24 +384,21 @@ for (let month = 0; month < 12; month++) {
   const start = new Date(Date.UTC(2026, month, 1));
   label($("months"), start.toLocaleDateString("en", { month: "short", timeZone: "UTC" }), (start.getTime() - Date.UTC(2026, 0, 1)) / 86_400_000 / 365);
 }
-for (let hour = 0; hour <= 24; hour += 3) label($("hour-marks"), String(hour).padStart(2, "0"), hour / 24);
 for (const [kp, word] of [[0, "Calm"], [5, "Storm"], [9, "Extreme"]] as const) label($("kp-marks"), word, kp / 9);
 
-// The lake says what time it shows, whoever set it: the rail, the picture, a jump or the play button.
+// The lake says what time it shows, whoever set it: the ring, the picture, a jump or the play button.
 document.addEventListener("solvarv-time", (e) => {
   if ((e.target as Element).id !== "day") return;
   const t = (e as CustomEvent<DayTime>).detail;
   if (t.held && !t.playing) minute = t.minute;
   dayPlaying = t.playing;
-  $("time").value = String(t.minute);
   $("time-out").textContent = clockTime(t.minute);
-  $("time").setAttribute("aria-valuetext", clockTime(t.minute));
+  ring.draw();
   $("play-hours").ariaPressed = String(t.playing);
   $("play-hours").setAttribute("aria-label", t.playing ? "Stop the day" : "Play the day");
   writeLights();
   showNow();
 });
-$("time").addEventListener("input", () => setTime(Number($("time").value)));
 $("play-hours").addEventListener("click", () => {
   const el = lake();
   if (!el) return;
@@ -416,7 +424,7 @@ $("when").addEventListener("input", () => {
   setDate(january() + Number($("when").value));
 });
 // Some phones only let a slider be moved by its thumb, and here that is a thin line.
-for (const strip of [$("when"), $("time")]) {
+for (const strip of [$("when")]) {
   let finger: { x: number; on: boolean } | null = null;
   const slide = (e: PointerEvent) => {
     const box = strip.getBoundingClientRect();
@@ -858,7 +866,7 @@ addEventListener("keydown", (e) => {
   if (!by || !paging.matches || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   const t = e.target as HTMLElement;
   // Keys typed into a field, or meant for a picture, stay there.
-  if (t.closest("input, select, textarea, [contenteditable], dialog, solvarv-year, solvarv-day, solvarv-moon, solvarv-earth, solvarv-aurora")) return;
+  if (t.closest("input, select, textarea, [contenteditable], dialog, [role='slider'], solvarv-year, solvarv-day, solvarv-moon, solvarv-earth, solvarv-aurora")) return;
   if (e.key === " " && t.closest("button, a, summary")) return;
   e.preventDefault();
   if (Math.abs(by) > 1) ride(by > 0 ? stops.length - 1 : 0);
