@@ -7,7 +7,7 @@ The solvarv clock as a Connect IQ watch face, drawn after the web clock. It's a 
 - **Light in the glass:** a glow round the lamp spills over the rim into the glass, the glass edge facing it glints, and the light comes out on the far side as a thin split ring. All of it goes round with the sun.
 - **Seconds:** while the watch is awake, a light runs round the glass edge once a minute.
 - **Labels:** the sunrise and sunset times are written along the band where they fall, as on the web clock, with the hours 6, 12, 18 and 24 where those leave room.
-- **Glass:** the sky overhead, taken from the web clock's own shader, with N, E, S and W around it. It follows the weather the watch has from the phone: clear or partly cloudy, cloudy, rain, snow or mist, by day, at dusk and at night. Behind cloud the sun's light comes through soft, without the glint.
+- **Glass:** the sky overhead, taken from the web clock's own shader, with N, E, S and W around it. While the watch is awake the letters turn with its compass, so N points north; the face is given the heading once a second, so they move in steps. Without a heading they stand with N at the top. It follows the weather the watch has from the phone: clear or partly cloudy, cloudy, rain, snow or mist, by day, at dusk and at night. Behind cloud the sun's light comes through soft, without the glint.
 - **Time and line:** the date sits over the time, with the temperature when the watch has the weather. The time is set in Familjen Grotesk, the web page's font, raised off the glass by a soft shadow. Under it, one line says what the sun does next: "sunset in 1 h 33 min", or in polar winter "no sun for 23 days".
 
 | Midday | Dusk | Night |
@@ -31,7 +31,7 @@ The rest is drawn on the watch:
 - **Always-on mode** (AMOLED): the day's light as a thin line, the sun as a small dot, the date, the time in outline and the line under it. It redraws once a minute and moves everything 3 px in a four-minute round, so no pixel stays lit for long. In the simulator it lights about 5 % of the screen (Garmin's limit is 10 %), and Garmin's 24-hour burn-in check reports no burn-in.
 - **Font:** Familjen Grotesk is under the SIL Open Font License 1.1. The bitmap fonts in `resources/fonts` are made from it.
 - **Weather:** `Weather.getCurrentConditions()`, read once a minute. Its condition picks the sky. A reading older than three hours is left out, and the face shows a clear sky.
-- **Not carried over:** clouds that move, stars that turn, and pointing at the glass to name what is there. Nor does the face lean with the watch: a watch face may not read the accelerometer (Connect IQ gives the Sensor module to apps, widgets and data fields only).
+- **Not carried over:** clouds that move, stars that turn, and pointing at the glass to name what is there. The compass letters turn once a second, not smoothly. Nor does the face lean with the watch: a watch face may not read the accelerometer (Connect IQ gives the Sensor module to apps, widgets and data fields only).
 
 ## Watches
 
@@ -65,7 +65,7 @@ Start-Process "$sdk\bin\simulator.exe"
 - **Always-on mode:** Settings → Display Mode → Always-On.
 - **Burn-in check:** File → View Screen Heat Map.
 - **Another position:** Settings → Set Position (try somewhere north of the Arctic Circle in December), with `STOCKHOLM` in `source/Debug.mc` set to false.
-- **Another time or weather:** set `AT` (minutes past midnight) and `SKY` in `source/Debug.mc` and build again. Release builds leave that file out.
+- **Another time, weather or heading:** set `AT` (minutes past midnight), `SKY` and `HEADING` in `source/Debug.mc` and build again. Release builds leave that file out.
 
 ## Sideload onto a watch
 

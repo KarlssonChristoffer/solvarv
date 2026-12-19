@@ -56,6 +56,8 @@ class SolvarvView extends WatchUi.WatchFace {
     var glass = null;
     var sunBitmap = null;
     var glow = null;
+    // The compass heading shown, in degrees, eased toward the watch's own; null without one.
+    var heading as Double? = null;
     var rim = null;
     // The weather, read once a minute: what the glass shows, and the temperature.
     var weatherMin as Number = -1;
@@ -129,6 +131,7 @@ class SolvarvView extends WatchUi.WatchFace {
                 if (face != null) {
                     dc.drawBitmap(0, 0, face);
                 }
+                drawCompass(dc, cx, cy, true);
             }
             drawDate(dc, cx, cy, clock, dim);
             drawTime(dc, cx, cy, time, dim);
@@ -176,6 +179,7 @@ class SolvarvView extends WatchUi.WatchFace {
             dc.drawBitmap(0, 0, face);
         }
         drawShine(dc, cx, cy);
+        drawCompass(dc, cx, cy, true);
         drawSun(dc, cx, cy, minute, false);
         drawSecond(dc, cx, cy, clock.sec);
         drawDate(dc, cx, cy, clock, false);
@@ -251,13 +255,38 @@ class SolvarvView extends WatchUi.WatchFace {
         if (over != null) {
             dc.drawBitmap(cx - R_GLASS, cy - R_GLASS, over);
         }
-        // East is on the left: the glass looks up at the sky.
+    }
+
+    //! N, E, S and W round the glass. When the watch has a compass heading they turn with it, so N
+    //! points north; without one they stand still, N at the top. East is on the left of north:
+    //! the glass looks up at the sky, so it is the sky's compass seen from below.
+    function drawCompass(dc as Graphics.Dc, cx as Number, cy as Number, awake as Boolean) as Void {
+        var turn = 0.0d;
+        var info = awake ? Activity.getActivityInfo() : null;
+        var h = info != null ? info.currentHeading : null;
+        var fake = fakeHeading();
+        if (fake != null) {
+            h = Math.toRadians(fake);
+        }
+        if (h != null) {
+            var want = Math.toDegrees(h).toDouble();
+            // Halfway to the new heading each second, the short way round: steadier than raw readings.
+            if (heading == null) {
+                heading = want;
+            } else {
+                var d = Sun.wrap(want - heading + 180, 360.0d) - 180;
+                heading = Sun.wrap(heading + d * 0.6, 360.0d);
+            }
+            turn = heading;
+        } else {
+            heading = null;
+        }
         var letters = ["N", "W", "S", "E"];
         dc.setColor(0xB4B9CC, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < 4; i++) {
-            var x = cx + 171 * Math.sin(i * 90 * Sun.RAD);
-            var y = cy - 171 * Math.cos(i * 90 * Sun.RAD);
-            dc.drawText(x, y, fonts[:compass], letters[i], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            var a = (i * 90 + turn) * Sun.RAD;
+            dc.drawText(cx + 171 * Math.sin(a), cy - 171 * Math.cos(a), fonts[:compass], letters[i],
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
     }
 
@@ -657,6 +686,17 @@ class SolvarvView extends WatchUi.WatchFace {
 
     (:release)
     function forcedSky() as Symbol? {
+        return null;
+    }
+
+    //! Only in debug builds: a compass heading in degrees to show, as the simulator has none.
+    (:debug)
+    function fakeHeading() as Numeric? {
+        return Debug.HEADING;
+    }
+
+    (:release)
+    function fakeHeading() as Numeric? {
         return null;
     }
 
