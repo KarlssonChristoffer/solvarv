@@ -437,8 +437,10 @@ def fonts(woff2: Path) -> None:
     data = BytesIO()
     tt.save(data)
 
+    # Pillow's basic layout, not Raqm: the two round the advances differently, and the fonts in
+    # resources were made with the basic one.
     def face(size: int, weight: int) -> ImageFont.FreeTypeFont:
-        f = ImageFont.truetype(BytesIO(data.getvalue()), size)
+        f = ImageFont.truetype(BytesIO(data.getvalue()), size, layout_engine=ImageFont.Layout.BASIC)
         f.set_variation_by_axes([weight])
         return f
 
