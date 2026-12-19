@@ -58,7 +58,8 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   // mackerel sky. Far off they are small and close, and the rows bend like ripples in sand.
   if (uKind.z > 0.01 && uAir.w < 0.99) {
     float off = 1.0 / (e + 0.22);
-    vec2 m = onLayer(p.x, off) * vec2(1.6, 3.2) + vec2(uDeck.w * 0.01, 0.0) + uAir.zy * 2.0;
+    // Squeezed one way here so that each cloudlet below comes out round on the layer, whichever way one looks.
+    vec2 m = onLayer(p.x, pow(off, 1.3)) * vec2(1.2, 2.85) + vec2(uDeck.w * 0.01, 0.0) + uAir.zy * 2.0;
     float tiny = smoothstep(0.15, 0.5, max(fwidth(m.y), fwidth(m.x) * 0.5) * 3.6);
     vec2 g = vec2(m.x * 8.5 + 1.3 * noise(m * vec2(0.6, 1.3) + 8.0), m.y * 3.6 + 1.3 * noise(m * vec2(1.1, 0.5) + 4.0) + 0.3 * sin(m.x * 2.3));
     // Wool has no straight side: every cloudlet is pulled a little out of shape.
@@ -178,7 +179,9 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     // height, so far off they are squeezed into thin flat bands low over the horizon, and the
     // gaps between them close up there.
     float off = 1.0 / (e + 0.17);
-    vec2 h = onLayer(p.x, off) * mix(2.5, 1.5, veil) + vec2(uDeck.w * 0.014, 0.0) + uAir.zy;
+    // The distance is taken a little more than as it is, so the heaps flatten faster toward the
+    // horizon and lie there in long low rows, the same whichever way one looks.
+    vec2 h = onLayer(p.x, pow(off, 1.4)) * mix(1.4, 0.85, veil) + vec2(uDeck.w * 0.014, 0.0) + uAir.zy;
     vec2 hw = h + (noise(h * 2.6 + 9.0) - 0.5) * 0.5;
     // Each heap is lumps on lumps, seen from below.
     float fine_ = noise(hw * 6.0 + 3.0) * 0.6 + noise(hw * 13.0 + 7.0) * 0.4;

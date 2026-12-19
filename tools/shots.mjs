@@ -49,6 +49,8 @@ const SCENES = {
   "midsummer 21 sunset": { ...STOCKHOLM, date: "2026-06-21", time: "21:55", weather: CLEAR },
   "equinox evening": { ...STOCKHOLM, date: "2026-09-22", time: "18:40", weather: [0.1, 0.2, 0.3, { wind: 2 }] },
   "autumn morning": { ...STOCKHOLM, date: "2026-10-12", time: "08:30", weather: [0.2, 0, 0.1, { wind: 1 }] },
+  "mackerel east": { ...STOCKHOLM, date: "2026-06-21", time: "07:30", weather: [0.2, 0.5, 0.2, { wind: 9 }] },
+  "mackerel west": { ...STOCKHOLM, date: "2026-06-21", time: "19:00", weather: [0.2, 0.5, 0.2, { wind: 9 }] },
   "storm": { ...STOCKHOLM, date: "2026-07-10", time: "15:00", weather: [0.5, 0.3, 0.2, { rain: 3, code: 95, cape: 1500 }] },
   "rain and gale": { ...STOCKHOLM, date: "2026-08-10", time: "11:00", weather: [0.9, 0.6, 0.3, { rain: 3, wind: 14, code: 63 }] },
   "aurora night": { ...KIRUNA, date: "2026-12-26", time: "22:00", kp: 7, weather: [0.03, 0, 0, { wind: 1 }] },
