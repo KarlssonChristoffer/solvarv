@@ -11,6 +11,15 @@
 export const CLOUDS = `
 // The round swells along the top of a heap.
 float swells(float u) { return 0.44 + 0.56 * max(arc(u * 2.3), max(0.85 * arc(u * 3.9 + 0.4), 0.6 * arc(u * 7.3 + 0.1))); }
+// Round lumps on round lumps with a crease where two meet, as on a heap cloud: 0 in a crease, and
+// about a third on the whole. Each size is turned a little, so that they do not line up.
+float puffs(vec2 p) {
+  float s = 0.0, a = 0.53;
+  for (int i = 0; i < 4; i++) { float n = noise(p) * 2.0 - 1.0; s += a * (sqrt(n * n + 0.012) - 0.1); p = mat2(1.7, 1.25, -1.25, 1.7) * p + 11.7; a *= 0.5; }
+  return s;
+}
+// The great swells of a heap alone, without its small lumps: what the light and the shade go by.
+float swell(vec2 p) { return noise(p) * 0.67 + noise(p * 2.03 + 17.1) * 0.33; }
 // A line in straight pieces with a bend at every whole number: the path of lightning.
 float kink(float x, float s) { float i = floor(x); return mix(hash(vec2(i, s)), hash(vec2(i + 1.0, s)), x - i) - 0.5; }
 
@@ -197,19 +206,21 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     // The distance is taken a little more than as it is, so the heaps flatten faster toward the
     // horizon and lie there in long low rows, the same whichever way one looks.
     vec2 h = onLayer(p.x, pow(off, 1.4)) * mix(1.4, 0.85, veil) + vec2(uDeck.w * 0.014, 0.0) + uAir.zy;
-    vec2 hw = h + (noise(h * 2.6 + 9.0) - 0.5) * 0.5;
-    // Each heap is lumps on lumps, seen from below.
-    float fine_ = noise(hw * 6.0 + 3.0) * 0.6 + noise(hw * 13.0 + 7.0) * 0.4;
-    float heap = fbm(hw) + (fine_ - 0.5) * 0.12 * (1.0 - veil);
+    // Heaps that stand apart are smaller than the rolls of a whole cover.
+    vec2 hw = h * mix(1.7, 1.0, veil);
+    // Each heap is lumps on lumps, seen from below: its outline is eaten into by the creases between
+    // them. Far off they are too small to see, and are left out.
+    float fine_ = puffs(hw * 3.1 + 3.0) * (1.0 - smoothstep(0.25, 0.9, fwidth(hw.y) * 3.1));
+    float heap = fbm(hw) + (fine_ - 0.33) * mix(0.24, 0.1, veil);
     float base = mix(0.68, 0.24, pow(uDeck.x, 0.7));
     float near_ = smoothstep(0.0, 0.04, e);
-    float body = smoothstep(base, base + mix(0.045, 0.09, veil), heap) * near_ * (1.0 - uAir.w) * smoothstep(0.02, 0.15, uDeck.x);
+    float body = smoothstep(base, base + mix(0.06, 0.09, veil), heap) * near_ * (1.0 - uAir.w) * smoothstep(0.02, 0.15, uDeck.x);
     if (body > 0.002) {
       float belly = smoothstep(base + 0.03, base + 0.36, heap);
       // The edge of each heap that faces the sun is lit, the one away from it in shade. The sun
       // stands ahead, so toward it is toward the horizon, the way the sun is.
       vec2 toSun = onLayer(sun.x, 1.0);
-      float lump = clamp((heap - fbm(hw + toSun * 0.06) - (fine_ - noise(hw * 6.0 + 3.0 + toSun * 0.4)) * 0.05) * 10.0, -1.0, 1.0);
+      float lump = clamp((swell(hw) - swell(hw + toSun * 0.22)) * 4.0, -1.0, 1.0);
       // Great rolls of it are thicker and darker, and far off under the edge it is lighter.
       float roll = smoothstep(0.3, 0.72, noise(h * vec2(0.45, 0.8) + 21.0));
       vec3 grey = dull * mix(1.0, 0.76, roll) * mix(1.12, 1.0, smoothstep(0.0, 0.3, e));
@@ -221,7 +232,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       // A sun on the horizon shines in under them, so away from it their bases glow; toward it
       // they stand against the light, dark, and only their thin edges shine.
       float reach_ = dusk_ * risen;
-      float shade = belly * mix(0.72, 0.84, veil) * mix(1.0, 0.55 + 0.45 * side, reach_) - lump * (0.4 + 0.25 * golden) * thin - (fine_ - 0.5) * 0.5 * (1.0 - veil);
+      float shade = belly * mix(0.72, 0.84, veil) * mix(1.0, 0.55 + 0.45 * side, reach_) - lump * (0.4 + 0.25 * golden) * thin - (fine_ - 0.33) * 0.7 * (1.0 - veil);
       vec3 belly_ = mix(sunlit * mix(1.0, 1.08, veil), grey, clamp(shade, 0.0, 1.0));
       belly_ = mix(belly_, beam * 1.05 + 0.06, (1.0 - belly) * (1.0 - belly) * side * reach_ * 0.7);
       // Far off there is more air in front of them: paler, nearer the colour of the sky low down.
