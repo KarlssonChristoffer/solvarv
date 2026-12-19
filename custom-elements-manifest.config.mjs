@@ -3,7 +3,7 @@
 export default {
   // Every file with a component in it, and the classes they are built on.
   globs: [
-    "src/{year,day,clock,moon,aurora,earth,when,theme,team,daylight,month,favicon}.ts",
+    "src/{year,day,moon,aurora,earth,when,theme,team,daylight,month,favicon}.ts",
     "src/{chip,weather,lines,pill,picture,element}.ts",
   ],
   outdir: ".",

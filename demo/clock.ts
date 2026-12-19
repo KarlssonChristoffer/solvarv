@@ -1,8 +1,9 @@
 // The page of the clock: one clock, the places to set it to, and a slider that moves its day ahead.
 import "@fontsource-variable/familjen-grotesk";
 import "../src/index";
-import type { SolvarvClock } from "../src/index";
-import { codeSheets, refreshCode } from "./code";
+import "./clock-element";
+import type { SolvarvClock } from "./clock-element";
+import { refreshCode } from "./code";
 import { AROUND } from "./places";
 import { turner } from "./turn";
 
@@ -26,8 +27,5 @@ document.getElementById("clock-places")!.append(...AROUND.map((c) => {
 turner((time) => {
   if (time) clock.setAttribute("time", time);
   else clock.removeAttribute("time");
-});
-codeSheets({
-  clock: () => ({ tag: "solvarv-clock", attributes: [["lat", String(at.lat)], ["lon", String(at.lon)], ["timezone", at.zone]], css: ["width: 320px;"] }),
 });
 show();

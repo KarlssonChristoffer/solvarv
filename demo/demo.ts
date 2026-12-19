@@ -4,6 +4,7 @@ import {
   type AuroraSight, type DayNumber, type DayTime, type Place, type Selection, type SolvarvDay, type SolvarvEarth, type SolvarvMoon, type SolvarvYear, type SunDay,
 } from "../src/index";
 import { weatherWord, type Weather } from "../src/index";
+import "./clock-element";
 import { codeBlock, codeSheets, refreshCode, rule } from "./code";
 import { fly } from "./flight";
 import { disturbs } from "../src/gl";
