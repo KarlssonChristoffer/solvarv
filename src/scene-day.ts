@@ -2,7 +2,7 @@ import { INKS, NOISE, SKY, SUN } from "./gl.js";
 import { CURTAINS } from "./lights.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL } from "./scene-fall.js";
-import { BEYOND } from "./scene-sky.js";
+import { AHEAD, BEHIND, BEYOND } from "./scene-sky.js";
 
 /** uYear: snow, autumn, bare trees, fresh leaves. uLand: ice, how tall trees grow, how much of the northern lights gets here,
  *  and 1 where it is warm all year, for broadleaves and palms.
@@ -15,8 +15,9 @@ import { BEYOND } from "./scene-sky.js";
 const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
-uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind;
-uniform sampler2D uGround; uniform mat3 uTurn;
+uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape;
+uniform sampler2D uGround, uGlow, uBack, uSky, uScene; uniform mat3 uTurn;
+uniform float uOver;
 const float SHORE = 0.36, BASE = 0.325;
 vec3 top, low, amb, key, leaf, white, shimmer;
 float a, day, dark, lights, K, edge, veil;
@@ -176,7 +177,14 @@ const REEDS = `vec4 reeds(vec2 p) {
 
 /** Puts the parts together: the lake with its wind, ice and ski track, the near point and its mirror
  *  image, and the sun's path as a bead for every hour and the light it leaves behind. */
-const ALL = `void main() {
+// The last of every picture: darker toward its edges, and a little grain against bands in the sky.
+const LAST = `  vec2 v = vAt - 0.5;
+  c *= 1.0 - dot(v, v) * 0.32;
+  c += (hash(vAt * 771.0 + fract(uTime)) - 0.5) / 170.0;
+  oColour = vec4(clamp(c, 0.0, 1.0), 1.0);
+`;
+/** The light of the hour, which every part of the picture is drawn in. */
+const LIGHT = `void light() {
   struck = strikeNow();
   a = sunAt(uMinute);
   sun = vec2(uMinute / 1440.0, heightOf(a));
@@ -200,13 +208,14 @@ const ALL = `void main() {
   white = lit(vec3(1.25), 0.45);
   white = mix(vec3(dot(white, vec3(0.34))), white, mix(0.62, 0.85, dark)) * vec3(0.97, 1.0, 1.05);
   leaf = mix(mix(mix(vec3(0.15, 0.27, 0.09), vec3(0.34, 0.46, 0.12), uYear.w), vec3(0.86, 0.4, 0.07), uYear.y), vec3(0.22, 0.17, 0.15), uYear.z);
-
+}
+`;
+const ALL = `void main() {
+  light();
   vec2 p = vAt;
   vec3 c;
   float wave = 0.0, deep = 0.0, mirror = 1.0;
-  // The sky is called from one place only, for the point itself or for its mirror image in the lake.
-  // Each call is a whole copy of the sky for the graphics driver to prepare, and on Windows that took
-  // a second or more for the second copy alone.
+  // The sky is a picture of its own, read here for the point itself or for its mirror image in the lake.
   bool water = p.y < SHORE;
   vec2 eye = p;
   float soft = 0.06, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x, chop_ = 1.0;
@@ -263,7 +272,14 @@ const ALL = `void main() {
   }
   // How steeply the water rises up the picture, and how wide a line of foam is.
   float rise = dFdy(wave + 0.45 * lap), thin_ = fwidth(row_);
-  c = sky(eye, soft);
+  // The mirror image is softer than the sky, more so on rough water.
+  c = textureLod(uSky, eye, water ? 1.0 + (soft - 0.5) * 4.0 : 0.0).rgb;
+  if (eye.y - SHORE < 0.14) edge = uPixel * (1.0 + soft * 4.0);
+  shimmer = vec3(0.0);
+  if (water && lights > 0.0) {
+    shimmer = textureLod(uGlow, eye, 0.0).rgb;
+    shimmer *= shimmer * lights * (1.0 - veil);
+  }
   if (water) {
     c *= mix(0.86, 0.6, deep);
     vec3 body = mix(top * 0.45, vec3(0.05, 0.2, 0.3) * (0.4 + key), 0.4 * day);
@@ -342,24 +358,37 @@ const ALL = `void main() {
   line = max(line * smoothstep(SHORE - 0.002, SHORE + 0.004, h), (1.0 - smoothstep(1.3, 2.3, ring)) * 0.85 * smoothstep(SHORE, SHORE + 0.004, bead));
   c = mix(c, mix(vec3(1.0), uDay + 0.1, 0.35 * trail), line * clear * uPath);
 
-#ifdef FALL
-  c = falling(c);
-#endif
-  vec2 v = vAt - 0.5;
-  c *= 1.0 - dot(v, v) * 0.32;
-  c += (hash(vAt * 771.0 + fract(uTime)) - 0.5) / 170.0;
-  oColour = vec4(clamp(c, 0.0, 1.0), 1.0);
-}`;
+  // On a day with fog, rain or snow that is laid over the picture after this, and finishes it.
+  if (uOver > 0.5) { oColour = vec4(c, 1.0); return; }
+${LAST}}`;
 
 /** The same shore every day of the year. Across is the time of day, and the sun follows its real
  *  path. The weather, the snow and the trees are made up; the sun, the moon's shape and the times
- *  are not. */
-const LANDSCAPE = WORLD + CURTAINS + CLOUDS + BEYOND + POINT + REEDS + FALL + ALL;
-
-/** The parts of the picture that not every day needs. The graphics card takes long to build the
- *  whole picture, so a picture is built with the parts its weather asks for, and the others are
- *  added when they are first needed. */
-export const PARTS = { lights: 1, storm: 2, fall: 4, mackerel: 8 };
-const NAMES = ["LIGHTS", "STORM", "FALL", "MACKEREL"];
-/** The picture with some of its parts, as the sum of their numbers in `PARTS`. */
-export const landscape = (parts: number) => NAMES.filter((_, i) => parts & (1 << i)).map((n) => `#define ${n}\n`).join("") + LANDSCAPE;
+ *  are not.
+ *
+ *  The picture is drawn as a few small programs, each to a picture of its own that the next one
+ *  reads, and not as one large program. The graphics card takes far longer to build one large
+ *  program than the same work in parts, and a browser can draw nothing else meanwhile. */
+export const LANDSCAPE = WORLD + LIGHT + POINT + REEDS + ALL;
+const SKYLINE = `void main() {
+  // Under the horizon there is no sky.
+  if (vAt.y < SHORE - 0.03) { oColour = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  light();
+  oColour = vec4(HALF(vAt, 0.06), 1.0);
+}
+`;
+/** The sky behind the clouds, as the clouds' program reads it from `uBack`. */
+export const BACK = WORLD + BEYOND + BEHIND + LIGHT + SKYLINE.replace("HALF", "behind");
+/** The whole sky, with its clouds and the far shores, as the picture reads it from `uSky`. */
+export const HEAVENS = WORLD + CLOUDS + BEYOND + AHEAD + LIGHT + SKYLINE.replace("HALF", "sky");
+/** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim
+ *  light is stored finer than bright. */
+export const LIGHTS = WORLD + CURTAINS + `void main() { oColour = vec4(sqrt(clamp(curtains(vAt), 0.0, 1.0)), 1.0); }
+`;
+/** Fog, rain, snow and lightning, laid over the finished picture that it reads from `uScene`, on
+ *  the days that have them. */
+export const FALLING = WORLD + LIGHT + FALL + `void main() {
+  light();
+  vec3 c = falling(texture(uScene, vAt).rgb);
+${LAST}}
+`;

@@ -4,8 +4,7 @@
  *  uShape: how much they are drawn out into rays, how much they fold, how much is pulsing patches,
  *  and a number that tells the nights apart.
  *  Needs SHORE, the noise, uTime, uWide and uPixel from the picture it is put in. */
-export const CURTAINS = `uniform vec4 uOval, uShape;
-vec3 tint(float h) {
+export const CURTAINS = `vec3 tint(float h) {
   vec3 c = mix(vec3(0.10, 1.0, 0.46), vec3(0.22, 0.62, 0.75), smoothstep(118.0, 170.0, h) * 0.55);
   return mix(vec3(0.95, 0.25, 0.75), c, mix(1.0, smoothstep(97.0, 106.0, h), smoothstep(0.35, 0.8, uOval.z)));
 }

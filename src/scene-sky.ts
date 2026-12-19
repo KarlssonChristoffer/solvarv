@@ -1,7 +1,7 @@
 import { REACH } from "./scene-moon.js";
 
-/** The sky, the sun and the moon, and the far shores. Called once for a pixel, also for the lake's
- *  mirror. Light is laid on as a screen, so it never burns out to a flat white patch. Thin clouds
+/** The sky, the sun and the moon, and the far shores. Drawn as a picture of its
+ *  own in two halves, which the lake reads for its mirror. Light is laid on as a screen, so it never burns out to a flat white patch. Thin clouds
  *  catch the light and thick ones stand against it, but none hides the sun: it is what the picture
  *  tells. Mist lies on the lake in the morning, when the water is warmer than the air. */
 export const BEYOND = `// One layer of stars: few bright and many faint, some bluish and some yellow, and they twinkle
@@ -16,8 +16,9 @@ vec3 starry(vec2 p, float size, float lowness) {
 }
 float grey(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
 vec3 screen_(vec3 c, vec3 l) { return 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(l, 0.0, 1.0)); }
-vec3 sky(vec2 p, float soft) {
-  float e = clamp((p.y - SHORE) / (1.0 - SHORE), 0.0, 1.0);
+`;
+// What both halves of the sky start from: the air of the hour, and where the moon is.
+const AIR = `  float e = clamp((p.y - SHORE) / (1.0 - SHORE), 0.0, 1.0);
   vec2 q = vec2(p.x * uWide, p.y), d = (p - sun) * vec2(uWide, 1.0);
   float rise = smoothstep(-13.0, -1.0, a), golden = rise * (1.0 - smoothstep(9.0, 30.0, a));
   float side = exp(-d.x * d.x * 0.8);
@@ -34,6 +35,9 @@ vec3 sky(vec2 p, float soft) {
   c = mix(c, mix(low, vec3(1.0), 0.45), exp(-e * 8.0) * day * (0.16 + 0.3 * wet) * (1.0 - 0.5 * golden));
   // Round sunrise and sunset the high air turns blue, and stays so through the blue hour,
   // while the horizon under the sun goes from yellow through orange to pink.
+  float away = smoothstep(0.55, 1.35, abs(d.x)) * thin;
+  // None of it is there by day or deep in the night.
+  if (a < 11.0 && a > -18.0) {
   float dusk = smoothstep(-18.0, -10.0, a) * (1.0 - smoothstep(1.0, 11.0, a)) * thin;
   float sunside = exp(-d.x * d.x * 0.45);
   vec3 blue = mix(vec3(0.17, 0.27, 0.60), vec3(0.30, 0.46, 0.80), smoothstep(-6.0, 4.0, a));
@@ -45,10 +49,10 @@ vec3 sky(vec2 p, float soft) {
   c = screen_(c, vec3(1.0, 0.86, 0.42) * exp(-e * 22.0) * sunside * sunside * 0.45 * glowing);
   // Away from the sun the shadow of the earth rises dark blue from the horizon as the sun goes
   // down, with a pink belt over it where the last red light still reaches the air.
-  float away = smoothstep(0.55, 1.35, abs(d.x)) * thin;
   float edge_ = clamp((0.6 - a) / uTop * 2.2, 0.0, 0.3), belt = smoothstep(-7.5, -4.0, a) * (1.0 - smoothstep(0.0, 3.0, a)) * away;
   c = screen_(c, vec3(0.95, 0.52, 0.60) * bell((e - edge_ - 0.10) / 0.10) * 0.26 * belt);
   c = mix(c, vec3(0.20, 0.28, 0.46) * grey(c) / 0.35, (1.0 - smoothstep(edge_ - 0.07, edge_ + 0.10, e)) * 0.5 * belt * smoothstep(0.5, 2.5, -a));
+  }
   // Under a thunderstorm the sky loses its colour and darkens, most where the storm stands.
   float sx = (p.x - 0.5) * uWide - stormAt();
   float gloom = uKind.y * (0.35 + 0.65 * exp(-sx * sx * 0.9));
@@ -77,7 +81,10 @@ vec3 sky(vec2 p, float soft) {
   vec2 l = (p - uLuna.xy) * vec2(uWide, 1.0);
   float lr = length(l), face = 0.03;
   float on = (1.0 - smoothstep(face - uPixel * 1.4, face, lr)) * smoothstep(0.0, 0.02, p.y - SHORE) * (1.0 - uAir.w);
-  shimmer = vec3(0.0);
+`;
+/** The sky behind the clouds: the air, the stars, the northern lights and the moon. */
+export const BEHIND = `vec3 behind(vec2 p, float soft) {
+${AIR}  shimmer = vec3(0.0);
   if (dark > 0.0) {
     // The Milky Way is a faint band with a dark lane in it, seen only when there is no moon,
     // no twilight and dry air.
@@ -92,11 +99,11 @@ vec3 sky(vec2 p, float soft) {
     vec3 lamps = starry(q, 26.0, lowness) * 0.95 + starry(q + 5.0, 46.0, lowness) * 0.62 * smoothstep(0.15, 0.5, see) + starry(q + 9.0, 80.0, lowness) * 0.36 * smoothstep(0.35, 0.75, see);
     far += lamps * smoothstep(0.02, 0.22 + 0.25 * wet, e) * mix(vec3(1.0), uNight + 0.35, 0.3) * (1.0 - soft) * (1.0 - on) * (1.0 - 0.6 * wet) * (1.0 - 0.7 * uLuna.z * exp(-lr * 4.0));
     // The northern lights, where the ring of them can be seen from here. They put out the stars behind them.
-#ifdef LIGHTS
-    vec3 glow = lights > 0.0 ? curtains(p) * lights : vec3(0.0);
-#else
     vec3 glow = vec3(0.0);
-#endif
+    if (lights > 0.0) {
+      glow = textureLod(uGlow, p, 0.0).rgb;
+      glow *= glow * lights;
+    }
     shimmer = glow * thin;
     far *= 1.0 - clamp(max(glow.g, glow.r) * 1.3, 0.0, 0.85);
     c += (far * dark * (1.0 - 0.55 * uLuna.z) + glow * (1.0 - 0.3 * uLuna.z)) * thin;
@@ -132,6 +139,12 @@ vec3 sky(vec2 p, float soft) {
     // A thin moon stands close to the sun, and by day the bright sky there drowns it.
     c = mix(c, mix(1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(lamp, 1.0)), c + lamp * 0.5, day), on * (1.0 - 0.8 * veil) * mix(1.0, smoothstep(0.1, 0.42, share), day));
   }
+  return c;
+}
+`;
+/** The clouds, the sun and the far shores, over the sky behind them that is read from `uBack`. */
+export const AHEAD = `vec3 sky(vec2 p, float soft) {
+${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   c = clouds(c, p, q, e, near, golden, side, thin);
   float r = length(d), size = mix(0.034, 0.027, smoothstep(0.0, 20.0, a));
   // Ice crystals in thin high cloud bend the light into a ring 22 degrees from the sun or the moon:

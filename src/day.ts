@@ -6,7 +6,7 @@ import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airOf, dice } from "./air.js";
-import { PARTS, landscape } from "./scene-day.js";
+import { BACK, FALLING, HEAVENS, LANDSCAPE, LIGHTS } from "./scene-day.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -52,25 +52,25 @@ export type DayTime = {
  */
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
-  #parts = -1; // the parts of the picture that the program in use has, before the first -1
-  protected get scene() {
-    if (this.#parts < 0) this.#parts = this.#needs();
-    return landscape(this.#parts);
+  protected readonly scene = LANDSCAPE;
+  /** The sky is two pictures of its own under this one, and the northern lights a third on the nights that have them. */
+  protected override under() {
+    const { needs } = auroraAt(this.lat, this.lon, this.kp);
+    const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
+    return [
+      { as: "uGlow", scene: night && needs <= 9 && this.kp > needs - 1.2 ? LIGHTS : null },
+      { as: "uBack", scene: BACK, need: true },
+      { as: "uSky", scene: HEAVENS, need: true, mips: true },
+    ];
   }
-  /** The parts of the picture that what it shows now asks for. */
-  #needs(): number {
+  /** Fog, rain, snow and lightning are laid over the picture on the days that have them. */
+  protected override over() {
     const day = parseDay(this.date);
     const weather = this.weather;
     const air = airOf(weather, weather?.cloud ?? this.clouds(day), day, this.lat < 0, this.#frost(day));
     const now = (i: number, of: number[], goal: number[]) => Math.max(of[i]!, goal[i]!) > 0.003;
-    const thunder = now(1, this.#kind, air.kind);
-    const { needs } = auroraAt(this.lat, this.lon, this.kp);
-    // The lights are the part that takes longest to build, and they are only there when it is dark.
-    const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
-    return (night && needs <= 9 && this.kp > needs - 1.2 ? PARTS.lights : 0)
-      | (thunder ? PARTS.storm : 0)
-      | (thunder || now(0, this.#fall, air.fall) || now(1, this.#fall, air.fall) || now(3, this.#kind, air.kind) ? PARTS.fall : 0)
-      | (now(2, this.#kind, air.kind) ? PARTS.mackerel : 0);
+    const falls = now(1, this.#kind, air.kind) || now(0, this.#fall, air.fall) || now(1, this.#fall, air.fall) || now(3, this.#kind, air.kind);
+    return falls ? { as: "uScene", scene: FALLING } : null;
   }
   protected readonly sharpest: number = 1.5;
   /** How much of the sun's path is drawn, 0 to 1. */
@@ -261,7 +261,7 @@ export class SolvarvDay extends SolvarvPicture {
   /** The moon's ground is painted on the side, a little each frame. Until it is there the moon is plain. */
   protected override prepare(gl: GL, p: Program): boolean {
     this.#brush = p;
-    // The programs of one context, with more or fewer parts of the picture, share one ground.
+    // The programs of one context share one ground.
     const had = surveys.get(gl);
     if (had) grounds.set(p, had);
     else if (!grounds.has(p)) turn(this, () => {
@@ -378,12 +378,6 @@ export class SolvarvDay extends SolvarvPicture {
 
     this.#label(day, sun, curve, ahead);
     if (!this.works) this.#plain(curve);
-    // A part that is needed for the first time is built on the side, and comes into the picture when it is ready.
-    const parts = this.#parts | this.#needs();
-    if (parts !== this.#parts) {
-      if (this.has(landscape(parts))) this.#parts = parts;
-      moving = true;
-    }
     return { day: this.#day, minute: this.#shown, moving };
   }
 
@@ -460,7 +454,8 @@ export class SolvarvDay extends SolvarvPicture {
     // It leans as it does in the sky there: north is up only when it stands in the south.
     const lean = Math.atan2(Math.sin(hour), Math.tan(lat) * Math.cos(declination) - Math.sin(declination) * Math.cos(hour));
     const light = moonLight(moon, -lean);
-    const ground = grounds.get(p);
+    // The moon is in the sky's program, and the ground is painted for the picture's own.
+    const ground = surveys.get(gl) ?? grounds.get(p);
     gl.uniform4f(p.at("uLunar"), ...light.sun, ground?.done ? 1 : 0);
     gl.uniformMatrix3fv(p.at("uTurn"), false, light.turn);
     gl.activeTexture(gl.TEXTURE2);

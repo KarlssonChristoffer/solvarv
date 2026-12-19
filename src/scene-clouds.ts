@@ -30,9 +30,11 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   float from = mix(0.7, 0.33, sheet);
   float cloud = smoothstep(from, from + 0.3, thick) * smoothstep(0.0, 0.16, e) * (1.0 - smoothstep(0.55, 1.0, e) * (1.0 - sheet));
   // High clouds alone are ice: fine strands that the wind has drawn out and bent.
-  vec2 fz = vec2(w.x * 1.5 + w.y * 0.5, w.y * 8.0 - w.x * 1.7 + 2.6 * noise(w * vec2(0.7, 0.9) + 5.0));
-  float strand = noise(fz) * 0.55 + noise(fz * vec2(1.9, 3.1) + 9.0) * 0.45;
-  cloud *= mix(1.0, smoothstep(0.3, 0.7, strand) * 1.2, 1.0 - smoothstep(0.15, 0.5, uDeck.y));
+  if (cloud > 0.002 && uDeck.y < 0.5) {
+    vec2 fz = vec2(w.x * 1.5 + w.y * 0.5, w.y * 8.0 - w.x * 1.7 + 2.6 * noise(w * vec2(0.7, 0.9) + 5.0));
+    float strand = noise(fz) * 0.55 + noise(fz * vec2(1.9, 3.1) + 9.0) * 0.45;
+    cloud *= mix(1.0, smoothstep(0.3, 0.7, strand) * 1.2, 1.0 - smoothstep(0.15, 0.5, uDeck.y));
+  }
   cloud = mix(min(cloud, 1.0), uAir.x * 0.5, uAir.w);
   float core = smoothstep(from + 0.12, from + 0.46, thick);
   vec3 fire = mix(mix(top, low, 0.4) * 0.8, mix(uDusk * vec3(1.15, 0.72, 0.62), uDay, smoothstep(0.0, 12.0, a)), golden * (0.35 + 0.65 * side));
@@ -45,7 +47,6 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
 
   // Middle clouds that do not cover the sky are small round ones in rows, seen from below: a
   // mackerel sky. Far off they are small and close, and the rows bend like ripples in sand.
-#ifdef MACKEREL
   if (uKind.z > 0.01 && uAir.w < 0.99) {
     float off = 1.0 / (e + 0.22);
     vec2 m = vec2(X * off * 1.6 + uDeck.w * 0.01, off * 3.2) + uAir.zy * 2.0;
@@ -71,7 +72,6 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     float pale = clamp(0.78 + 0.3 * lobe - 0.25 * smoothstep(0.3, 1.1, field), 0.0, 1.0);
     c = mix(c, mix(under_, wool, mix(pale, 0.7, tiny)), flock * uKind.z * 0.85 * lit_ * (1.0 - uAir.w));
   }
-#endif
   if ((uDeck.x > 0.02 || uKind.y > 0.01) && uAir.w < 0.99) {
     vec3 sunny = mix(plain, fire * 1.08, golden * 0.8 * thin);
     vec3 dull = mix(under_, vec3(dot(under_, vec3(0.34))), 0.45) * mix(0.9, 1.0, veil);
@@ -87,14 +87,18 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       float rel0 = e - ey;
       if (rel0 < -0.03 * big || rel0 > big * (0.62 + 0.75 * uKind.x)) continue;
       float x = (X + uDeck.w * 0.012 * big) / (0.5 * big) + uAir.z * 3.0 + k * 17.3;
-      // No two swells are as wide either.
-      float u = x + 0.35 * noise(vec2(x * 1.7, k + 3.0));
-      float n1 = noise(vec2(x * 0.6 + 9.0, k));
       // Each heap is a dome: steep at its ends and round over the middle.
       float cover = smoothstep(from_, from_ + 0.4, noise(vec2(x * 1.1, k * 5.0 + uAir.y)));
+      // Most of the sky has no heap in it, and the rest of this is not worked out there.
+      if (cover <= (dark > 0.0 ? 0.0 : 0.14)) continue;
+      float n1 = noise(vec2(x * 0.6 + 9.0, k));
       float heap = mix(sqrt(max(0.0, cover - 0.14) / 0.86) * (0.6 + 0.4 * cover), pow(cover, 0.45), dark) * big * 0.27 * (0.45 + n1) * (1.0 + 0.8 * dark * (1.0 - uKind.x));
       // Where the air rises hard, the largest heaps grow into towers.
       heap *= 1.0 + 1.3 * uKind.x * (1.0 - 0.6 * dark) * smoothstep(0.42, 0.75, n1);
+      // Nor over its top.
+      if (rel0 > 1.5 * heap + 0.02 * big) continue;
+      // No two swells are as wide either.
+      float u = x + 0.35 * noise(vec2(x * 1.7, k + 3.0));
       float rel = rel0 - 0.035 * big * (noise(vec2(x * 0.5, k + 7.0)) - 0.5);
       // Smaller lumps on the swells, and the same lumps a step toward the light, to tell which
       // side of each is lit.
@@ -136,7 +140,6 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     }
     // A thunderhead: a tower of many swells with younger towers on its flank, a dark flat base
     // with a ragged shelf, and on top the anvil, ice that the wind draws out far ahead of it.
-#ifdef STORM
     if (uKind.y > 0.01) {
       float Xs = X - stormAt(), wd = uFall.w < 0.0 ? -1.0 : 1.0, D = Xs * wd;
       // Y is how high over its base, in picture heights, and D how far downwind of its middle.
@@ -206,7 +209,6 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
         c += vec3(0.86, 0.9, 1.0) * min(line, 1.0) * smoothstep(0.08, 0.4, bolt.x) * uKind.y * (1.0 - smoothstep(base0 - 0.01, base0 + 0.02, e));
       }
     }
-#endif
     // A full cover is one layer seen from below: dark bellies with lighter gaps between them.
     float off = 1.0 / (e + 0.17);
     vec2 h = vec2(X * off * 1.1 + uDeck.w * 0.014, off * 2.1) + uAir.zy;
