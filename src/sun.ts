@@ -65,12 +65,20 @@ function sunPosition(ms: number, lon: number) {
 /** How light it is: 0 from six degrees under the horizon and down, 1 from six over and up. */
 export const lightAt = (altitude: number) => Math.min(1, Math.max(0, (altitude + 6) / 12));
 
+/** The last moment that is counted with, before and after 1970. The last 800 days a date can hold are
+ *  left out, as they leave no room to count on from them. */
+export const FARTHEST = 8.64e15 - 800 * 86_400_000;
+
 type Zone = { format: Intl.DateTimeFormat; offsets: Map<number, number> };
 const zones = new Map<string, Zone>();
+/** A table that has grown this large starts again, so that a page that is open for weeks keeps its size. */
+const MOST = 20_000;
 
 /** How far the zone's clock is ahead of UTC, in ms. Kept per half hour, as asking Intl is slow. */
 export function zoneOffset(ms: number, timeZone: string): number {
   let zone = zones.get(timeZone);
+  // A moment no date can hold has no clock. The zone is still asked for, as one that is none throws.
+  if (!(Math.abs(ms) <= 8.64e15)) ms = 0;
   if (!zone) {
     const format = new Intl.DateTimeFormat("en-US", {
       timeZone,
@@ -80,6 +88,8 @@ export function zoneOffset(ms: number, timeZone: string): number {
       minute: "numeric",
       second: "numeric",
     });
+    // The same zone can be written in any letter case, so there is no end to its names.
+    if (zones.size >= 600) zones.clear();
     zones.set(timeZone, (zone = { format, offsets: new Map() }));
   }
   const slot = Math.floor(ms / HALF_HOUR);
@@ -92,6 +102,7 @@ export function zoneOffset(ms: number, timeZone: string): number {
     // Zones are less than a day off, so a larger step between the dates is the end of a month.
     const days = p.day! - utc.getUTCDate();
     offset = ((Math.abs(days) > 1 ? -Math.sign(days) : days) * 1440 + p.hour! * 60 + p.minute!) * MINUTE + p.second! * 1000 - (at - Math.floor(at / DAY) * DAY);
+    if (zone.offsets.size >= MOST) zone.offsets.clear();
     zone.offsets.set(slot, offset);
   }
   return offset;
@@ -119,6 +130,7 @@ function winter(day: DayNumber, timeZone: string): number {
   let offset = winters.get(key);
   if (offset === undefined) {
     offset = Math.min(zoneOffset(Date.UTC(year, 0, 1), timeZone), zoneOffset(Date.UTC(year, 6, 1), timeZone));
+    if (winters.size >= MOST) winters.clear();
     winters.set(key, offset);
   }
   return offset;
@@ -178,8 +190,11 @@ export function sunDay(day: DayNumber, place: Place, curve = altitudes(day, plac
 }
 
 /** "2026-12-14" as a day number. NaN when it cannot be read. Years past 9999 are written "+012026". */
-export const parseDay = (iso: string): DayNumber =>
-  Math.floor(Date.parse(`${/^([+-]\d{6}|\d{4})-\d\d-\d\d/.exec(iso)?.[0]}T00:00:00Z`) / DAY);
+export const parseDay = (iso: string): DayNumber => {
+  const day = Math.floor(Date.parse(`${/^([+-]\d{6}|\d{4})-\d\d-\d\d/.exec(iso)?.[0]}T00:00:00Z`) / DAY);
+  // The last days a date can hold are no days to show: there is nothing to count on to from them.
+  return Math.abs(day) * DAY <= FARTHEST ? day : NaN;
+};
 
 /** A day number as "2026-12-14". */
 export const isoDay = (day: DayNumber): string => new Date(day * DAY).toISOString().split("T")[0]!;

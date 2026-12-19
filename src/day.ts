@@ -203,6 +203,11 @@ export class SolvarvDay extends SolvarvPicture {
     super.attributeChangedCallback(name, old, value);
   }
 
+  override disconnectedCallback() {
+    this.#feed.stop();
+    super.disconnectedCallback();
+  }
+
   override connectedCallback() {
     this.adopt("date", "weather");
     super.connectedCallback();
