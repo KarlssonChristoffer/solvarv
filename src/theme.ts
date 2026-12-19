@@ -189,6 +189,7 @@ export class SolvarvTheme extends SolvarvElement {
   }
   override disconnectedCallback() {
     clearInterval(this.#tick);
+    this.#feed.stop();
     super.disconnectedCallback();
     live.delete(this);
     // After a moment: it may only be on its way to another place, or another may be taking over.

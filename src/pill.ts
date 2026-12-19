@@ -1,6 +1,6 @@
 // What the small weather components share: a line the size of the text with a small sky in front
 // of it, the weather it is about, and the way new words come in.
-import { SolvarvElement, css, mix, still, type Inks, type RGB } from "./element.js";
+import { SolvarvElement, css, mix, still, write, type Inks, type RGB } from "./element.js";
 import { EASE } from "./glide.js";
 import { Feed, type Weather } from "./live.js";
 import { moonArt, skyEnds } from "./sky.js";
@@ -162,7 +162,7 @@ export abstract class SolvarvPill<D> extends SolvarvElement {
       chip.style.setProperty(one.slice(0, at), one.slice(at + 1));
     }
     for (const [name, value] of Object.entries(vars ?? {})) chip.style.setProperty(name, value);
-    if (art !== this.#art) chip.querySelector("svg")!.innerHTML = this.#art = art;
+    if (art !== this.#art) write(chip.querySelector("svg")!, (this.#art = art));
     this.#write(chip, text);
 
     // Only what is known, and only when it is new.
@@ -204,6 +204,11 @@ export abstract class SolvarvPill<D> extends SolvarvElement {
 export abstract class WeatherPill<D> extends SolvarvPill<D> {
   static override observedAttributes = [...SolvarvPill.observedAttributes, "live"];
   #feed = new Feed(this);
+
+  override disconnectedCallback() {
+    this.#feed.stop();
+    super.disconnectedCallback();
+  }
 
   /** What to show. `w` is the weather, or null with the reason why there is none. */
   protected abstract line(w: Weather | null, t: Tones, why: Missing): Line<D>;

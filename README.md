@@ -7,7 +7,7 @@ See them move, and try them with your own dates, at [solvarv.xyz](https://solvar
 | Component | What it shows |
 | --- | --- |
 | `<solvarv-year>` | Your year as a ring around the sun: noon faces in, midnight faces out, and every moment is a spark on it. The solstices and equinoxes are marked. Drag to turn it. `view="sky"` unrolls it into a flat map, `view="cells"` sums it up by week and hour. |
-| `<solvarv-day>` | One day over a lake. The sun follows the path it has that day, to scale. Drag across it to set the time. When it is dark the northern lights stand where a solar storm of a given strength puts them. Snow, leaves and clouds are made up from the date and the latitude. |
+| `<solvarv-day>` | One day over a lake, seen by a camera that turns to follow the sun, with north, east, south and west where they really are: in winter it hardly turns, at midsummer it goes most of the way round. Drag across it to set the time. When it is dark the northern lights stand where a solar storm of a given strength puts them. Snow, leaves and clouds are made up from the date and the latitude. |
 | `<solvarv-moon>` | The moon as it is lit right now, with its real tilt and wobble. Drag to roll through the month. `view="year"` shows the moon of every day of the year. |
 | `<solvarv-aurora>` | The northern lights over the same lake, at the darkest minute of tonight, as they would stand over a place in a solar storm of a given strength. `live` takes the strength measured last. |
 | `<solvarv-earth>` | The Earth as it is lit right now, with the lights of its cities. Put people on it to see who is awake. Drag to turn it. |
@@ -223,6 +223,14 @@ Nothing, unless you write `live`. Then the visitor's browser asks these directly
 - `<solvarv-day live>`, `<solvarv-aurora-chip live>`, `<solvarv-theme live>` and the six weather lines with `live` ask [Open-Meteo](https://open-meteo.com/) for the weather at the place, rounded to two decimals (about a kilometre), every quarter while they are on the page. The same place is asked for once in ten minutes, however many components show it.
 
 `stormNow()` and `weatherNow({ lat, lon })` do the same from script.
+
+## Content-Security-Policy
+
+The components work on a page with a strict policy, such as `default-src 'self'`: their styles are sheets made by script, and nothing needs `'unsafe-inline'`. A browser without such sheets (before 2023) gets a `<style>` instead, which a strict policy stops. Three things ask for a line of their own:
+
+- `live` needs `connect-src https://api.open-meteo.com https://services.swpc.noaa.gov`, or the address of your own source.
+- `<solvarv-favicon>` needs `img-src data:`, as the icon is a picture written into the page.
+- `<solvarv-earth>` draws its map in a worker from the same place as the script, which `worker-src 'self'` allows. Loaded from another site, such as a CDN, the worker is not allowed by the browser, and the map is drawn on the page instead.
 
 ## Weather
 

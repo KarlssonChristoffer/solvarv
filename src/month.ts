@@ -1,5 +1,5 @@
 import { change, daylightOn, type Daylight } from "./daylight.js";
-import { SolvarvElement, css, dateText, still, type RGB } from "./element.js";
+import { SolvarvElement, css, dateText, still, write, type RGB } from "./element.js";
 import { EASE, seen, unseen } from "./glide.js";
 import { moonAt, moonName } from "./luna.js";
 import { moonArt } from "./sky.js";
@@ -356,7 +356,7 @@ export class SolvarvMonth extends SolvarvElement {
     const grid = document.createElement("div");
     grid.className = "grid";
     grid.setAttribute("part", "grid");
-    grid.innerHTML = `${days.join("")}`;
+    write(grid, days.join(""));
     this.#grid = grid;
     this.#shown = first;
     this.#count = count;

@@ -17,24 +17,42 @@
       <nav aria-label="solvarv">
         <strong><a href="../">solvarv</a></strong>
         <a href="../">The year</a>
-        <a href="../lines/">Lines and panels</a>
+        <a href="../lines/" aria-label="Lines and panels">Lines<span class="long"> and panels</span></a>
         <a class="get" href="../#install">Install</a>
         <a class="gh" href="https://github.com/KarlssonChristoffer/solvarv" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
       </nav>
 
       <section class="clock-stage" aria-labelledby="clock-title">
         <div class="clock-text">
-          <h1 id="clock-title">The sky over one place</h1>
-          <p>The rim is the light of that place's whole day, with noon at the top. The glass is its sky at this minute.</p>
-          <div class="seg wrap" role="group" aria-label="Clock place" id="clock-places"></div>
-          <div class="turn">
-            <label for="ahead">Turn the day</label> <output id="ahead-out" for="ahead"></output>
-            <button type="button" id="now" hidden>Back to now</button>
-            <input id="ahead" type="range" min="0" max="1440" step="5" value="0" />
+          <p class="when"><output id="ahead-out">Right now</output> <button type="button" id="now" hidden>Back to now</button></p>
+          <div class="head">
+            <h1 id="clock-title">The sky over <span class="where"><button type="button" id="where" aria-haspopup="listbox" aria-expanded="false" aria-controls="places"><span id="where-name">you</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></h1>
+            <div class="places" id="places" hidden>
+              <label for="place">Search for a place</label>
+              <input id="place" type="search" placeholder="Search" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="true" aria-controls="found" aria-autocomplete="list" />
+              <div id="found" role="listbox" aria-label="Places"></div>
+            </div>
           </div>
+          <p class="reading" id="reading"></p>
+          <ul class="key">
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 13.5a7 7 0 0 1 14 0" fill="none" stroke="var(--string)" stroke-width="2.5" stroke-linecap="round"/></svg><span><strong>Rim</strong> today's daylight, from sunrise to sunset</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4.5" fill="var(--string)"/></svg><span><strong>Sun</strong> the hour. Pull it to turn the day</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12.5" cy="8" r="1" fill="currentColor"/></svg><span><strong>Glass</strong> the sky overhead. Point at the moon or a star</span></li>
+          </ul>
         </div>
-        <div class="clock-orb"><solvarv-clock id="clock"></solvarv-clock></div>
+        <div class="clock-orb"><solvarv-clock id="clock" live></solvarv-clock></div>
       </section>
     </main>
+    <section class="worn" aria-labelledby="worn-title">
+      <div class="plate">
+        <img src="/demo/wrist.webp" alt="A wrist resting on a dark desk, with a round watch seen from straight above" width="1280" height="720" loading="lazy" decoding="async" />
+        <solvarv-clock id="worn" calm live flare="0.15"></solvarv-clock>
+      </div>
+      <div class="worn-text">
+        <h2 id="worn-title">Made for a glance</h2>
+        <p>At the size of a watch it keeps to what a glance can take: the time, how long the light lasts, and the sky. This one follows the clock above.</p>
+        <p class="aside">A picture of where it could sit. A version for Garmin watches is in testing</p>
+      </div>
+    </section>
   </body>
 </html>

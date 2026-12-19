@@ -8,13 +8,16 @@ export const CURTAINS = `vec3 tint(float h) {
   vec3 c = mix(vec3(0.10, 1.0, 0.46), vec3(0.22, 0.62, 0.75), smoothstep(118.0, 170.0, h) * 0.55);
   return mix(vec3(0.95, 0.25, 0.75), c, mix(1.0, smoothstep(97.0, 106.0, h), smoothstep(0.35, 0.8, uOval.z)));
 }
-/** The sky is seen through a wide lens tipped up, so the horizon lies on the shore and lines that
- *  stand straight up meet above the picture, as in a photograph. The way one looks: x east, y ahead, z up. */
+/** The sky is seen through a lens tipped up, so the horizon lies on the shore and lines that
+ *  stand straight up meet above the picture, as in a photograph. Across, the picture is the way one
+ *  looks, as the landscape is, turned with the camera. The way one looks: x to the right of the way
+ *  to the pole, y toward the pole, z up. */
 float lens() { return 0.56 * max(1.0, uWide / 2.2); }
 vec3 look(vec2 p) {
   float f = lens(), tilt = atan(0.5 - SHORE, f), c = cos(tilt), s = sin(tilt);
-  float x = (p.x - 0.5) * uWide, y = p.y - 0.5;
-  return vec3(x, f * c - y * s, f * s + y * c);
+  float y = p.y - 0.5, r = f * c - y * s;
+  float from = (uLook / ROUND - (uLat.x < 0.0 ? 0.5 : 0.0) + (p.x - 0.5) * uWide / ROUND) * TAU;
+  return vec3(sin(from) * r, cos(from) * r, f * s + y * c);
 }
 /** Where on the picture a way of looking lands. */
 vec2 onPicture(vec3 v) {
@@ -217,7 +220,9 @@ vec3 curtains(vec2 p) {
     vec2 at = vec2(gp * lu.x, gp * lu.y);
     float ring = (at.y - uOval.x + uOval.y * 0.3) / (uOval.y * 1.1);
     float patch_ = smoothstep(0.46, 0.74, noise(at / vec2(120.0, 60.0) + vec2(t * 0.012, 3.0)) * 0.75 + noise(at / vec2(47.0, 26.0) + 8.0) * 0.25) * exp(-ring * ring * ring * ring);
-    float beat = noise(at / vec2(190.0, 120.0) + 11.0) * 6.283 * 3.0, pace = 0.5 + 0.9 * noise(at / vec2(260.0, 170.0) + 5.0);
+    // Each patch keeps its own beat. The beat changes only slowly from one place to the next, less
+    // than once round over the sky, or the patches would pulse in rings round and round.
+    float beat = noise(at / vec2(190.0, 120.0) + 11.0) * 6.283 * 0.8, pace = 0.5 + 0.9 * noise(at / vec2(1300.0, 900.0) + 5.0);
     float pulse = 0.25 + 0.75 * smoothstep(-0.2, 0.5, sin(t * pace + beat));
     // Looked at from the side there is more of the layer to look through, until the air puts it out.
     sum += vec3(0.30, 0.78, 0.50) * patch_ * pulse * uShape.z * 0.55 * min(2.2, gp / 260.0 + 0.6) * exp(-gp / 1500.0);

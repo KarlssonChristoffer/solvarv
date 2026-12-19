@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { DAY, altitudes, clockTime, isoDay, monday, parseDay, dayStart, moonAge, solarDay, steadyClock, summerTime, warmth, sunAltitude, sunDay, wallClock, type Place } from "../src/sun";
+import { DAY, FARTHEST, altitudes, clockTime, isoDay, zoneOffset, monday, parseDay, dayStart, moonAge, solarDay, steadyClock, summerTime, warmth, sunAltitude, sunDay, wallClock, type Place } from "../src/sun";
 import { height, noaa } from "./noaa";
 
 const stockholm: Place = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" };
@@ -187,4 +187,17 @@ test("in winter time all year the light has no jump, and is still true", () => {
   expect(summerTime(parseDay("2026-07-01"), "Europe/Stockholm")).toBe(60);
   expect(summerTime(parseDay("2026-12-01"), "Europe/Stockholm")).toBe(0);
   expect(steadyClock(Date.parse("2026-07-01T07:00:00Z"), "Europe/Stockholm").minute).toBe(480);
+});
+
+test("the last days a date can hold are no days, and no moment breaks the clock", () => {
+  expect(parseDay("2026-12-14")).toBe(Math.floor(Date.parse("2026-12-14T00:00:00Z") / DAY));
+  for (const far of ["+275760-09-13", "+275759-01-01", "-271821-04-20"]) expect(parseDay(far), far).toBeNaN();
+  // The furthest that is one can be counted on from, a year and more.
+  const last = Math.floor(FARTHEST / DAY);
+  expect(parseDay(isoDay(last))).toBe(last);
+  expect(() => isoDay(last + 400)).not.toThrow();
+  expect(() => wallClock((last + 400) * DAY, "Europe/Stockholm")).not.toThrow();
+  for (const none of [8.64e15 + 1, -8.64e15 - 1, Infinity, NaN]) expect(() => zoneOffset(none, "Europe/Stockholm"), String(none)).not.toThrow();
+  expect(() => zoneOffset(0, "Nope/Nope")).toThrow();
+  expect(() => zoneOffset(NaN, "Nope/Nope")).toThrow();
 });

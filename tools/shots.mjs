@@ -1,0 +1,238 @@
+#!/usr/bin/env node
+// Takes pictures of <solvarv-day> in headless Firefox, at many times, dates and kinds of weather, so
+// that its look can be checked all the way round the turn, and puts them together on one sheet.
+//
+//   node tools/shots.mjs --out <folder>              every scene
+//   node tools/shots.mjs --out <folder> --only a,b   the scenes whose names contain a or b
+//   node tools/shots.mjs --out <folder> --width 1600
+//
+// It writes one PNG for each scene and `sheet.png` with all of them, and closes the browser and the
+// server it started.
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as freePort } from "node:net";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : fallback;
+};
+const OUT = resolve(option("out", join(tmpdir(), "solvarv-shots")));
+const ONLY = option("only", "").split(",").filter(Boolean);
+const WIDTH = Number(option("width", 1400));
+const HEIGHT = Math.round(WIDTH / 2.1);
+const COLUMNS = Number(option("columns", 3));
+const FIREFOX = process.env.FIREFOX ?? [
+  "C:/Program Files/Mozilla Firefox/firefox.exe",
+  "C:/Program Files (x86)/Mozilla Firefox/firefox.exe",
+  "/Applications/Firefox.app/Contents/MacOS/firefox",
+].find((p) => existsSync(p)) ?? "firefox";
+
+const STOCKHOLM = { lat: 59.33, lon: 18.07, tz: "Europe/Stockholm" };
+const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
+const CLEAR = [0.05, 0, 0.05, { wind: 1 }];
+/** name: where, when, the weather as low, middle and high cloud and the rest, and the storm. */
+const SCENES = {
+  "winter noon": { ...STOCKHOLM, date: "2026-12-19", time: "noon", weather: CLEAR },
+  "winter sunrise": { ...STOCKHOLM, date: "2026-12-19", time: "08:50", weather: CLEAR },
+  "winter sunset": { ...STOCKHOLM, date: "2026-12-19", time: "14:40", weather: [0.2, 0.1, 0.3, { wind: 3 }] },
+  "midsummer 00": { ...STOCKHOLM, date: "2026-06-21", time: "00:00", weather: CLEAR },
+  "midsummer 03 sunrise": { ...STOCKHOLM, date: "2026-06-21", time: "03:45", weather: CLEAR },
+  "midsummer 06": { ...STOCKHOLM, date: "2026-06-21", time: "06:00", weather: [0.15, 0, 0.2, { wind: 2 }] },
+  "midsummer 09": { ...STOCKHOLM, date: "2026-06-21", time: "09:00", weather: [0.3, 0, 0.1, { wind: 4 }] },
+  "midsummer 13": { ...STOCKHOLM, date: "2026-06-21", time: "13:00", weather: CLEAR },
+  "midsummer 17": { ...STOCKHOLM, date: "2026-06-21", time: "17:00", weather: [0.25, 0.1, 0.1, { wind: 3 }] },
+  "midsummer 21 sunset": { ...STOCKHOLM, date: "2026-06-21", time: "21:55", weather: CLEAR },
+  "equinox evening": { ...STOCKHOLM, date: "2026-09-22", time: "18:40", weather: [0.1, 0.2, 0.3, { wind: 2 }] },
+  "autumn morning": { ...STOCKHOLM, date: "2026-10-12", time: "08:30", weather: [0.2, 0, 0.1, { wind: 1 }] },
+  "mackerel east": { ...STOCKHOLM, date: "2026-06-21", time: "07:30", weather: [0.2, 0.5, 0.2, { wind: 9 }] },
+  "mackerel west": { ...STOCKHOLM, date: "2026-06-21", time: "19:00", weather: [0.2, 0.5, 0.2, { wind: 9 }] },
+  "storm": { ...STOCKHOLM, date: "2026-07-10", time: "15:00", weather: [0.5, 0.3, 0.2, { rain: 3, code: 95, cape: 1500 }] },
+  "rain and gale": { ...STOCKHOLM, date: "2026-08-10", time: "11:00", weather: [0.9, 0.6, 0.3, { rain: 3, wind: 14, code: 63 }] },
+  "aurora night": { ...KIRUNA, date: "2026-12-26", time: "22:00", kp: 7, weather: [0.03, 0, 0, { wind: 1 }] },
+  "aurora north midnight": { ...KIRUNA, date: "2026-03-05", time: "00:30", kp: 6, weather: [0.03, 0, 0, { wind: 1 }] },
+  "moonlit night": { ...STOCKHOLM, date: "2026-12-24", time: "21:00", kp: 0, weather: CLEAR },
+  "heaps few": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [0.25, 0, 0.05, { wind: 3 }] },
+  "heaps half": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [0.5, 0, 0.2, { wind: 3 }] },
+  "heaps many": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [0.75, 0, 0.1, { wind: 3 }] },
+  "high streaks": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [0.03, 0, 0.6, { wind: 3 }] },
+  "tropics noon": { lat: 1.29, lon: 103.85, tz: "Asia/Singapore", date: "2026-06-21", time: "13:00", weather: [0.3, 0, 0.1, { wind: 2 }] },
+};
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function port() {
+  return new Promise((ok, no) => {
+    const s = freePort().once("error", no).listen(0, "127.0.0.1", () => {
+      const { port } = s.address();
+      s.close(() => ok(port));
+    });
+  });
+}
+function kill(child) {
+  if (!child?.pid || child.exitCode !== null) return;
+  try {
+    if (process.platform === "win32") execFileSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore" });
+    else process.kill(-child.pid, "SIGKILL");
+  } catch {
+    child.kill("SIGKILL");
+  }
+}
+
+const cleanups = [];
+async function cleanUp() {
+  while (cleanups.length) {
+    try { await cleanups.pop()(); } catch {}
+  }
+}
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => cleanUp().then(() => process.exit(2)));
+
+async function main() {
+  mkdirSync(OUT, { recursive: true });
+  const { createServer } = await import("vite");
+  const at = await port();
+  const server = await createServer({ root: ROOT, configFile: join(ROOT, "vite.config.ts"), logLevel: "error", clearScreen: false, server: { port: at, strictPort: true, host: "127.0.0.1", hmr: false, watch: null } });
+  await server.listen();
+  cleanups.push(() => server.close());
+
+  const profile = mkdtempSync(join(tmpdir(), "solvarv-shots-ff-"));
+  writeFileSync(join(profile, "user.js"), [
+    'user_pref("remote.active-protocols", 1);',
+    'user_pref("browser.shell.checkDefaultBrowser", false);',
+    'user_pref("datareporting.policy.dataSubmissionEnabled", false);',
+    'user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);',
+  ].join("\n"));
+  const debug = await port();
+  const child = spawn(FIREFOX, ["--headless", "--no-remote", "--profile", profile, "--remote-debugging-port", String(debug), "--width", String(WIDTH), "--height", String(HEIGHT)], { stdio: "ignore", detached: process.platform !== "win32" });
+  cleanups.push(async () => {
+    kill(child);
+    await sleep(800);
+    rmSync(profile, { recursive: true, force: true });
+  });
+  let ws;
+  for (let i = 0; i < 60 && !ws; i++) {
+    await sleep(500);
+    try {
+      ws = await new Promise((ok, no) => {
+        const w = new WebSocket(`ws://127.0.0.1:${debug}/session`);
+        w.onopen = () => ok(w);
+        w.onerror = no;
+      });
+    } catch {}
+  }
+  if (!ws) throw new Error(`Firefox did not start (${FIREFOX})`);
+  cleanups.push(() => ws.close());
+  let id = 0;
+  const waits = new Map();
+  ws.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    waits.get(d.id)?.(d);
+  };
+  const send = (method, params = {}, limit = 60000) => Promise.race([
+    new Promise((r) => { waits.set(++id, r); ws.send(JSON.stringify({ id, method, params })); }),
+    sleep(limit).then(() => { throw new Error(`${method} took longer than ${limit / 1000} s`); }),
+  ]);
+  await send("session.new", { capabilities: {} });
+  const context = (await send("browsingContext.getTree", {})).result.contexts[0].context;
+  await send("browsingContext.setViewport", { context, viewport: { width: WIDTH, height: HEIGHT } });
+  await send("browsingContext.navigate", { context, url: `http://127.0.0.1:${at}/tools/perf.html`, wait: "complete" });
+  const run = async (body, limit = 90000) => {
+    const r = await send("script.evaluate", { expression: `(async () => { await new Promise((r) => { const t = () => window.solvarvReady ? r() : setTimeout(t, 50); t(); }); ${body} })().then(JSON.stringify)`, target: { context }, awaitPromise: true }, limit);
+    if (r.result?.type === "exception" || r.error) throw new Error(r.result?.exceptionDetails?.text ?? r.message ?? JSON.stringify(r));
+    return JSON.parse(r.result.result.value ?? "null");
+  };
+
+  console.log("renderer:", await run(`
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const f = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT), m = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.MEDIUM_FLOAT);
+    return (info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + " highp " + f.precision + " mediump " + m.precision;`));
+  // --probe: what every float uniform was last set to, by name, after each scene.
+  const PROBE = args.includes("--probe");
+  if (PROBE) await run(`
+    const P = WebGL2RenderingContext.prototype, names = new WeakMap();
+    window.uniforms = {};
+    const get = P.getUniformLocation;
+    P.getUniformLocation = function (p, name) { const l = get.call(this, p, name); if (l) names.set(l, name); return l; };
+    for (const f of ["uniform1f", "uniform2f", "uniform4f"]) {
+      const real = P[f];
+      P[f] = function (l, ...v) { if (l && names.has(l)) window.uniforms[names.get(l)] = v.map((x) => +x.toFixed(4)).join(" "); return real.call(this, l, ...v); };
+    }
+    return true;`);
+  // --film "scene" --step 60: that scene at every step of minutes through its day, to see it turn.
+  const FILM = option("film", "");
+  if (FILM) {
+    const base = SCENES[FILM];
+    if (!base) throw new Error(`no scene ${FILM}`);
+    const step = Number(option("step", 60)), from = Number(option("from", 0)), to = Number(option("to", 1440));
+    for (let m = from; m < to; m += step) {
+      const time = `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+      SCENES[`${FILM} ${time}`] = { ...base, time };
+    }
+    for (const n of Object.keys(SCENES)) if (!n.startsWith(`${FILM} `) || n === FILM) delete SCENES[n];
+  }
+  const names = Object.keys(SCENES).filter((n) => FILM || !ONLY.length || ONLY.some((o) => n.includes(o)));
+  const shots = [];
+  let first = true;
+  for (const name of names) {
+    const o = SCENES[name];
+    const [low, mid, high, more] = o.weather;
+    await run(`
+      document.body.style.margin = "0";
+      // One picture for all of them, as on the site, where the place and the time change under it.
+      let e = document.querySelector("solvarv-day");
+      if (!e) {
+        e = document.createElement("solvarv-day");
+        e.style.cssText = "display:block;width:${WIDTH}px;--solvarv-height:${HEIGHT}px;--solvarv-radius:0";
+        document.body.append(e);
+      }
+      e.setAttribute("timezone", ${JSON.stringify(o.tz)}); e.setAttribute("lat", ${o.lat}); e.setAttribute("lon", ${o.lon});
+      e.setAttribute("date", ${JSON.stringify(o.date)}); e.setAttribute("time", ${JSON.stringify(o.time)});
+      e.setAttribute("kp", ${JSON.stringify(String(o.kp ?? 0))});
+      e.weather = { cloud: ${Math.max(low, mid, high)}, wind: 4, direction: 270, at: Date.now(), ahead: [{ at: Date.now(), low: ${low}, mid: ${mid}, high: ${high} }], ...${JSON.stringify(more)} };
+      return true;`);
+    // The first picture builds every program; later ones reuse them.
+    await sleep(first ? 12000 : 3500);
+    first = false;
+    const shot = await send("browsingContext.captureScreenshot", { context, origin: "viewport" });
+    const data = shot.result?.data;
+    if (!data) throw new Error(`no picture of ${name}: ${JSON.stringify(shot).slice(0, 200)}`);
+    const file = join(OUT, `${name.replace(/\s+/g, "-")}.png`);
+    writeFileSync(file, Buffer.from(data, "base64"));
+    shots.push({ name, data });
+    console.log(`${name}: ${file}`);
+    if (PROBE) console.log(await run("return window.uniforms;"));
+  }
+
+  // All of them on one sheet, each with its name.
+  const sheet = await run(`
+    document.querySelector("solvarv-day")?.remove();
+    const shots = ${JSON.stringify(shots)};
+    const w = ${Math.round(WIDTH / 2)}, h = ${Math.round(HEIGHT / 2)}, gap = 6, cols = Math.min(${COLUMNS}, shots.length), rows = Math.ceil(shots.length / cols);
+    const c = document.createElement("canvas");
+    c.width = cols * (w + gap) + gap; c.height = rows * (h + gap) + gap;
+    const g = c.getContext("2d");
+    g.fillStyle = "#111"; g.fillRect(0, 0, c.width, c.height);
+    for (const [i, s] of shots.entries()) {
+      const img = new Image();
+      img.src = "data:image/png;base64," + s.data;
+      await img.decode();
+      const x = gap + (i % cols) * (w + gap), y = gap + Math.floor(i / cols) * (h + gap);
+      g.drawImage(img, x, y, w, h);
+      g.font = "600 15px sans-serif"; g.fillStyle = "rgba(0,0,0,.6)"; g.fillRect(x, y, g.measureText(s.name).width + 12, 22);
+      g.fillStyle = "#fff"; g.fillText(s.name, x + 6, y + 16);
+    }
+    return c.toDataURL("image/png").split(",")[1];`);
+  const file = join(OUT, "sheet.png");
+  writeFileSync(file, Buffer.from(sheet, "base64"));
+  console.log(`sheet: ${file}`);
+}
+
+main().then(cleanUp, async (error) => {
+  console.error(error);
+  await cleanUp();
+  process.exit(2);
+}).then(() => process.exit(0));

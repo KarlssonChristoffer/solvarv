@@ -51,3 +51,23 @@ describe("weather", () => {
     await expect(weatherNow({ lat: 200, lon: 0 })).rejects.toThrow();
   });
 });
+
+describe("weather that is handed in wrong", () => {
+  it("leaves out hours that are no hours", () => {
+    const w = asWeather({ cloud: 0.5, ahead: [null, undefined, 5, "x", { at: "x" }, { at: 1000, cloud: 2 }] as never });
+    expect(w?.ahead).toEqual([{ at: 1000, cloud: 1 }]);
+  });
+
+  it("asks a source again for a place it has not kept, however many places there were", async () => {
+    let asked = 0;
+    weatherFrom(async () => { asked++; return { cloud: 0.2 }; });
+    for (let i = 0; i < 500; i++) await weatherNow({ lat: (i % 90) + 0.01 * Math.floor(i / 90), lon: i % 180 });
+    expect(asked).toBe(500);
+    // The last one is still kept, and the first has been let go.
+    await weatherNow({ lat: (499 % 90) + 0.01 * Math.floor(499 / 90), lon: 499 % 180 });
+    expect(asked).toBe(500);
+    await weatherNow({ lat: 0, lon: 0 });
+    expect(asked).toBe(501);
+    weatherFrom(null);
+  });
+});

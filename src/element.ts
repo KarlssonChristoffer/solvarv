@@ -1,4 +1,4 @@
-import { wallClock, zoneOffset, type Place } from "./sun.js";
+import { FARTHEST, wallClock, zoneOffset, type Place } from "./sun.js";
 
 export type RGB = [number, number, number];
 export type Inks = { night: RGB; dusk: RGB; day: RGB; ink: RGB; muted: RGB; surface: RGB };
@@ -58,14 +58,17 @@ export const still = () => (less ??= matchMedia("(prefers-reduced-motion: reduce
 
 const warned = new Set<string>();
 function warn(name: string, value: string) {
-  const text = `solvarv: ${name}="${value}" cannot be used, so it counts as left out.`;
+  const text = `solvarv: ${name}="${value.slice(0, 200)}" cannot be used, so it counts as left out.`;
   if (!warned.has(text)) console.warn(text);
+  // A page that writes a new wrong value every second is not remembered for ever.
+  if (warned.size >= 500) warned.clear();
   warned.add(text);
 }
 
 const zones = new Map<string, boolean>();
 function isZone(name: string): boolean {
   if (!zones.has(name)) {
+    if (zones.size >= 600) zones.clear();
     try {
       zoneOffset(0, name);
       zones.set(name, true);
@@ -89,8 +92,6 @@ function minutely() {
   }
 }
 
-/** The last days a date can hold leave no room to count on from them. */
-const LAST = 8.64e15 - 800 * 86_400_000;
 
 /** What the components share: where they are, their colours, and drawing at most once a frame.
  *
@@ -132,7 +133,7 @@ export abstract class SolvarvElement extends Base {
     const raw = this.getAttribute(name);
     if (!raw?.trim()) return NaN;
     const at = Date.parse(raw);
-    if (Math.abs(at) <= LAST) return at;
+    if (Math.abs(at) <= FARTHEST) return at;
     warn(name, raw);
     return NaN;
   }
@@ -172,7 +173,7 @@ export abstract class SolvarvElement extends Base {
   connectedCallback() {
     if (!this.root) {
       this.root = this.attachShadow({ mode: "open" });
-      this.root.innerHTML = `<style>${SHARED}</style><div class="probe" aria-hidden="true">${INKS.map((name) => `<i style="color:var(--_${name})"></i>`).join("")}</div>${this.template()}`;
+      write(this.root, `<style>${SHARED}</style><div class="probe" aria-hidden="true">${INKS.map((name) => `<i style="color:var(--_${name})"></i>`).join("")}</div>${this.template()}`);
       this.#probe = this.root.querySelector(".probe")!;
       // The browser starts a transition when one of the colours changes, wherever on the page it was set.
       this.#probe.addEventListener("transitionend", this.#again);
@@ -240,6 +241,42 @@ export abstract class SolvarvElement extends Base {
     for (const p of probes) p.style.transition = "";
     if (this.#colours === (this.#colours = colours.join())) return;
     this.inks = Object.fromEntries(INKS.map((name, i) => [name, toRgb(colours[i]!)])) as Inks;
+  }
+}
+
+const sheets = new Map<string, CSSStyleSheet>();
+/** Styles for a shadow tree, as a sheet that is made once and shared by all that have the same. A page whose
+ *  Content-Security-Policy has no `'unsafe-inline'` for styles takes a sheet made by script, and no `<style>`. */
+export function addSheet(root: ShadowRoot, css: string): boolean {
+  try {
+    let sheet = sheets.get(css);
+    if (!sheet) {
+      sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      sheets.set(css, sheet);
+    }
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    return true;
+  } catch {
+    return false; // an old browser, which gets a `<style>`
+  }
+}
+
+/** Writes HTML of our own making into an element: all of it, or with `where` beside what is there. The
+ *  same policy takes no `style="…"` in HTML either, but it does take a style that is set by script. So the
+ *  `<style>` of a shadow tree is adopted, and each `style` is set on its element once it is made. */
+export function write(into: Element | ShadowRoot, html: string, where?: InsertPosition) {
+  if ("adoptedStyleSheets" in into) html = html.replace(/<style>([\s\S]*?)<\/style>/g, (all, css: string) => (addSheet(into, css) ? "" : all));
+  const styled = html.includes(' style="');
+  if (styled) html = html.replaceAll(' style="', ' data-solvarv-style="');
+  if (where) (into as Element).insertAdjacentHTML(where, html);
+  else into.innerHTML = html;
+  if (!styled) return;
+  // Beside what was there, the new ones are among its neighbours.
+  const from = where === "beforebegin" || where === "afterend" ? (into.parentNode as ParentNode | null) ?? into : into;
+  for (const el of from.querySelectorAll<HTMLElement | SVGElement>("[data-solvarv-style]")) {
+    el.style.cssText = el.getAttribute("data-solvarv-style")!;
+    el.removeAttribute("data-solvarv-style");
   }
 }
 

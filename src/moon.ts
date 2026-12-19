@@ -291,9 +291,9 @@ export class SolvarvMoon extends SolvarvPicture {
     const svg = this.root.querySelector("svg")!;
     const { phase, limb } = this.#moon;
     const bulge = -Math.cos(phase);
-    svg.querySelector("circle")!.setAttribute("style", "fill: color-mix(in srgb, var(--_night) 25%, var(--_surface))");
+    svg.querySelector("circle")!.style.cssText = "fill: color-mix(in srgb, var(--_night) 25%, var(--_surface))";
     const path = svg.querySelector("path")!;
-    path.setAttribute("style", "fill: var(--_day)");
+    path.style.cssText = "fill: var(--_day)";
     path.setAttribute("d", `M-1 0A1 1 0 0 1 1 0A1 ${Math.abs(bulge).toFixed(4)} 0 0 ${bulge > 0 ? 0 : 1} -1 0Z`);
     path.setAttribute("transform", `rotate(${((-limb * 180) / Math.PI + (this.lat < 0 ? 180 : 0)).toFixed(2)})`);
   }
