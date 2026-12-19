@@ -367,36 +367,25 @@ class SolvarvView extends WatchUi.WatchFace {
         if (heights.size() < 145) {
             return;
         }
-        // A soft glow under the daylight first, then the line itself.
+        // A soft glow under the daylight first, then the line itself. The light fades into the night
+        // line through twilight, from 6 degrees down to 2 up, in colour and thickness alike.
         for (var pass = dim ? 1 : 0; pass < 2; pass++) {
             for (var i = 0; i < 144; i++) {
                 var h = (heights[i] + heights[i + 1]) / 2;
-                var colour;
-                var pen;
-                if (h < Sun.DUSK) {
-                    if (pass == 0) {
+                var t = clamp((h - Sun.DUSK) / (2 - Sun.DUSK));
+                t = t * t * (3 - 2 * t);
+                var day = h < 18 ? mix(HORIZON_GLOW, NOON_GLOW, clamp(h / 18)) : mix(NOON_GLOW, HIGH_GLOW, clamp((h - 18) / 30));
+                var colour = mix(NIGHT, day, t);
+                var pen = Math.round(2 + 3 * t).toNumber();
+                if (pass == 0) {
+                    if (t < 0.15) {
                         continue;
                     }
-                    colour = dim ? 0x241F30 : NIGHT;
-                    pen = dim ? 1 : 2;
-                } else if (h < Sun.HORIZON) {
-                    if (pass == 0) {
-                        continue;
-                    }
-                    colour = mix(NIGHT, 0xB0604A, (h - Sun.DUSK) / (Sun.HORIZON - Sun.DUSK));
-                    pen = dim ? 1 : 2;
-                    if (dim) {
-                        colour = mix(0x000000, colour, 0.5);
-                    }
-                } else {
-                    colour = h < 18 ? mix(HORIZON_GLOW, NOON_GLOW, h / 18) : mix(NOON_GLOW, HIGH_GLOW, clamp((h - 18) / 30));
-                    pen = dim ? 3 : 5;
-                    if (pass == 0) {
-                        colour = mix(BAND, colour, 0.3);
-                        pen = 10;
-                    } else if (dim) {
-                        colour = mix(0x000000, colour, 0.6);
-                    }
+                    colour = mix(BAND, colour, 0.3 * t);
+                    pen = Math.round(10 * t).toNumber();
+                } else if (dim) {
+                    colour = mix(0x241F30, mix(0x000000, day, 0.6), t);
+                    pen = Math.round(1 + 2 * t).toNumber();
                 }
                 dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
                 dc.setPenWidth(pen);
@@ -450,24 +439,21 @@ class SolvarvView extends WatchUi.WatchFace {
         }
     }
 
-    //! The sun on its track, at the hour. Under the horizon it is a dark ball with a thin warm edge,
-    //! as on the web clock, still showing the hour; the edge cools as the sun goes deeper.
+    //! The sun on its track, at the hour. After sunset it is gone: the moon is then the only body
+    //! on the face, and the line under the time says how long until sunrise.
     function drawSun(dc as Graphics.Dc, cx as Number, cy as Number, minute as Double, dim as Boolean) as Void {
+        if (up <= Sun.HORIZON) {
+            return;
+        }
         var p = at(cx, cy, R_LINE, minute);
         if (dim) {
-            dc.setColor(up > Sun.HORIZON ? 0xC89A60 : 0x5E5878, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(0xC89A60, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(p[0], p[1], 5);
             return;
         }
-        if (up > -1.0d && sunBitmap != null) {
+        if (sunBitmap != null) {
             dc.drawBitmap(p[0] - 64, p[1] - 64, sunBitmap);
-            return;
         }
-        dc.setColor(0x080A12, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(p[0], p[1], 11);
-        dc.setColor(mix(0x3A3552, 0xC0703F, clamp((up + 40) / 36)), Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(2);
-        dc.drawCircle(p[0], p[1], 9);
     }
 
     //! Where the moon stands in the glass, as on the web clock: the middle of the glass is straight

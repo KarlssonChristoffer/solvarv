@@ -3,8 +3,8 @@
 The solvarv clock as a Connect IQ watch face, drawn after the web clock. It's a 24-hour dial with noon at the top and midnight at the bottom, and the day runs clockwise.
 
 - **Glass:** the whole face is the sky overhead, out to the screen's edge, with no rings round it. Near the edge the sky goes dark, as toward a horizon.
-- **The day's light:** a thin line on that dark outer part of the sky. It's orange near the horizon, gold toward noon and violet at night, coloured every ten minutes by how high the sun is then.
-- **Sun:** a bloom on that line at the current hour. Under the horizon it is a dark ball with a thin warm edge, as on the web clock, still showing the hour; the edge cools as the sun goes deeper.
+- **The day's light:** a thin line on that dark outer part of the sky. It's orange near the horizon, gold toward noon and violet at night, coloured every ten minutes by how high the sun is then. Through twilight, from 6° below the horizon to 2° above, it fades from the thin violet night line into the full orange, in colour and thickness alike.
+- **Sun:** a bloom on that line at the current hour. After sunset it is gone (on the web clock it stays as a dark ball, because there it is the handle you drag to change the time); its light lingers in the sky through dusk. Always-on mode shows it as a small dot while it is up.
 - **Moon:** in the sky, where it really stands over you, as on the web clock: straight up is the middle of the glass and the horizon is near its edge, with east on the left, and it turns with the compass. It is lit from the side the sun is on, at today's phase. At night it is part of the sky, not laid on it: its dark side is the sky itself, its edge is soft, it lights the air round it (a thin moon hardly at all), and thin streaks of cloud cross it, lit by it. By day it is a pale shape in the blue. Behind cloud it isn't seen. In always-on mode it is a thin outline of its lit part.
 - **Light in the sky:** a glow round the sun spills into the sky and goes round with it; after dark the moon has its own.
 - **Seconds:** while the watch is awake, a light runs round just inside the day's light once a minute.
