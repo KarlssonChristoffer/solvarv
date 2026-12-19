@@ -655,7 +655,7 @@ const CODE: Record<string, Parameters<typeof codeBlock>[1]> = {
   install: () => (byHand ? "npm install solvarv\n\n// in your page\nimport \"solvarv\";" : PROMPT),
 };
 /** What to hand to the one that writes the code. The README comes with the package, so it is the one for the version that was installed. */
-const PROMPT = `Add solvarv to this project. It is an npm package of web components that show time against the light outside: a year as a ring around the sun, a day over a lake, a clock, the moon, the Earth, and small lines for timestamps, daylight and weather. They can be seen at https://solvarv.xyz
+const PROMPT = `Add solvarv to this project. It is an npm package of web components that show time against the light outside: a year as a ring around the sun, a day over a lake, the moon, the Earth, and small lines for timestamps, daylight and weather. They can be seen at https://solvarv.xyz
 
 1. Run npm install solvarv
 2. Read node_modules/solvarv/README.md before you write anything. It has every tag, attribute, event and CSS property. Do not guess them.
