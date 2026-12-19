@@ -6,13 +6,21 @@ async function get(url: string): Promise<unknown> {
   return answer.json();
 }
 const kept = new Map<string, { at: number; what: Promise<unknown> }>();
+/** Takes out what is too old to be used again, once there is much of it: a page may ask about any number of places. */
+function tidy(all: Map<string, { at: number }>) {
+  if (all.size < 200) return;
+  for (const [key, one] of all) if (Date.now() - one.at >= 600_000) all.delete(key);
+  // All of it is fresh: the oldest go, which are the first.
+  for (const key of all.keys()) { if (all.size < 200) break; all.delete(key); }
+}
 /** The same question within ten minutes is only asked once. */
 function ask(url: string): Promise<unknown> {
   const old = kept.get(url);
   if (old && Date.now() - old.at < 600_000) return old.what;
   const what = get(url);
+  tidy(kept);
   kept.set(url, { at: Date.now(), what });
-  what.catch(() => kept.delete(url));
+  what.catch(() => { if (kept.get(url)?.what === what) kept.delete(url); });
   return what;
 }
 
@@ -65,7 +73,9 @@ const share = (v: unknown) => Math.min(1, Math.max(0, Number(v) || 0));
 const some = (v: unknown) => Math.max(0, Number(v) || 0);
 /** A number that may be left out: NaN then, and never under 0. */
 const maybe = (v: unknown) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? NaN : Math.max(0, Number(v)));
-function asHour(h: Partial<Hour>): Hour {
+function asHour(h: Partial<Hour> | null | undefined): Hour {
+  // What is no hour at all has no time, and is left out with those.
+  if (!h || typeof h !== "object") return { at: NaN, cloud: 0 };
   const hour: Hour = { at: Number(h.at), cloud: share(h.cloud) };
   for (const layer of ["low", "mid", "high"] as const) if (Number.isFinite(maybe(h[layer]))) hour[layer] = share(h[layer]);
   if (Number.isFinite(maybe(h.uv))) hour.uv = maybe(h.uv);
@@ -146,6 +156,7 @@ export function weatherNow(place: { lat: number; lon: number }): Promise<Weather
     if (!all) throw new Error("solvarv: the weather source gave no weather");
     return all;
   });
+  tidy(weathers);
   weathers.set(key, { at: Date.now(), what });
   what.catch(() => { if (weathers.get(key)?.what === what) weathers.delete(key); });
   return what;
@@ -185,6 +196,12 @@ export class Feed {
 
   /** True when the weather was asked for and no answer came. It is asked for again within the quarter. */
   get lost(): boolean { return this.#lost !== "" && this.#lost === this.#asked; }
+
+  /** The component has left the page: nothing is asked for on its behalf until it is back and draws again. */
+  stop() {
+    clearTimeout(this.#timer);
+    this.#asked = "";
+  }
 
   /** The weather to draw, or null when there is none, or none yet. */
   read(): Weather | null {

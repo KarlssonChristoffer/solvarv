@@ -1,4 +1,4 @@
-import { SolvarvElement, css, dateText, mix, type RGB } from "./element.js";
+import { SolvarvElement, css, dateText, mix, write, type RGB } from "./element.js";
 import type { Person } from "./earth.js";
 import { EASE, Follow, play, seen, unseen, whileSeen } from "./glide.js";
 import { moonAt } from "./luna.js";
@@ -52,8 +52,8 @@ export class SolvarvTeam extends SolvarvElement {
 
   get people(): Person[] { return this.#people; }
   set people(all: Person[]) {
-    this.#people = [...all]
-      .filter((p) => Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lon))
+    this.#people = [...(all ?? [])]
+      .filter((p) => p && Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lon))
       .map((p) => ({ ...p, zone: zoneOf(p) }));
     this.#version++;
     this.refresh();
@@ -336,7 +336,7 @@ export class SolvarvTeam extends SolvarvElement {
     bands.querySelectorAll(".share, .hour").forEach((el) => el.remove());
     const back = [6, 12, 18].map((h) => `<i class="hour" style="left:${(h / 24) * 100}%"></i>`).join("")
       + this.#shared.map((o) => `<i class="share" style="left:${((o.from - start) / DAY) * 100}%;width:${((o.to - o.from) / DAY) * 100}%;background:linear-gradient(${css(t.glow, t.dark ? 0.5 : 0.8)}, ${css(t.glow, t.dark ? 0.2 : 0.4)})"></i>`).join("");
-    bands.insertAdjacentHTML("afterbegin", back);
+    write(bands, back, "afterbegin");
   }
 
   /** On a dark page the deepest night is all but the page itself, so the ribbons stop a little short of it. */
@@ -367,8 +367,8 @@ export class SolvarvTeam extends SolvarvElement {
   /** The hours along the top, in your clock, and the times everybody shares in front of them. */
   #hours() {
     const hours = this.#el(".hours"), w = this.#width;
-    hours.innerHTML = [0, 6, 12, 18, 24].map((h) => `<span${h === 24 ? ' class="last"' : ""} style="left:${(h / 24) * 100}%">${String(h).padStart(2, "0")}</span>`).join("")
-      + this.#shared.map((o) => `<b>${this.#range(o)}</b>`).join("");
+    write(hours, [0, 6, 12, 18, 24].map((h) => `<span${h === 24 ? ' class="last"' : ""} style="left:${(h / 24) * 100}%">${String(h).padStart(2, "0")}</span>`).join("")
+      + this.#shared.map((o) => `<b>${this.#range(o)}</b>`).join(""));
     const marks = [...hours.querySelectorAll("span")].map((el) => ({ el, box: el.getBoundingClientRect() }));
     const left = hours.getBoundingClientRect().left;
     const placed: [number, number][] = [];

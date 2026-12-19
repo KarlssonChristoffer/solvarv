@@ -206,6 +206,7 @@ export class SolvarvAuroraChip extends SolvarvElement {
     this.#rest?.();
     unseen(this);
     this.#told = "";
+    this.#feed.stop();
     super.disconnectedCallback();
   }
 

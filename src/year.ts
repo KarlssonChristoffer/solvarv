@@ -2,7 +2,7 @@ import { SolvarvDay } from "./day.js";
 import { SolvarvElement, css, dateText, mix, ramp, still, type RGB } from "./element.js";
 import { Loop, context, drew, fit, holding, isDark, leave, measure, oneAtATime, settled as sized, size, turn, veil, type GL } from "./gl.js";
 import { RING, Ring, TUBE, YEAR, camera, hit, project, type Camera, type Vec } from "./ring.js";
-import {
+import { FARTHEST,
   DAY, HORIZON, altitudes, duration, isoDay, lightAt, monday, parseDay, solarDay, steadyClock, sunAltitude, sunDay, wallClock,
   type DayNumber, type SunDay,
 } from "./sun.js";
@@ -139,7 +139,7 @@ export class SolvarvYear extends SolvarvElement {
   /** When things happened: dates, ms since 1970, or ISO strings. */
   get moments(): number[] { return this.#moments; }
   set moments(list: Iterable<Moment> | null | undefined) {
-    this.#moments = [...(list ?? [])].map((m) => new Date(m).getTime()).filter(Number.isFinite);
+    this.#moments = [...(list ?? [])].map((m) => new Date(m).getTime()).filter((ms) => Math.abs(ms) <= FARTHEST);
     this.#pointsKey = this.#ringKey = "";
     this.refresh();
   }

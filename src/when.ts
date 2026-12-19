@@ -1,4 +1,4 @@
-import { SolvarvElement, still, type RGB } from "./element.js";
+import { SolvarvElement, addSheet, still, type RGB } from "./element.js";
 import { EASE } from "./glide.js";
 import { moonAt } from "./luna.js";
 import { moonArt, skyAt, skyEnds, skyGlyph, type GlyphInks, type Sky } from "./sky.js";
@@ -277,7 +277,8 @@ export class SolvarvWhen extends SolvarvElement {
       // The label of the glyph says the same, so it is not read out twice.
       this.#card.setAttribute("aria-hidden", "true");
       this.#card.setAttribute("popover", "manual");
-      this.root.append(Object.assign(document.createElement("style"), { textContent: CARD }), this.#card);
+      if (!addSheet(this.root, CARD)) this.root.append(Object.assign(document.createElement("style"), { textContent: CARD }));
+      this.root.append(this.#card);
     }
     this.#fill();
     this.#card.toggleAttribute("data-open", true);

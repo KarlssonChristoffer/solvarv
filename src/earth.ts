@@ -127,7 +127,7 @@ export class SolvarvEarth extends SolvarvPicture {
 
   get people(): Person[] { return this.#people; }
   set people(all: Person[]) {
-    this.#people = [...all].filter((p) => Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lon));
+    this.#people = [...(all ?? [])].filter((p) => p && Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lon));
     this.refresh();
   }
   /** Those who are in their waking hours at the moment shown. */
