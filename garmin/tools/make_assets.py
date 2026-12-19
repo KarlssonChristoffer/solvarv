@@ -32,7 +32,7 @@ COMPASS = 319  # web px: where N, E, S and W are written in the glass
 
 
 def glass(captures: Path) -> None:
-    side = round(2 * GLASS * SCALE)
+    side = 372  # the glass on the watch: 186 px across the middle
     for name in ["night", "dusk", "golden", "low", "high"]:
         im = Image.open(captures / f"{name}.png").convert("RGB")
         px = im.load()

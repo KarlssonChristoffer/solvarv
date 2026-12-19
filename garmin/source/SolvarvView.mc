@@ -8,6 +8,7 @@ import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.Position;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
@@ -28,8 +29,8 @@ class SolvarvView extends WatchUi.WatchFace {
     const MARKS = 0x8C8C96;
 
     // Where things are on a 454 px face, scaled from the web clock (its outer bronze ring at 223).
-    const R_LINE = 199;
-    const R_GLASS = 164;
+    const R_LINE = 201;
+    const R_GLASS = 186;
 
     // In always-on mode everything moves a few pixels each minute, so no pixel stays lit for long.
     const SHIFT = [[-3, 0], [0, 3], [3, 0], [0, -3]];
@@ -45,6 +46,7 @@ class SolvarvView extends WatchUi.WatchFace {
     var sunAngle as Double = 0.0d;
     var moonAge as Double = 0.0d;
     var place as Array<Double>? = null;
+    var stored as Array<Double>? = null;
     // The sun's height through the day, every 10 minutes, worked out once a day.
     var dayKey as String = "";
     var heights as Array<Double> = [];
@@ -191,11 +193,11 @@ class SolvarvView extends WatchUi.WatchFace {
 
         // The dark band the light runs in, warmed where the sun stands.
         var light = clamp((up + 4) / 10);
-        dc.setPenWidth(42);
+        dc.setPenWidth(32);
         for (var a = 0; a < 360; a += 5) {
             var near = Math.pow(Math.cos(gap(a + 2.5, sunAngle) * Sun.RAD / 2), 16);
             dc.setColor(mix(BAND, BAND_LIT, light * near), Graphics.COLOR_TRANSPARENT);
-            dc.drawArc(cx, cy, R_LINE, Graphics.ARC_CLOCKWISE, 90 - a, 90 - a - 5.5);
+            dc.drawArc(cx, cy, 207, Graphics.ARC_CLOCKWISE, 90 - a, 90 - a - 5.5);
         }
         // The bronze rings, bevelled: a dark body, a lit crest, lit toward the sun.
         for (var a = 0; a < 360; a += 5) {
@@ -206,15 +208,15 @@ class SolvarvView extends WatchUi.WatchFace {
             dc.setPenWidth(7);
             dc.setColor(mix(0x0C0A0A, BRONZE_DARK, 0.6 + lit), Graphics.COLOR_TRANSPARENT);
             dc.drawArc(cx, cy, 221, Graphics.ARC_CLOCKWISE, from, to);
-            dc.drawArc(cx, cy, 178, Graphics.ARC_CLOCKWISE, from, to);
+            dc.drawArc(cx, cy, 190, Graphics.ARC_CLOCKWISE, from, to);
             dc.setPenWidth(3);
             dc.setColor(mix(BRONZE_DARK, BRONZE_LIT, lit), Graphics.COLOR_TRANSPARENT);
             dc.drawArc(cx, cy, 222, Graphics.ARC_CLOCKWISE, from, to);
-            dc.drawArc(cx, cy, 179, Graphics.ARC_CLOCKWISE, from, to);
+            dc.drawArc(cx, cy, 191, Graphics.ARC_CLOCKWISE, from, to);
             dc.setPenWidth(1);
             dc.setColor(mix(BRONZE_LIT, 0xFFF0DC, lit * 0.8), Graphics.COLOR_TRANSPARENT);
             dc.drawArc(cx, cy, 223, Graphics.ARC_CLOCKWISE, from, to);
-            dc.drawArc(cx, cy, 180, Graphics.ARC_CLOCKWISE, from, to);
+            dc.drawArc(cx, cy, 192, Graphics.ARC_CLOCKWISE, from, to);
         }
         drawLight(dc, cx, cy, false);
         drawMarks(dc, cx, cy);
@@ -232,11 +234,11 @@ class SolvarvView extends WatchUi.WatchFace {
         }
         // The lip around it, then the sky.
         dc.setColor(0x1A1C28, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(12);
-        dc.drawCircle(cx, cy, 170);
+        dc.setPenWidth(3);
+        dc.drawCircle(cx, cy, 188);
         dc.setColor(0x4A5068, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(2);
-        dc.drawCircle(cx, cy, 166);
+        dc.drawCircle(cx, cy, 187);
         if (glass != null) {
             dc.drawBitmap(cx - R_GLASS, cy - R_GLASS, glass);
         }
@@ -244,8 +246,8 @@ class SolvarvView extends WatchUi.WatchFace {
         var letters = ["N", "W", "S", "E"];
         dc.setColor(0xB4B9CC, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < 4; i++) {
-            var x = cx + 150 * Math.sin(i * 90 * Sun.RAD);
-            var y = cy - 150 * Math.cos(i * 90 * Sun.RAD);
+            var x = cx + 171 * Math.sin(i * 90 * Sun.RAD);
+            var y = cy - 171 * Math.cos(i * 90 * Sun.RAD);
             dc.drawText(x, y, fonts[:compass], letters[i], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
     }
@@ -281,15 +283,15 @@ class SolvarvView extends WatchUi.WatchFace {
             var a = 90 - (sunAngle + d);
             dc.setPenWidth(2);
             tint(dc, argb(mix(colour, 0xFFFFFF, 0.4), (glint > 1 ? 1 : glint) * strength));
-            dc.drawArc(cx, cy, 159, Graphics.ARC_CLOCKWISE, a, a - 4);
+            dc.drawArc(cx, cy, 181, Graphics.ARC_CLOCKWISE, a, a - 4);
             var gather = 0.75 * Math.pow(back, 5) * strength;
             var far = a + 180;
             dc.setPenWidth(3);
             tint(dc, argb(mix(colour, 0xFF9070, 0.3), gather));
-            dc.drawArc(cx, cy, 143, Graphics.ARC_CLOCKWISE, far, far - 4);
+            dc.drawArc(cx, cy, 164, Graphics.ARC_CLOCKWISE, far, far - 4);
             dc.setPenWidth(2);
             tint(dc, argb(mix(colour, 0x80B0FF, 0.5), gather * 0.7));
-            dc.drawArc(cx, cy, 146, Graphics.ARC_CLOCKWISE, far, far - 4);
+            dc.drawArc(cx, cy, 167, Graphics.ARC_CLOCKWISE, far, far - 4);
         }
     }
 
@@ -305,7 +307,7 @@ class SolvarvView extends WatchUi.WatchFace {
             var fade = Math.pow(1 - k / 18.0, 2);
             dc.setPenWidth(k < 2 ? 4 : 3);
             tint(dc, argb(k < 2 ? 0xFFFFFF : 0xD8E0FF, 0.95 * fade));
-            dc.drawArc(cx, cy, 158, Graphics.ARC_COUNTER_CLOCKWISE, a, a + 3);
+            dc.drawArc(cx, cy, 180, Graphics.ARC_COUNTER_CLOCKWISE, a, a + 3);
         }
     }
 
@@ -377,14 +379,6 @@ class SolvarvView extends WatchUi.WatchFace {
     //! Hour marks on the outer edge, and the hours at the quarters and the sunrise and sunset written
     //! along the band, as on the web clock. An hour gives way to a sunrise or sunset near it.
     function drawMarks(dc as Graphics.Dc, cx as Number, cy as Number) as Void {
-        for (var h = 0; h < 24; h++) {
-            var major = h % 6 == 0;
-            dc.setColor(major ? 0x61626A : 0x37383E, Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(major ? 2 : 1);
-            var a = at(cx, cy, 224, h * 60);
-            var b = at(cx, cy, 227, h * 60);
-            dc.drawLine(a[0], a[1], b[0], b[1]);
-        }
         if (!(dc has :drawRadialText) || !(Graphics has :getVectorFont)) {
             return;
         }
@@ -421,7 +415,7 @@ class SolvarvView extends WatchUi.WatchFace {
             var angle = 90 - (m / 4.0 + 180);
             // Upright both ways: clockwise over the top, the other way round along the bottom.
             var top = Math.cos((m / 4.0 + 180) * Sun.RAD) > 0;
-            dc.drawRadialText(cx, cy, font, labels[i][1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER, angle, 186,
+            dc.drawRadialText(cx, cy, font, labels[i][1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER, angle, 213,
                 top ? Graphics.RADIAL_TEXT_DIRECTION_CLOCKWISE : Graphics.RADIAL_TEXT_DIRECTION_COUNTER_CLOCKWISE);
         }
     }
@@ -443,7 +437,7 @@ class SolvarvView extends WatchUi.WatchFace {
             dc.setPenWidth(2);
             dc.drawCircle(p[0], p[1], 8);
         } else {
-            drawMoon(dc, p[0], p[1], 18);
+            drawMoon(dc, p[0], p[1], 13);
         }
     }
 
@@ -562,6 +556,13 @@ class SolvarvView extends WatchUi.WatchFace {
     function locate() as Array<Double>? {
         var info = Activity.getActivityInfo();
         var where = info != null ? info.currentLocation : null;
+        if (where == null && (Toybox has :Position)) {
+            // The last fix the watch had, from any activity or app.
+            var fix = Position.getInfo();
+            if (fix != null && fix.accuracy != Position.QUALITY_NOT_AVAILABLE) {
+                where = fix.position;
+            }
+        }
         if (where == null && (Toybox has :Weather)) {
             var now = Weather.getCurrentConditions();
             where = now != null ? now.observationLocationPosition : null;
@@ -572,7 +573,11 @@ class SolvarvView extends WatchUi.WatchFace {
             var lon = deg[1].toDouble();
             // An unknown position reads as 180, 180.
             if (lat.abs() <= 90 && lon.abs() <= 180 && !(lat == 0 && lon == 0)) {
-                Application.Storage.setValue("place", [lat, lon]);
+                // Kept only when it has moved a little, not on every redraw.
+                if (stored == null || (stored[0] - lat).abs() > 0.01 || (stored[1] - lon).abs() > 0.01) {
+                    stored = [lat, lon];
+                    Application.Storage.setValue("place", stored);
+                }
                 return [lat, lon];
             }
         }
