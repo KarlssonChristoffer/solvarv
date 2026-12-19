@@ -13,6 +13,18 @@
       "port": 5191
     },
     {
+      "name": "twin-phone",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--host",
+        "--port",
+        "5193",
+        "--strictPort"
+      ],
+      "port": 5193
+    },
+    {
       "name": "demo",
       "runtimeExecutable": "npx",
       "runtimeArgs": [

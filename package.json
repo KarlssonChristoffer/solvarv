@@ -60,7 +60,8 @@
     "build:demo": "vite build --mode demo",
     "deploy": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/deploy.ps1",
     "prepack": "npm run build",
-    "manifest": "cem analyze"
+    "manifest": "cem analyze",
+    "perf": "node tools/perf.mjs"
   },
   "peerDependencies": {
     "react": ">=19"
