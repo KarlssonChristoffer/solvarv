@@ -551,6 +551,27 @@ $("kp").addEventListener("input", () => {
   storm = $("kp").value;
   showStorm();
 });
+/** For screenshots and checks: sets the date, the time and the storm as the controls do, and the controls follow. */
+(window as unknown as { dockTest: object }).dockTest = {
+  /** Days from 1 January. */
+  setDate(day: number) {
+    stopDays();
+    $("when").value = String(day);
+    setDate(january() + day);
+  },
+  /** As "13:00". */
+  setTime(clock: string) {
+    const [h, m] = clock.split(":").map(Number);
+    setTime(h! * 60 + m!);
+  },
+  /** 0 to 9, or null for the one measured last. */
+  setStorm(kp: number | null) {
+    storm = kp === null ? null : String(kp);
+    if (kp !== null) $("kp").value = String(kp);
+    showStorm();
+  },
+};
+
 /** To the darkest minute of the night, where the lights show best. */
 function toNight() {
   const { ever, darkest } = night();
