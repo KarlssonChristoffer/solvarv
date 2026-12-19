@@ -183,4 +183,19 @@ module Sun {
         }
         return dark ? "no sun today" : "sun all night";
     }
+
+    //! How far the moon is through its round: 0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter.
+    //! The main terms of Meeus, as moonAt() in src/luna.ts.
+    function moonAge(secs as Double) as Double {
+        var t = (secs / DAY - 10957.5d) / 36525.0d;
+        var d = wrap(297.8501921d + 445267.1114034d * t, 360.0d) * RAD;
+        var m = wrap(357.5291092d + 35999.0502909d * t, 360.0d) * RAD;
+        var n = wrap(134.9633964d + 477198.8675055d * t, 360.0d) * RAD;
+        var f = wrap(93.272095d + 483202.0175233d * t, 360.0d) * RAD;
+        var mean = wrap(218.3164477d + 481267.88123421d * t, 360.0d);
+        var lon = mean + 6.288774d * Math.sin(n) + 1.274027d * Math.sin(2 * d - n) + 0.658314d * Math.sin(2 * d)
+            + 0.213618d * Math.sin(2 * n) - 0.185116d * Math.sin(m) - 0.114332d * Math.sin(2 * f);
+        var sun = wrap(280.46646d + 36000.76983d * t, 360.0d) + 1.914602d * Math.sin(m) + 0.019993d * Math.sin(2 * m);
+        return wrap((lon - sun).toDouble(), 360.0d) / 360.0d;
+    }
 }

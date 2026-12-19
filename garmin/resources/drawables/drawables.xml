@@ -8,4 +8,8 @@
     <bitmap id="GlassLow" filename="glass_low.png" packingFormat="png"/>
     <bitmap id="GlassHigh" filename="glass_high.png" packingFormat="png"/>
     <bitmap id="Sun" filename="sun.png" packingFormat="png"/>
+    <bitmap id="GlowLow" filename="glow_low.png" packingFormat="png" />
+    <bitmap id="GlowMid" filename="glow_mid.png" packingFormat="png" />
+    <bitmap id="GlowHigh" filename="glow_high.png" packingFormat="png" />
+    <bitmap id="GlowMoon" filename="glow_moon.png" packingFormat="png" />
 </drawables>

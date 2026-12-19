@@ -43,6 +43,8 @@ class SolvarvView extends WatchUi.WatchFace {
     var up as Double = 0.0d;
     var morning as Boolean = true;
     var sunAngle as Double = 0.0d;
+    var moonAge as Double = 0.0d;
+    var place as Array<Double>? = null;
     // The sun's height through the day, every 10 minutes, worked out once a day.
     var dayKey as String = "";
     var heights as Array<Double> = [];
@@ -52,6 +54,9 @@ class SolvarvView extends WatchUi.WatchFace {
     var glassId as Symbol? = null;
     var glass = null;
     var sunBitmap = null;
+    var glow = null;
+    var shadows as Array = [null, null, null, null, null, null, null, null, null, null, null];
+    var glowShown as Symbol? = null;
     var fonts as Dictionary = {};
 
     function initialize() {
@@ -61,7 +66,6 @@ class SolvarvView extends WatchUi.WatchFace {
     function onLayout(dc as Graphics.Dc) as Void {
         fonts = {
             :time => WatchUi.loadResource(Rez.Fonts.Time),
-            :timeShadow => WatchUi.loadResource(Rez.Fonts.TimeShadow),
             :line => WatchUi.loadResource(Rez.Fonts.Line),
             :lineShadow => WatchUi.loadResource(Rez.Fonts.LineShadow),
             :compass => WatchUi.loadResource(Rez.Fonts.Compass),
@@ -92,7 +96,7 @@ class SolvarvView extends WatchUi.WatchFace {
         var cx = w / 2;
         var cy = dc.getHeight() / 2;
         var time = timeText(clock);
-        var place = locate();
+        place = locate();
 
         if (dc has :setAntiAlias) {
             dc.setAntiAlias(true);
@@ -105,8 +109,8 @@ class SolvarvView extends WatchUi.WatchFace {
             drawLine(dc, cx, cy, "waiting for a position", dim);
             return;
         }
-        var lat = place[0];
-        var lon = place[1];
+        var lat = (place as Array<Double>)[0];
+        var lon = (place as Array<Double>)[1];
         var now = start + "," + clock.hour + ":" + clock.min + "," + lat + "," + lon;
         if (!now.equals(key)) {
             key = now;
@@ -115,6 +119,7 @@ class SolvarvView extends WatchUi.WatchFace {
             up = Sun.altitude(secs, lat, lon);
             morning = Sun.half(Sun.position(secs, lon)[1]) < 0;
             sunAngle = minute / 4.0d + 180;
+            moonAge = Sun.moonAge(secs);
             var today = start + "," + lat + "," + lon;
             if (!today.equals(dayKey)) {
                 dayKey = today;
@@ -143,6 +148,7 @@ class SolvarvView extends WatchUi.WatchFace {
         if (face != null) {
             dc.drawBitmap(0, 0, face);
         }
+        drawShine(dc, cx, cy);
         drawSun(dc, cx, cy, minute, false);
         drawTime(dc, cx, cy, time, false);
         drawLine(dc, cx, cy, next, false);
@@ -214,6 +220,70 @@ class SolvarvView extends WatchUi.WatchFace {
             var y = cy - 150 * Math.cos(i * 90 * Sun.RAD);
             dc.drawText(x, y, fonts[:compass], letters[i], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
+    }
+
+    //! All light falls from one lamp, as on the web clock: the sun, or what the moon gives at night.
+    //! It lights the rim and the glass around it, glints on the glass edge that faces it, and
+    //! gathers in a thin split ring on the far side, where it comes out of the lens.
+    function drawShine(dc as Graphics.Dc, cx as Number, cy as Number) as Void {
+        if (!(Graphics has :createColor) || !(dc has :setFill)) {
+            return;
+        }
+        var day = clamp((up + 8) / 8);
+        var full = 0.5 - 0.5 * Math.cos(moonAge * Sun.TURN);
+        var colour = mix(mix(0x8A84A8, 0xFFFFFF, 0.2), lightColour(up > -2 ? up : -2.0d), day);
+        var strength = day + (1 - day) * (0.25 + 0.55 * full);
+        var lamp = at(cx, cy, R_LINE, sunAngle * 4 - 720);
+        // The glow round the lamp, over the rim and into the glass.
+        var glowId = up < -1 ? :moon : up < 8 ? :low : up < 20 ? :mid : :high;
+        if (glowId != glowShown) {
+            glowShown = glowId;
+            glow = null;
+            glow = WatchUi.loadResource({:moon => Rez.Drawables.GlowMoon, :low => Rez.Drawables.GlowLow,
+                :mid => Rez.Drawables.GlowMid, :high => Rez.Drawables.GlowHigh}[glowId]);
+        }
+        if (glow != null && (up > -1 || full > 0.25)) {
+            dc.drawBitmap(lamp[0] - 124, lamp[1] - 124, glow);
+        }
+        // The glint on the glass edge facing it, and the light gathered on the far side.
+        for (var d = -84; d < 84; d += 4) {
+            var face = Math.cos(d * Sun.RAD);
+            var back = Math.cos((d + 2) * Sun.RAD);
+            var glint = 1.5 * Math.pow(face, 8);
+            var a = 90 - (sunAngle + d);
+            dc.setPenWidth(2);
+            tint(dc, argb(mix(colour, 0xFFFFFF, 0.4), (glint > 1 ? 1 : glint) * strength));
+            dc.drawArc(cx, cy, 159, Graphics.ARC_CLOCKWISE, a, a - 4);
+            var gather = 0.75 * Math.pow(back, 5) * strength;
+            var far = a + 180;
+            dc.setPenWidth(3);
+            tint(dc, argb(mix(colour, 0xFF9070, 0.3), gather));
+            dc.drawArc(cx, cy, 143, Graphics.ARC_CLOCKWISE, far, far - 4);
+            dc.setPenWidth(2);
+            tint(dc, argb(mix(colour, 0x80B0FF, 0.5), gather * 0.7));
+            dc.drawArc(cx, cy, 146, Graphics.ARC_CLOCKWISE, far, far - 4);
+        }
+    }
+
+    //! The colour of the light with the sun this high, as on the line along the rim.
+    function lightColour(h as Double) as Number {
+        if (h < Sun.HORIZON) {
+            return mix(0x6A4A68, HORIZON_GLOW, clamp((h - Sun.DUSK) / (Sun.HORIZON - Sun.DUSK)));
+        }
+        return h < 18 ? mix(HORIZON_GLOW, NOON_GLOW, h / 18) : mix(NOON_GLOW, HIGH_GLOW, clamp((h - 18) / 30));
+    }
+
+    //! Draws with a see-through colour from here on: filled shapes and lines both.
+    function tint(dc as Graphics.Dc, colour as Number) as Void {
+        dc.setFill(colour);
+        dc.setStroke(colour);
+    }
+
+    //! A colour with how much of it shows, 0 to 1.
+    function argb(colour as Number, alpha as Numeric) as Number {
+        var a = (alpha * 255).toNumber();
+        a = a < 0 ? 0 : a > 255 ? 255 : a;
+        return Graphics.createColor(a, (colour >> 16) & 0xFF, (colour >> 8) & 0xFF, colour & 0xFF);
     }
 
     //! The day's light as a line on the rim, every ten minutes coloured by how high the sun is then.
@@ -316,16 +386,51 @@ class SolvarvView extends WatchUi.WatchFace {
             dc.fillCircle(p[0], p[1], 5);
             return;
         }
-        if (up > Sun.HORIZON && sunBitmap != null) {
+        if (up > -1.0d && sunBitmap != null) {
             dc.drawBitmap(p[0] - 64, p[1] - 64, sunBitmap);
         } else {
-            // Under the horizon the hour is a hollow ring, as on the web clock.
-            dc.setColor(BAND, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(p[0], p[1], 11);
-            dc.setColor(0x8E86A8, Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(2);
-            dc.drawCircle(p[0], p[1], 9);
+            drawMoon(dc, p[0], p[1], 18);
         }
+    }
+
+    //! The moon stands in for the sun at night, as on the web clock: larger than the sun, so its
+    //! phase can be read, with its seas, and the dark part lit faintly by the Earth.
+    function drawMoon(dc as Graphics.Dc, x as Float, y as Float, r as Number) as Void {
+        var south = place != null && place[0] < 0;
+        dc.setColor(0x05060B, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(x, y, r + 3);
+        dc.setColor(0xD8D5E2, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(x, y, r);
+        var seas = [[-0.34, -0.3, 0.27], [0.04, -0.34, 0.2], [0.3, -0.16, 0.22], [0.42, 0.1, 0.15], [-0.5, 0.04, 0.25], [-0.2, 0.34, 0.17]];
+        var turn = south ? -1 : 1;
+        dc.setColor(0xAEABBE, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < seas.size(); i++) {
+            dc.fillCircle(x + seas[i][0] * turn * r, y + seas[i][1] * turn * r, seas[i][2] * r);
+        }
+        var shade = 0x1A1828;
+        if (dc has :setFill) {
+            tint(dc, argb(shade, 0.93));
+        } else {
+            dc.setColor(shade, Graphics.COLOR_TRANSPARENT);
+        }
+        dc.fillPolygon(moonPart(x, y, r * 1.03, Sun.wrap(moonAge + 0.5d, 1.0d), south));
+    }
+
+    //! The lit part of a moon of radius r at an age, as moonPath() in src/sky.ts: along the lit edge
+    //! from the top to the bottom, then back along the edge of the shadow.
+    function moonPart(x as Float, y as Float, r as Float, age as Double, south as Boolean) as Array {
+        var side = (age < 0.5) != south ? 1 : -1;
+        var t = r * Math.cos(Sun.TURN * age);
+        var points = [];
+        for (var k = 0; k <= 16; k++) {
+            var a = Math.PI * k / 16;
+            points.add([x + side * r * Math.sin(a), y - r * Math.cos(a)]);
+        }
+        for (var k = 16; k >= 0; k--) {
+            var a = Math.PI * k / 16;
+            points.add([x + side * t * Math.sin(a), y - r * Math.cos(a)]);
+        }
+        return points;
     }
 
     function drawTime(dc as Graphics.Dc, cx as Number, cy as Number, time as String, dim as Boolean) as Void {
@@ -344,12 +449,23 @@ class SolvarvView extends WatchUi.WatchFace {
             return;
         }
         // Raised off the glass as on the web clock: a soft deep-blue shadow, a grey lower edge, white.
-        dc.setColor(shade(0.55), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, y + 4, fonts[:timeShadow], time, justify);
+        var left = cx - dc.getTextWidthInPixels(time, font) / 2;
+        var top = y - dc.getFontHeight(font) / 2;
+        var chars = time.toCharArray();
+        var ids = Shadow.ids();
+        for (var i = 0; i < chars.size(); i++) {
+            var code = chars[i] == ':' ? 10 : chars[i].toNumber() - 48;
+            if (shadows[code] == null) {
+                shadows[code] = WatchUi.loadResource(ids[code]);
+            }
+            var pen = left + (i == 0 ? 0 : dc.getTextWidthInPixels(time.substring(0, i), font));
+            dc.drawBitmap(pen + Shadow.AT[code][0] + 3, top + Shadow.AT[code][1] + 6, shadows[code]);
+        }
+        var left_ = Graphics.TEXT_JUSTIFY_LEFT;
         dc.setColor(0xB8BDCB, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, y + 2, font, time, justify);
+        dc.drawText(left, top + 2, font, time, left_);
         dc.setColor(0xF6F4F0, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, y, font, time, justify);
+        dc.drawText(left, top, font, time, left_);
     }
 
     function drawLine(dc as Graphics.Dc, cx as Number, cy as Number, text as String, dim as Boolean) as Void {

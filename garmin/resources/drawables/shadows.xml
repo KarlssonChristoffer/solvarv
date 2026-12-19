@@ -1,0 +1,13 @@
+<drawables>
+    <bitmap id="Shadow0" filename="shadow_0.png" packingFormat="png" />
+    <bitmap id="Shadow1" filename="shadow_1.png" packingFormat="png" />
+    <bitmap id="Shadow2" filename="shadow_2.png" packingFormat="png" />
+    <bitmap id="Shadow3" filename="shadow_3.png" packingFormat="png" />
+    <bitmap id="Shadow4" filename="shadow_4.png" packingFormat="png" />
+    <bitmap id="Shadow5" filename="shadow_5.png" packingFormat="png" />
+    <bitmap id="Shadow6" filename="shadow_6.png" packingFormat="png" />
+    <bitmap id="Shadow7" filename="shadow_7.png" packingFormat="png" />
+    <bitmap id="Shadow8" filename="shadow_8.png" packingFormat="png" />
+    <bitmap id="Shadow9" filename="shadow_9.png" packingFormat="png" />
+    <bitmap id="ShadowColon" filename="shadow_colon.png" packingFormat="png" />
+</drawables>
