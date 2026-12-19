@@ -1,0 +1,11 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="launcher_icon.png"/>
+    <bitmap id="GlassNight" filename="glass_night.png" packingFormat="png"/>
+    <bitmap id="GlassDusk" filename="glass_dusk.png" packingFormat="png"/>
+    <bitmap id="GlassDuskAm" filename="glass_dusk_am.png" packingFormat="png"/>
+    <bitmap id="GlassGolden" filename="glass_golden.png" packingFormat="png"/>
+    <bitmap id="GlassGoldenAm" filename="glass_golden_am.png" packingFormat="png"/>
+    <bitmap id="GlassLow" filename="glass_low.png" packingFormat="png"/>
+    <bitmap id="GlassHigh" filename="glass_high.png" packingFormat="png"/>
+    <bitmap id="Sun" filename="sun.png" packingFormat="png"/>
+</drawables>
