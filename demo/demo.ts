@@ -881,15 +881,15 @@ for (const a of all('a[href^="#"]')) a.addEventListener("click", (e) => {
   history.replaceState(null, "", a.getAttribute("href"));
 });
 // The list of places shuts when one is picked, on a click outside it, and on Escape.
-const places = $<HTMLDetailsElement>("places");
+const scenes = $<HTMLDetailsElement>("places");
 addEventListener("click", (e) => {
   const at = e.target as Element;
-  if (places.open && (!places.contains(at) || at.closest("a"))) places.open = false;
+  if (scenes.open && (!scenes.contains(at) || at.closest("a"))) scenes.open = false;
 });
-places.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || !places.open) return;
-  places.open = false;
-  places.querySelector("summary")!.focus();
+scenes.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !scenes.open) return;
+  scenes.open = false;
+  scenes.querySelector("summary")!.focus();
 });
 $("lift-top").addEventListener("click", () => ride(0));
 $("lift-up").addEventListener("click", () => ride(floor - 1));
