@@ -223,6 +223,8 @@ def drawables() -> None:
         rows.append((f"Weather{name.title()}", f"weather_{name}.png", True))
     for name in GLOWS:
         rows.append((f"Glow{name.title()}", f"glow_{name}.png", True))
+    for i in range(MOON_PHASES):
+        rows.append((f"Moon{i:02d}", f"moon_{i:02d}.png", True))
     xml = [f'    <bitmap id="{rid}" filename="{f}"{" packingFormat=\"png\"" if png else ""}/>' for rid, f, png in rows]
     (OUT / "drawables" / "drawables.xml").write_text("<drawables>\n" + "\n".join(xml) + "\n</drawables>\n")
 
@@ -279,8 +281,66 @@ def sun() -> None:
             px[x, y] = col + (round(255 * a),)
     im.resize((n, n), Image.LANCZOS).save(OUT / "drawables" / "sun.png")
 
+MOON_R = 13  # watch px: the moon's radius
+MOON_SIDE = 32  # the picture's side
+MOON_PHASES = 24
 
-GLOWS = {"low": (255, 137, 89), "mid": (255, 190, 130), "high": (255, 225, 175), "moon": (170, 166, 200)}
+
+def moons() -> None:
+    """The moon at night, one picture per phase from new (0) round to new again: a sphere lit by
+    the sun from the side its age gives (the right while waxing, as seen from the north; the
+    watch turns it over in the south), with a soft terminator and limb, its seas and a little
+    grain, and the dark part faintly lit by the Earth and partly see-through. No outline."""
+    n, k = MOON_SIDE, 8
+    big = n * k
+    y, x = np.mgrid[0:big, 0:big]
+    dx = (x + 0.5 - big / 2) / (MOON_R * k)
+    dy = (y + 0.5 - big / 2) / (MOON_R * k)
+    d2 = dx**2 + dy**2
+    inside = d2 <= 1
+    z = np.sqrt(np.clip(1 - d2, 0, 1))
+    # The seas, as on the web clock's moon, with soft shores, and a fine grain over all of it.
+    albedo = np.ones_like(dx)
+    for sx, sy, sr in [[-0.34, -0.3, 0.27], [0.04, -0.34, 0.2], [0.3, -0.16, 0.22], [0.42, 0.1, 0.15], [-0.5, 0.04, 0.25], [-0.2, 0.34, 0.17]]:
+        albedo -= 0.30 * np.exp(-(((dx - sx) ** 2 + (dy - sy) ** 2) / (sr * 0.9) ** 2) ** 1.5)
+    grain = Noise(51, 4, 6)(np.clip(dx * 0.5 + 0.5, 0, 1), np.clip(dy * 0.5 + 0.5, 0, 1))
+    albedo *= 1 + 0.10 * (grain - grain.mean()) / grain.std()
+    # A bright young crater low on the disc, with faint rays.
+    albedo += 0.12 * np.exp(-((dx + 0.12) ** 2 + (dy - 0.62) ** 2) / 0.006)
+    albedo = np.clip(albedo, 0.45, 1.2)
+    lit_colour = np.array([0.93, 0.91, 0.88])
+    earth_colour = np.array([0.15, 0.16, 0.24])
+    rows = []
+    for i in range(MOON_PHASES):
+        e = 2 * math.pi * i / MOON_PHASES
+        mu = dx * math.sin(e) - z * math.cos(e)  # the sun's direction against the surface
+        lit = smooth(-0.07, 0.10, mu)
+        shade = (0.80 + 0.20 * np.clip(mu, 0, 1) ** 0.5) * (0.88 + 0.12 * z)
+        colour = lit_colour * (albedo * shade * lit)[..., None] + earth_colour * (albedo * (1 - lit))[..., None]
+        alpha = inside * (lit + (1 - lit) * 0.75)
+        rgba = np.dstack([np.clip(colour, 0, 1) * alpha[..., None], alpha[..., None]])
+        im = Image.fromarray(np.uint8(np.clip(rgba, 0, 1) * 255 + 0.5), "RGBA").resize((n, n), Image.BOX)
+        # Back from premultiplied, so the soft edge keeps its colour.
+        a = np.asarray(im).astype(float)
+        rgb = a[..., :3] / np.maximum(a[..., 3:], 1) * 255
+        out = np.dstack([np.clip(rgb, 0, 255), a[..., 3:]]).astype(np.uint8)
+        Image.fromarray(out, "RGBA").save(OUT / "drawables" / f"moon_{i:02d}.png")
+        rows.append(f"Rez.Drawables.Moon{i:02d}")
+    code = f"""// Made by tools/make_assets.py: the moon's pictures, from new round to new, {MOON_PHASES} of them.
+import Toybox.Lang;
+
+module Moons {{
+    const SIDE = {MOON_SIDE};
+
+    function ids() as Array {{
+        return [{", ".join(rows)}];
+    }}
+}}
+"""
+    (OUT.parent / "source" / "Moons.mc").write_text(code)
+
+
+GLOWS = {"low": (255, 137, 89), "mid": (255, 190, 130), "high": (255, 225, 175), "moon": (170, 166, 200), "moonfaint": (170, 166, 200)}
 
 
 def glows() -> None:
@@ -296,8 +356,11 @@ def glows() -> None:
                 d = math.hypot(x + 0.5 - c, y + 0.5 - c)
                 edge = max(0.0, 1 - d / c)
                 a = (0.42 * math.exp(-d / 46) + 0.14 * math.exp(-d / 14)) * edge ** 0.7
+                # The moon lights the sky gently: half moon and less only faintly.
                 if name == "moon":
-                    a *= 0.95
+                    a *= 0.5
+                if name == "moonfaint":
+                    a *= 0.22
                 px[x, y] = col + (round(255 * min(1.0, a)),)
         im.save(OUT / "drawables" / f"glow_{name}.png")
 

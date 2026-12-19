@@ -16,7 +16,7 @@ A 24-hour sky clock: the sky overhead across the whole face, today's daylight ro
 
 ## Description
 
-solvarv is a 24-hour dial with noon at the top and midnight at the bottom. The thin line round the edge is today's light where you are: orange at sunrise and sunset, gold toward noon, violet at night. The sun stands on it at the current hour and lights the sky around it. In twilight it becomes a hollow ring, and at night the moon takes its place, showing its real phase.
+solvarv is a 24-hour dial with noon at the top and midnight at the bottom. The thin line round the edge is today's light where you are: orange at sunrise and sunset, gold toward noon, violet at night. The sun stands on it at the current hour and lights the sky around it. In twilight it becomes a hollow ring, and at night the moon takes its place, showing its real phase, lit from the sun's side.
 
 The rest of the face is the sky overhead, from deep blue at midday through golden hour and dusk to stars at night. It follows the weather your watch gets from the phone: cloud, rain, snow and mist show in it too. Over the time is the date, and under it, what the sun does next: "sunset in 2 h 5 min", "sunrise in 8 h 34 min", or far north in winter, "no sun for 23 days".
 
@@ -25,6 +25,10 @@ Sunrise and sunset are worked out on the watch from its last known position, so 
 Always-on mode shows the day's light as a thin line, the sun as a dot, and the time in outline, moving a few pixels each minute to protect the screen.
 
 The time is set in Familjen Grotesk (SIL Open Font License 1.1).
+
+## What's new (1.0.6)
+
+A new moon: lit from the sun's side with a soft edge and faint seas, in 24 phases, with no outline. It lights the night sky gently.
 
 ## What's new (1.0.5)
 
@@ -53,7 +57,7 @@ Watch Faces
 ## Screenshots
 
 1. `1-day.png`: midday in Stockholm in December, the sun near the top.
-2. `2-twilight.png`: after sunset, the moon on the rim.
+2. `2-twilight.png`: after sunset, the moon on the edge.
 3. `3-always-on.png`: always-on mode.
 
 ## Watches

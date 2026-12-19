@@ -4,7 +4,7 @@ The solvarv clock as a Connect IQ watch face, drawn after the web clock. It's a 
 
 - **Glass:** the whole face is the sky overhead, out to the screen's edge, with no rings round it. Near the edge the sky goes dark, as toward a horizon.
 - **The day's light:** a thin line on that dark outer part of the sky. It's orange near the horizon, gold toward noon and violet at night, coloured every ten minutes by how high the sun is then.
-- **Lamp:** a bloom on that line at the current hour. In twilight it is a hollow ring, and at night the moon takes its place, with its phase and seas, as on the web clock.
+- **Lamp:** a bloom on that line at the current hour. In twilight it is a hollow ring, and at night the moon takes its place: a picture of the moon at about today's phase (one of 24), lit from the sun's side with a soft edge, its seas faint and its dark part only just showing. A full moon lights the sky round it gently, a thin one hardly at all. In always-on mode it is a thin outline of its lit part.
 - **Light in the sky:** a glow round the lamp spills into the sky and goes round with it.
 - **Seconds:** while the watch is awake, a light runs round just inside the day's light once a minute.
 - **Labels:** the sunrise and sunset times are written along the edge where they fall, as on the web clock, with the hours 6, 12, 18 and 24 where those leave room.
@@ -21,7 +21,7 @@ The solvarv clock as a Connect IQ watch face, drawn after the web clock. It's a 
 
 ## What comes from the web clock, and how
 
-The web clock's glass is a live GPU shader, which a watch can't run. Instead, the glass is one of seven pictures of it: night, dusk, golden hour, low sun and high sun, and morning versions of dusk and golden hour with the light from the other side. The face picks one by the sun's height. They were taken from the web clock held at set times in Stockholm, on days of new moon so that no moon is baked in, and with the shader's lamp light turned off: the watch adds that light itself, where the sun is at the moment. They are scaled to fill the 454 px screen, and a soft lens shading is added on top, darkest in the outer part where the day's light runs. The web clock has no weather of its own, so the cloudy skies are made from the same pictures: a warped noise lit on the side toward the light and shaded under, as the web clock draws its clouds, over each of the seven. Rain, snow and mist are see-through pictures laid over a cloudy sky. `tools/make_assets.py` makes all of them, together with the sun bloom and the fonts. Its docstring says how to take the captures.
+The web clock's glass is a live GPU shader, which a watch can't run. Instead, the glass is one of seven pictures of it: night, dusk, golden hour, low sun and high sun, and morning versions of dusk and golden hour with the light from the other side. The face picks one by the sun's height. They were taken from the web clock held at set times in Stockholm, on days of new moon so that no moon is baked in, and with the shader's lamp light turned off: the watch adds that light itself, where the sun is at the moment. They are scaled to fill the 454 px screen, and a soft lens shading is added on top, darkest in the outer part where the day's light runs. The web clock has no weather of its own, so the cloudy skies are made from the same pictures: a warped noise lit on the side toward the light and shaded under, as the web clock draws its clouds, over each of the seven. Rain, snow and mist are see-through pictures laid over a cloudy sky. `tools/make_assets.py` makes all of them, together with the sun bloom, the moon's phases and the fonts, from the captures in `tools/captures`. Its docstring says how they were taken.
 
 The rest is drawn on the watch:
 
@@ -66,7 +66,7 @@ Start-Process "$sdk\bin\simulator.exe"
 - **Always-on mode:** Settings → Display Mode → Always-On.
 - **Burn-in check:** File → View Screen Heat Map.
 - **Another position:** Settings → Set Position (try somewhere north of the Arctic Circle in December), with `STOCKHOLM` in `source/Debug.mc` set to false.
-- **Another time, weather or heading:** set `AT` (minutes past midnight), `SKY` and `HEADING` in `source/Debug.mc` and build again. `DIM` shows always-on mode without waiting for the simulator to sleep. Release builds leave that file out.
+- **Another time, weather or heading:** set `AT` (minutes past midnight), `SKY`, `MOON` (the moon's age) and `HEADING` in `source/Debug.mc` and build again. `DIM` shows always-on mode without waiting for the simulator to sleep. Release builds leave that file out.
 
 ## Sideload onto a watch
 
