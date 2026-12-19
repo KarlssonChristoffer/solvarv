@@ -230,8 +230,11 @@ textarea::placeholder { color: var(--soft); opacity: 1; }
 /* With nothing else in its row, the button sits in the corner of the code it copies. */
 .code[data-code] { position: relative; }
 .code[data-code] .code-head { position: absolute; z-index: 1; top: 10px; right: 10px; margin: 0; }
-.code[data-code] .copy { min-height: 36px; padding: 0 16px; font-size: 15px; background: var(--lift); }
-.code[data-code] .copy:hover { background: color-mix(in srgb, var(--lift) 80%, var(--text)); }
+.code[data-code] .code-head:not(:has(.seg)) .copy { min-height: 36px; padding: 0 16px; font-size: 15px; background: var(--lift); }
+.code[data-code] .code-head:not(:has(.seg)) .copy:hover { background: color-mix(in srgb, var(--lift) 80%, var(--text)); }
+/* With a choice beside it, the row is back above the code, and words wrap as words do. */
+.code[data-code] .code-head:has(.seg) { position: static; align-items: center; margin-bottom: 12px; }
+.code[data-code]:has(.seg) pre { white-space: pre-wrap; overflow-wrap: break-word; }
 pre { margin: 0; padding: 24px 26px; overflow-x: auto; border-radius: 16px; background: color-mix(in srgb, var(--raised) 62%, var(--space)); font: 15px/1.65 ui-monospace, "Cascadia Code", Consolas, monospace; }
 pre span { color: var(--string); }
 .wide { overflow-x: auto; }
