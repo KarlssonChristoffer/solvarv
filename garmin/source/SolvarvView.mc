@@ -25,14 +25,21 @@ class SolvarvView extends WatchUi.WatchFace {
     const NOON_GLOW = 0xFFD59B;
     const HIGH_GLOW = 0xFFECCB;
 
-    // Where things are on a 454 px face, from the middle out.
-    const R_COMPASS = 185;
-    const R_SECONDS = 207;
-    const R_LINE = 219; // the day's light, and the sun on it, as near the screen's edge as it goes
-    const R_WINDOW = 205; // the sky in the glass, as the web clock's window: the horizon at 0.9 of it
-
+    // Where things are, from the middle out, worked out from the screen in onLayout(); the numbers
+    // are those on the Venu 3's 454 px. The sky grows with the screen: the glass, the moon, the
+    // light round the sun and the moon. The rest grows only with the square root of its size: the
+    // text, the lines and how far they keep from the edge. Every one of these screens has about
+    // 326 pixels to the inch, so a smaller screen is a smaller watch, and its letters and lines
+    // would be too small if they shrank as much as its sky.
+    var scale = 1.0; // the screen over 454 px: for the sky
+    var fine = 1.0; // its square root: for the text and the lines
+    var rCompass = 185;
+    var rSeconds = 207;
+    var rLine = 219; // the day's light, and the sun on it, as near the screen's edge as it goes
+    var rWindow = 205; // the sky in the glass, as the web clock's window: the horizon at 0.9 of it
+    var moonR = 10.0; // the moon in always-on mode, half the size of the picture's
     // In always-on mode everything moves a few pixels each minute, so no pixel stays lit for long.
-    const SHIFT = [[-3, 0], [0, 3], [3, 0], [0, -3]];
+    var shift = 3;
 
     var asleep as Boolean = false;
 
@@ -76,6 +83,16 @@ class SolvarvView extends WatchUi.WatchFace {
     }
 
     function onLayout(dc as Graphics.Dc) as Void {
+        var side = dc.getWidth() < dc.getHeight() ? dc.getWidth() : dc.getHeight();
+        scale = side / 454.0;
+        fine = Math.sqrt(scale);
+        var r = side / 2;
+        rLine = r - px(8);
+        rSeconds = r - px(20);
+        rCompass = r - px(42);
+        rWindow = Math.round(205 * scale).toNumber();
+        moonR = 10 * scale;
+        shift = px(3);
         fonts = {
             :time => WatchUi.loadResource(Rez.Fonts.Time),
             :line => WatchUi.loadResource(Rez.Fonts.Line),
@@ -162,7 +179,7 @@ class SolvarvView extends WatchUi.WatchFace {
         }
 
         if (dim) {
-            var s = SHIFT[clock.min % 4];
+            var s = [[-shift, 0], [0, shift], [shift, 0], [0, -shift]][clock.min % 4];
             cx += s[0];
             cy += s[1];
             drawLight(dc, cx, cy, true);
@@ -286,7 +303,7 @@ class SolvarvView extends WatchUi.WatchFace {
         dc.setColor(0xB4B9CC, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < 4; i++) {
             var a = (i * 90 + turn) * Sun.RAD;
-            dc.drawText(cx + R_COMPASS * Math.sin(a), cy - R_COMPASS * Math.cos(a), fonts[:compass], letters[i],
+            dc.drawText(cx + rCompass * Math.sin(a), cy - rCompass * Math.cos(a), fonts[:compass], letters[i],
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
     }
@@ -299,7 +316,7 @@ class SolvarvView extends WatchUi.WatchFace {
         }
         var full = (1 + Math.cos(moonSky[3])) / 2;
         var veiled = sky == :cloudy || sky == :rain || sky == :snow || sky == :fog;
-        var lamp = at(cx, cy, R_LINE, sunAngle * 4 - 720);
+        var lamp = at(cx, cy, rLine, sunAngle * 4 - 720);
         if (up < -5) {
             var moon = moonSpot(cx, cy, turn);
             if (moon == null) {
@@ -310,7 +327,7 @@ class SolvarvView extends WatchUi.WatchFace {
         if (veiled) {
             // Behind cloud the light comes through soft.
             if (glow != null && up > -5) {
-                dc.drawBitmap(lamp[0] - 124, lamp[1] - 124, glow);
+                dc.drawBitmap(lamp[0] - glow.getWidth() / 2, lamp[1] - glow.getHeight() / 2, glow);
             }
             return;
         }
@@ -324,7 +341,7 @@ class SolvarvView extends WatchUi.WatchFace {
                 :low => Rez.Drawables.GlowLow, :mid => Rez.Drawables.GlowMid, :high => Rez.Drawables.GlowHigh}[glowId]);
         }
         if (glow != null && (up > -5 || full > 0.2)) {
-            dc.drawBitmap(lamp[0] - 124, lamp[1] - 124, glow);
+            dc.drawBitmap(lamp[0] - glow.getWidth() / 2, lamp[1] - glow.getHeight() / 2, glow);
         }
     }
 
@@ -338,9 +355,9 @@ class SolvarvView extends WatchUi.WatchFace {
         for (var k = 0; k < 18; k++) {
             var a = 90 - head + k * 3;
             var fade = Math.pow(1 - k / 18.0, 2);
-            dc.setPenWidth(k < 2 ? 4 : 3);
+            dc.setPenWidth(k < 2 ? px(4) : px(3));
             tint(dc, argb(k < 2 ? 0xFFFFFF : 0xD8E0FF, 0.95 * fade));
-            dc.drawArc(cx, cy, R_SECONDS, Graphics.ARC_COUNTER_CLOCKWISE, a, a + 3);
+            dc.drawArc(cx, cy, rSeconds, Graphics.ARC_COUNTER_CLOCKWISE, a, a + 3);
         }
     }
 
@@ -371,21 +388,21 @@ class SolvarvView extends WatchUi.WatchFace {
                 t = t * t * (3 - 2 * t);
                 var day = h < 18 ? mix(HORIZON_GLOW, NOON_GLOW, clamp(h / 18)) : mix(NOON_GLOW, HIGH_GLOW, clamp((h - 18) / 30));
                 var colour = mix(NIGHT, day, t);
-                var pen = Math.round(2 + 3 * t).toNumber();
+                var pen = px(2 + 3 * t);
                 if (pass == 0) {
                     if (t < 0.15) {
                         continue;
                     }
                     colour = mix(BAND, colour, 0.3 * t);
-                    pen = Math.round(10 * t).toNumber();
+                    pen = px(10 * t);
                 } else if (dim) {
                     colour = mix(0x241F30, mix(0x000000, day, 0.6), t);
-                    pen = Math.round(1 + 2 * t).toNumber();
+                    pen = px(1 + 2 * t);
                 }
                 dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
                 dc.setPenWidth(pen);
                 var from = 90 - (i * 10 / 4.0 + 180);
-                dc.drawArc(cx, cy, R_LINE, Graphics.ARC_CLOCKWISE, from, from - 2.7);
+                dc.drawArc(cx, cy, rLine, Graphics.ARC_CLOCKWISE, from, from - 2.7);
             }
         }
     }
@@ -396,14 +413,14 @@ class SolvarvView extends WatchUi.WatchFace {
         if (up <= Sun.HORIZON) {
             return;
         }
-        var p = at(cx, cy, R_LINE, minute);
+        var p = at(cx, cy, rLine, minute);
         if (dim) {
             dc.setColor(0xC89A60, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(p[0], p[1], 5);
+            dc.fillCircle(p[0], p[1], px(5));
             return;
         }
         if (sunBitmap != null) {
-            dc.drawBitmap(p[0] - 64, p[1] - 64, sunBitmap);
+            dc.drawBitmap(p[0] - sunBitmap.getWidth() / 2, p[1] - sunBitmap.getHeight() / 2, sunBitmap);
         }
     }
 
@@ -424,7 +441,7 @@ class SolvarvView extends WatchUi.WatchFace {
             e -= (e * (0.8 + 0.2 * e * e * e) - want) / (0.8 + 0.8 * e * e * e);
         }
         e = e < 0.85 ? e : 0.85d;
-        var r = e * R_WINDOW;
+        var r = e * rWindow;
         var x = cx + r * Math.sin(m[3]);
         var y = cy - r * Math.cos(m[3]);
         // The lit side faces the sun, as both stand in the glass before it is drawn out.
@@ -453,7 +470,7 @@ class SolvarvView extends WatchUi.WatchFace {
         }
         var way = spot[2];
         if (dim) {
-            var r = 10;
+            var r = moonR;
             var k = -Math.cos(moonSky[3]);
             dc.setColor(0x6E6A82, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(1);
@@ -488,7 +505,7 @@ class SolvarvView extends WatchUi.WatchFace {
         if (moonBitmap == null) {
             return;
         }
-        var half = Moons.SIDE / 2.0;
+        var half = moonBitmap.getWidth() / 2.0;
         if ((dc has :drawBitmap2) && (Graphics has :AffineTransform)) {
             var t = new Graphics.AffineTransform();
             t.translate(half, half);
@@ -502,15 +519,16 @@ class SolvarvView extends WatchUi.WatchFace {
 
     function drawTime(dc as Graphics.Dc, cx as Number, cy as Number, time as String, dim as Boolean) as Void {
         var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        var y = cy - 6;
+        var y = cy - px(6);
         var font = fonts[:time];
+        var o = px(2);
         if (dim) {
             // In outline: the figures drawn four times around, then cut out in black.
             dc.setColor(0x8890A0, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx - 2, y, font, time, justify);
-            dc.drawText(cx + 2, y, font, time, justify);
-            dc.drawText(cx, y - 2, font, time, justify);
-            dc.drawText(cx, y + 2, font, time, justify);
+            dc.drawText(cx - o, y, font, time, justify);
+            dc.drawText(cx + o, y, font, time, justify);
+            dc.drawText(cx, y - o, font, time, justify);
+            dc.drawText(cx, y + o, font, time, justify);
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, y, font, time, justify);
             return;
@@ -531,7 +549,7 @@ class SolvarvView extends WatchUi.WatchFace {
         if (!"".equals(warmth)) {
             text += "  \u00b7  " + warmth;
         }
-        var y = cy - 66;
+        var y = cy - px(66);
         var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         if (!dim) {
             dc.setColor(shade(0.35), Graphics.COLOR_TRANSPARENT);
@@ -542,7 +560,7 @@ class SolvarvView extends WatchUi.WatchFace {
     }
 
     function drawLine(dc as Graphics.Dc, cx as Number, cy as Number, text as String, dim as Boolean) as Void {
-        var y = cy + 54;
+        var y = cy + px(54);
         var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         if (!dim) {
             dc.setColor(shade(0.35), Graphics.COLOR_TRANSPARENT);
@@ -742,6 +760,11 @@ class SolvarvView extends WatchUi.WatchFace {
     function at(cx as Number, cy as Number, r as Numeric, minute as Numeric) as Array<Float> {
         var a = (minute / 4.0d + 180) * Sun.RAD;
         return [(cx + r * Math.sin(a)).toFloat(), (cy - r * Math.cos(a)).toFloat()];
+    }
+
+    //! A length in pixels on a 454 px face, for this screen's text and lines.
+    function px(n as Numeric) as Number {
+        return Math.round(n * fine).toNumber();
     }
 
     function clamp(x as Numeric) as Double {
