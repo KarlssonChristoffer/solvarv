@@ -5,10 +5,10 @@ The solvarv clock as a Connect IQ watch face, drawn after the web clock. It's a 
 - **Glass:** the whole face is the sky overhead, out to the screen's edge, with no rings round it. Near the edge the sky goes dark, as toward a horizon.
 - **The day's light:** a thin line on that dark outer part of the sky. It's orange near the horizon, gold toward noon and violet at night, coloured every ten minutes by how high the sun is then.
 - **Lamp:** a bloom on that line at the current hour. In twilight it is a hollow ring, and at night the moon takes its place, with its phase and seas, as on the web clock.
-- **Light in the glass:** a glow round the lamp spills into the glass, the edge facing it glints, and the light comes out on the far side as a thin split ring. All of it goes round with the sun.
-- **Seconds:** while the watch is awake, a light runs round the glass edge once a minute.
+- **Light in the sky:** a glow round the lamp spills into the sky and goes round with it.
+- **Seconds:** while the watch is awake, a light runs round just inside the day's light once a minute.
 - **Labels:** the sunrise and sunset times are written along the edge where they fall, as on the web clock, with the hours 6, 12, 18 and 24 where those leave room.
-- **Sky:** taken from the web clock's own shader, with N, E, S and W around it. While the watch is awake the letters turn with its compass, so N points north; the face is given the heading once a second, so they move in steps. Without a heading they stand with N at the top. It follows the weather the watch has from the phone: clear or partly cloudy, cloudy, rain, snow or mist, by day, at dusk and at night. Behind cloud the sun's light comes through soft, without the glint.
+- **Sky:** taken from the web clock's own shader, with N, E, S and W around it. While the watch is awake the letters turn with its compass, so N points north; the face is given the heading once a second, so they move in steps. Without a heading they stand with N at the top. It follows the weather the watch has from the phone: clear or partly cloudy, cloudy, rain, snow or mist, by day, at dusk and at night. Behind cloud the sun's light comes through soft.
 - **Time and line:** the date sits over the time, with the temperature when the watch has the weather. The time is set in Familjen Grotesk, the web page's font, raised off the glass by a soft shadow. Under it, one line says what the sun does next: "sunset in 1 h 33 min", or in polar winter "no sun for 23 days".
 
 | Midday | Dusk | Night |

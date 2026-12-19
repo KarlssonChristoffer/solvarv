@@ -28,7 +28,7 @@ class SolvarvView extends WatchUi.WatchFace {
 
     // Where things are on a 454 px face, from the middle out.
     const R_COMPASS = 185;
-    const R_EDGE = 199; // where the seconds run and the glass glints
+    const R_SECONDS = 199;
     const R_LINE = 210; // the day's light, and the sun on it
     const R_LABELS = 220;
 
@@ -288,20 +288,16 @@ class SolvarvView extends WatchUi.WatchFace {
     }
 
     //! All light falls from one lamp, as on the web clock: the sun, or what the moon gives at night.
-    //! It lights the sky around it, glints on the glass edge that faces it, and
-    //! gathers in a thin split ring on the far side, where it comes out of the lens.
+    //! It lights the sky around it.
     function drawShine(dc as Graphics.Dc, cx as Number, cy as Number) as Void {
         if (!(Graphics has :createColor) || !(dc has :setFill)) {
             return;
         }
-        var day = clamp((up + 8) / 8);
         var full = 0.5 - 0.5 * Math.cos(moonAge * Sun.TURN);
-        var colour = mix(mix(0x8A84A8, 0xFFFFFF, 0.2), lightColour(up > -2 ? up : -2.0d), day);
-        var strength = day + (1 - day) * (0.25 + 0.55 * full);
         var veiled = sky == :cloudy || sky == :rain || sky == :snow || sky == :fog;
         var lamp = at(cx, cy, R_LINE, sunAngle * 4 - 720);
         if (veiled) {
-            // Behind cloud the light comes through soft: no glint, no light gathered in the glass.
+            // Behind cloud the light comes through soft.
             if (glow != null && up > -5) {
                 dc.drawBitmap(lamp[0] - 124, lamp[1] - 124, glow);
             }
@@ -318,27 +314,9 @@ class SolvarvView extends WatchUi.WatchFace {
         if (glow != null && (up > -5 || full > 0.25)) {
             dc.drawBitmap(lamp[0] - 124, lamp[1] - 124, glow);
         }
-        // The glint on the glass edge facing it, and the light gathered on the far side.
-        for (var d = -84; d < 84; d += 4) {
-            var face = Math.cos(d * Sun.RAD);
-            var back = Math.cos((d + 2) * Sun.RAD);
-            var glint = 1.5 * Math.pow(face, 8);
-            var a = 90 - (sunAngle + d);
-            dc.setPenWidth(2);
-            tint(dc, argb(mix(colour, 0xFFFFFF, 0.4), (glint > 1 ? 1 : glint) * strength));
-            dc.drawArc(cx, cy, R_EDGE + 1, Graphics.ARC_CLOCKWISE, a, a - 4);
-            var gather = 0.75 * Math.pow(back, 5) * strength;
-            var far = a + 180;
-            dc.setPenWidth(3);
-            tint(dc, argb(mix(colour, 0xFF9070, 0.3), gather));
-            dc.drawArc(cx, cy, R_EDGE - 16, Graphics.ARC_CLOCKWISE, far, far - 4);
-            dc.setPenWidth(2);
-            tint(dc, argb(mix(colour, 0x80B0FF, 0.5), gather * 0.7));
-            dc.drawArc(cx, cy, R_EDGE - 13, Graphics.ARC_CLOCKWISE, far, far - 4);
-        }
     }
 
-    //! The second, as a light running round the glass edge once a minute with a tail behind it,
+    //! The second, as a light running round just inside the day's light once a minute with a tail behind it,
     //! as on the web clock. Shown while the watch is awake; asleep it would only cost power.
     function drawSecond(dc as Graphics.Dc, cx as Number, cy as Number, sec as Number) as Void {
         if (!(dc has :setFill)) {
@@ -350,16 +328,8 @@ class SolvarvView extends WatchUi.WatchFace {
             var fade = Math.pow(1 - k / 18.0, 2);
             dc.setPenWidth(k < 2 ? 4 : 3);
             tint(dc, argb(k < 2 ? 0xFFFFFF : 0xD8E0FF, 0.95 * fade));
-            dc.drawArc(cx, cy, R_EDGE, Graphics.ARC_COUNTER_CLOCKWISE, a, a + 3);
+            dc.drawArc(cx, cy, R_SECONDS, Graphics.ARC_COUNTER_CLOCKWISE, a, a + 3);
         }
-    }
-
-    //! The colour of the light with the sun this high, as on the line along the edge.
-    function lightColour(h as Double) as Number {
-        if (h < Sun.HORIZON) {
-            return mix(0x6A4A68, HORIZON_GLOW, clamp((h - Sun.DUSK) / (Sun.HORIZON - Sun.DUSK)));
-        }
-        return h < 18 ? mix(HORIZON_GLOW, NOON_GLOW, h / 18) : mix(NOON_GLOW, HIGH_GLOW, clamp((h - 18) / 30));
     }
 
     //! Draws with a see-through colour from here on: filled shapes and lines both.

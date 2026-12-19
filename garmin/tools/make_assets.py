@@ -1,8 +1,9 @@
 """Makes the watch face's bitmaps and fonts from the web clock.
 
-    python garmin/tools/make_assets.py <captures> <font.woff2>
+    python garmin/tools/make_assets.py garmin/tools/captures <font.woff2>
 
-<captures> holds night.png, dusk.png, golden.png, low.png and high.png: the web clock at
+garmin/tools/captures holds night.png, dusk.png, golden.png, low.png and high.png, cut to the
+700 x 700 px of glass in the middle: the web clock at
 1100 px in a 1200 x 1200 window, centred, held at a time with `time`, without `live`, and
 with its figures hidden (`::part(time)` and `::part(next)` at font-size 0), and with the
 shader's `shine` set to nothing, so no light from the lamp is baked in: the watch lays that on
@@ -26,7 +27,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from scipy.ndimage import map_coordinates
 
 OUT = Path(__file__).resolve().parent.parent / "resources"
-CENTRE = 600
+CENTRE = 350  # the middle of a capture
 # The watch is 454 px across; its outer bronze ring sits where the web clock's does.
 SCALE = 223 / 475
 GLASS = 350  # web px: the glass, inside the lip that reflects the rim
