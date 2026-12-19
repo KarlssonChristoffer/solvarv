@@ -14,6 +14,8 @@ const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v
 const surveys = new WeakMap<GL, Survey>();
 /** Picture heights once round the horizon, as `ROUND` in the scene: how wide the camera sees. */
 const ROUND = 6.4;
+/** How many minutes a drag the width of the picture moves the time: under half a day, so it is calm to steer. */
+const DRAG = 600;
 /** The nearest way round from one way to another, in turns, -0.5 to 0.5. */
 const half = (turns: number) => turns - Math.round(turns);
 /** The way to something in the sky, 0 to 1 round from north through east, from its hour angle in
@@ -93,6 +95,8 @@ export class SolvarvDay extends SolvarvPicture {
   #minute = NaN;
   #pace = 0;
   #held: number | null = null;
+  /** If a pointer is pulling the time along just now: then the time keeps up with it more closely. */
+  #pulled = false;
   #playing = 0;
   #said = "";
   #cloud = NaN;
@@ -237,24 +241,51 @@ export class SolvarvDay extends SolvarvPicture {
     super.ready();
     const scene = this.root.querySelector<HTMLElement>(".scene")!;
     if (this.touch) {
-      const point = (e: PointerEvent) => {
-        const box = scene.getBoundingClientRect();
-        this.#hold(Math.min(1439, Math.max(0, ((e.clientX - box.left) / box.width) * 1440)));
-      };
-      // The time is dragged to, and stays where it was let go.
-      let pressed = false;
+      // The day is pulled along like a strip: a grab takes hold of the time on show wherever it lands,
+      // and the time moves as far as the pointer does, a picture's width for DRAG minutes. Let go
+      // while moving and it runs on a little and comes to rest. A finger has to move sideways a
+      // little first, so a page scrolled by touch does not change the time.
+      let grip: { id: number; x: number; y: number; from: number; on: boolean; touch: boolean; trail: [number, number][] } | null = null;
+      const minutes = (dx: number) => (dx / Math.max(1, scene.getBoundingClientRect().width)) * DRAG;
+      const wrap = (m: number) => ((m % 1440) + 1440) % 1440;
       scene.addEventListener("pointerdown", (e) => {
-        if (e.button) return;
-        pressed = true;
+        if (e.button || Number.isNaN(this.#minute)) return;
+        // It stops where it is, also if it was playing or still running on from a throw.
+        this.#minute = this.#shown;
+        this.#pace = 0;
+        this.#hold(this.#shown);
+        grip = { id: e.pointerId, x: e.clientX, y: e.clientY, from: this.#shown, on: false, touch: e.pointerType !== "mouse", trail: [[e.timeStamp, e.clientX]] };
         scene.setPointerCapture?.(e.pointerId);
         scene.classList.add("held");
-        point(e);
+        this.#pulled = true;
       });
-      scene.addEventListener("pointermove", (e) => { if (pressed) point(e); });
-      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) scene.addEventListener(type, () => {
-        pressed = false;
+      scene.addEventListener("pointermove", (e) => {
+        if (!grip || e.pointerId !== grip.id) return;
+        const dx = e.clientX - grip.x;
+        if (!grip.on) {
+          if (Math.abs(dx) < (grip.touch ? 8 : 2) || (grip.touch && Math.abs(dx) < Math.abs(e.clientY - grip.y))) return;
+          // From where it started to count, so the time does not leap by the dead zone.
+          grip.on = true;
+          grip.x = e.clientX;
+          return;
+        }
+        grip.trail.push([e.timeStamp, e.clientX]);
+        while (grip.trail.length > 2 && e.timeStamp - grip.trail[0]![0] > 90) grip.trail.shift();
+        this.#hold(wrap(grip.from + minutes(dx)));
+      });
+      const release = (thrown: boolean) => {
+        if (grip?.on && thrown && !still()) {
+          const [t0, x0] = grip.trail[0]!, [t1, x1] = grip.trail[grip.trail.length - 1]!;
+          // How fast it moved just before it was let go, in minutes a second, and it runs on a quarter of a second of that.
+          const speed = t1 - t0 > 10 && performance.now() - t1 < 80 ? minutes(x1 - x0) / ((t1 - t0) / 1000) : 0;
+          if (Math.abs(speed) > 20) this.#hold(wrap((this.#held ?? this.#shown) + Math.max(-90, Math.min(90, speed * 0.25))));
+        }
+        grip = null;
+        this.#pulled = false;
         scene.classList.remove("held");
-      });
+      };
+      scene.addEventListener("pointerup", () => release(true));
+      for (const type of ["pointercancel", "lostpointercapture"]) scene.addEventListener(type, () => release(false));
       scene.addEventListener("keydown", (e) => {
         const by = { ArrowLeft: -15, ArrowDown: -15, ArrowRight: 15, ArrowUp: 15, PageDown: -120, PageUp: 120 }[e.key];
         const to = e.key === "Home" ? 0 : e.key === "End" ? 1439 : by === undefined ? null : (this.#held ?? this.#shown) + by;
@@ -337,9 +368,14 @@ export class SolvarvDay extends SolvarvPicture {
         this.#minute = goal;
         this.#pace = 0;
       } else {
-        const t = Math.min(passed, 0.05);
-        this.#pace += (64 * left - 16 * this.#pace) * t;
-        this.#minute += this.#pace * t;
+        // Pulled by hand it follows closely, so it feels held, and only softens the pointer's jitter.
+        // In short steps, so a slow frame cannot make it overshoot.
+        const k = this.#pulled ? 3 : 1;
+        for (let t = Math.min(passed, 0.05); t > 0; t -= 1 / 120) {
+          const h = Math.min(t, 1 / 120);
+          this.#pace += (64 * k * k * (goal - this.#minute) - 16 * k * this.#pace) * h;
+          this.#minute += this.#pace * h;
+        }
         moving = true;
       }
     }
