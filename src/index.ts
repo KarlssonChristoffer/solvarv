@@ -1,6 +1,5 @@
 import { SolvarvAurora } from "./aurora.js";
 import { SolvarvAuroraChip } from "./chip.js";
-import { SolvarvClock } from "./clock.js";
 import { SolvarvDay } from "./day.js";
 import { SolvarvDaylight } from "./daylight.js";
 import { define } from "./element.js";
@@ -16,7 +15,6 @@ import { SolvarvWhen } from "./when.js";
 import { SolvarvYear } from "./year.js";
 
 define("solvarv-day", SolvarvDay);
-define("solvarv-clock", SolvarvClock);
 define("solvarv-year", SolvarvYear);
 define("solvarv-moon", SolvarvMoon);
 define("solvarv-earth", SolvarvEarth);
@@ -42,7 +40,6 @@ declare global {
   interface HTMLElementTagNameMap {
     "solvarv-year": SolvarvYear;
     "solvarv-day": SolvarvDay;
-    "solvarv-clock": SolvarvClock;
     "solvarv-moon": SolvarvMoon;
     "solvarv-earth": SolvarvEarth;
     "solvarv-aurora": SolvarvAurora;
@@ -66,13 +63,12 @@ declare global {
 }
 
 export {
-  SolvarvAurora, SolvarvAuroraChip, SolvarvClock, SolvarvDay, SolvarvDaylight, SolvarvEarth, SolvarvFavicon,
+  SolvarvAurora, SolvarvAuroraChip, SolvarvDay, SolvarvDaylight, SolvarvEarth, SolvarvFavicon,
   SolvarvGap, SolvarvMonth, SolvarvMoon, SolvarvStarsChip, SolvarvSunsetChip, SolvarvTeam, SolvarvTheme, SolvarvUv,
   SolvarvWeatherChip, SolvarvWhen, SolvarvWind, SolvarvYear,
   SolvarvGolden, SolvarvMoonChip, SolvarvZoneChip,
 };
 export type { AuroraChance } from "./chip.js";
-export { sunAhead, type Turn } from "./clock.js";
 export { galaxyOver, overhead, starTime, stars, type Overhead, type Star } from "./stars.js";
 export { change, daylightOn, type Daylight } from "./daylight.js";
 export { goldenHour, lightSince, moonNow, shadowAt, solarNoon, solsticeAhead, type GoldenHour, type LightSince, type MoonNow, type Shadow, type SolarNoon, type SolsticeAhead, type Span } from "./almanac.js";
@@ -85,7 +81,7 @@ export type { AuroraSight } from "./aurora.js";
 export type { DayTime } from "./day.js";
 export { cloudAt, stormNow, weatherFrom, weatherNow, type Hour, type Weather, type WeatherSource } from "./live.js";
 export { clearUv, nextSun, starNight, sideOf, sunGap, sunsetLook, uvDay, uvLevel, windOf, type StarNight, type SunGap, type SunsetLook, type UvDay, type UvLevel, type Wind } from "./outlook.js";
-export { auroraAt, type Aurora } from "./oval.js";
+export { auroraAt, auroraForm, type Aurora, type AuroraForm, type AuroraShape } from "./oval.js";
 export type { Person } from "./earth.js";
 export type { MoonPhase } from "./moon.js";
 export { moonAt, moonHeight, moonName, nextMoon, type Moon } from "./luna.js";

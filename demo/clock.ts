@@ -1,9 +1,12 @@
 // The page of the clock: one clock, the place it shows chosen in the headline, and what it shows said in words.
 import "@fontsource-variable/familjen-grotesk";
 import "../src/index";
-import { cloudAt, duration, moonAt, overhead, skyAt, sunAhead, visitorPlace, type SolvarvClock, type Turn } from "../src/index";
+import "./clock-element";
+import type { SolvarvClock } from "./clock-element";
+import { cloudAt, duration, moonAt, overhead, skyAt, visitorPlace } from "../src/index";
+import { sunAhead, type Turn } from "../src/clock";
 import { wallClock } from "../src/sun";
-import { codeSheets, refreshCode } from "./code";
+import { refreshCode } from "./code";
 import { AROUND } from "./places";
 
 type Spot = { name: string; lat: number; lon: number; zone: string };
@@ -174,8 +177,5 @@ back.addEventListener("click", () => {
   clock.shadowRoot?.querySelector<HTMLElement>("[part=face]")?.focus();
 });
 
-codeSheets({
-  clock: () => ({ tag: "solvarv-clock", attributes: [["lat", String(at.lat)], ["lon", String(at.lon)], ["timezone", at.zone], ["live", ""]], css: ["width: 320px;"] }),
-});
 told();
 show();

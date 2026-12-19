@@ -4,17 +4,14 @@ import { turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
 import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
-import { auroraAt, type AuroraSight } from "./oval.js";
-import { LANDSCAPE } from "./scene-day.js";
+import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
+import { airOf, dice } from "./air.js";
+import { BACK, FALLING, FAR, HEAVENS, LANDSCAPE, LIGHTS } from "./scene-day.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
-/** A number from 0 to 1 that a day always has, sliding on to the next day's. */
-function dice(day: number, salt: number): number {
-  const of = (n: number) => { const v = Math.sin((n % 9973) * 12.9898 + salt) * 43758.5453; return v - Math.floor(v); };
-  const whole = Math.floor(day);
-  return of(whole) + (of(whole + 1) - of(whole)) * (day - whole);
-}
+
+const surveys = new WeakMap<GL, Survey>();
 /** Back and forth from 0 to 1 over `days`. */
 const sway = (day: number, days: number) => Math.abs((((day / days) % 1) + 1) % 1 * 2 - 1);
 
@@ -38,7 +35,7 @@ export type DayTime = {
  * @attr {string} date - The day, such as `2026-12-14`. Default today at the place.
  * @attr {string} time - `17:30`, or `noon` for when the sun is highest. Default a little before sunset.
  * @attr {boolean} now - Follows the clock.
- * @attr {boolean} live - Today gets the clouds and the snow that are there now, from Open-Meteo, and the storm NOAA measured last.
+ * @attr {boolean} live - Today gets the clouds, the rain or snow, the wind and the snow on the ground that are there now, from Open-Meteo, and the storm NOAA measured last.
  * @attr {string} kp - Strength of the solar storm, 0 to 9, or `live` for the one NOAA measured last. Default made up from the date.
  * @attr {number} ceiling - How high in the picture the midsummer sun goes, 0.5 to 0.97. Default 0.93.
  *
@@ -56,6 +53,26 @@ export type DayTime = {
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
   protected readonly scene = LANDSCAPE;
+  /** The sky is three pictures of its own under this one, the far shores in the last, and the northern lights a fourth on the nights that have them. */
+  protected override under() {
+    const { needs } = auroraAt(this.lat, this.lon, this.kp);
+    const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
+    return [
+      { as: "uGlow", scene: night && needs <= 9 && this.kp > needs - 1.2 ? LIGHTS : null },
+      { as: "uBack", scene: BACK, need: true },
+      { as: "uClear", scene: HEAVENS, need: true },
+      { as: "uSky", scene: FAR, need: true, mips: true },
+    ];
+  }
+  /** Fog, rain, snow and lightning are laid over the picture on the days that have them. */
+  protected override over() {
+    const day = parseDay(this.date);
+    const weather = this.weather;
+    const air = airOf(weather, weather?.cloud ?? this.clouds(day), day, this.lat < 0, this.#frost(day));
+    const now = (i: number, of: number[], goal: number[]) => Math.max(of[i]!, goal[i]!) > 0.003;
+    const falls = now(1, this.#kind, air.kind) || now(0, this.#fall, air.fall) || now(1, this.#fall, air.fall) || now(3, this.#kind, air.kind);
+    return falls ? { as: "uScene", scene: FALLING } : null;
+  }
   protected readonly sharpest: number = 1.5;
   /** How much of the sun's path is drawn, 0 to 1. */
   protected readonly path: number = 1;
@@ -74,6 +91,10 @@ export class SolvarvDay extends SolvarvPicture {
   #real = 0;
   #told: Weather | null = null;
   #snow = 0;
+  #fall = [0, 0, 0.3, -1]; // rain, falling snow and wind, 0 to 1, and which way the wind goes across the picture
+  #deck = [NaN, 0, 0]; // low, middle and high clouds, 0 to 1
+  #kind = [0, 0, 0, 0]; // towering heaps, a thunderhead, small clouds in rows and fog, 0 to 1
+  #drift = 0;
   #left = 0;
   #storm: number | null = null;
   #asked = false;
@@ -93,7 +114,7 @@ export class SolvarvDay extends SolvarvPicture {
     else this.setAttribute("date", v);
   }
 
-  /** The weather it draws: clouds and snow on the ground. Set it to your own, `{ cloud: 0.8, snow: 0.2 }`,
+  /** The weather it draws: clouds, rain, falling snow, wind, and snow on the ground. Set it to your own, `{ cloud: 0.8, rain: 2 }`,
    *  and every date is drawn with it. With `live` it is what Open-Meteo says, and only today is drawn
    *  with it. Null when the weather is made up from the date. */
   get weather(): Weather | null { return this.#feed.own ?? (this.#today ? this.#feed.read() : null); }
@@ -241,7 +262,13 @@ export class SolvarvDay extends SolvarvPicture {
   /** The moon's ground is painted on the side, a little each frame. Until it is there the moon is plain. */
   protected override prepare(gl: GL, p: Program): boolean {
     this.#brush = p;
-    if (!grounds.has(p)) turn(this, () => { if (!grounds.has(p)) grounds.set(p, new Survey(gl, 512)); });
+    // The programs of one context share one ground.
+    const had = surveys.get(gl);
+    if (had) grounds.set(p, had);
+    else if (!grounds.has(p)) turn(this, () => {
+      if (!surveys.has(gl)) surveys.set(gl, new Survey(gl, 512));
+      grounds.set(p, surveys.get(gl)!);
+    });
     return true;
   }
 
@@ -314,6 +341,14 @@ export class SolvarvDay extends SolvarvPicture {
     const rush = ramp(0.4, 6, Math.abs(goalDay - this.#day));
     const ease = quiet || Number.isNaN(this.#cloud) ? 1 : 1 - Math.exp(-passed * 4);
     if (ease === 1) this.#cloud = cloud;
+    const air = airOf(weather, cloud, this.#day, this.lat < 0, this.#frost(this.#day));
+    if (ease === 1 || Number.isNaN(this.#deck[0]!)) [this.#fall, this.#deck, this.#kind] = [air.fall, air.deck, air.kind];
+    for (const [is, goal] of [[this.#fall, air.fall], [this.#deck, air.deck], [this.#kind, air.kind]] as [number[], number[]][]) goal.forEach((to, i) => {
+      if (Math.abs(to - is[i]!) > 0.004) moving = true;
+      is[i]! += (to - is[i]!) * ease;
+    });
+    // The clouds and the waves go with the wind, faster the harder it blows.
+    this.#drift = quiet ? 20 : this.#drift - passed * this.#fall[3]! * (0.4 + 2 * this.#fall[2]!);
     this.#real += (real - this.#real) * ease;
     this.#cloud += (cloud - this.#cloud) * ease;
     this.#rush += (rush - this.#rush) * ease;
@@ -345,6 +380,12 @@ export class SolvarvDay extends SolvarvPicture {
     this.#label(day, sun, curve, ahead);
     if (!this.works) this.#plain(curve);
     return { day: this.#day, minute: this.#shown, moving };
+  }
+
+  /** How white the ground is on a day when no weather is known, 0 to 1: winter far enough from the equator. */
+  #frost(day: number): number {
+    const north = Math.abs(this.lat);
+    return Math.max(ramp(0.35, 0.8, -warmth(day, this.lat < 0 ? -90 : 90)) * ramp(38, 46, north), ramp(74, 80, north));
   }
 
   /** How much of the sky is covered on a day when no weather is known, 0 to 1. */
@@ -381,16 +422,25 @@ export class SolvarvDay extends SolvarvPicture {
     const warm = warmth(day, pole);
     const turn = warmth(day - 91.3, pole);
     const mild = ramp(24, 40, north);
-    const made = Math.max(ramp(0.35, 0.8, -warm) * ramp(38, 46, north), ramp(74, 80, north));
+    const made = this.#frost(day);
     const snow = made + (this.#snow - made) * this.#real;
     const bare = mild * (turn > 0 ? ramp(0.1, 0.45, -warm) : ramp(-0.3, 0.05, -warm));
     gl.uniform4f(p.at("uYear"), snow, mild * ramp(0.72, 0.95, turn), bare, mild * ramp(0.45, 0.8, -turn));
     const ice = ramp(0.55, 1, -warm) * ramp(48, 58, north);
     // From too far off their tops would still stand over the horizon, but the air there puts them out.
-    const { needs } = auroraAt(this.lat, this.lon, kp);
+    const { needs, above } = auroraAt(this.lat, this.lon, kp);
     const reach = needs > 9 ? 0 : ramp(needs - 1.2, needs, kp);
     gl.uniform4f(p.at("uLand"), Math.max(ice, ramp(78, 84, north)), 1 - ramp(70, 74, north), reach, 1 - ramp(35, 37, north));
+    // Their shape follows the hour of the night, counted from when the sun is lowest.
+    const hours = ((((this.#shown - noon) / 60) % 24) + 24) % 24 - 12;
+    const night = Math.floor(day + (this.#shown - noon) / 1440);
+    const shape = auroraForm(kp, hours, night, above);
+    // No two nights have the lights in the same places.
+    gl.uniform4f(p.at("uShape"), shape.rays, shape.folds, shape.patches, dice(night, 9));
     gl.uniform4f(p.at("uAir"), this.#cloud, sway(day, 365) * 60, sway(day, 97) * 7, this.#rush);
+    gl.uniform4f(p.at("uFall"), this.#fall[0]! * (1 - this.#rush), this.#fall[1]! * (1 - this.#rush), this.#fall[2]!, this.#fall[3]!);
+    gl.uniform4f(p.at("uKind"), this.#kind[0]!, this.#kind[1]! * (1 - this.#rush), this.#kind[2]!, this.#kind[3]! * (1 - this.#rush));
+    gl.uniform4f(p.at("uDeck"), this.#deck[0]!, this.#deck[1]!, this.#deck[2]!, this.#drift);
 
     // The moon stands where the sun will be in as many months as the moon is weeks past new.
     const moon = moonAt(day * DAY + this.#shown * 60_000);
@@ -405,7 +455,8 @@ export class SolvarvDay extends SolvarvPicture {
     // It leans as it does in the sky there: north is up only when it stands in the south.
     const lean = Math.atan2(Math.sin(hour), Math.tan(lat) * Math.cos(declination) - Math.sin(declination) * Math.cos(hour));
     const light = moonLight(moon, -lean);
-    const ground = grounds.get(p);
+    // The moon is in the sky's program, and the ground is painted for the picture's own.
+    const ground = surveys.get(gl) ?? grounds.get(p);
     gl.uniform4f(p.at("uLunar"), ...light.sun, ground?.done ? 1 : 0);
     gl.uniformMatrix3fv(p.at("uTurn"), false, light.turn);
     gl.activeTexture(gl.TEXTURE2);
