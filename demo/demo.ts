@@ -488,7 +488,9 @@ $("to-now").addEventListener("click", () => {
   refreshCode();
 });
 document.addEventListener("solvarv-weather", (e) => {
-  if ((e.target as Element).id === "day") showWeather((e as CustomEvent<Weather>).detail);
+  if ((e.target as Element).id !== "day") return;
+  showWeather((e as CustomEvent<Weather>).detail);
+  writeLights();
 });
 // The ring hands its picked day to the lake. The text and the slider go along.
 year.addEventListener("solvarv-select", (e) => {
@@ -519,10 +521,13 @@ function writeLights() {
   const lights = lat() < 0 ? "Southern lights" : "Northern lights";
   // The side they are on is only worth saying when it is not the expected one.
   const way = above ? " straight up" : facing === (lat() < 0 ? "south" : "north") ? "" : ` to the ${facing}`;
+  // With the weather of today the picture hides them behind the clouds, so the words say so too.
+  const cloud = lake()?.weather?.cloud ?? 0;
+  const sky = cloud > 0.9 ? ", but the clouds hide them" : cloud > 0.6 ? ", in the gaps in the clouds" : ", where the sky is clear";
   $("kp-text").textContent = needs > 9 ? `No ${lights.toLowerCase()} here, in any storm`
     : kp < needs ? `No ${lights.toLowerCase()}: it takes ${TAKES[Math.min(9, Math.ceil(needs))]}`
     : !ever ? `${lights}, but the night is too light`
-    : dark ? `${lights}${way}, where the sky is clear`
+    : dark ? `${lights}${way}${sky}`
     : `${lights} after ${from === null ? "dark" : clockTime(from)}`;
 }
 document.addEventListener("solvarv-aurora", (e) => {
