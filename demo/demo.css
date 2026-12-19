@@ -257,12 +257,16 @@ th { color: var(--soft); font-weight: 400; }
 /* Over a picture the list is always the dark one. */
 .lake-set select { --raised: #1a1c2b; --lift: #282b40; --text: #f3f2f8; --ember: #f0976c; }
 .lake-set select:open { background: #24273a; }
+/* What it is like out, while the lake shows this moment: words, not a button. */
+#now-text { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; color: #e4f4ea; white-space: nowrap; text-shadow: 0 1px 10px rgb(10 10 40 / .8); }
+#now-text::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #8fe0a8; }
+#now-text[hidden], #to-now[hidden] { display: none; }
 .lake-set .strong, .lake-set .strong:hover, .lake-set [aria-pressed="true"], .lake-set [aria-pressed="true"]:hover { background: #f3f2f8; color: #07080f; }
 
 /* The time, the date and the storm: one row each, and the same parts in the same place in every row. */
 .dock {
   position: absolute; left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; gap: 2px 14px;
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 2px 14px;
   padding: 10px 16px 6px 20px; border-radius: 22px; font-size: 16px;
   background: rgb(11 12 26 / .5); backdrop-filter: blur(12px) saturate(1.25); -webkit-backdrop-filter: blur(12px) saturate(1.25);
   box-shadow: 0 0 0 1px rgb(255 255 255 / .09);
@@ -278,13 +282,13 @@ th { color: var(--soft); font-weight: 400; }
 .dock button:disabled { opacity: .38; cursor: default; }
 .dock button:disabled:hover { background: rgb(255 255 255 / .13); }
 .dock .round { display: grid; place-items: center; width: 32px; padding: 0; border-radius: 50%; }
-.dock .round.word { width: auto; padding: 0 12px; border-radius: 16px; }
 .round svg { width: 14px; height: 14px; fill: currentColor; }
 .round .halt, .round[aria-pressed="true"] .go { display: none; }
 .round[aria-pressed="true"] .halt { display: inline; }
 .dock .round[aria-pressed="true"], .dock .round[aria-pressed="true"]:hover { background: #f3f2f8; color: #07080f; }
-.jumps { display: flex; gap: 6px; }
 .dock .tabs { display: none; }
+/* The storm has no play button: its rail starts where the others do. */
+.storm-slide { grid-column: 3; }
 
 .rail { position: relative; height: 36px; margin-bottom: 18px; }
 .rail canvas { position: absolute; inset: 7px 0; width: 100%; height: calc(100% - 14px); border-radius: 6px; background: #0b0c1c8c; image-rendering: auto; }
@@ -299,6 +303,8 @@ th { color: var(--soft); font-weight: 400; }
 .marks span { position: absolute; translate: -50% 0; }
 #months span { translate: 0; }
 #kp-marks { inset-inline: 9px; }
+#kp-marks span:first-child { translate: -9px 0; }
+#kp-marks span:last-child { translate: calc(-100% + 9px) 0; }
 
 /* ---- Trying out: the picture in a box instead of edge to edge ---- */
 /* One screen, with the picture in a box inside it. The lift keeps its own lane on the right. */
@@ -502,20 +508,18 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .tabs span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .dock .tabs [aria-pressed="true"] { background: rgb(255 255 255 / .14); }
   .dock .tabs [aria-pressed="true"] b { color: #d9dbe8; }
-  .row { display: none; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 8px 8px 4px; }
+  .row { display: none; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 10px; padding: 8px 8px 4px; }
   .dock[data-tab="time"] [data-row="time"], .dock[data-tab="date"] [data-row="date"], .dock[data-tab="aurora"] [data-row="aurora"] { display: grid; }
   .row-name, .row output { display: none; }
   .row .round { grid-area: 1 / 1; }
   .row .rail { grid-area: 1 / 2; }
-  .row .jumps { grid-area: 1 / 3; }
+  .row .storm-slide { grid-area: 1 / 1 / 2 / -1; margin-inline: 4px; }
   .row > * { min-height: 0; }
   .dock .row button { height: 36px; margin: 0 0 16px; padding: 0 12px; font-size: 14px; }
   .dock .row .round { width: 36px; }
-  .dock .row .round.word { width: auto; padding: 0 14px; border-radius: 18px; }
-  .jumps { gap: 4px; }
   .rail, .rail.scrub { height: 36px; margin-bottom: 16px; }
   .marks { font-size: 11px; line-height: 16px; }
-  #months span:nth-child(even), [data-jump="noon"], [data-jump="sunrise"], [data-jump="sunset"] { display: none; }
+  #months span:nth-child(even) { display: none; }
 
   /* The switch is a row across the top, the disc has the middle, and the text of the one on show is under it. */
   .around-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-items: stretch; gap: 10px; padding: max(12px, env(safe-area-inset-top)) var(--right) max(18px, env(safe-area-inset-bottom)) var(--edge); }
