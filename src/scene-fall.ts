@@ -31,7 +31,7 @@ export const FALL = `vec3 falling(vec3 c) {
       tone = 1.0 + 0.05 * b1 - 0.05 * b2 * (1.0 - b1);
     } else {
       // Over the water it lies in long wisps, and one looks through less of it close by.
-      float wisp = noise(vec2(g.x * (2.6 - 1.3 * deep) + uTime * 0.03, sqrt(deep) * 10.0 - uTime * 0.006));
+      float wisp = noise(onLayer(vAt.x, 1.0 / (deep + 0.3)) * 2.2 + vec2(uTime * 0.03, -uTime * 0.006));
       bank = exp(up_ * mix(9.0, 3.2, f)) * (0.78 + 0.4 * mid_) * 1.08 + smoothstep(0.45, 0.8, wisp) * 0.3 * exp(-deep * 2.2) * smoothstep(0.0, 0.05, deep);
     }
     vec3 mist = mix(low, vec3(dot(top + low, vec3(0.17))), 0.5) * 1.04 + 0.03;

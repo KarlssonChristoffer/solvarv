@@ -58,8 +58,8 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   // mackerel sky. Far off they are small and close, and the rows bend like ripples in sand.
   if (uKind.z > 0.01 && uAir.w < 0.99) {
     float off = 1.0 / (e + 0.22);
-    vec2 m = vec2((X + uLook) * off * 1.6 + uDeck.w * 0.01, off * 3.2) + uAir.zy * 2.0;
-    float tiny = smoothstep(0.15, 0.5, fwidth(m.y) * 3.6);
+    vec2 m = onLayer(p.x, off) * vec2(1.6, 3.2) + vec2(uDeck.w * 0.01, 0.0) + uAir.zy * 2.0;
+    float tiny = smoothstep(0.15, 0.5, max(fwidth(m.y), fwidth(m.x) * 0.5) * 3.6);
     vec2 g = vec2(m.x * 8.5 + 1.3 * noise(m * vec2(0.6, 1.3) + 8.0), m.y * 3.6 + 1.3 * noise(m * vec2(1.1, 0.5) + 4.0) + 0.3 * sin(m.x * 2.3));
     // Wool has no straight side: every cloudlet is pulled a little out of shape.
     float lump = noise(g * 2.3 + 31.0), lump2 = noise(g * 5.9 + 17.0);
@@ -178,7 +178,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     // height, so far off they are squeezed into thin flat bands low over the horizon, and the
     // gaps between them close up there.
     float off = 1.0 / (e + 0.17);
-    vec2 h = vec2((X + uLook) * off * mix(1.9, 1.1, veil) + uDeck.w * 0.014, off * mix(3.4, 2.1, veil)) + uAir.zy;
+    vec2 h = onLayer(p.x, off) * mix(2.5, 1.5, veil) + vec2(uDeck.w * 0.014, 0.0) + uAir.zy;
     vec2 hw = h + (noise(h * 2.6 + 9.0) - 0.5) * 0.5;
     // Each heap is lumps on lumps, seen from below.
     float fine_ = noise(hw * 6.0 + 3.0) * 0.6 + noise(hw * 13.0 + 7.0) * 0.4;
@@ -189,8 +189,8 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     if (body > 0.002) {
       float belly = smoothstep(base + 0.03, base + 0.36, heap);
       // The edge of each heap that faces the sun is lit, the one away from it in shade. The sun
-      // stands ahead, so toward it is toward the horizon.
-      vec2 toSun = normalize(vec2((sun.x - p.x) * uWide * off * 1.1, 1.5));
+      // stands ahead, so toward it is toward the horizon, the way the sun is.
+      vec2 toSun = onLayer(sun.x, 1.0);
       float lump = clamp((heap - fbm(hw + toSun * 0.06) - (fine_ - noise(hw * 6.0 + 3.0 + toSun * 0.4)) * 0.05) * 10.0, -1.0, 1.0);
       // Great rolls of it are thicker and darker, and far off under the edge it is lighter.
       float roll = smoothstep(0.3, 0.72, noise(h * vec2(0.45, 0.8) + 21.0));

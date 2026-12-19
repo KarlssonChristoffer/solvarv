@@ -33,6 +33,22 @@ const float ROUND = 6.4;
 float turnAt(float x) { return fract(uLook / ROUND + (x - 0.5) * uWide / ROUND); }
 // Where across the picture, 0 to 1, a thing is that stands that way, the nearest way round.
 float onScreen(float turn) { return 0.5 + (fract(turn - uLook / ROUND + 0.5) - 0.5) * ROUND / uWide; }
+// A place on something flat and level, the lake or the underside of the clouds, seen at x across the
+// picture and r away: as east and north on that plane, so it stays where it is as the camera turns.
+// Drawn on this plane a pattern keeps its perspective whichever way one looks. Laid on across the
+// picture instead, and moved along as the camera turns, every row would move by its own amount, and
+// the pattern would tear into streaks.
+vec2 onLayer(float x, float r) { float b = (uLook / ROUND + (x - 0.5) * uWide / ROUND) * TAU; return r * vec2(sin(b), cos(b)); }
+// Smooth noise in rows round the eye, f of them for each picture height across, which grows with
+// distance. Across it goes with the land as the camera turns. The rows stay level: the number
+// across changes in whole octaves, one fading into the next, and never row by row, which would
+// tear them apart where the camera has turned far.
+float rows(float y, float f, float o) {
+  float t = log2(max(f, 1e-3)), k = floor(t), w = fract(t), x = uLook + vAt.x * uWide;
+  float n = mix(noise(vec2(x * exp2(k) + o + 17.0 * k, y)), noise(vec2(x * exp2(k + 1.0) + o + 17.0 * k + 17.0, y)), w);
+  // Two noises half and half vary less than one: as much as one again.
+  return (n - 0.5) / sqrt(1.0 - 2.0 * w * (1.0 - w)) + 0.5;
+}
 // The way to the sun at a minute, 0 to 1 round from north through east.
 float sunTurn(float minute) {
   float h = (minute - uNoon) / 1440.0 * TAU;
@@ -287,15 +303,15 @@ const ALL = `void main() {
     deep = (SHORE - p.y) / SHORE;
     // The lake as from above, for what lies on it and gets smaller with distance.
     float out_ = 1.0 / (deep + 0.25);
-    lake = vec2((wx - 0.5 * uWide) * out_, out_ * 2.4);
-    swell = (noise(vec2(lake.x * 2.4 + uDeck.w * 0.2, lake.y * 3.0 - uTime * 0.2)) - 0.5) * smoothstep(0.0, 0.05, deep);
+    lake = onLayer(p.x, out_) * 1.7;
+    swell = (noise(vec2(lake.x * 1.9 + uDeck.w * 0.2, lake.y * 1.9 - uTime * 0.2)) - 0.5) * smoothstep(0.0, 0.05, deep);
     // The waves are smaller and closer together toward the far shore, longer the harder it blows,
     // and they run with the wind, a little aslant and never in straight rows.
     fine = mix(150.0, 26.0, sqrt(deep)) * (1.2 - 0.4 * blow);
-    float slant = wx * fine * 0.05 * uFall.w + swell * 1.6;
-    wave = noise(vec2(wx * fine * 0.16 + uDeck.w * 0.3, p.y * fine * 2.6 + slant + uTime * (0.25 + 0.45 * blow))) - 0.5;
+    float slant = (p.x - 0.5) * uWide * fine * 0.05 * uFall.w + swell * 1.6;
+    wave = rows(p.y * fine * 2.6 + slant + uTime * (0.25 + 0.45 * blow), fine * 0.16, uDeck.w * 0.3) - 0.5;
     // Smaller waves ride on them, and overtake them.
-    lap = noise(vec2(wx * fine * 0.9 + uDeck.w * 1.1, p.y * fine * 4.2 + slant * 1.6 + wave * 1.5 + uTime * (0.3 + 0.8 * blow))) - 0.5;
+    lap = rows(p.y * fine * 4.2 + slant * 1.6 + wave * 1.5 + uTime * (0.3 + 0.8 * blow), fine * 0.9, uDeck.w * 1.1) - 0.5;
     // The wind comes down on the water in gusts that wander over it. A light breeze ruffles it in
     // patches, cat's paws, and leaves the rest a mirror. A fresh wind ruffles all of it.
     vec2 g = lake * 0.9 + vec2(uDeck.w * 0.1, uTime * 0.02);
@@ -306,7 +322,7 @@ const ALL = `void main() {
     float cross_ = sqrt(max(0.0, 1.0 - uFall.w * uFall.w));
     row_ = noise(vec2((lake.x * uFall.w + lake.y * cross_) * 0.5 + uDeck.w * 0.04 * way, (lake.y * uFall.w - lake.x * cross_) * 6.0)) - 0.5;
     float far = 1.0 / (deep + 0.09);
-    vec2 floe = vec2((wx - 0.5 * uWide) * far, far * 1.6);
+    vec2 floe = onLayer(p.x, far) * 1.25;
     if (uLand.x > 0.0) {
       wind = smoothstep(0.35, 0.7, noise(vec2(wx * 1.4 + uTime * 0.02, deep * 5.0 + 3.0))) * mix(0.4, 1.0, day);
       floe = mat2(0.94, -0.34, 0.34, 0.94) * floe;
@@ -356,7 +372,8 @@ const ALL = `void main() {
       // Rain dulls the lake to the grey of the sky, and every drop leaves a ring that widens and goes.
       float wet_ = uFall.x * open;
       c = mix(c, mix(top, low, 0.5) * 0.8, wet_ * 0.6);
-      vec2 q = vec2(wx * fine * 1.1, p.y * fine * 5.5);
+      // A ring is gone before the camera has turned far, so the rings can be laid on across the picture.
+      vec2 q = vec2(p.x * uWide * fine * 1.1, p.y * fine * 5.5);
       float h1 = hash(floor(q)), age = fract(uTime * 1.4 + h1 * 7.0);
       float ring = bell((length(fract(q) - 0.5 - (vec2(h1, fract(h1 * 17.0)) - 0.5) * 0.3) - 0.32 * age) / 0.09) * (1.0 - age) * step(1.0 - 0.75 * uFall.x, fract(h1 * 41.0 + floor(uTime * 1.4 + h1 * 7.0) * 0.37));
       c += low * ring * wet_ * 0.22 * smoothstep(0.03, 0.4, deep);
