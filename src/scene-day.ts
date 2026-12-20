@@ -746,7 +746,7 @@ vec4 home(vec2 p) {
   // Grass at one's feet, nearest of all and a little out of focus: broad blades, and finer ones of
   // which some carry a seed head on a thin straw. They sway, and stand dry and few through the snow
   // in winter.
-  if (ys < 0.27 && uLand.w < 0.5 && groundAt(u, X) > 0.06) {
+  if (ys < 0.27 && uLand.w < 0.5) {
     edge = uPixel * 2.4;
     float thin = 1.0 - 0.55 * uYear.x, dry = max(uYear.x, max(uYear.y * 0.7, uLand.x * 0.6));
     // They stand at one's feet, so they move the most of all. Grass grows in tussocks, and the
@@ -773,7 +773,9 @@ vec4 home(vec2 p) {
       vec3 green = mix(mix(vec3(0.1, 0.19, 0.06), leaf * 0.7, 0.4) * (0.8 + 0.4 * fract(h * 5.0)), vec3(0.42, 0.34, 0.18), max(dry, 0.55 * smoothstep(0.7, 1.0, fract(h * 3.0) + 0.3 * s)));
       green = mix(green, mix(vec3(0.33, 0.27, 0.17), vec3(0.5, 0.4, 0.22), dry), head);
       vec3 blade = lit(green * (0.55 + 0.6 * s) * (0.88 + 0.24 * clamp(off / halfw * toSun, -1.0, 1.0)), 0.12 + 0.5 * s * smoothstep(4.0, 35.0, a) + 0.8 * lowSun * s);
-      lay(c, blade, under(abs(off) - halfw) * 0.95);
+      // A blade stands whole or not at all, by where its own foot is: they thin out toward the end of
+      // the headland, and none is cut off at the line where the ground behind it ends.
+      lay(c, blade, under(abs(off) - halfw) * 0.95 * (1.0 - smoothstep(0.15, 0.19, abs(at) / ROUND)));
     }
     edge = uPixel * 0.9;
   }
