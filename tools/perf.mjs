@@ -214,6 +214,7 @@ const SCENES = {
   "thunder": { ...STOCKHOLM, date: "2026-07-10", time: "15:00", weather: H(0.5, 0.3, 0.2, { rain: 3, code: 95, cape: 1500 }) },
   "mackerel sky": { ...STOCKHOLM, date: "2026-07-10", time: "09:00", weather: H(0.2, 0.5, 0.2, { wind: 9 }) },
   "fog": { ...STOCKHOLM, date: "2026-07-10", time: "06:00", weather: H(0.7, 0.2, 0.1, { code: 45, visibility: 300 }) },
+  "swifts at dusk": { ...STOCKHOLM, date: "2026-07-10", time: "21:15", weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "northern lights": { ...KIRUNA, date: "2026-12-18", time: "22:00", kp: 7, weather: H(0.05, 0, 0, { wind: 1 }) },
 };
 /** A day picture as wide as the window. */
@@ -270,7 +271,7 @@ for (const m of made) {
 /** What a program draws, from the functions it has. */
 const label = (fs) => {
   const has = (f) => new RegExp("\\b(?:vec[234]|float|void)\\s+" + f + "\\s*\\(").test(fs);
-  const named = [["curtains", "northern lights"], ["falling", "rain, snow, fog"], ["clouds", "clouds"], ["behind", "sky"], ["sky", "sky"], ["far", "far shores"], ["reeds", "lake and land"]].filter(([f]) => has(f)).map(([, n]) => n);
+  const named = [["curtains", "northern lights"], ["falling", "rain, snow, fog"], ["clouds", "clouds"], ["behind", "sky"], ["sky", "sky"], ["far", "far shores"], ["reeds", "lake and land"], ["flock", "birds"]].filter(([f]) => has(f)).map(([, n]) => n);
   return [...new Set(named)].join(" + ") || "other";
 };
 const result = [];
