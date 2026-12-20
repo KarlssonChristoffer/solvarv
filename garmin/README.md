@@ -79,6 +79,37 @@ Start-Process "$sdk\bin\simulator.exe"
 - **Another position:** Settings → Set Position (try somewhere north of the Arctic Circle in December), with `STOCKHOLM` in `source/Debug.mc` set to false.
 - **Another time, weather or heading:** set `AT` (minutes past midnight), `SKY`, `DAYS` (to move the date, for other phases of the moon) and `HEADING` in `source/Debug.mc` and build again. `DIM` shows always-on mode without waiting for the simulator to sleep. Release builds leave that file out.
 
+## Checking a change
+
+Two pictures of the same code are the same to the pixel when every scene is held at the same moment. So a change is checked by taking the same scenes before and after it and looking only at the ones that differ. `boat/local/compare.ps1` does that on this PC, and `boat/compare.sh` in a boat sandbox. Each copies both sides to a temporary folder, sets `Debug.mc` there for each scene (19 December 2026 in Stockholm), and takes every picture with a fresh simulator, so neither checkout is touched.
+
+```powershell
+powershell -File garmin\boat\local\compare.ps1                                   # origin/main against this checkout
+powershell -File garmin\boat\local\compare.ps1 -Devices venu3 -Scenes day,aod     # fewer pictures
+```
+
+It takes six scenes (day, dusk, night, rain, always-on and always-on at night) on one watch of each size: the Forerunner 265S, vívoactive 5, Venu 2, Venu 3 and fēnix 9 Pro 51 mm. That is about 15 s a picture on this PC and 25 s in a sandbox, and pictures of a commit are kept, so `origin/main` is taken only once. The report says for each picture whether it is the same, differs or is new, and for each that differs it makes a picture of before, after and the changed pixels in red, dark red where the change is too faint to see. It also gives the share of lit pixels in each always-on picture, against Garmin's limit of 10 %. When all of them are the same, nothing needs looking at.
+
+What the first round of sizes settled, with the measurements to check against:
+
+- **Always-on:** 4.7 to 6.6 % of the screen is lit, most at 360 px.
+- **App memory:** about 30 KB of the 124 KB a face gets, on every size (the simulator's status line).
+- **Graphics pool:** the 416 px watches with 2 MB (Venu 2 and 2 Plus, D2 Air X10) are the tightest. Rain by day draws completely on them in the simulator.
+- **Store package:** 33 MB for the 44 watches. Garmin gives no limit, but uploads over about 50 MB are said to fail.
+- **Pictures and fonts:** `make_assets.py` makes the 454 px ones exactly as they are committed.
+
+So a change needs only the checks it can touch:
+
+| The change | Check |
+|---|---|
+| Any change | The store package builds (`-e`, about 3 minutes for all 44 watches). The comparison, which shows anything changed on the Venu 3 or another size by mistake. |
+| Text, numbers or wording | The comparison with day and always-on. Look at the pictures that differ. |
+| The sky, its light or its colours | The whole comparison. Look at the pictures that differ. |
+| Always-on drawing | The comparison with both always-on scenes. Its lit share must stay under 10 %, and the simulator's heat map (File → View Screen Heat Map) should show nothing held in one place. |
+| Pictures or fonts (`make_assets.py`) | The whole comparison, the store package's size, and the memory on the Venu 2 with rain by day. |
+| A watch added to the manifest, at a size already there | The store package builds. One picture on that watch, as its own picture can cover the screen's edge. |
+| A new screen size | Everything the first round did: its pictures and fonts, every scene, always-on, memory and the package's size. |
+
 ## Sideload onto a watch
 
 1. Build a release `.prg` for your watch (`-d` with its device id, plus `-r`).
