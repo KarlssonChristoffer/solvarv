@@ -469,6 +469,7 @@ vec3 spires(float x, float s) {
   float tall = (0.3 + 0.45 * h + 0.3 * step(0.8, g)) * step(0.1, fract(h * 7.0 + g * 3.0));
   return vec3(tall * r * (0.5 + 0.5 * r) * (1.0 + 0.1 * (step_ - 0.5) * smoothstep(0.0, 0.3, r)), g, clamp(dx, -1.0, 1.0));
 }
+//back>
 // A row of spruces, one to a place cw wide. Only the three nearest can reach this pixel. Their feet
 // are drop.x to drop.x + drop.y under the horizon, they are size.x to size.x + size.y tall, and they
 // stand where u, in turns from north, is within the window. The one whose foot is lowest in the
@@ -535,6 +536,7 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
   // The further off one stands in its row, the more air there is in front of it.
   lay(c, mix(ink, air_, haze + 0.08 * (1.0 - clamp((front - drop.x) / max(drop.y, 1e-4), 0.0, 1.0))), all_);
 }
+//<front
 // Birches at the forest's edge: thin white stems with dark marks, and a light crown that is green,
 // yellow in autumn and bare twigs in winter.
 void birches(inout vec4 c, float X, float y, float trees, float toSun, vec3 shade_, vec3 air_) {
@@ -586,7 +588,7 @@ void birches(inout vec4 c, float X, float y, float trees, float toSun, vec3 shad
     lay(c, mix(stem, air_, 0.1), under(abs(off) - halfw) * step(t, 0.9) * (1.0 - 0.92 * leaves * step(0.45, fract(big.w * 7.0))));
   }
 }
-//back>
+//front>
 vec4 home(vec2 p) {
   float n = northOf(turnAt(p.x)), u = abs(n), X = n * ROUND, y = p.y, up = y - SHORE, inl = max(0.0, -up);
   // As the head moves, the ground slides under the eye, most at one's feet, and what stands on it
@@ -712,10 +714,15 @@ vec4 home(vec2 p) {
   // Spruces at the forest's edge, and nearer ones that stand out on the open ground in front of it.
   if (u < 0.17 && up < 0.9 && up > -0.1) {
     spruces(c, Xs, ys, 0.105, 51.0, vec2(0.006, 0.02), vec2(0.2, 0.22), vec4(0.03, 0.045, 0.09, 0.125), trees, toSun, rag, shade_, air_, 0.2);
+  }
+  //back>
+  //<front
+  // The birches and the nearer spruces are drawn with what stands in front, so that no one program is too much to build.
+  if (u < 0.17 && up < 0.9 && up > -0.1) {
     if (up < 0.45 && up > -0.05) birches(c, Xs, ys, trees, toSun, shade_, air_);
     spruces(c, Xs, ys, 0.21, 55.0, vec2(0.03, 0.055), vec2(0.42, 0.4), vec4(0.045, 0.07, 0.1, 0.16), trees, toSun, rag, shade_, air_, 0.0);
   }
-  //back>
+  //front>
   // Pines, far ones among the spruces first and then the near ones on the open ground, which are
   // far taller in the picture: the nearer one stands, the lower its foot is in the picture and the
   // larger it is. They stand apart, fewer of them the further out along the shore, and none in the gap.
