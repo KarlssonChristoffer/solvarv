@@ -6,7 +6,7 @@ import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airOf, dice, type Air } from "./air.js";
-import { BACK, FALLING, FAR, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
+import { BACK, CAMP, FALLING, FAR, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -105,6 +105,8 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uNear", scene: NEAR, need: true },
       // The headland is to the north, and is not drawn while one looks away from it.
       { as: "uHome", scene: HOMELAND, need: true, idle: away },
+      // The camp on it comes a moment after the rest, the first time: the picture does not wait for it.
+      { as: "uCamp", scene: CAMP, idle: away },
       // Its pines and grass are a picture of their own, so that neither program takes long to build.
       { as: "uFront", scene: HOMEFRONT, need: true, idle: away },
     ];

@@ -16,9 +16,13 @@ const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
-uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uFront, uScene; uniform mat3 uTurn;
+uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uFront, uScene; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;
+// The camp on the headland, to the north-north-east by the inlet: how far along the horizon from
+// north the first of its two pines stands, how far apart they are, and how far under the horizon
+// their feet are in the picture, which is how near they stand.
+const float CAMP_X = 0.33, CAMP_SPAN = 0.23, CAMP_DEEP = 0.085;
 // The eye moves a little with the pointer, as when one moves one's head: uHead is how far, -1 to 1,
 // to the right and up. What is far off stays where it is, and what is near moves the other way, the
 // more the nearer it is, so the picture has depth. On level ground how near a thing is shows in how
@@ -743,14 +747,17 @@ vec4 home(vec2 p) {
     float cw = far_ ? 0.15 : 0.27, salt = far_ ? 81.0 : 61.0;
     float nn = floor(Xs / cw) + float(far_ ? i - 1 : i - 5), h = hash(vec2(nn, salt));
     float at = (nn + 0.5 + (h - 0.5) * 0.7) * cw, ua = abs(at) / ROUND;
+    // The two the hammock hangs between stand where the camp is, straight and about as tall.
+    bool camp_ = !far_ && (nn == 1.0 || nn == 2.0);
+    if (camp_) { at = CAMP_X + CAMP_SPAN * (nn - 1.0); ua = at / ROUND; h = 0.42 + 0.2 * (nn - 1.0); }
     // A near one is no taller than its place allows, so most are known at once to be out of reach.
     // Only its shadow, when the sun is low, goes further over the ground.
     float out_ = smoothstep(0.095, 0.21, ua), most = (SHORE - 0.5 * max(0.0, SHORE * (1.0 - pow(out_, 1.5)) - 0.5 * out_ * (1.0 - out_))) * 6.5;
     if (!far_ && abs(Xs - at) > 0.36 * most + 0.13 && (lowSun < 0.01 || up > 0.0)) continue;
-    float g2 = hash(vec2(nn, salt + 1.0)), g3 = hash(vec2(nn, salt + 2.0));
+    float g2 = camp_ ? 0.47 + 0.06 * (nn - 1.0) : hash(vec2(nn, salt + 1.0)), g3 = hash(vec2(nn, salt + 2.0));
     float there = smoothstep(0.03, 0.05, ua) * (1.0 - smoothstep(far_ ? 0.1 : 0.12, far_ ? 0.16 : 0.2, ua)) * trees;
-    if (there < (far_ ? 0.45 + 0.5 * g3 : 0.2 + 0.6 * g3)) continue;
-    float foot = far_ ? SHORE - 0.018 - 0.03 * g2 : min(groundAt(ua, at) * (0.5 + 0.4 * g2), SHORE - 0.045);
+    if (camp_ ? trees < 0.5 : there < (far_ ? 0.45 + 0.5 * g3 : 0.2 + 0.6 * g3)) continue;
+    float foot = far_ ? SHORE - 0.018 - 0.03 * g2 : camp_ ? SHORE - CAMP_DEEP : min(groundAt(ua, at) * (0.5 + 0.4 * g2), SHORE - 0.045);
     // No two are as tall, and the crowns of most are in the picture.
     float tall = (SHORE - foot) * (far_ ? 5.5 + 2.5 * h : 3.9 + 2.6 * h) * trees;
     //<back
@@ -1156,7 +1163,9 @@ void main() {
       c = c * (1.0 - glass * over_.a) + glass * 0.75 * over_.rgb;
     }
     // The pines and the grass are a picture of their own, in front of the rest of the headland.
-    vec4 fore_ = textureLod(uFront, p, 0.0);
+    // The camp is behind them, and in front of the rest.
+    vec4 fore_ = textureLod(uFront, p, 0.0), camp_ = textureLod(uCamp, p, 0.0);
+    home_ = home_ * (1.0 - camp_.a) + camp_;
     home_ = home_ * (1.0 - fore_.a) + fore_;
     if (rimmed > 0.0) home_.rgb += rim_ * home_.a * (0.6 * (1.0 - textureLod(uHome, p + sunward, 0.0).a) * (1.0 - textureLod(uFront, p + sunward, 0.0).a)
       + 0.4 * (1.0 - textureLod(uHome, p + sunward * more_, 0.0).a) * (1.0 - textureLod(uFront, p + sunward * more_, 0.0).a));
@@ -1246,6 +1255,75 @@ export const HOMELAND = WORLD + LIGHT + GUSTS + half("back") + HOME_MAIN;
 /** What stands in front on the headland, the pines and the grass at one's feet, for the picture to
  *  read from `uFront` and lay over `uHome`. Apart from the rest for the same reason. */
 export const HOMEFRONT = WORLD + LIGHT + GUSTS + half("front") + HOME_MAIN;
+/** A camp on the headland, as the picture reads it from `uCamp`: a hammock under its rain fly
+ *  between two pines by the inlet, and nearer, a fire and a chair. Clear where there is no camp.
+ *  It is a small program of its own, so that no other takes longer to build for it. Inside it a
+ *  place is counted in metres from the foot of what stands there: the eye is 1.7 m over the ground. */
+export const CAMP = WORLD + LIGHT + GUSTS + `// How far it is to a straight line from a to b: a rope, a pole, a log.
+float rope(vec2 p, vec2 a, vec2 b) { vec2 d = b - a, q = p - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
+// How far under the horizon the fire and the chair stand, nearer than the hammock, and where along it.
+const float HEARTH_DEEP = 0.12, HEARTH_X = 0.45, SEAT_X = 0.57;
+void main() {
+  oColour = vec4(0.0);
+  // Where no pines grow there is nothing to hang a hammock from.
+  if (uLand.y * (1.0 - uLand.w) < 0.5) return;
+  float X = (fract(turnAt(vAt.x) + 0.5) - 0.5) * ROUND, lift = uHead.y * HEAD_UP;
+  if (X < 0.2 || X > 0.8 || vAt.y < 0.15 || vAt.y > 0.52) return;
+  hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
+  light();
+  vec4 c = vec4(0.0);
+  float toSun = clamp((sun.x - vAt.x) * uWide * 3.0, -1.0, 1.0);
+  // The fire burns lower in rain. What stands near it is lit by it once the daylight goes.
+  float burn = 1.0 - 0.5 * uFall.x, flick = 0.82 + 0.18 * sin(uTime * 11.0) * sin(uTime * 7.3 + 1.0);
+  vec3 flame = vec3(1.0, 0.45, 0.14) * burn * flick * (1.0 - 0.85 * day);
+  float metre = HEARTH_DEEP / 1.7;
+  vec2 f = vec2(X + asideOf(HEARTH_DEEP) - HEARTH_X, vAt.y + lift * HEARTH_DEEP - SHORE + HEARTH_DEEP) / metre;
+  vec3 heat = flame / (1.0 + dot(f, f) / 2.2);
+
+  // The hammock hangs from a line drawn tight between the two pines. Under the line is a black
+  // net, and under the net the olive cloth, deepest a little past the middle.
+  float far_ = CAMP_DEEP / 1.7, span = CAMP_SPAN / far_;
+  vec2 p = vec2(X + asideOf(CAMP_DEEP) - CAMP_X, vAt.y + lift * CAMP_DEEP - SHORE + CAMP_DEEP) / far_;
+  edge = uPixel / far_;
+  float thin = max(0.02, edge * 0.7), ridge = 1.8;
+  // It is further off than the fire, and the fire is in front of it.
+  vec3 warm = flame * 0.8 / (1.0 + (p.x - 2.6) * (p.x - 2.6) / 6.0);
+  lay(c, lit(vec3(0.07), 0.3), under(rope(p, vec2(0.0, ridge), vec2(span, ridge)) - thin));
+  float long_ = span - 1.5, u = (p.x - 0.75) / long_, on = step(0.0, u) * step(u, 1.0), arch = sin(3.1416 * clamp(u, 0.0, 1.0));
+  float lip = ridge - 0.3 * arch, belly = ridge - 0.9 * pow(arch, 1.25) * (0.85 + 0.4 * u);
+  lay(c, lit(vec3(0.03), 0.2), under(p.y - ridge) * under(lip - p.y) * on * 0.7);
+  vec3 cloth = vec3(0.2, 0.17, 0.1) * (0.65 + 0.55 * clamp((p.y - belly) / max(lip - belly, 1e-3), 0.0, 1.0));
+  cloth = mix(vec3(0.03), cloth, smoothstep(0.12, 0.3, arch));
+  // The fire lights it from below.
+  lay(c, cloth * (amb + key * 0.55 + warm * (1.6 - clamp((p.y - belly) / 0.6, 0.0, 1.0))), under(p.y - lip) * under(belly - p.y) * on);
+  // The rain fly over it, pitched from the line, its near corner pulled down and out to a peg.
+  float v = (p.x - 0.3) / (span - 0.6), corner = 1.0 - abs(v - 0.58) / (v < 0.58 ? 0.58 : 0.42);
+  float eave = ridge + 0.075 - 0.42 * corner;
+  vec3 fly = vec3(0.29, 0.31, 0.19) * (0.8 + 0.3 * (p.y - eave) / 0.4) * (amb + key * (0.35 + 0.4 * smoothstep(-1.0, 1.0, (v - 0.58) * toSun * 4.0)) + warm);
+  lay(c, mix(fly, white * 0.9, uYear.x * smoothstep(ridge - 0.15, ridge, p.y) * 0.8), under(p.y - ridge - 0.06 - 0.1 * corner) * under(eave - p.y) * step(0.0, corner));
+  vec2 peg = vec2(0.3 + (span - 0.6) * 0.58, ridge - 0.35);
+  lay(c, lit(vec3(0.07), 0.3), under(rope(p, peg, peg + vec2(1.0, -1.75)) - thin) * 0.8);
+
+  // Nearer, a camp chair that faces the fire: a sling of red cloth on crossed legs.
+  edge = uPixel / metre;
+  vec2 q = vec2((SEAT_X - HEARTH_X) / metre - f.x, f.y);
+  lay(c, vec3(0.06) * (amb + key * 0.3 + heat), under(min(rope(q, vec2(-0.3, 0.0), vec2(0.3, 0.42)), rope(q, vec2(0.3, 0.0), vec2(-0.3, 0.42))) - 0.03));
+  lay(c, vec3(0.5, 0.13, 0.08) * (amb + key * 0.5 + heat), under(min(rope(q, vec2(0.34, 0.45), vec2(-0.15, 0.32)), rope(q, vec2(-0.15, 0.32), vec2(-0.42, 0.95))) - 0.055));
+  // Smoke rises from the fire and goes with the wind.
+  float rise = f.y / 3.75, wisp = f.x - uFall.w * uFall.z * 3.0 * rise * rise - 0.2 * rise * sin(rise * 9.0 - uTime * 0.8);
+  lay(c, lit(vec3(0.62), 0.5), bell(wisp / (0.1 + 0.55 * rise)) * smoothstep(0.12, 0.3, rise) * (1.0 - smoothstep(0.45, 1.0, rise)) * (0.2 + 0.1 * sin(rise * 14.0 - uTime * 1.6)) * burn);
+  // Its light lies on the ground round it, seen along the ground.
+  c.rgb += flame * 0.35 * bell(length(vec2(f.x, f.y * 3.2)) / 1.7) * (1.0 - smoothstep(0.1, 1.2, f.y));
+  // Two logs laid across each other, a stone on either side, and the flame over them.
+  lay(c, vec3(0.1, 0.07, 0.05) * (amb + key * 0.3 + heat * 3.0), under(min(rope(f, vec2(-0.33, 0.03), vec2(0.33, 0.15)), rope(f, vec2(0.33, 0.03), vec2(-0.33, 0.15))) - 0.055));
+  lay(c, vec3(0.4, 0.37, 0.36) * (amb + key * 0.6 + heat), under(length(vec2(abs(f.x) - 0.47, f.y - 0.05) / vec2(1.0, 0.75)) - 0.15));
+  float h = f.y / (0.85 * burn * flick), lick = f.x - 0.1 * h * sin(uTime * 8.0 + h * 5.0) - uFall.w * gustAt(HEARTH_X - uLook) * 0.2 * h * h;
+  float wide = 0.42 * (1.0 - h) * sqrt(max(h, 0.0) + 0.08);
+  lay(c, mix(vec3(1.15, 0.95, 0.5), vec3(1.0, 0.3, 0.04), smoothstep(0.15, 1.0, max(h, abs(lick) / max(wide, 1e-4)))), under(abs(lick) - wide) * step(0.0, h) * step(h, 1.0));
+  c.rgb += flame * 0.4 * bell(length(f - vec2(0.0, 0.3)) / 0.7);
+  oColour = c;
+}
+`;
 const SKYLINE = `void main() {
   // Under the horizon there is no sky.
   if (vAt.y < SHORE - 0.03) { oColour = vec4(0.0, 0.0, 0.0, 1.0); return; }
