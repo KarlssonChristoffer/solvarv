@@ -6,7 +6,7 @@ import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airOf, dice, type Air } from "./air.js";
-import { BACK, FALLING, FAR, HEAVENS, LANDSCAPE, LIGHTS } from "./scene-day.js";
+import { BACK, CAMP, FALLING, FAR, HEAVENS, LANDSCAPE, LIGHTS } from "./scene-day.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -82,7 +82,7 @@ export type DayTime = {
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
   protected readonly scene = LANDSCAPE;
-  /** The sky is three pictures of its own under this one, the far shores in the last, and the northern lights a fourth on the nights that have them. */
+  /** The sky is three pictures of its own under this one, the far shores in the last, the northern lights a fourth on the nights that have them, and the camp on the point a fifth. */
   protected override under() {
     // The storm drawn, which is on its way to the one asked for, decides, so the lights fade and do not go out at once.
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
@@ -93,6 +93,8 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uBack", scene: BACK, need: true },
       { as: "uClear", scene: HEAVENS, need: true },
       { as: "uSky", scene: FAR, need: true, mips: true },
+      // The camp comes a moment after the rest, the first time: the picture does not wait for it.
+      { as: "uCamp", scene: CAMP },
     ];
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them. */
