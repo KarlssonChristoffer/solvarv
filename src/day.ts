@@ -137,6 +137,8 @@ export class SolvarvDay extends SolvarvPicture {
   #cloud = NaN;
   #rush = 0;
   #feed = new Feed(this);
+  /** The last picture was drawn out of sight. */
+  #hid = true;
   /** How white the ground is drawn, 0 to 1. */
   #white = NaN;
   #told: Weather | null = null;
@@ -394,6 +396,9 @@ export class SolvarvDay extends SolvarvPicture {
   override connectedCallback() {
     this.adopt("date", "weather");
     super.connectedCallback();
+    // The weather is asked for at once, while the picture may still be out of sight, so that the
+    // first picture shown is in today's weather and not in a made-up one that then changes.
+    this.#feed.read();
     addEventListener("pointermove", this.#follow, { passive: true });
     document.documentElement.addEventListener("pointerleave", this.#leave);
     addEventListener("blur", this.#leave);
@@ -762,7 +767,10 @@ export class SolvarvDay extends SolvarvPicture {
       if (weather) this.dispatchEvent(new CustomEvent<Weather>("solvarv-weather", { detail: weather, bubbles: true, composed: true }));
     }
     // While the days go by fast the weather follows more slowly still, so the uneven steps of the date do not ripple through it.
-    const ease = quiet || Number.isNaN(this.#cloud) ? 1 : 1 - Math.exp((-passed * 4) / (1 + 3 * this.#rush));
+    // Out of sight the weather is there at once: what comes in before the picture is scrolled to is not seen arriving.
+    const hid = this.#hid || !this.onShow;
+    this.#hid = !this.onShow;
+    const ease = quiet || Number.isNaN(this.#cloud) || hid ? 1 : 1 - Math.exp((-passed * 4) / (1 + 3 * this.#rush));
     if (this.#clouds(passed, quiet)) moving = true;
     if (ease === 1) this.#cloud = cloud;
     // Which way the wind goes across the picture follows the way the camera faces as it turns.

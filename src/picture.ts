@@ -125,6 +125,8 @@ export abstract class SolvarvPicture extends SolvarvElement {
   protected over(): { as: string; scene: string } | null { return null; }
 
   protected get works() { return this.#works; }
+  /** True while the picture is where it can be seen, false while it gets ready out of sight. */
+  protected get onShow(): boolean { return !!this.#loop?.seen; }
   protected wake() { this.#loop?.wake(); }
 
   protected override ready() {
