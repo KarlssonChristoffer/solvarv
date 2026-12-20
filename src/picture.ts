@@ -117,8 +117,9 @@ export abstract class SolvarvPicture extends SolvarvElement {
   protected prepare(_gl: GL, _p: Program): boolean { return true; }
   /** Scenes that are drawn first each frame, in this order and as large as the picture. The picture's
    *  own scene and the later ones read each under the name `as`. Without a scene, what they read is
-   *  black. One that is needed is waited for, and one with `mips` can be read blurred. */
-  protected under(): { as: string; scene: string | null; need?: boolean; mips?: boolean }[] { return []; }
+   *  black. One that is needed is waited for, and one with `mips` can be read blurred. One that is
+   *  `idle` is not drawn this frame and reads black, but its program is kept ready. */
+  protected under(): { as: string; scene: string | null; need?: boolean; mips?: boolean; idle?: boolean }[] { return []; }
   /** A scene that is drawn last, over the picture, which it reads under the name `as`. The picture's
    *  own scene is told of it with `uOver`, and leaves the finishing to it. */
   protected over(): { as: string; scene: string } | null { return null; }
@@ -326,7 +327,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
     // picture reads black for it.
     layers.forEach((layer, i) => {
       const sheet = sheetOf(this, gl, i, !!layer.mips);
-      if (layer.program) {
+      if (layer.program && !layer.idle) {
         drawTo(gl, sheet, w, h);
         gl.bindTexture(gl.TEXTURE_2D, sheet.blank);
         gl.activeTexture(gl.TEXTURE0);

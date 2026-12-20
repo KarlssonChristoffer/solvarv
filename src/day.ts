@@ -6,7 +6,7 @@ import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airOf, dice, type Air } from "./air.js";
-import { BACK, FALLING, FAR, HEAVENS, LANDSCAPE, LIGHTS } from "./scene-day.js";
+import { BACK, FALLING, FAR, HEAVENS, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -31,6 +31,8 @@ const heightAt = (curve: Float32Array, minute: number) => {
 const surveys = new WeakMap<GL, Survey>();
 /** Picture heights once round the horizon, as `ROUND` in the scene: how wide the camera sees. */
 const ROUND = 6.4;
+/** How far round from north the headland and its trees reach, in turns, as in the scene. */
+const HOME_REACH = 0.29;
 /** How many minutes a drag the width of the picture moves the time: under half a day, so it is calm to steer. */
 const DRAG = 600;
 /** The nearest way round from one way to another, in turns, -0.5 to 0.5. */
@@ -82,7 +84,7 @@ export type DayTime = {
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
   protected readonly scene = LANDSCAPE;
-  /** The sky is three pictures of its own under this one, the far shores in the last, and the northern lights a fourth on the nights that have them. */
+  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, and the northern lights a fifth on the nights that have them. */
   protected override under() {
     // The storm drawn, which is on its way to the one asked for, decides, so the lights fade and do not go out at once.
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
@@ -93,6 +95,9 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uBack", scene: BACK, need: true },
       { as: "uClear", scene: HEAVENS, need: true },
       { as: "uSky", scene: FAR, need: true, mips: true },
+      { as: "uNear", scene: NEAR, need: true },
+      // The headland is to the north, and is not drawn while one looks away from it.
+      { as: "uHome", scene: HOMELAND, need: true, idle: Math.abs(this.#across(0) - 0.5) > 0.55 + (HOME_REACH * ROUND) / this.#aspect() },
     ];
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them. */
@@ -661,8 +666,12 @@ export class SolvarvDay extends SolvarvPicture {
   }
   /** Where across the picture, 0 to 1, a thing stands that is that way, the nearest way round. */
   #across(turns: number): number {
+    return 0.5 + (half(turns - this.#look) * ROUND) / this.#aspect();
+  }
+  /** How many times wider than high the picture is. */
+  #aspect(): number {
     const box = size(this.root.querySelector(".scene")!);
-    return 0.5 + (half(turns - this.#look) * ROUND) / Math.max(0.1, box.width / Math.max(1, box.height));
+    return Math.max(0.1, box.width / Math.max(1, box.height));
   }
   /** The minute on show. It runs below 0 for a moment after a day has been played through. */
   get #shown() { return (this.#minute + 1440) % 1440; }
