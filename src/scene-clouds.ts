@@ -249,6 +249,21 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       lay_(c, belly_, body * mix(0.55, 0.96, lit_));
     }
   }
+  // A rainbow stands where it does in the sky: a ring 42 degrees out from the point right opposite
+  // the sun, red on the outside. uRoam.w is how much there is of it, with rain falling and the sun
+  // out and low. It is strongest near the ground, where the rain is, and paler over clouds.
+  if (uRoam.w > 0.003) {
+    float az = (p.x - sun.x) * uWide / ROUND * TAU, el = radians((p.y - SHORE) / max(uCeil - SHORE, 0.01) * uTop - 0.833), sa = radians(a);
+    float away = degrees(acos(clamp(-sin(el) * sin(sa) - cos(el) * cos(sa) * cos(az), -1.0, 1.0)));
+    float t = (away - 40.2) / 2.3;
+    if (t > -6.0 && t < 1.4) {
+      vec3 hue = clamp(abs(fract(mix(0.76, 0.0, clamp(t, 0.0, 1.0)) + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+      float band = smoothstep(-0.3, 0.15, t) * (1.0 - smoothstep(0.85, 1.25, t));
+      float much = uRoam.w * mix(1.0, 0.4, smoothstep(0.0, 0.5, el)) * (1.0 - 0.45 * shut) * smoothstep(-0.01, 0.03, el);
+      // Inside the bow the sky is a little lighter than outside it.
+      c += (hue * band * 0.3 + vec3(0.035) * (1.0 - smoothstep(-6.0, 0.0, t)) * (1.0 - band)) * much;
+    }
+  }
   return c;
 }
 `;

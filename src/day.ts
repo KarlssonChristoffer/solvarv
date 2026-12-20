@@ -198,6 +198,10 @@ export class SolvarvDay extends SolvarvPicture {
   #lit = 0;
   /** How far the camera has turned to the northern lights, 0 to 1. */
   #north = 0;
+  /** How much of a rainbow there is, for how long the weather has been right for one, and how far the camera has turned to look at it. */
+  #bow = 0;
+  #bowFor = 0;
+  #glance = 0;
   #side = 0;
   /** The moon's way across the sky round the time on show, a point every ten minutes, and what it was worked out for. */
   #track: { up: number; turns: number }[] = [];
@@ -730,8 +734,32 @@ export class SolvarvDay extends SolvarvPicture {
       this.#north += Math.max(-passed / 2.6, Math.min(passed / 2.6, north - this.#north));
       moving = true;
     }
+    // A rainbow is nothing one goes to. It stands opposite the sun when rain falls and a low sun is
+    // out, which is behind the one who looks. So once, when a shower in the sun has lasted a moment,
+    // the camera looks round at it for a while and turns back, unless the time is in the hand.
+    const rainy = Number.isNaN(this.#deck[0]!) || Number.isNaN(this.#altitude) ? 0
+      : ramp(0.03, 0.15, this.#fall[0]!) * (1 - ramp(0.55, 0.85, this.#deck[0]!)) * ramp(1, 5, this.#altitude) * (1 - ramp(34, 40, this.#altitude)) * (1 - this.#kind[3]!);
+    if (quiet) this.#bow = rainy;
+    else if (Math.abs(rainy - this.#bow) > 0.002) {
+      this.#bow += (rainy - this.#bow) * (1 - Math.exp(-passed * 0.8));
+      moving = true;
+    }
+    const free = this.seeksMoon && !this.#pulled && !trip && this.#playing <= 0;
+    if (rainy < 0.1) this.#bowFor = 0;
+    else if (rainy > 0.4 && free && this.#bowFor < 30) {
+      this.#bowFor += passed;
+      moving = true;
+    }
+    const look = !quiet && free && rainy > 0.4 && this.#bowFor > 2.5 && this.#bowFor < 22 ? 1 : 0;
+    if (quiet) this.#glance = 0;
+    else if (this.#glance !== look) {
+      const most = passed / (this.#pulled ? 0.8 : 3.4);
+      this.#glance += Math.max(-most, Math.min(most, look - this.#glance));
+      moving = true;
+    }
+    const g_ = this.#glance;
     const n_ = this.#north, toLights = half((sight_.facing === "south" ? 0.5 : 0) - toSun);
-    const facing = toSun + round * over + toLights * n_ * n_ * n_ * (n_ * (n_ * 6 - 15) + 10) - aside;
+    const facing = toSun + round * over + toLights * n_ * n_ * n_ * (n_ * (n_ * 6 - 15) + 10) + 0.5 * g_ * g_ * g_ * (g_ * (g_ * 6 - 15) + 10) - aside;
     const turned = half(facing - this.#look);
     if (quiet || Number.isNaN(this.#look)) this.#look = facing;
     else if (Math.abs(turned) < 1e-4) this.#look += turned;
@@ -1046,7 +1074,7 @@ export class SolvarvDay extends SolvarvPicture {
     gl.uniform4f(p.at("uAir"), this.#cloud, this.#spot[0]!, this.#spot[1]!, this.#veil);
     gl.uniform4f(p.at("uFall"), this.#fall[0]!, this.#fall[1]!, this.#fall[2]!, this.#fall[3]!);
     gl.uniform4f(p.at("uKind"), this.#kind[0]!, this.#kind[1]! * (1 - this.#rush), this.#kind[2]!, this.#kind[3]!);
-    gl.uniform4f(p.at("uRoam"), this.#roam[0]!, this.#roam[1]!, this.#roam[2]!, 0);
+    gl.uniform4f(p.at("uRoam"), this.#roam[0]!, this.#roam[1]!, this.#roam[2]!, this.#bow);
     gl.uniform4f(p.at("uDeck"), this.#deck[0]!, this.#deck[1]!, this.#deck[2]!, this.#drift);
 
     // The moon stands where the sun will be in as many months as the moon is weeks past new.
