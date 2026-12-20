@@ -227,7 +227,7 @@ float backOf(float t) {
 // A far forest edge, across in tree widths: spires of uneven height with a gap here and there,
 // and where broad is more than 0, as many round crowns of broadleaves among them. Returns how tall
 // the trees are at x, 0 to 1, 1 where the tallest one there is a round crown, and which side of
-// it x is on, -1 or 1.
+// it x is on, -1 to 1.
 vec3 forest(float t, float f, float o, float broad) {
   float steps = steps_(f), x = t * steps + o, i = floor(x), tall = 0.0, round_ = 0.0, side = 1.0;
   for (int k = -1; k < 2; k++) {
@@ -237,7 +237,7 @@ vec3 forest(float t, float f, float o, float broad) {
     // A birch's crown is an oval taller than wide; a spruce is a spire with a broad foot.
     float r = dx / (0.26 + 0.12 * g);
     float top_ = leafy > 0.5 ? size * 0.8 * pow(max(0.0, 1.0 - r * r), 0.7) : size * (1.0 - pow(min(1.0, dx / (0.3 + 0.3 * size)), 0.75));
-    if (top_ > tall) { tall = top_; round_ = leafy; side = sign(off); }
+    if (top_ > tall) { tall = top_; round_ = leafy; side = clamp(off * 3.5, -1.0, 1.0); }
   }
   return vec3(tall, round_, side);
 }
@@ -348,10 +348,14 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   vec3 t4 = forest(t, 132.0, 0.0, broad);
   float see4 = t4.y * uYear.z * 0.7;
   float h4 = floor_ * 0.8 + stand * (0.004 + 0.021 * t4.x * (0.55 + 0.6 * oneR(t, 23.0, 5.0)));
-  // Each tree is a little lighter or darker than the next, and lighter on the side toward the sun.
-  float tone = 0.82 + 0.36 * hash(vec2(floor(t * steps_(132.0)), 9.0)) + 0.16 * sunward * t4.z;
-  vec3 trees = lit(mix(pine * 0.5, birch * 0.75, t4.y) * tone, 0.4);
-  trees = mix(trees, white, uYear.x * (1.0 - t4.y) * smoothstep(0.4, 0.7, noiseR(t, 900.0, 0.0, y * 1400.0)) * 0.55);
+  // Each tree is a little lighter or darker than the next, lighter at its top than down between
+  // the trees, and lighter on the side toward the sun, most when the sun is low and warm.
+  float own = hash(vec2(floor(t * steps_(132.0)), 9.0)), down = clamp((h4 - y) / 0.011, 0.0, 1.0);
+  float warm = (1.0 - smoothstep(4.0, 25.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - 0.8 * veil);
+  float tone = (0.8 + 0.4 * own) * (1.08 - 0.22 * down) + (0.16 + 0.2 * warm) * sunward * t4.z * (1.0 - down);
+  vec3 trees = lit(mix(pine * 0.5, birch * 0.85, t4.y) * tone, 0.4 + 0.45 * warm * max(0.0, sunward * t4.z) * (1.0 - down));
+  // Snow lies on them in patches, more toward their tops, and on some more than on others.
+  trees = mix(trees, white, uYear.x * (1.0 - t4.y) * smoothstep(0.4, 0.7, noiseR(t, 900.0, 0.0, y * 1400.0) + 0.2 * (own - 0.5) + 0.12 - 0.3 * down) * 0.6);
   c = mix(c, mix(trees, haze, 0.06 + 0.5 * thick), under(y - h4) * (1.0 - see4));
   // The foot of the forest is in its own shadow, and where it is open the bank shows.
   c = mix(c, mix(bank * 0.8, haze, 0.06 + 0.5 * thick), under(y - floor_ * 0.55) * (1.0 - smoothstep(0.0, floor_, y)) * 0.6);
