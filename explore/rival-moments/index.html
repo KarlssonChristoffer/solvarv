@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Day controls: moments</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #07080f; }
+      body { font-family: "Familjen Grotesk Variable", system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+      button, select { font: inherit; color: #f3f2f8; border: 0; cursor: pointer; }
+      .lake { position: relative; height: 100svh; min-height: 520px; overflow: hidden; background: #23233c; --edge: clamp(16px, 4vw, 48px); }
+      solvarv-day { display: block; height: 100%; --solvarv-height: 100%; --solvarv-radius: 0px; }
+      solvarv-day::part(time) { display: none; }
+
+      .head { position: absolute; left: var(--edge); right: var(--edge); top: clamp(20px, 5svh, 52px); pointer-events: none; text-shadow: 0 1px 14px rgb(10 10 35 / .45); }
+      .head h1 { margin: 0; font-size: clamp(38px, 6vw, 60px); line-height: 1; font-weight: 600; letter-spacing: -0.045em; }
+      .head h1 small { font-size: .42em; font-weight: 500; letter-spacing: -0.01em; }
+      .head p { margin: 10px 0 0; font-size: 18px; font-weight: 600; }
+
+      /* The date by hand: small, under the headline it changes. */
+      .step { display: flex; gap: 8px; margin-top: 12px; text-shadow: none; }
+      .step span { display: inline-flex; align-items: center; height: 32px; border-radius: 16px; background: rgb(16 17 29 / .72); pointer-events: auto; }
+      .step button { width: 36px; height: 32px; padding: 0 0 3px; border-radius: 16px; background: none; font: 600 20px/1 system-ui; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      .step button:hover { background: rgb(255 255 255 / .12); }
+      .step button:active { background: #f3f2f8; color: #07080f; }
+      .step em { min-width: 42px; text-align: center; font-size: 13px; font-style: normal; color: #f3f2f8; }
+
+      .lights { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 15px; }
+      .storm { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; pointer-events: auto; }
+      .storm[hidden] { display: none; }
+      .storm select { text-shadow: none; height: 26px; padding: 0 6px; border-radius: 13px; background: rgb(16 17 29 / .72); font-size: 13px; }
+      select option { background: #16172a; color: #f3f2f8; }
+
+      .set { position: absolute; right: var(--edge); top: clamp(16px, 4svh, 44px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+      .set select { height: 36px; padding: 0 12px; border-radius: 18px; background: rgb(16 17 29 / .72); font-size: 14px; }
+
+      /* The moments: one row along the bottom, with the line that says what a press did right above it.
+         On a narrow screen the row scrolls sideways, and fades at the edges where there is more. */
+      .foot { position: absolute; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); pointer-events: none; }
+      .note { max-width: 36em; margin: 0 var(--edge) 10px; font-size: 15px; line-height: 1.35; font-weight: 500; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+      .note:empty { display: none; }
+      .row { position: relative; display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent); }
+      .row::-webkit-scrollbar { display: none; }
+      .track { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px var(--edge); pointer-events: auto; touch-action: pan-x; }
+      .track > span { margin-right: 4px; font-size: 14px; white-space: nowrap; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+      .track button { flex: none; height: 40px; padding: 0 16px; border-radius: 20px; background: rgb(16 17 29 / .72); font-size: 15px; white-space: nowrap; transition: background .15s, color .15s; }
+      .track button:hover { background: rgb(40 42 62 / .8); }
+      .track button[aria-pressed="true"] { background: #f3f2f8; color: #07080f; }
+      button:focus-visible, select:focus-visible { outline: 1.5px solid #fff; outline-offset: 2px; }
+
+      /* The sun is what is held to change the time. */
+      .sun-hold { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: opacity .2s; }
+      .sun-hold b { position: absolute; left: -38px; top: -38px; width: 76px; height: 76px; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .8); box-shadow: 0 0 0 1px rgb(10 10 35 / .25); transition: scale .15s, translate .12s; translate: var(--pull, 0px) 0; pointer-events: auto; cursor: grab; touch-action: none; }
+      .sun-hold.held b { cursor: grabbing; }
+      .sun-hold i { pointer-events: auto; cursor: pointer; touch-action: none; user-select: none; padding: 0 6px; }
+      .sun-hold.down b { border-style: dashed; border-color: rgb(255 255 255 / .55); }
+      .sun-hold.held b { scale: 1.1; }
+      .sun-hold i { position: absolute; top: -13px; font: 600 22px/26px system-ui; font-style: normal; color: rgb(255 255 255 / .85); text-shadow: 0 0 8px rgb(10 10 35 / .7); }
+      .sun-hold i:first-child { right: 46px; }
+      .sun-hold i:nth-of-type(2) { left: 46px; }
+      .sun-hold span { position: absolute; top: 46px; left: 0; translate: -50% 0; white-space: nowrap; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+      .sun-hold span small { font-size: 13px; font-weight: 500; letter-spacing: 0; }
+      .sun-hold em { position: absolute; top: 74px; left: 0; translate: -50% 0; white-space: nowrap; font-size: 13px; font-style: normal; color: rgb(255 255 255 / .85); text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); transition: opacity .3s; }
+      .sun-used .sun-hold em { opacity: 0; }
+      @media (max-width: 520px) {
+        .head { top: 62px; }
+        .set { top: 12px; left: var(--edge); justify-content: flex-start; flex-wrap: nowrap; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .track button, .sun-hold, .sun-hold b, .sun-hold em { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lake" id="lake">
+      <solvarv-day id="day" lat="59.33" lon="18.07" timezone="Europe/Stockholm" ceiling="0.8" live></solvarv-day>
+
+      <div class="head">
+        <h1><span id="date"></span> <small id="year"></small></h1>
+        <div class="step" id="step" role="group" aria-label="Change the date">
+          <span><button type="button" data-unit="day" data-by="-1" aria-label="Previous day">‹</button><em>Day</em><button type="button" data-unit="day" data-by="1" aria-label="Next day">›</button></span>
+          <span><button type="button" data-unit="month" data-by="-1" aria-label="Previous month">‹</button><em>Month</em><button type="button" data-unit="month" data-by="1" aria-label="Next month">›</button></span>
+        </div>
+        <p id="sun"></p>
+        <div class="lights">
+          <span id="lights-say" aria-live="polite"></span>
+          <label class="storm" id="storm-pick">Solar storm
+            <select id="storm">
+              <option value="live">Measured now</option>
+              <option value="1">Calm</option>
+              <option value="4">Active</option>
+              <option value="7">Storm</option>
+              <option value="9">Severe storm</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="set">
+        <select id="place" aria-label="Place">
+          <option>Stockholm</option>
+          <option>Kiruna</option>
+          <option>Singapore</option>
+        </select>
+      </div>
+
+      <div class="sun-hold" id="sun-hold" aria-hidden="true"><i>‹</i><b></b><i>›</i><span id="sun-time"></span><em>Hold the sun and pull it sideways</em></div>
+      <div class="foot">
+        <p class="note" id="note" aria-live="polite"></p>
+        <div class="row" id="row">
+          <div class="track" id="track" role="group" aria-label="Go to a moment"><span aria-hidden="true">Go to</span></div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

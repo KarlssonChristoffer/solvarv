@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Day controls: the headline is the control</title>
+    <style>
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      html, body { margin: 0; height: 100%; background: #07080f; }
+      body { font-family: "Familjen Grotesk Variable", system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+      button { font: inherit; color: #f3f2f8; border: 0; cursor: pointer; }
+      button:focus-visible { outline: 1.5px solid #fff; outline-offset: 2px; }
+      .lake { position: relative; height: 100svh; min-height: 520px; overflow: hidden; background: #23233c; --edge: clamp(16px, 4vw, 48px); }
+      solvarv-day { display: block; height: 100%; --solvarv-height: 100%; --solvarv-radius: 0px; }
+      solvarv-day::part(time) { display: none; }
+
+      /* The sentence. It lets the picture be touched through it: only its words and buttons take a press. */
+      .head { position: absolute; left: var(--edge); right: var(--edge); top: clamp(20px, 5svh, 52px); max-width: 560px; pointer-events: none; text-shadow: 0 1px 14px rgb(10 10 35 / .45), 0 0 3px rgb(10 10 35 / .35); }
+      .head h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px .24em; margin: 0; font-size: clamp(34px, 6vw, 60px); line-height: 1.05; font-weight: 600; letter-spacing: -0.045em; }
+      .head h1 .year { font-weight: 400; color: rgb(255 255 255 / .8); }
+      .head h1 .year:empty { display: none; }
+      .head p { margin: 0; }
+      .where { margin-top: 8px !important; font-size: 20px; font-weight: 600; letter-spacing: -0.015em; }
+      .where output { font-variant-numeric: tabular-nums; }
+      .sun { margin-top: 4px !important; font-size: 16px; font-weight: 500; color: rgb(255 255 255 / .88); }
+      .lights { margin-top: 16px !important; max-width: 26em; font-size: 16px; line-height: 1.4; font-weight: 500; }
+
+      /* A word of the sentence that can be changed: underlined, with a small chevron, as a field on a form. */
+      .word { appearance: none; padding: 0; margin: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-shadow: inherit; white-space: nowrap; border-radius: 6px; pointer-events: auto; text-decoration: underline; text-decoration-thickness: max(1.5px, .05em); text-underline-offset: .16em; text-decoration-color: rgb(255 255 255 / .55); }
+      .word::after { content: ""; display: inline-block; width: .26em; height: .26em; margin: 0 .1em 0 .2em; vertical-align: .2em; border: solid currentColor; border-width: 0 max(1.5px, .07em) max(1.5px, .07em) 0; rotate: 45deg; opacity: .8; }
+      .word:hover, .word[aria-expanded="true"] { text-decoration-color: #fff; }
+      .word[aria-expanded="true"]::after { rotate: -135deg; vertical-align: .02em; }
+      /* In the small lines a word is low, so it takes a press a little above and under itself too. */
+      .where .word, .lights .word { padding: 9px 0; margin: -9px 0; }
+
+      /* The day before and the day after. Held, they keep going. */
+      .steps { display: inline-flex; gap: 6px; margin-left: .1em; }
+      .steps button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0 0 3px; border-radius: 50%; background: rgb(16 17 29 / .72); font: 600 22px/1 system-ui; letter-spacing: 0; text-shadow: none; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      .steps button:hover { background: rgb(16 17 29 / .9); }
+      .steps button:active { background: #f3f2f8; color: #07080f; }
+
+      /* What a pressed word opens, right under its own line: months, the days of the month, or a short list. */
+      .pick { display: grid; gap: 2px; width: fit-content; max-width: 100%; margin-top: 10px; padding: 6px; border-radius: 16px; background: rgb(16 17 29 / .88); text-shadow: none; pointer-events: auto; font-size: 15px; font-weight: 500; letter-spacing: 0; line-height: 1; }
+      .pick button { height: 40px; padding: 0 14px; border-radius: 11px; background: none; text-align: left; white-space: nowrap; }
+      .pick button:hover { background: rgb(255 255 255 / .12); }
+      .pick button[aria-pressed="true"] { background: #f3f2f8; color: #07080f; }
+      .pick.months { grid-template-columns: repeat(3, auto); }
+      .pick.days { grid-template-columns: repeat(7, 40px); }
+      .pick.days button { padding: 0; text-align: center; font-variant-numeric: tabular-nums; }
+      .pick.days span { display: grid; place-items: center; height: 24px; font-size: 12px; color: #b9bccf; }
+
+      .go { display: block; height: 38px; margin-top: 12px; padding: 0 16px; border-radius: 19px; font-size: 15px; font-weight: 600; background: #f3f2f8; color: #07080f; text-shadow: none; pointer-events: auto; }
+      .go:hover { background: #fff; }
+      .head .note { max-width: 30em; margin-top: 10px; font-size: 15px; line-height: 1.4; font-weight: 500; }
+      .head .note:empty { display: none; }
+
+      .acts { position: absolute; left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+      .acts button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 12px; border-radius: 18px; font-size: 14px; background: rgb(16 17 29 / .72); pointer-events: auto; }
+      .acts button:hover { background: rgb(16 17 29 / .9); }
+      .acts button[aria-pressed="true"] { background: #f3f2f8; color: #07080f; }
+      .acts svg { width: 11px; height: 11px; fill: currentColor; }
+      /* The one green thing on the page: the dot that says now. */
+      .acts .live { padding-left: 24px; background: rgb(16 17 29 / .72) radial-gradient(circle 3px at 13px 50%, #8fd6a4 98%, transparent) no-repeat; }
+
+      /* The sun is what is held to change the time of day. */
+      .sun-hold { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: opacity .2s; }
+      .sun-hold b { position: absolute; left: -38px; top: -38px; width: 76px; height: 76px; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .8); box-shadow: 0 0 0 1px rgb(10 10 35 / .25); transition: scale .15s, translate .12s; translate: var(--pull, 0px) 0; pointer-events: auto; cursor: grab; touch-action: none; }
+      .sun-hold.held b { cursor: grabbing; }
+      .sun-hold i { pointer-events: auto; cursor: pointer; touch-action: none; user-select: none; padding: 0 6px; }
+      .sun-hold.down b { border-style: dashed; border-color: rgb(255 255 255 / .55); }
+      .sun-hold.held b { scale: 1.1; }
+      .sun-hold i { position: absolute; top: -13px; font: 600 22px/26px system-ui; font-style: normal; color: rgb(255 255 255 / .85); text-shadow: 0 0 8px rgb(10 10 35 / .7); }
+      .sun-hold i:first-child { right: 46px; }
+      .sun-hold i:nth-of-type(2) { left: 46px; }
+      .sun-hold span { position: absolute; top: 46px; left: 0; translate: -50% 0; white-space: nowrap; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+      .sun-hold span small { font-size: 13px; font-weight: 500; letter-spacing: 0; }
+      .sun-hold em { position: absolute; top: 74px; left: 0; translate: -50% 0; white-space: nowrap; font-size: 13px; font-style: normal; color: rgb(255 255 255 / .85); text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); transition: opacity .3s; }
+      .sun-used .sun-hold em { opacity: 0; }
+
+      @media (max-width: 520px) {
+        .where { font-size: 18px; }
+        .lights, .sun { font-size: 15px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sun-hold, .sun-hold b, .sun-hold em { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lake" id="lake">
+      <solvarv-day id="day" lat="59.33" lon="18.07" timezone="Europe/Stockholm" ceiling="0.8" live></solvarv-day>
+
+      <div class="head" id="head">
+        <h1 class="line">
+          <button type="button" class="word" id="w-month" aria-label="Month" aria-expanded="false"></button>
+          <button type="button" class="word" id="w-day" aria-label="Day of the month" aria-expanded="false"></button>
+          <span class="year" id="w-year"></span>
+          <span class="steps">
+            <button type="button" id="s-back" aria-label="Previous day">‹</button>
+            <button type="button" id="s-on" aria-label="Next day">›</button>
+          </span>
+        </h1>
+        <p class="line where"><output id="w-time"></output> in <button type="button" class="word" id="w-place" aria-expanded="false">Stockholm</button></p>
+        <p class="sun" id="sun"></p>
+        <p class="line lights">
+          <span id="lights-say" aria-live="polite"></span>
+          <span id="storm-say">Solar activity is <button type="button" class="word" id="w-storm" aria-expanded="false">as measured now</button>.</span>
+        </p>
+        <button type="button" class="go" id="lights-go" hidden>Take me to the northern lights</button>
+        <p class="note" id="lights-note" aria-live="polite"></p>
+        <div class="pick" id="pick" hidden></div>
+      </div>
+
+      <div class="sun-hold" id="sun-hold" aria-hidden="true"><i>‹</i><b></b><i>›</i><span id="sun-time"></span><em>Hold the sun and pull it sideways</em></div>
+
+      <div class="acts">
+        <button type="button" class="live" id="b-now" hidden>Now</button>
+        <button type="button" id="b-day" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.4 8z" /></svg>Play the day</button>
+        <button type="button" id="b-year" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.4 8z" /></svg>Play the year</button>
+      </div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

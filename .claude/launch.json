@@ -25,6 +25,17 @@
       "port": 5193
     },
     {
+      "name": "controls",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5199",
+        "--strictPort"
+      ],
+      "port": 5199
+    },
+    {
       "name": "demo",
       "runtimeExecutable": "npx",
       "runtimeArgs": [

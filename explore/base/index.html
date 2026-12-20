@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Day controls: the base</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #07080f; }
+      body { font-family: "Familjen Grotesk Variable", system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+      button, select { font: inherit; color: #f3f2f8; border: 0; cursor: pointer; }
+      .lake { position: relative; height: 100svh; min-height: 520px; overflow: hidden; background: #23233c; --edge: clamp(16px, 4vw, 48px); }
+      solvarv-day { display: block; height: 100%; --solvarv-height: 100%; --solvarv-radius: 0px; }
+      solvarv-day::part(time) { display: none; }
+
+      .head { position: absolute; left: var(--edge); top: clamp(20px, 5svh, 52px); pointer-events: none; text-shadow: 0 1px 14px rgb(10 10 35 / .45); }
+      .head h1 { margin: 0; font-size: clamp(38px, 6vw, 60px); line-height: 1; font-weight: 600; letter-spacing: -0.045em; }
+      .head p { margin: 8px 0 0; font-size: 18px; font-weight: 600; }
+      .lights { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; font-size: 15px; pointer-events: auto; }
+      .lights span { color: #d6f3de; }
+      .lights .go { height: 30px; padding: 0 13px; border-radius: 15px; font-size: 14px; background: #f3f2f8; color: #07080f; }
+      .lights .go:hover { background: #fff; }
+      .lights .go[hidden] { display: none; }
+      .head .note { max-width: 30em; margin-top: 8px; font-size: 14px; font-weight: 500; color: #d6f3de; }
+      .head .note:empty { display: none; }
+
+      .seg { display: inline-flex; padding: 3px; border-radius: 18px; background: rgb(16 17 29 / .72); }
+      .seg button { height: 30px; padding: 0 13px; border-radius: 15px; background: none; font-size: 14px; }
+      .seg button:hover { background: rgb(255 255 255 / .1); }
+      .seg button[aria-pressed="true"] { background: #f3f2f8; color: #07080f; }
+      .seg.small button { height: 24px; padding: 0 10px; font-size: 13px; }
+      #storm button[aria-pressed="true"] { background: #8fd6a4; color: #06200f; }
+
+      .set { position: absolute; right: var(--edge); top: clamp(16px, 4svh, 44px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+      .set select { height: 36px; padding: 0 12px; border-radius: 18px; background: rgb(16 17 29 / .72); font-size: 14px; }
+
+      .acts { display: flex; gap: 6px; }
+      .acts button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px 0 11px; border-radius: 16px; font-size: 13px; background: rgb(255 255 255 / .1); }
+      .acts button:hover { background: rgb(255 255 255 / .2); }
+      .acts button[aria-pressed="true"] { background: #f3f2f8; color: #07080f; }
+      .acts button[hidden] { display: none; }
+      .acts svg { width: 11px; height: 11px; fill: currentColor; }
+      .acts .live { padding-left: 22px; background: rgb(255 255 255 / .1) radial-gradient(circle 3px at 12px 50%, #8fd6a4 98%, transparent) no-repeat; }
+
+      /* B: the sun is what is held, and the one wheel is the year. */
+      .sun-hold { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: opacity .2s; }
+      .sun-hold b { position: absolute; left: -38px; top: -38px; width: 76px; height: 76px; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .8); box-shadow: 0 0 0 1px rgb(10 10 35 / .25); transition: scale .15s, translate .12s; translate: var(--pull, 0px) 0; pointer-events: auto; cursor: grab; touch-action: none; }
+      .sun-hold.held b { cursor: grabbing; }
+      .sun-hold i { pointer-events: auto; cursor: pointer; touch-action: none; user-select: none; padding: 0 6px; }
+      .sun-hold.down b { border-style: dashed; border-color: rgb(255 255 255 / .55); }
+      .sun-hold.held b { scale: 1.1; }
+      .sun-hold i { position: absolute; top: -13px; font: 600 22px/26px system-ui; font-style: normal; color: rgb(255 255 255 / .85); text-shadow: 0 0 8px rgb(10 10 35 / .7); }
+      .sun-hold i:first-child { right: 46px; }
+      .sun-hold i:nth-of-type(2) { left: 46px; }
+      .sun-hold span { position: absolute; top: 46px; left: 0; translate: -50% 0; white-space: nowrap; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+      .sun-hold span small { font-size: 13px; font-weight: 500; letter-spacing: 0; }
+      .sun-hold em { position: absolute; top: 74px; left: 0; translate: -50% 0; white-space: nowrap; font-size: 13px; font-style: normal; color: rgb(255 255 255 / .85); text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); transition: opacity .3s; }
+      .sun-used .sun-hold em, .year-used .year .hint { opacity: 0; }
+      .year { position: absolute; left: var(--edge); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 12px; }
+      .year-ring { position: relative; flex: none; width: 216px; height: 216px; }
+      .year canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; outline: none; cursor: grab; touch-action: none; }
+      .year canvas.held { cursor: grabbing; }
+      .year canvas:focus-visible { box-shadow: 0 0 0 1.5px rgb(255 255 255 / .9); }
+      .year-mid { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; pointer-events: none; }
+      .year-mid output { font-size: 22px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; }
+      .year-mid small { margin-top: 5px; font-size: 11px; color: #c3c6d8; }
+      .year-mid small:empty { display: none; }
+      .year .acts p { margin: 0 0 2px; max-width: 150px; font-size: 13px; line-height: 1.25; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+      .year .hint { transition: opacity .3s; }
+      @media (max-width: 520px) {
+        .year-ring { width: 172px; height: 172px; }
+        .head { top: 62px; }
+        .set { top: 12px; left: var(--edge); justify-content: flex-start; flex-wrap: nowrap; }
+        .set .seg button { padding: 0 10px; font-size: 13px; }
+      }
+
+    </style>
+  </head>
+  <body>
+    <div class="lake" id="lake">
+      <solvarv-day id="day" lat="59.33" lon="18.07" timezone="Europe/Stockholm" ceiling="0.8" live></solvarv-day>
+
+      <div class="head">
+        <h1 id="date"></h1>
+        <p id="sun"></p>
+        <div class="lights">
+          <span id="lights-say" aria-live="polite"></span>
+          <div class="seg small" id="storm" role="group" aria-label="Solar storm">
+            <button type="button" data-kp="live" aria-pressed="true">Live</button>
+            <button type="button" data-kp="1" aria-pressed="false">Calm</button>
+            <button type="button" data-kp="4" aria-pressed="false">Active</button>
+            <button type="button" data-kp="7" aria-pressed="false">Storm</button>
+          </div>
+          <button type="button" class="go" id="lights-go" hidden>Show northern lights</button>
+        </div>
+        <p class="note" id="lights-note" aria-live="polite"></p>
+      </div>
+
+      <div class="set">
+        <select id="place" aria-label="Place">
+          <option>Stockholm</option>
+          <option>Kiruna</option>
+          <option>Singapore</option>
+        </select>
+      </div>
+
+      <div class="sun-hold" id="sun-hold" aria-hidden="true"><i>‹</i><b></b><i>›</i><span id="sun-time"></span><em>Hold the sun and pull it sideways</em></div>
+      <div class="year" id="year">
+        <div class="year-ring">
+          <canvas id="year-glass" role="slider" tabindex="0" aria-label="Date: turn the year"></canvas>
+          <div class="year-mid"><output id="y-date"></output><small id="y-sun"></small><small id="y-year"></small></div>
+        </div>
+        <div class="acts">
+          <p class="hint">Turn the ring to change the date</p>
+          <button type="button" class="live" id="b-now" hidden>Now</button>
+          <button type="button" id="b-day" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.4 8z" /></svg>Play the day</button>
+          <button type="button" id="b-year" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.4 8z" /></svg>Play the year</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

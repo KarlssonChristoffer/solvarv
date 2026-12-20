@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Day controls: the sun is the only control</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #07080f; }
+      body { font-family: "Familjen Grotesk Variable", system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+      button, select { font: inherit; color: #f3f2f8; border: 0; cursor: pointer; }
+      .lake { position: relative; height: 100svh; min-height: 520px; overflow: hidden; background: #23233c; --edge: clamp(16px, 4vw, 48px); --shade: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+      solvarv-day { display: block; height: 100%; --solvarv-height: 100%; --solvarv-radius: 0px; }
+      solvarv-day::part(time) { display: none; }
+
+      /* The date, large, with a step back and a step on beside it for those who do not pull the sun. */
+      .head { position: absolute; left: var(--edge); top: clamp(20px, 5svh, 52px); max-width: calc(100% - 2 * var(--edge)); pointer-events: none; text-shadow: 0 1px 14px rgb(10 10 35 / .45); }
+      .when { display: flex; align-items: center; gap: 12px; }
+      .when h1 { margin: 0; font-size: clamp(38px, 6vw, 60px); line-height: 1; font-weight: 600; letter-spacing: -0.045em; white-space: nowrap; }
+      .step { display: flex; flex: none; gap: 4px; pointer-events: auto; }
+      .step button { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; background: rgb(16 17 29 / .72); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      .step button:hover { background: rgb(16 17 29 / .9); }
+      .step button:active { background: #f3f2f8; color: #07080f; }
+      .step svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .head p { margin: 8px 0 0; font-size: 18px; font-weight: 600; }
+      .lights { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; font-size: 15px; pointer-events: auto; }
+      .lights .go { height: 32px; padding: 0 14px; border-radius: 16px; font-size: 14px; background: #f3f2f8; color: #07080f; text-shadow: none; }
+      .lights .go:hover { background: #fff; }
+      .lights .go[hidden] { display: none; }
+      .head .note { max-width: 30em; margin-top: 8px; font-size: 14px; font-weight: 500; }
+      .head .note:empty { display: none; }
+
+      .set { position: absolute; right: var(--edge); top: clamp(16px, 4svh, 44px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+      .set select { height: 36px; padding: 0 12px; border-radius: 18px; background: rgb(16 17 29 / .72); font-size: 14px; }
+
+      .acts { position: absolute; left: var(--edge); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 6px; }
+      .acts button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 12px; border-radius: 17px; font-size: 13px; background: rgb(16 17 29 / .72); }
+      .acts button:hover { background: rgb(16 17 29 / .9); }
+      .acts button[aria-pressed="true"] { background: #f3f2f8; color: #07080f; }
+      .acts button[hidden] { display: none; }
+      .acts svg { width: 11px; height: 11px; fill: currentColor; }
+      .acts .live { padding-left: 24px; background-image: radial-gradient(circle 3px at 13px 50%, #8fd6a4 98%, transparent); background-repeat: no-repeat; }
+
+      /* The sun is the one thing that is held. It sits at a point, and everything round it is placed
+         from that point: the ring 38 out, an arrow on each of the four sides, the time under it.
+         --nudge and --nudge-wide move the short and the long words that are centred on it back into the picture when the sun is near an edge. */
+      .sun-hold { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: opacity .2s; --nudge: 0px; --nudge-wide: 0px; }
+      .sun-hold b { position: absolute; left: -38px; top: -38px; width: 76px; height: 76px; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .8); box-shadow: 0 0 0 1px rgb(10 10 35 / .25); outline: none; transition: scale .15s, translate .12s; translate: var(--pull-x, 0px) var(--pull-y, 0px); pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      .sun-hold b:focus-visible { box-shadow: 0 0 0 1px rgb(10 10 35 / .25), 0 0 0 4px rgb(255 255 255 / .5); }
+      .sun-hold.held b { cursor: grabbing; scale: 1.1; }
+      .sun-hold.down b { border-style: dashed; border-color: rgb(255 255 255 / .55); }
+
+      /* The four sides. Let alone, each is a small arrow that can be pressed. While the sun is held
+         the arrows give way to a word each, which says what a pull that way does. */
+      .sun-hold i { position: absolute; display: grid; place-items: center; width: 30px; height: 30px; pointer-events: auto; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      .sun-hold i::before { content: ""; width: 8px; height: 8px; border: solid rgb(255 255 255 / .85); border-width: 2px 2px 0 0; filter: drop-shadow(0 0 3px rgb(10 10 35 / .8)); transition: opacity .15s; }
+      .sun-hold .left { right: 42px; top: -15px; }
+      .sun-hold .left::before { rotate: -135deg; }
+      .sun-hold .right { left: 42px; top: -15px; }
+      .sun-hold .right::before { rotate: 45deg; }
+      .sun-hold .up { left: -15px; top: -76px; }
+      .sun-hold .up::before { rotate: -45deg; }
+      .sun-hold .down { left: -15px; top: 44px; }
+      .sun-hold .down::before { rotate: 135deg; }
+      .sun-hold i span { position: absolute; top: 0; white-space: nowrap; font-size: 14px; line-height: 30px; font-weight: 500; color: rgb(255 255 255 / .72); text-shadow: var(--shade); opacity: 0; transition: opacity .15s, color .15s; pointer-events: none; }
+      .sun-hold .left span { right: 12px; }
+      .sun-hold .right span { left: 12px; }
+      .sun-hold .up span, .sun-hold .down span { left: 50%; translate: calc(-50% + var(--nudge)) 0; }
+      .sun-hold.held i { pointer-events: none; }
+      .sun-hold.held i::before { opacity: 0; }
+      .sun-hold.held i span { opacity: 1; }
+      /* Once a pull has chosen its way, the two words of the other way stand back, and the one that is pulled towards is white. */
+      .sun-hold[data-axis="x"] .up span, .sun-hold[data-axis="x"] .down span, .sun-hold[data-axis="y"] .left span, .sun-hold[data-axis="y"] .right span { opacity: .3; }
+      .sun-hold[data-go="left"] .left span, .sun-hold[data-go="right"] .right span, .sun-hold[data-go="up"] .up span, .sun-hold[data-go="down"] .down span { color: #fff; }
+      .sun-hold.tight-l .left span, .sun-hold.tight-r .right span { display: none; }
+
+      .sun-hold output { position: absolute; top: 78px; left: 0; translate: calc(-50% + var(--nudge-wide)) 0; white-space: nowrap; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-shadow: var(--shade); }
+      .sun-hold output small { margin-left: 5px; font-size: 14px; font-weight: 500; letter-spacing: 0; }
+      .sun-hold output small:empty { display: none; }
+      .sun-hold em { position: absolute; top: 108px; left: 0; translate: calc(-50% + var(--nudge-wide)) 0; white-space: nowrap; text-align: center; font-size: 13px; line-height: 1.3; font-style: normal; color: rgb(255 255 255 / .85); text-shadow: var(--shade); transition: opacity .3s; }
+      .sun-used .sun-hold em { opacity: 0; }
+
+      @media (max-width: 520px) {
+        .head { top: 62px; }
+        .when { gap: 10px; }
+        .set { top: 12px; left: var(--edge); justify-content: flex-start; flex-wrap: nowrap; }
+        .set select { padding: 0 8px; font-size: 13px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sun-hold, .sun-hold b, .sun-hold i::before, .sun-hold i span, .sun-hold em { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lake" id="lake">
+      <solvarv-day id="day" lat="59.33" lon="18.07" timezone="Europe/Stockholm" ceiling="0.8" live></solvarv-day>
+
+      <div class="head">
+        <div class="when">
+          <div class="step">
+            <button type="button" id="d-prev" aria-label="The day before"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2 3.5 6l4 4" /></svg></button>
+            <button type="button" id="d-next" aria-label="The day after"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2 4 4-4 4" /></svg></button>
+          </div>
+          <h1 id="date" aria-live="polite"></h1>
+        </div>
+        <p id="sun"></p>
+        <div class="lights">
+          <span id="lights-say" aria-live="polite"></span>
+          <button type="button" class="go" id="lights-go" hidden>Take me to the northern lights</button>
+        </div>
+        <p class="note" id="lights-note" aria-live="polite"></p>
+      </div>
+
+      <div class="set">
+        <select id="place" aria-label="Place">
+          <option>Stockholm</option>
+          <option>Kiruna</option>
+          <option>Singapore</option>
+        </select>
+        <select id="storm" aria-label="Solar storm">
+          <option value="live">Solar storm: live</option>
+          <option value="1">Solar storm: calm</option>
+          <option value="4">Solar storm: active</option>
+          <option value="7">Solar storm: strong</option>
+        </select>
+      </div>
+
+      <div class="sun-hold" id="sun-hold">
+        <i class="left" aria-hidden="true"><span>earlier</span></i>
+        <i class="right" aria-hidden="true"><span>later</span></i>
+        <i class="up" aria-hidden="true"><span id="word-up"></span></i>
+        <i class="down" aria-hidden="true"><span id="word-down"></span></i>
+        <b id="sun-knob" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="1439" aria-label="The sun. Left and right arrow keys change the time, up and down arrow keys change the date."></b>
+        <output aria-hidden="true"><span id="sun-time"></span><small id="sun-more"></small></output>
+        <em aria-hidden="true">Hold the sun and pull it:<br />sideways for the time, up or down for the <span id="hint-what">season</span></em>
+      </div>
+
+      <div class="acts">
+        <button type="button" class="live" id="b-now" hidden>Now</button>
+        <button type="button" id="b-day" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.4 8z" /></svg>Play the day</button>
+        <button type="button" id="b-year" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.4 8z" /></svg>Play the year</button>
+      </div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
