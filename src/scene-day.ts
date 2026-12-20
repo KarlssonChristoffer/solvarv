@@ -352,7 +352,7 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
   // the crown is made of round sprays with sky between them. A tuft is lit on top and on the side
   // the sun is on, and dark underneath, so the crown has depth and is not one flat shape.
   float lumpy = noise(q * (26.0 / tall) + h * 5.0), high = smoothstep(8.0, 40.0, a);
-  vec4 tf = tuftAt(q * (30.0 / tall) + h * 9.0 + (vec2(lumpy, rag) - 0.5) * 0.8);
+  vec4 tf = tuftAt(q * (30.0 / tall) + h * 9.0 + (vec2(lumpy, noise(q * (60.0 / tall) + h * 3.0 + 31.0)) - 0.5) * 0.8);
   float ball = clamp(0.5 + tf.y * 1.4 + tf.x * toSun * 1.0, 0.0, 1.0), gap = smoothstep(0.55, 1.1, tf.z);
   for (int j = 0; j < 7; j++) {
     float m = float(j), a1 = hash(vec2(h * 91.0 + m, 3.0)), a2 = hash(vec2(g2 * 57.0 + m, 4.0)), sd = mod(m, 2.0) * 2.0 - 1.0;
@@ -367,10 +367,10 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
     // Flat underneath and heaped on top.
     k.y *= k.y < 0.0 ? 1.7 : 1.0;
     // Whole in its middle, and broken up into its tufts toward the rim.
-    float out_ = length(k), d = out_ - 1.0 + (lumpy - 0.5) * 0.6 + (tf.z - 0.6) * (0.2 + 0.3 * smoothstep(0.3, 1.0, out_));
+    float out_ = length(k), d = out_ - 1.0 + (lumpy - 0.5) * 0.6 + max(0.0, tf.z - 0.45) * (0.25 + 0.45 * smoothstep(0.3, 1.0, out_));
     // A pad is light on top and toward the sun, and dark underneath and in between its tufts.
     float topl = smoothstep(-0.6, 0.7, k.y + (lumpy - 0.5) * 0.6), rim = smoothstep(0.1, 1.0, k.x * toSun);
-    vec3 needle = mix(vec3(0.05, 0.105, 0.075), vec3(0.115, 0.19, 0.085), ball * (0.35 + 0.65 * topl)) * (0.7 + 0.45 * tf.w) * (0.75 + 0.5 * rag) * (1.0 - 0.5 * gap);
+    vec3 needle = mix(vec3(0.05, 0.105, 0.075), vec3(0.115, 0.19, 0.085), ball * (0.35 + 0.65 * topl)) * (0.7 + 0.45 * tf.w) * (1.0 - 0.5 * gap);
     vec3 pad = lit(needle * (0.5 + 0.5 * topl), 0.07 + (0.5 * topl * high + 0.55 * rim * (0.4 + 0.6 * topl)) * (0.3 + 1.0 * ball));
     // Against a low sun the needles at the edge of the crown catch its light.
     pad += key * vec3(1.0, 0.86, 0.55) * 0.3 * (1.0 - high) * (0.25 + 0.75 * (1.0 - abs(toSun))) * smoothstep(-0.3, 0.0, d) * (0.5 + 0.5 * ball);
@@ -413,7 +413,7 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
   if (best < -0.5) return;
   // The needles hang in flat sprays, one over another: each is light on top, where the sky and the
   // sun reach it, and dark underneath, and at the ends of the boughs the sprays stand out one by one.
-  vec4 tf = tuftAt(vec2(offB, (y - SHORE) * 1.5) * (44.0 / tallB) + kind * 9.0 + (rag - 0.5) * 0.6);
+  vec4 tf = tuftAt(vec2(offB, (y - SHORE) * 1.5) * (44.0 / tallB) + kind * 9.0);
   float ball = clamp(0.5 + tf.y * 1.5 + tf.x * toSun * 0.8, 0.0, 1.0), gap = smoothstep(0.55, 1.1, tf.z), tip = 1.0 - deep_;
   // Dark in under the boughs and near the stem, lighter at the tips and on the side the sun is on.
   vec3 needle = mix(vec3(0.05, 0.11, 0.085), vec3(0.1, 0.17, 0.09), ball * (0.3 + 0.7 * tip)) * (0.8 + 0.4 * kind) * (0.85 + 0.3 * tf.w);
@@ -421,7 +421,7 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
   bough = mix(bough, lit(vec3(0.2, 0.15, 0.12), 0.15), stem_);
   bough = mix(bough, mix(shade_, white, 0.2 + 0.7 * facing), uYear.x * (1.0 - stem_) * smoothstep(0.35, 0.65, rag * 0.4 + 0.45 - 0.5 * tier + 0.5 * tf.y) * (1.0 - gap) * 0.85);
   // The edge is made of sprays, not cut straight.
-  lay(c, mix(bough, air_, haze), under(-best + (tf.z - 0.5) * tallB * 0.012 * (1.0 - stem_) * smoothstep(0.0, 0.1, 1.0 - tB)));
+  lay(c, mix(bough, air_, haze), under(-best + max(0.0, tf.z - 0.5) * tallB * 0.012 * (1.0 - stem_) * smoothstep(0.0, 0.1, 1.0 - tB)));
 }
 // Birches at the forest's edge: thin white stems with dark marks, and a light crown that is green,
 // yellow in autumn and bare twigs in winter.
@@ -442,7 +442,7 @@ void birches(inout vec4 c, float X, float y, float trees, float toSun, vec3 shad
     // Each bunch is light on top and on the sun's side and dark underneath.
     vec4 tf = tuftAt(vec2(off, y) / tall * vec2(30.0, 21.0) + h * 9.0 + (leafy - 0.5) * 0.9);
     float out_ = length(k2), gap = smoothstep(0.5, 1.05, tf.z), ball = clamp(0.5 + tf.y * 1.4 + tf.x * toSun, 0.0, 1.0);
-    float d = out_ - 1.0 + (leafy - 0.5) * 0.7 + (tf.z - 0.55) * (0.2 + 0.38 * smoothstep(0.2, 1.0, out_)) + (fine_ - 0.5) * 0.15;
+    float d = out_ - 1.0 + (leafy - 0.5) * 0.45 + max(0.0, tf.z - 0.45) * (0.25 + 0.45 * smoothstep(0.2, 1.0, out_)) + (fine_ - 0.5) * 0.12;
     // Leaves let the light through: with the sun behind it the crown glows, yellower than it is.
     float through = (1.0 - abs(toSun)) * smoothstep(0.0, 6.0, a) * (1.0 - smoothstep(20.0, 45.0, a));
     vec3 green = mix(mix(leaf, vec3(0.34, 0.5, 0.16), uYear.w * 0.6), vec3(0.85, 0.62, 0.12), uYear.y) * (0.4 + 0.45 * leafy + 0.22 * step(0.6, fine_)) * (0.6 + 0.6 * ball) * (1.0 - 0.4 * gap);
