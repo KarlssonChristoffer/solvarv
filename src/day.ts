@@ -757,7 +757,8 @@ export class SolvarvDay extends SolvarvPicture {
     // little snow, or on the way in to it. Snow the season would not have lies only round today.
     const near = Math.abs(this.#day - today);
     const here = this.#feed.own ?? (near < 4 ? this.#feed.read() : null);
-    if (here) this.#snow = ramp(0.004, 0.05, here.snow);
+    // Weather set by hand that says nothing of the snow leaves the ground as the season has it.
+    if (here) this.#snow = here.given.includes("snow") ? ramp(0.004, 0.05, here.snow) : NaN;
     const frost = this.#frost(this.#day);
     let white = frost;
     if (this.#feed.own) white = Number.isNaN(this.#snow) ? frost : this.#snow;

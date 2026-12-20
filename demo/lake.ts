@@ -609,6 +609,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   function go(id: string) {
     closePick();
     if (id === "lights") return showLights();
+    cloudsBack();
     if (id === "now") {
       // Now is the sky as it is, so the solar activity goes back to what is measured too.
       if (storm !== "live") setStorm("live");
@@ -683,6 +684,13 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       : `The nights around ${named(from)} are too light for ${lightsName()}, so the date moved to ${named(d)} and the time to ${clockTime(m)}.`;
   }
   /** Whatever stands in the way of the lights is put right, and the line under says what was done. */
+  let cleared = false;
+  /** The weather is that of the day again, after the sky was cleared for the lights. */
+  function cloudsBack() {
+    if (!cleared) return;
+    cleared = false;
+    el.weather = null;
+  }
   function showLights() {
     closePick();
     const sight = el.sight, note = $("lights-note");
@@ -691,12 +699,21 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       note.textContent = `${o.name() === MINE ? "This place" : o.name()} is too far from the pole: ${lightsName()} do not reach this sky, even when the sun is at its most active.`;
       return;
     }
-    if (sight.seen) return;
     const said: string[] = [];
+    // The button is there to show the lights, so the sky is cleared for them: under today's clouds, or
+    // in rain or snow, there would be nothing to see.
+    const w = el.weather, cloud = w?.cloud ?? 0;
+    if (!cleared && (!w || cloud > 0.25 || w.rain > 0 || w.snowfall > 0)) {
+      cleared = true;
+      el.weather = w ? { cloud: 0.05, rain: 0, snowfall: 0, wind: Math.min(w.wind, 3), temperature: w.temperature, snow: w.snow } : { cloud: 0.05, rain: 0, snowfall: 0, wind: 2 };
+      if (cloud > 0.25) said.push(`The clouds were cleared away so the ${lightsName()} show.`);
+    } else if (sight.seen) return;
     let raised = "";
-    if (sight.kp < sight.needs) {
-      raised = ["4", "7", "9"].find((kp) => Number(kp) >= sight.needs) ?? "9";
-      setStorm(raised);
+    // A storm just strong enough puts them low at the horizon. One step more is a show.
+    if (sight.kp < sight.needs + 1.5) {
+      raised = ["4", "7", "9"].find((kp) => Number(kp) >= sight.needs + 1.5) ?? "9";
+      if (Number(raised) <= sight.kp) raised = "";
+      else setStorm(raised);
     }
     if (!el.sight.dark) said.push(toDark());
     else stopAll();
@@ -714,7 +731,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
 
   // ---- What it is like out, while the picture shows this very moment. ----
   function weather() {
-    const w = el.weather;
+    const w = cleared ? null : el.weather;
     $("now-text").textContent = w
       ? `. Now ${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}° and ` : ""}${{ clear: w.cloud < 0.2 ? "clear" : "some clouds", cloudy: "cloudy", rain: "rain", snow: "snow" }[weatherWord(w)]}.`
       : "";
