@@ -1,0 +1,48 @@
+<drawables>
+    <bitmap id="Sun" filename="sun.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="GlassNight" filename="glass_night.png" automaticPalette="false"/>
+    <bitmap id="GlassNightCloudy" filename="glass_night_cloudy.png" automaticPalette="false"/>
+    <bitmap id="GlassDusk" filename="glass_dusk.png" automaticPalette="false"/>
+    <bitmap id="GlassDuskCloudy" filename="glass_dusk_cloudy.png" automaticPalette="false"/>
+    <bitmap id="GlassGolden" filename="glass_golden.png" automaticPalette="false"/>
+    <bitmap id="GlassGoldenCloudy" filename="glass_golden_cloudy.png" automaticPalette="false"/>
+    <bitmap id="GlassLow" filename="glass_low.png" automaticPalette="false"/>
+    <bitmap id="GlassLowCloudy" filename="glass_low_cloudy.png" automaticPalette="false"/>
+    <bitmap id="GlassHigh" filename="glass_high.png" automaticPalette="false"/>
+    <bitmap id="GlassHighCloudy" filename="glass_high_cloudy.png" automaticPalette="false"/>
+    <bitmap id="GlassNightPartly" filename="glass_night_partly.png" automaticPalette="false"/>
+    <bitmap id="WeatherRain" filename="weather_rain.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="WeatherSnow" filename="weather_snow.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="WeatherFog" filename="weather_fog.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="GlowLow" filename="glow_low.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="GlowMid" filename="glow_mid.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="GlowHigh" filename="glow_high.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="GlowMoon" filename="glow_moon.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="GlowMoonfaint" filename="glow_moonfaint.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight00" filename="moon_night_00.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight01" filename="moon_night_01.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight02" filename="moon_night_02.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight03" filename="moon_night_03.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight04" filename="moon_night_04.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight05" filename="moon_night_05.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight06" filename="moon_night_06.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight07" filename="moon_night_07.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight08" filename="moon_night_08.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight09" filename="moon_night_09.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight10" filename="moon_night_10.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight11" filename="moon_night_11.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonNight12" filename="moon_night_12.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay00" filename="moon_day_00.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay01" filename="moon_day_01.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay02" filename="moon_day_02.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay03" filename="moon_day_03.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay04" filename="moon_day_04.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay05" filename="moon_day_05.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay06" filename="moon_day_06.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay07" filename="moon_day_07.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay08" filename="moon_day_08.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay09" filename="moon_day_09.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay10" filename="moon_day_10.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay11" filename="moon_day_11.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="MoonDay12" filename="moon_day_12.png" packingFormat="png" automaticPalette="false"/>
+</drawables>
