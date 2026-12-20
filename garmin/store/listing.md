@@ -1,10 +1,11 @@
 # Connect IQ Store listing
 
-Text and pictures for the store page. The package is `bin/solvarv.iq`, made with
+Text and pictures for the store page. The package is `bin/solvarv-<version>.iq`, made with
 
-    monkeybrains -f monkey.jungle -e -o bin/solvarv.iq -y developer_key.der -r
+    powershell -File garmin\tools\release.ps1
 
-(see the README for the full command). The same developer key has to sign every later update.
+which signs it with `C:\Users\9914k\ConnectIQ\developer_key.der`. The same developer key has to
+sign every later update.
 
 ## Name
 
@@ -25,6 +26,10 @@ Sunrise and sunset are worked out on the watch from its last known position, so 
 Always-on mode shows the day's light as a thin line, the sun as a dot, and the time in outline, moving a few pixels each minute to protect the screen.
 
 The time is set in Familjen Grotesk (SIL Open Font License 1.1).
+
+## What's new (1.0.10)
+
+On 44 round AMOLED watches now, not only the Venu 3: Venu 2, 3 and 4, vívoactive 5 and 6, fēnix 8 and 9, epix 2 and epix Pro, Forerunner 265, 570, 965 and 970, MARQ, D2 and others, from 360 to 466 px. The face is laid out for each screen, with the text a little larger on the smaller ones. The sky fades smoothly into dark toward the edge, without rings.
 
 ## What's new (1.0.9)
 
@@ -74,7 +79,8 @@ Watch Faces
 
 ## Watches
 
-Venu 3 only, for now.
+The 44 round AMOLED watches in `manifest.xml`, from 360 to 466 px (the README lists them by size).
+The store takes them from the package. The screenshots are from the Venu 3.
 
 ## Pictures for the form
 
@@ -85,7 +91,7 @@ Venu 3 only, for now.
 ## Other answers given
 
 Category Nature, collects no user data, no ANT+, no regional limits, no money, no
-companion app. App Migration off: the layout is drawn for a 454 px screen. Version
+companion app. App Migration off: the face is built for each watch it lists. Version
 1.0.0 was sent as a beta app first, to try on a Venu 3 before going public.
 
 ## Beta, then public
