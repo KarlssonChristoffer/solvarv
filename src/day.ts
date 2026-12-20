@@ -655,10 +655,23 @@ export class SolvarvDay extends SolvarvPicture {
     // film of many days, and not from one day to the next.
     const weather = this.weather;
     const wide = Math.min(20, Math.abs(this.#rate) * 0.5);
-    const { cloud, air } = this.#around(weather, this.#day, wide);
+    // The weather of today is drawn for the days next to it too, so that the time can run past
+    // midnight and nothing changes. Further off it gives way, over a few days, to the weather made
+    // up from the date, so a date that comes to today does not arrive in one weather and then
+    // change to another.
+    const off = Math.abs(this.#day - wallClock(Date.now(), this.timezone).day);
+    // Far from today it is not asked for.
+    const live = this.#feed.own ?? (off < 4 ? this.#feed.read() : null);
+    const real = this.#feed.own ? 1 : live ? 1 - ramp(1.2, 4, off) : 0;
+    const made = real < 1 ? this.#around(null, this.#day, wide) : null;
+    const known = real > 0 ? this.#around(live, this.#day, wide) : null;
+    const blend = (a: number[], b: number[]) => a.map((v, i) => v + (b[i]! - v) * real);
+    const { cloud, air } = !made ? known! : !known ? made : {
+      cloud: made.cloud + (known.cloud - made.cloud) * real,
+      air: { ...(real > 0.5 ? known.air : made.air), fall: blend(made.air.fall, known.air.fall), deck: blend(made.air.deck, known.air.deck), kind: blend(made.air.kind, known.air.kind) },
+    };
     // Five centimetres of snow hide the ground.
-    if (weather) this.#snow = ramp(0.004, 0.05, weather.snow);
-    const real = weather ? 1 : 0;
+    if (live) this.#snow = ramp(0.004, 0.05, live.snow);
     if (weather !== this.#told) {
       this.#told = weather;
       if (weather) this.dispatchEvent(new CustomEvent<Weather>("solvarv-weather", { detail: weather, bubbles: true, composed: true }));
