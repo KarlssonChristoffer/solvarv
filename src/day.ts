@@ -6,7 +6,7 @@ import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airOf, dice, type Air } from "./air.js";
-import { BACK, FALLING, FAR, HEAVENS, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
+import { BACK, FALLING, FAR, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -57,7 +57,8 @@ export type DayTime = {
 /** One day as a landscape, seen by a camera that turns to follow the sun. Across is the way one
  *  looks, with north, east, south and west where they are, so the sun rises, stands and sets where it
  *  really does that day at that place: in winter the camera hardly turns, at midsummer it goes most
- *  of the way round. Drag across it to set the time, and it stays there. When it is dark the northern
+ *  of the way round. Drag across it to set the time, and it stays there. A mouse that moves over it
+ *  moves the eye a little, as a head moves, so what is near slides in front of what is far. When it is dark the northern
  *  lights stand where a storm of strength `kp` puts them. It is drawn in winter time all year, so that
  *  the light does not jump when the clocks change. Times that are written out are those on the wall.
  *
@@ -87,12 +88,13 @@ export type DayTime = {
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
   protected readonly scene = LANDSCAPE;
-  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, and the northern lights a fifth on the nights that have them. */
+  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, the headland to the north two more (its ground and forest, and its pines and grass in front), and the northern lights one on the nights that have them. */
   protected override under() {
     // The storm drawn, which is on its way to the one asked for, decides, so the lights fade and do not go out at once.
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
     const { needs } = auroraAt(this.lat, this.lon, kp);
     const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
+    const away = Math.abs(this.#across(0) - 0.5) > 0.55 + (HOME_REACH * ROUND) / this.#aspect();
     return [
       { as: "uGlow", scene: night && needs <= 9 && kp > needs - 1.2 ? LIGHTS : null },
       { as: "uBack", scene: BACK, need: true },
@@ -100,7 +102,9 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uSky", scene: FAR, need: true, mips: true },
       { as: "uNear", scene: NEAR, need: true },
       // The headland is to the north, and is not drawn while one looks away from it.
-      { as: "uHome", scene: HOMELAND, need: true, idle: Math.abs(this.#across(0) - 0.5) > 0.55 + (HOME_REACH * ROUND) / this.#aspect() },
+      { as: "uHome", scene: HOMELAND, need: true, idle: away },
+      // Its pines and grass are a picture of their own, so that neither program takes long to build.
+      { as: "uFront", scene: HOMEFRONT, need: true, idle: away },
     ];
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them. */
@@ -151,10 +155,34 @@ export class SolvarvDay extends SolvarvPicture {
   /** How far to the side of the middle the sun is held, in parts of the picture's width. */
   #lean = 0;
   #leaning = 0;
+  /** How far the eye has moved with the pointer, -1 to 1 to the right and up, and where it is on its way to. */
+  #head = [0, 0];
+  #headTo = [0, 0];
+  /** Follows a mouse over the picture, wherever on the page it is listened for, as other things may lie over the picture. */
+  #follow = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || !this.touch) return;
+    const box = this.root.querySelector(".scene")?.getBoundingClientRect();
+    if (!box || !box.width || !box.height) return;
+    const x = ((e.clientX - box.left) / box.width) * 2 - 1, y = 1 - ((e.clientY - box.top) / box.height) * 2;
+    const to = Math.abs(x) > 1 || Math.abs(y) > 1 || still() ? [0, 0] : [x, y];
+    if (to[0] === this.#headTo[0] && to[1] === this.#headTo[1]) return;
+    this.#headTo = to;
+    this.wake();
+  };
+  #leave = () => {
+    if (!this.#headTo[0] && !this.#headTo[1]) return;
+    this.#headTo = [0, 0];
+    this.wake();
+  };
   /** While the time is pulled by hand: 1 to stay on the moon, 0 to stay on the sun, -1 when it is not pulled. */
   #kept = -1;
   /** How far the camera has turned from the sun to the moon, 0 to 1. */
   #moonward = 0;
+  /** The same as the eye has it: slowly off, quickest halfway and slowly in, so the turn never starts or ends with a jerk. */
+  get #over() { const w = this.#moonward; return w * w * w * (w * (6 * w - 15) + 10); }
+  /** How long ago the time was let go of, in seconds, and if the picture is bound for the moon: there already, on its way, or about to turn. */
+  #rested = Infinity;
+  #bound = false;
   /** How much the northern lights hold the camera, 0 to 1, and the side the moon was last turned to by. */
   #lit = 0;
   #side = 0;
@@ -272,7 +300,7 @@ export class SolvarvDay extends SolvarvPicture {
     if (Number.isNaN(this.#minute) || Number.isNaN(this.#day) || Number.isNaN(this.#look)) return null;
     const shown = minute === undefined ? this.#shown : minute - summerTime(Math.round(this.#day), this.timezone);
     const { up, age, lit, turns } = this.#moonAt(shown);
-    return { altitude: up, age, lit, x: this.#across(turns), y: 1 - (0.36 + (up / this.#top) * (this.#ceiling - 0.36)), turned: this.#moonward * this.#moonward * (3 - 2 * this.#moonward) };
+    return { altitude: up, age, lit, x: this.#across(turns), y: 1 - (0.36 + (up / this.#top) * (this.#ceiling - 0.36)), turned: this.#over };
   }
   /** The moon at a minute of the day on show. It stands where the sun will be in as many months as the moon is weeks past new. */
   #moonAt(shown: number) {
@@ -342,12 +370,18 @@ export class SolvarvDay extends SolvarvPicture {
 
   override disconnectedCallback() {
     this.#feed.stop();
+    removeEventListener("pointermove", this.#follow);
+    document.documentElement.removeEventListener("pointerleave", this.#leave);
+    removeEventListener("blur", this.#leave);
     super.disconnectedCallback();
   }
 
   override connectedCallback() {
     this.adopt("date", "weather");
     super.connectedCallback();
+    addEventListener("pointermove", this.#follow, { passive: true });
+    document.documentElement.addEventListener("pointerleave", this.#leave);
+    addEventListener("blur", this.#leave);
   }
 
   protected template() {
@@ -359,6 +393,7 @@ export class SolvarvDay extends SolvarvPicture {
       .scene span { position: absolute; left: 0; top: 0; white-space: nowrap; color: #fff; font-size: 15px; line-height: 18px; font-weight: 600; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); pointer-events: none; }
       .lunar { pointer-events: none; }
       .lunar, .moon, .sunward { opacity: 0; }
+      .moon { transition: opacity .25s; }
       .at { opacity: 0; transition: opacity .2s; }
       .at.on { opacity: 1; }
     </style>
@@ -539,6 +574,15 @@ export class SolvarvDay extends SolvarvPicture {
       this.#leaning += (this.#lean - this.#leaning) * (1 - Math.exp(-passed * 5));
       moving = true;
     }
+    // The eye goes with the pointer as a head does: at once, but not in jerks.
+    for (let i = 0; i < 2; i++) {
+      const left = this.#headTo[i]! - this.#head[i]!;
+      if (quiet || Math.abs(left) < 0.002) this.#head[i] = quiet ? 0 : this.#headTo[i]!;
+      else {
+        this.#head[i]! += left * (1 - Math.exp(-passed * 7));
+        moving = true;
+      }
+    }
     const aside = (this.#leaning * Math.max(0.1, box.width / Math.max(1, box.height))) / ROUND;
     const toSun = this.facing(bearing(((this.#shown - noon) / 1440) * 2 * Math.PI, declination, lat));
     // Once the night is dark the camera turns to the moon, if it is up, so it is not left standing
@@ -563,6 +607,9 @@ export class SolvarvDay extends SolvarvPicture {
       const night = ramp(-11, -13, deep) * ramp(5, 9, moon.peak);
       wish = ramp(-5, -11, this.#altitude) * ramp(1, 5, moon.up) * night * (1 - this.#rush) * (1 - this.#lit);
     }
+    // Where it is bound once it is free to turn: the name of the moon waits at the edge it is behind,
+    // so the turn is expected when it comes.
+    this.#bound = wish > 0.5;
     // A time that is pulled along by hand never turns the picture to the moon: it stays as it was taken,
     // on the sun, or on the moon for as long as that lasts, and then on the sun for the rest of the pull.
     if (!this.#pulled) this.#kept = -1;
@@ -571,16 +618,26 @@ export class SolvarvDay extends SolvarvPicture {
       if (wish < 0.02) this.#kept = 0;
       wish = Math.min(wish, this.#kept);
     }
-    // And it never swings faster than the eye can follow, however fast the time runs.
-    const most = quiet ? 1 : passed * 0.8;
-    this.#moonward += Math.max(-most, Math.min(most, wish - this.#moonward));
-    if (this.#moonward !== wish) moving = true;
-    wish = this.#moonward;
-    const over = wish * wish * (3 - 2 * wish);
+    // Let go of, it waits a moment before it turns to the moon, so the turn is not a jolt from the
+    // hand that let go, and a hand that takes hold again at once has not set it off.
+    this.#rested = quiet ? Infinity : this.#pulled ? 0 : this.#rested + passed;
+    if (this.#rested < 0.55 && wish > this.#moonward) {
+      wish = this.#moonward;
+      moving = true;
+    }
     // The short way round to the moon. Right behind, it keeps to the side it last went, so it does not flip.
     let round = half(toMoon - toSun);
     if (Math.abs(round) > 0.42 && this.#side && Math.sign(round) !== this.#side) round += this.#side;
     else if (round) this.#side = Math.sign(round);
+    // It turns as one turns to look at something: unhurried, and longer the further round it is, so a
+    // moon right behind is three seconds and more away and the land never streaks past. Back to the
+    // sun it is quicker, as the sun is what the hand holds.
+    const far = Math.min(1, Math.abs(round) * 2);
+    const most = quiet ? 1 : passed / (wish > this.#moonward ? 1.1 + 2.3 * far : 0.7 + 0.9 * far);
+    const goal_ = wish;
+    this.#moonward += Math.max(-most, Math.min(most, wish - this.#moonward));
+    if (this.#moonward !== goal_) moving = true;
+    const over = this.#over;
     const facing = toSun + round * over - aside;
     const turned = half(facing - this.#look);
     if (quiet || Number.isNaN(this.#look)) this.#look = facing;
@@ -804,6 +861,7 @@ export class SolvarvDay extends SolvarvPicture {
     gl.uniform2f(p.at("uDec"), Math.sin(sun), Math.cos(sun));
     gl.uniform1f(p.at("uNoon"), noon);
     gl.uniform1f(p.at("uLook"), this.#look * ROUND);
+    gl.uniform2f(p.at("uHead"), this.#head[0]!, this.#head[1]!);
 
     const north = Math.abs(this.lat);
     // Where in the year it is: `warm` is 1 in July and -1 in January, `turn` 1 in October and -1 in April.
@@ -902,10 +960,10 @@ export class SolvarvDay extends SolvarvPicture {
     // as the sun has by day, and the sun's name waits at the edge it is behind.
     const lunar = this.root.querySelector<SVGElement>(".lunar"), named = this.root.querySelector<HTMLElement>(".moon"), sunward = this.root.querySelector<HTMLElement>(".sunward");
     if (lunar && named && sunward) {
-      const over = this.#moonward * this.#moonward * (3 - 2 * this.#moonward);
+      const over = this.#over, bound = this.#bound;
       lunar.style.opacity = (over * this.path).toFixed(2);
       named.style.opacity = sunward.style.opacity = over.toFixed(2);
-      if (over > 0.01) {
+      if (over > 0.01 || bound) {
         const from = Math.round(this.#shown / 10) * 10 - 420;
         const key = [Math.round(this.#day * 40), from, this.lat, this.lon].join();
         if (key !== this.#tracked) {
@@ -930,8 +988,12 @@ export class SolvarvDay extends SolvarvPicture {
         hole.setAttribute("cx", mx.toFixed(1));
         hole.setAttribute("cy", high(moon.up).toFixed(1));
         hole.setAttribute("r", (h * 0.034).toFixed(1));
+        // While the picture is on the sun and the moon is up in the dark, the moon's name waits at the
+        // edge it is behind, fainter while the time is held, and goes with the picture when it turns there.
+        const out = mx < 0 || mx > w, name = mx < 0 ? "\u2039 Moon" : mx > w ? "Moon \u203a" : "Moon";
+        if (named.textContent !== name) named.textContent = name;
         put(named, mx, high(moon.up) + h * 0.05 + 8);
-        if (mx < 0 || mx > w) named.style.opacity = "0";
+        named.style.opacity = (bound ? Math.max(over, this.#pulled ? 0.55 : 0.9) : out ? 0 : over).toFixed(2);
         const sx = sunAt(this.#shown), text = sx < 0 ? "‹ Sun" : sx > w ? "Sun ›" : "Sun";
         if (sunward.textContent !== text) sunward.textContent = text;
         put(sunward, sx, h * 0.64 - 30);

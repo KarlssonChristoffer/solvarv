@@ -381,19 +381,18 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   /** The ring round the sun in the picture, so it is plain that the sun is what is held. */
   function placeSun() {
     const spot = el.sunSpot, hold = $("sun-hold");
-    hold.style.opacity = spot ? "1" : "0";
-    if (!spot) return;
+    if (!spot) return void (hold.style.opacity = "0");
     const box = lake.getBoundingClientRect(), down = spot.altitude < -0.833;
     // After dark the picture turns to the moon, little by little as the light goes: the one handle
     // rises with it from the horizon to the moon, straight up, and comes down again before dawn.
     const moon = down ? el.moon() : null, over = moon?.turned ?? 0, onMoon = over > 0.5;
-    // Once the picture has turned all the way, the handle is right on the moon, also while the picture
-    // is still catching up with a time that runs fast. While it turns, the handle keeps to its column.
-    // Just after sunset the handle is still where the sun went down.
-    const column = spot.x + (0.5 + spot.lean - spot.x) * Math.min(1, over * 25), off = (moon?.x ?? column) - column;
-    const near = clamp((0.3 - Math.abs(off)) / 0.14, 0, 1), stick = clamp((over - 0.96) / 0.04, 0, 1) * near * near * (3 - 2 * near);
-    const x = clamp(down ? column + off * stick : spot.x, 0.06, 0.94) * box.width;
-    const y = (down ? 0.64 + ((moon?.y ?? 0.64) - 0.64) * over : spot.y) * box.height;
+    // The handle does not fly across the picture while it turns: it goes out where the sun went down
+    // and comes on again on the moon when the picture is nearly there. Held, it is never put out.
+    const x = clamp(down && onMoon && moon ? moon.x : spot.x, 0.06, 0.94) * box.width;
+    const y = (down ? (onMoon && moon ? moon.y : 0.64) : spot.y) * box.height;
+    const seen = !down || hold.classList.contains("held") ? 1 : Math.max(clamp(1 - over / 0.18, 0, 1), clamp((over - 0.8) / 0.2, 0, 1));
+    hold.style.opacity = seen.toFixed(2);
+    hold.style.visibility = seen < 0.05 ? "hidden" : "visible";
     hold.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     hold.classList.toggle("down", down && !onMoon);
     const hint = `Hold the ${onMoon ? "moon" : "sun"} and pull to a side`;
