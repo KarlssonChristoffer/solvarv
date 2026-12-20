@@ -15,7 +15,7 @@ import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
-uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape;
+uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
 uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uFront, uScene; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;

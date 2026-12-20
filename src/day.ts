@@ -148,6 +148,9 @@ export class SolvarvDay extends SolvarvPicture {
   #deck = [NaN, 0, 0]; // low, middle and high clouds, 0 to 1
   #kind = [0, 0, 0, 0]; // towering heaps, a thunderhead, small clouds in rows and fog, 0 to 1
   #drift = 0;
+  /** How far the hours on show have carried the low clouds and the high ones, and changed their shapes. */
+  #roam = [0, 0, 0];
+  #hourWas = NaN;
   #left = 0;
   #storm: number | null = null;
   #asked = false;
@@ -812,6 +815,20 @@ export class SolvarvDay extends SolvarvPicture {
     // The clouds and the waves go with the wind, faster the harder it blows, and faster while the days
     // go by, as in a film of a long time.
     this.#drift = quiet ? 20 : this.#drift - passed * this.#fall[3]! * (0.4 + 2 * this.#fall[2]!) * (1 + 2 * this.#rush);
+    // The clouds of an afternoon are not those of the morning. As the hours on show go by, by
+    // themselves or by hand, the clouds travel with the wind, the high ones in a wind of their own,
+    // and change shape on the way. Run back, they go back.
+    let hours = 0;
+    if (!quiet && !Number.isNaN(this.#hourWas)) {
+      let by = this.#shown - this.#hourWas;
+      by -= Math.round(by / 1440) * 1440;
+      if (Math.abs(by) < 240) hours = by / 60;
+    }
+    this.#hourWas = this.#shown;
+    const blow = 0.3 + 1.4 * this.#fall[2]!, way = -this.#fall[3]!;
+    this.#roam[0]! += way * blow * hours * 0.45;
+    this.#roam[1]! += (way * 0.6 + 0.3) * blow * hours * 0.28;
+    this.#roam[2]! += hours * 0.5 + (quiet ? 0 : passed * 0.012);
     if (set) this.#cloud = trip!.cloud + (cloud - trip!.cloud) * come;
     else this.#cloud += (cloud - this.#cloud) * ease;
     if (Math.abs(cloud - this.#cloud) > 0.004) moving = true;
@@ -1029,6 +1046,7 @@ export class SolvarvDay extends SolvarvPicture {
     gl.uniform4f(p.at("uAir"), this.#cloud, this.#spot[0]!, this.#spot[1]!, this.#veil);
     gl.uniform4f(p.at("uFall"), this.#fall[0]!, this.#fall[1]!, this.#fall[2]!, this.#fall[3]!);
     gl.uniform4f(p.at("uKind"), this.#kind[0]!, this.#kind[1]! * (1 - this.#rush), this.#kind[2]!, this.#kind[3]!);
+    gl.uniform4f(p.at("uRoam"), this.#roam[0]!, this.#roam[1]!, this.#roam[2]!, 0);
     gl.uniform4f(p.at("uDeck"), this.#deck[0]!, this.#deck[1]!, this.#deck[2]!, this.#drift);
 
     // The moon stands where the sun will be in as many months as the moon is weeks past new.

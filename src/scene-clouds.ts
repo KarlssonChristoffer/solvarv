@@ -58,8 +58,10 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
 
   // High clouds are thin streaks, and the middle ones fill them out to a sheet.
   float sheet = max(uDeck.z, uDeck.y * 0.8);
-  vec2 w = vec2(q.x * 0.9 + uDeck.w * 0.006, pow(e, 0.75) * 4.6) + uAir.yz;
-  float thick = fbm(w * vec2(1.3, 1.6) + (noise(w * vec2(2.0, 3.0) + 4.0) * 0.66 + noise(w * vec2(4.1, 6.2)) * 0.3) * 0.8);
+  // uRoam: how far the hours that have gone by have carried the low clouds and the high ones, which
+  // go in a wind of their own, and how far they have changed shape meanwhile.
+  vec2 w = vec2(q.x * 0.9 + uDeck.w * 0.006 + uRoam.y, pow(e, 0.75) * 4.6 + uRoam.y * 0.15) + uAir.yz;
+  float thick = fbm(w * vec2(1.3, 1.6) + (noise(w * vec2(2.0, 3.0) + 4.0) * 0.66 + noise(w * vec2(4.1, 6.2)) * 0.3) * 0.8) + (noise(w * vec2(1.1, 1.4) + vec2(3.0, uRoam.z * 0.7)) - 0.5) * 0.16;
   float from = mix(0.7, 0.33, sheet);
   float cloud = smoothstep(from, from + 0.3, thick) * smoothstep(0.0, 0.16, e) * (1.0 - smoothstep(0.55, 1.0, e) * (1.0 - sheet));
   // High clouds alone are ice: fine strands that the wind has drawn out and bent.
@@ -87,7 +89,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   if (uKind.z > 0.01 && uAir.w < 0.99) {
     float off = 1.0 / (e + 0.22);
     // Squeezed one way here so that each cloudlet below comes out round on the layer, whichever way one looks.
-    vec2 m = onLayer(p.x, pow(off, 1.3)) * vec2(1.2, 2.85) + vec2(uDeck.w * 0.01, 0.0) + uAir.zy * 2.0;
+    vec2 m = onLayer(p.x, pow(off, 1.3)) * vec2(1.2, 2.85) + vec2(uDeck.w * 0.01 + uRoam.y * 1.4, 0.0) + uAir.zy * 2.0;
     float tiny = smoothstep(0.15, 0.5, max(fwidth(m.y), fwidth(m.x) * 0.5) * 3.6);
     vec2 g = vec2(m.x * 8.5 + 1.3 * noise(m * vec2(0.6, 1.3) + 8.0), m.y * 3.6 + 1.3 * noise(m * vec2(1.1, 0.5) + 4.0) + 0.3 * sin(m.x * 2.3));
     // Wool has no straight side: every cloudlet is pulled a little out of shape.
@@ -209,13 +211,14 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     float off = 1.0 / (e + 0.17);
     // The distance is taken a little more than as it is, so the heaps flatten faster toward the
     // horizon and lie there in long low rows, the same whichever way one looks.
-    vec2 h = onLayer(p.x, pow(off, 1.4)) * mix(1.4, 0.85, veil) + vec2(uDeck.w * 0.014, 0.0) + uAir.zy;
+    vec2 h = onLayer(p.x, pow(off, 1.4)) * mix(1.4, 0.85, veil) + vec2(uDeck.w * 0.014 + uRoam.x, uRoam.x * -0.12) + uAir.zy;
     // Heaps that stand apart are smaller than the rolls of a whole cover.
     vec2 hw = h * mix(1.7, 1.0, veil);
     // Each heap is lumps on lumps, seen from below: its outline is eaten into by the creases between
     // them. Far off they are too small to see, and are left out.
     float fine_ = puffs(hw * 3.1 + 3.0) * (1.0 - smoothstep(0.25, 0.9, fwidth(hw.y) * 3.1));
-    float heap = fbm(hw) + (fine_ - 0.33) * mix(0.24, 0.1, veil);
+    // They grow, shrink, join and part as they go: a slow field that moves through them, not with them.
+    float heap = fbm(hw) + (fine_ - 0.33) * mix(0.24, 0.1, veil) + (noise(hw * 0.8 + vec2(11.0, uRoam.z)) - 0.5) * mix(0.22, 0.1, veil);
     float base = mix(0.68, 0.24, pow(uDeck.x, 0.7));
     float near_ = smoothstep(0.0, 0.04, e);
     float body = smoothstep(base, base + mix(0.06, 0.09, veil), heap) * near_ * (1.0 - uAir.w) * smoothstep(0.02, 0.15, uDeck.x);
