@@ -164,6 +164,8 @@ export class SolvarvDay extends SolvarvPicture {
   /** How far the eye has moved with the pointer, -1 to 1 to the right and up, and where it is on its way to. */
   #head = [0, 0];
   #headTo = [0, 0];
+  /** How fast the eye is moving, in the same measure a second. */
+  #headSpeed = [0, 0];
   /** Follows a mouse over the picture, wherever on the page it is listened for, as other things may lie over the picture. */
   #follow = (e: PointerEvent) => {
     if (e.pointerType !== "mouse" || !this.touch) return;
@@ -630,12 +632,19 @@ export class SolvarvDay extends SolvarvPicture {
       this.#leaning += (this.#lean - this.#leaning) * (1 - Math.exp(-passed * 5));
       moving = true;
     }
-    // The eye goes with the pointer as a head does: at once, but not in jerks.
+    // The eye goes with the pointer as a head does: at once, but not in jerks. A head has weight, so
+    // it gathers speed and loses it again, also when the pointer comes in over the edge of the picture
+    // or leaves it and the eye has far to go: a spring that just does not swing past, worked out
+    // exactly for the time that has passed, so it goes the same at any frame rate.
     for (let i = 0; i < 2; i++) {
-      const left = this.#headTo[i]! - this.#head[i]!;
-      if (quiet || Math.abs(left) < 0.002) this.#head[i] = quiet ? 0 : this.#headTo[i]!;
-      else {
-        this.#head[i]! += left * (1 - Math.exp(-passed * 7));
+      const left = this.#headTo[i]! - this.#head[i]!, speed = this.#headSpeed[i]!;
+      if (quiet || (Math.abs(left) < 0.002 && Math.abs(speed) < 0.02)) {
+        this.#head[i] = quiet ? 0 : this.#headTo[i]!;
+        this.#headSpeed[i] = 0;
+      } else {
+        const stiff = 11, dt = Math.min(passed, 0.1), pull = speed - stiff * left, fade = Math.exp(-stiff * dt);
+        this.#head[i] = this.#headTo[i]! + (-left + pull * dt) * fade;
+        this.#headSpeed[i] = (speed - pull * stiff * dt) * fade;
         moving = true;
       }
     }

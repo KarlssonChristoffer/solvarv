@@ -825,7 +825,7 @@ void main() {
   vec2 eye = p;
   float soft = 0.06, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x, chop_ = 1.0;
   float blow = uFall.z, way = uFall.w < 0.0 ? -1.0 : 1.0, ruffle = 0.0, gusty = 0.0, rough = 0.0, broken = 0.0;
-  float fine = 1.0, lap = 0.0, gust = 0.5, row_ = 0.0;
+  float fine = 1.0, lap = 0.0, gust = 0.5, row_ = 0.0, bump_ = 0.0;
   vec2 lake = vec2(0.0);
   vec3 bolt = strike();
   float sunless = 0.0, moonless = 0.0;
@@ -869,6 +869,8 @@ void main() {
       // Cracks run through the ice, a pixel or two wide wherever they are.
       float one_ = noise(floe * vec2(1.3, 2.6) + 11.0) - 0.5, two = noise(floe * vec2(3.1, 6.4) + 3.0) - 0.47;
       crack = max(1.0 - smoothstep(0.0, fwidth(one_) * 2.2, abs(one_)), 0.55 * (1.0 - smoothstep(0.0, fwidth(two) * 1.6, abs(two)))) * smoothstep(0.02, 0.2, deep);
+      // Ice is not quite level: where it rises and falls, slowly, it throws the light a little to one side.
+      bump_ = (drift - 0.5) * 1.6 + one_ * 2.0;
     }
     mirror = 1.0 - smoothstep(0.0, 0.7, crust);
     wind = mix(ruffle, wind, uLand.x);
@@ -891,7 +893,10 @@ void main() {
   if (water) {
     c *= mix(0.86, 0.6, deep);
     vec3 body = mix(top * 0.45, vec3(0.05, 0.2, 0.3) * (0.4 + key), 0.4 * day);
-    c = mix(c, body, (0.14 + 0.34 * deep) * (0.7 + 0.5 * wind));
+    // Water mirrors most where one looks along it. With the head up one looks more steeply down at the
+    // lake and sees further into it, and with the head down it is more of a mirror.
+    float into_ = 1.0 + 0.55 * uHead.y;
+    c = mix(c, body, (0.14 + 0.34 * deep) * (0.7 + 0.5 * wind) * into_);
     // Ruffled water mirrors nothing clearly. It takes the colour of the sky higher up, darker than
     // the mirror round it, and every small wave has a dark and a light side.
     vec3 matte = mix(mix(top, low, 0.3 + 0.25 * (1.0 - deep)) * 0.64, body, 0.35);
@@ -913,10 +918,15 @@ void main() {
     // In the point's shadow the water has no glitter, and one sees a little way down into it.
     float shaded = max(sunless, moonless);
     c *= 1.0 - shaded * (0.1 + 0.3 * broken);
-    float road = bell((p.x - sun.x) * uWide / ((0.035 + deep * 0.16 + 0.1 * smoothstep(0.0, 40.0, a)) * (0.6 + 0.4 * chop_))) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden) * (1.0 - sunless);
-    float pale = bell((p.x - uLuna.x) * uWide / (0.03 + deep * 0.12)) * uLuna.z * (1.0 - day) * (1.0 - moonless);
+    // The road of light under the sun or the moon stays under it as the head moves, as a mirror image
+    // does, while the water or the ice slides along under the road. Its sides are where the surface
+    // only just throws the light to the eye, so they are broken: by the waves on water, lines of
+    // light that come and go, and by the swells of the ice, which is still. Far off it is too fine to see.
+    float rag = max(0.5, 1.0 + mix((wave + 0.6 * lap) * 2.0 * open * (0.4 + 0.6 * min(1.0, chop_)), bump_, uLand.x) * smoothstep(0.02, 0.2, deep));
+    float road = bell((p.x - sun.x) * uWide * rag / ((0.035 + deep * 0.16 + 0.1 * smoothstep(0.0, 40.0, a)) * (0.6 + 0.4 * chop_))) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden) * (1.0 - sunless);
+    float pale = bell((p.x - uLuna.x) * uWide * rag / (0.03 + deep * 0.12)) * uLuna.z * (1.0 - day) * (1.0 - moonless);
     vec3 shine = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * road * (1.0 - 0.35 * uAir.x) * (1.0 - 0.7 * veil) + (uNight * 0.4 + 0.45) * pale * 0.8;
-    c += shine * (0.5 + open * (1.15 * smoothstep(0.1, 0.4, wave + swell * 0.5) - 0.4) * min(1.25, chop_)) * (1.0 - 0.5 * deep);
+    c += shine * (0.5 + open * (1.15 * smoothstep(0.1, 0.4, wave + swell * 0.5) - 0.4) * min(1.25, chop_)) * (1.0 - 0.5 * deep) * (1.25 - 0.25 * into_);
     c += key * day * open * smoothstep(0.36, 0.5, wave) * wind * 0.4 * smoothstep(8.0, 30.0, a) * (1.0 - smoothstep(0.4, 0.8, gusty)) * (1.0 - sunless);
     // Lightning leaves a short streak of light on the water under where it strikes.
     if (bolt.x > 0.0) c += vec3(0.78, 0.84, 1.0) * bolt.x * bell(((vAt.x - 0.5) * uWide - bolt.y) / (0.025 + 0.09 * deep + 0.03 * min(rough, 2.0)))
@@ -934,7 +944,7 @@ void main() {
     // On snow a shadow is plain to see: blue from the sky by day, and by moonlight only darker.
     snow = mix(snow, shadow * mix(0.9, 0.72, moonless * (1.0 - sunless)), shaded * 0.9);
     // Bare ice is dark glass: it mirrors the sky far off, and close by one sees down into it.
-    vec3 ice = mix(c * mix(1.0, 0.78, uLand.x), vec3(0.20, 0.40, 0.54) * dot(amb * 1.5 + key * 0.3, vec3(0.34)), uLand.x * (0.4 + 0.45 * deep));
+    vec3 ice = mix(c * mix(1.0, 0.78, uLand.x), vec3(0.20, 0.40, 0.54) * dot(amb * 1.5 + key * 0.3, vec3(0.34)), min(1.0, uLand.x * (0.4 + 0.45 * deep) * (0.4 + 0.6 * into_)));
     ice = mix(ice, mix(shadow, white, 0.4 * (1.0 - shaded)), min(1.0, crack * 0.6 + dust * 0.6) * uLand.x);
     // The lights are bright enough to show in the lake: clear in water and ice, a wash of colour on snow.
     ice += shimmer * (0.45 - 0.2 * deep);
@@ -952,6 +962,10 @@ void main() {
     // Few of them, and nearly all where one looks along the snow toward the lamp.
     snow += flash * (1.0 - shaded) * (key * (0.12 + 2.4 * exp(-abs(p.x - sun.x) * uWide * 3.0)) * smoothstep(-1.0, 4.0, a) * (1.0 - hidden)
       + (uNight * 0.5 + 0.5) * uLuna.z * (1.0 - day) * (0.06 + 1.3 * exp(-abs(p.x - uLuna.x) * uWide * 3.5)));
+    // Snow that the wind has packed has a sheen. The crests of the drifts throw a low sun or the moon
+    // back to the eye from under it, and as the head moves the drifts slide along under that light.
+    snow += smoothstep(0.35, 0.8, drift) * (1.0 - shaded) * (1.0 - 0.4 * deep) * (key * 0.24 * bell((p.x - sun.x) * uWide / (0.07 + 0.2 * deep)) * smoothstep(-1.0, 3.0, a) * (1.0 - smoothstep(12.0, 26.0, a)) * (1.0 - hidden)
+      + (uNight * 0.5 + 0.5) * 0.16 * uLuna.z * (1.0 - day) * bell((p.x - uLuna.x) * uWide / (0.06 + 0.17 * deep)));
     c = mix(ice, snow, crust * 0.96);
   }
   // An islet stands a little nearer than the far shore, so its foot is a little under the far shore's
@@ -964,6 +978,19 @@ void main() {
   float near_ = length((vAt - sun) * vec2(uWide, 1.0));
   vec3 burn = mix(uDusk * vec3(1.15, 0.8, 0.55), vec3(1.0, 0.94, 0.8), smoothstep(0.0, 14.0, a))
     * (0.75 * exp(-near_ * 26.0) + 0.1 * exp(-near_ * 5.0)) * smoothstep(-1.5, 1.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
+  // The light of a low sun, or of the moon, comes round the edges of what stands in front of it: the
+  // side of a trunk or a crown that faces the lamp in the picture is lit, more the nearer the lamp it
+  // stands. As the head moves and a tree goes past the sun, the light goes from its one side to its other.
+  bool bySun = a > -1.5;
+  vec2 lamp_ = bySun ? sun : uLuna.xy;
+  float from_ = length((vAt - lamp_) * vec2(uWide, 1.0));
+  float rimmed = max(0.0, (bySun ? smoothstep(-1.5, 1.0, a) * (1.0 - smoothstep(14.0, 28.0, a)) * (1.0 - hidden)
+    : 0.5 * min(1.0, uLuna.z * 1.6) * (1.0 - smoothstep(-6.0, -1.5, a)) * smoothstep(SHORE, SHORE + 0.03, uLuna.y)) * (1.0 - veil) * exp(-from_ * 4.5) - 0.06) * 1.2 * smoothstep(SHORE - 0.008, SHORE + 0.02, vAt.y);
+  vec3 rim_ = (bySun ? mix(uDusk * vec3(1.15, 0.8, 0.55), vec3(1.0, 0.94, 0.8), smoothstep(0.0, 14.0, a)) : uNight * 0.5 + 0.5) * rimmed;
+  // A few pixels toward the lamp from here, and a few more: the light is strongest at the very edge.
+  // Right in front of the lamp it comes round both sides, so there the second place is the other way.
+  vec2 sunward = (lamp_ - vAt) / max(from_, 1e-3) * uPixel * 3.0;
+  float more_ = from_ < 0.04 ? -1.0 : 2.7;
   float up = (p.y - BASE) / K;
   vec2 s = vec2((p.x * uWide - cape) / K, 0.0);
   // Water lies level, but snow drifts up against a shore, higher in some places than in others.
@@ -983,6 +1010,7 @@ void main() {
     // Against the flash the trees are black.
     land.rgb *= 1.0 - 0.6 * bolt.x;
     land.rgb += land.a * (1.0 - wet) * burn;
+    if (rimmed > 0.0 && wet < 0.5) land.rgb += rim_ * land.a * (1.0 - 0.6 * textureLod(uNear, at_ + sunward, 0.0).a - 0.4 * textureLod(uNear, at_ + sunward * more_, 0.0).a);
     c = c * (1.0 - land.a) + land.rgb * mix(1.0, 0.82, wet);
   }
   // The headland one stands on, to the north, is in front of all of it.
@@ -998,6 +1026,8 @@ void main() {
     // The pines and the grass are a picture of their own, in front of the rest of the headland.
     vec4 fore_ = textureLod(uFront, p, 0.0);
     home_ = home_ * (1.0 - fore_.a) + fore_;
+    if (rimmed > 0.0) home_.rgb += rim_ * home_.a * (0.6 * (1.0 - textureLod(uHome, p + sunward, 0.0).a) * (1.0 - textureLod(uFront, p + sunward, 0.0).a)
+      + 0.4 * (1.0 - textureLod(uHome, p + sunward * more_, 0.0).a) * (1.0 - textureLod(uFront, p + sunward * more_, 0.0).a));
     c = c * (1.0 - home_.a) + (home_.rgb + home_.a * burn * 0.45 * smoothstep(SHORE - 0.07, SHORE + 0.02, p.y)) * (1.0 - 0.6 * bolt.x);
   }
   vec4 front = reeds(p);
