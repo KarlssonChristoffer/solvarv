@@ -443,7 +443,7 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
     k.y *= k.y < 0.0 ? 1.45 : 1.0;
     // The outline is smooth and its own: heaps and hollows a few sprays wide, a hole to the sky here
     // and there. Only at the very rim do the sprays show, as needles that stand out of it.
-    float d = length(k) - 1.0 + (lumpy - 0.5) * 0.55 + (wisp - 0.5) * 0.3 + 0.8 * smoothstep(0.64, 0.86, lumpy);
+    float d = length(k) - 1.0 + (lumpy - 0.5) * 0.5 + (wisp - 0.5) * 0.18 + 0.8 * smoothstep(0.64, 0.86, lumpy) * (1.0 - smoothstep(0.45, 0.8, length(k)));
     d += 0.34 * max(0.0, sp.x - 0.5) * smoothstep(-0.5, 0.0, d);
     // A pad is light on top and toward the sun, and dark underneath and in between its sprays.
     float topl = smoothstep(-0.6, 0.7, k.y + (lumpy - 0.5) * 0.6), rim = smoothstep(-0.3, 0.9, k.x * toSun);
@@ -477,6 +477,8 @@ vec3 spires(float x, float s) {
 void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, vec2 size, vec4 window, float trees, float toSun, float rag, vec3 shade_, vec3 air_, float haze) {
   float cell = floor(X / cw), best = -1.0, mine = -1.0, front = -1.0, by = -1.0, byDeep = 0.0;
   float facing = 0.0, tier = 0.0, kind = 0.0, longB = 1.0, stem_ = 0.0, deep_ = 0.0, tallB = 1.0, offB = 0.0, tB = 0.0, wideB = 0.001;
+  // The wind is asked once for the row here, not once for each tree: that is far less to build.
+  float bendS = bent(X - uLook, fract(salt * 0.37));
   for (int k = -1; k < 2; k++) {
     float nn = cell + float(k), h = hash(vec2(nn, salt)), g2 = hash(vec2(nn, salt + 1.0));
     float at = (nn + 0.5 + (h - 0.5) * 0.6) * cw, ua = abs(at) / ROUND;
@@ -488,14 +490,16 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
     if (tall < 0.004) continue;
     float t = (y - SHORE + deep_t * (1.0 + uHead.y * HEAD_UP)) / tall;
     if (t < 0.0 || t > 1.0) continue;
-    float off = X - at + asideOf(deep_t), right = step(0.0, off), reach = abs(off) / tall;
+    // A spruce bends from the foot in the wind, its top the most, and its boughs lift and sink at their ends.
+    float off = X - at + asideOf(deep_t) - tall * 0.035 * bendS * (0.6 + 0.8 * h) * t * t, right = step(0.0, off), reach = abs(off) / tall;
     // Boughs in whorls that hang down and out, wider and further apart toward the ground. No two
     // boughs are as long, and those on one side are not level with those on the other. A bough
     // hangs steepest near the stem and levels out toward its end, it is not straight, and the sprays
     // that hang from it end in points, one beside another. Each bough is widest where its sprays
     // hang lowest, and the one over it is cut in above it.
     float whorl = t * sqrt(t) * (10.0 + 5.0 * h) + reach * (5.2 - 6.0 * reach) + right * (0.3 + 0.4 * h)
-      + 0.2 * sin(reach * 33.0 + h * 40.0 + right * 2.0 + t * 7.0) + 0.3 * abs(fract(reach * 62.0 + h * 7.0) - 0.5), layer = fract(whorl);
+      + 0.2 * sin(reach * 33.0 + h * 40.0 + right * 2.0 + t * 7.0) + 0.3 * abs(fract(reach * 62.0 + h * 7.0) - 0.5)
+      + 0.45 * reach * sin(uTime * (1.2 + h) + h * 30.0 + t * 9.0 + right * 1.7) * min(1.0, uFall.z * 3.0), layer = fract(whorl);
     float long_ = 0.62 + 0.56 * hash(vec2(floor(whorl) + nn * 7.0, salt + right * 3.0));
     float wide = tall * (0.15 + 0.06 * h) * (1.0 - t) * (1.0 - 0.5 * sqrt(layer)) * long_ * mix(0.3, 1.0, smoothstep(0.03, 0.12, t)) + 0.001;
     float bole = t < 0.2 ? tall * 0.012 - abs(off) : -1.0, inside = max(wide - abs(off), bole);
@@ -515,7 +519,7 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
   float under_ = smoothstep(0.5, 1.0, tier), out_ = 1.0 - smoothstep(0.0, 0.6, tier);
   float lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
   // Dark in under the boughs and near the stem, lighter at the tips and on the side the sun is on.
-  vec3 needle = mix(vec3(0.04, 0.085, 0.07), vec3(0.1, 0.17, 0.09), ball * (0.3 + 0.7 * tip) * (1.0 - 0.6 * under_)) * (0.8 + 0.4 * kind) * (0.7 + 0.6 * tf.w);
+  vec3 needle = mix(vec3(0.04, 0.085, 0.07), vec3(0.1, 0.17, 0.09), ball * (0.3 + 0.7 * tip) * (1.0 - 0.6 * under_)) * (0.8 + 0.4 * kind) * (0.86 + 0.28 * tf.w);
   // A low sun is warm on the side it reaches.
   needle = mix(needle, needle * vec3(1.55, 1.2, 0.7), lowSun * facing * (0.4 + 0.6 * ball));
   vec3 bough = lit(needle * (1.0 - 0.55 * under_) * (0.7 + 0.3 * tip) * (1.0 - 0.25 * gap), 0.07 + (0.75 * facing * (0.35 + 0.65 * out_) + 0.3 * smoothstep(10.0, 40.0, a) * out_) * (0.35 + 0.9 * ball));
@@ -1141,7 +1145,8 @@ void main() {
     // The trees by the inlet stand mirrored in it, upside down under the horizon and broken by the ripples.
     if (p.y < SHORE && p.y > SHORE - 0.13 && home_.a < 0.97 && abs(fract(turnAt(p.x) + 0.5) - 0.5) < 0.075) {
       float down = SHORE - p.y, shake = (0.0005 + 0.003 * uFall.z) * sin(down * 420.0 - uTime * (1.2 + 2.0 * uFall.z)) * smoothstep(0.0, 0.02, down);
-      vec4 over_ = textureLod(uHome, vec2(p.x + shake, SHORE + down * 1.05 + 0.004), 0.0);
+      vec4 over_ = textureLod(uHome, vec2(p.x + shake, SHORE + down * 1.05 + 0.004), 0.0), fore2 = textureLod(uFront, vec2(p.x + shake, SHORE + down * 1.05 + 0.004), 0.0);
+      over_ = over_ * (1.0 - fore2.a) + fore2;
       float glass = (1.0 - uLand.x) * (1.0 - 0.5 * smoothstep(0.0, 0.6, uFall.z)) * 0.9;
       c = c * (1.0 - glass * over_.a) + glass * 0.75 * over_.rgb;
     }

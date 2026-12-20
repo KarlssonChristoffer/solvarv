@@ -719,7 +719,7 @@ export class SolvarvDay extends SolvarvPicture {
     // moon right behind is three seconds and more away and the land never streaks past. Back to the
     // sun it is quicker, as the sun is what the hand holds.
     const far = Math.min(1, Math.abs(round) * 2);
-    const most = quiet ? 1 : passed / (wish > this.#moonward ? 1.1 + 2.3 * far : 0.7 + 0.9 * far);
+    const most = quiet ? 1 : passed / (wish > this.#moonward ? 1.3 + 3.1 * far : 0.7 + 0.9 * far);
     const goal_ = wish;
     this.#moonward += Math.max(-most, Math.min(most, wish - this.#moonward));
     if (this.#moonward !== goal_) moving = true;
