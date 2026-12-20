@@ -270,7 +270,7 @@ for (const m of made) {
 /** What a program draws, from the functions it has. */
 const label = (fs) => {
   const has = (f) => new RegExp("\\b(?:vec[234]|float|void)\\s+" + f + "\\s*\\(").test(fs);
-  const named = [["curtains", "northern lights"], ["falling", "rain, snow, fog"], ["clouds", "clouds"], ["behind", "sky"], ["sky", "sky"], ["far", "far shores"], ["reeds", "lake and land"]].filter(([f]) => has(f)).map(([, n]) => n);
+  const named = [["curtains", "northern lights"], ["falling", "rain, snow, fog"], ["clouds", "clouds"], ["behind", "sky"], ["sky", "sky"], ["far", "far shores"], ["reeds", "lake and land"], ["shore", "near point"], ["home", "headland"]].filter(([f]) => has(f)).map(([, n]) => n);
   return [...new Set(named)].join(" + ") || "other";
 };
 const result = [];

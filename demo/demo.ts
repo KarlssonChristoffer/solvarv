@@ -1,9 +1,8 @@
 import "@fontsource-variable/familjen-grotesk";
 import {
-  altitudes, clockTime, duration, isoDay, lightAt, parseDay, solarDay, summerTime, sunDay, wallClock, zoneOffset,
-  type AuroraSight, type DayNumber, type DayTime, type Place, type Selection, type SolvarvDay, type SolvarvEarth, type SolvarvMoon, type SolvarvYear, type SunDay,
+  clockTime, duration, isoDay, parseDay, sunDay, wallClock, zoneOffset,
+  type DayNumber, type Place, type Selection, type SolvarvDay, type SolvarvEarth, type SolvarvMoon, type SolvarvYear,
 } from "../src/index";
-import { stormNow, weatherWord, type Weather } from "../src/index";
 import "./clock-element";
 import { codeBlock, codeSheets, refreshCode, rule, type Tabs } from "./code";
 import { fly } from "./flight";
@@ -14,8 +13,7 @@ import { betterPlace, finders, keptPlace, MINE, zonePlace, type Spot } from "./f
 import { sample as made } from "./sample";
 import { holdSun } from "./sun";
 import { turner } from "./turn";
-import { compassRing } from "./compass";
-import { orbControl } from "./orb";
+import { lakeControls, type Lake } from "./lake";
 
 const INKS = {
   dark: { night: "#7d83ee", dusk: "#f0976c", noon: "#f5d391" },
@@ -75,8 +73,6 @@ const today = () => wallClock(Date.now(), place.zone).day;
 const theme = () => ($("light").checked ? "light" : "dark");
 const changedInks = () => (Object.keys(INK_NAMES) as Ink[]).filter((k) => $(k).value !== INKS[theme()][k]);
 const degrees = () => `${Math.abs(lat()).toFixed(1)}° ${lat() < 0 ? "S" : "N"}`;
-const sunText = (sun: SunDay) =>
-  sun.daylight === 0 ? "The sun does not rise" : sun.daylight >= 1439 ? "The sun does not set" : `${duration(sun.daylight)} of sun`;
 
 // ---- The year ----
 
@@ -256,316 +252,32 @@ $("sample").addEventListener("click", () => {
 
 // ---- The day: one lake, and its time, its date and its storm ----
 
-const january = () => parseDay(`${new Date().getFullYear()}-01-01`);
-let date: DayNumber = today();
-let running = 0;
-/** The time that was chosen, as on the wall. Null follows the clock. */
-let minute: number | null = null;
-/** The strength of the storm that was chosen. Null is the one measured last. */
-let storm: string | null = null;
-let sight: AuroraSight | null = null;
-
-/** The time is a ring to turn: the horizon from above, with the sun on it where it stands. */
-const ring = compassRing($("dial"), {
-  day: () => ({ date, place: steady(), ahead: summer() }),
-  minute: () => lake()?.minute ?? null,
-  view: () => {
-    const box = lake()?.getBoundingClientRect();
-    return box?.height ? Math.min(0.9, box.width / box.height / 6.4) : 0.3;
-  },
-  grab: () => {
-    stopDays();
-    clearTimeout(resting);
-    lake()?.hold();
-  },
-  pull: (m) => lake()?.hold(m, true),
-  rest: (m) => lake()?.hold(m),
-  step: (m) => setTime(Math.round(m) % 1440),
-  ink: (altitude) => ink(lightAt(altitude)),
-  clock: (m) => clockTime(Math.round(m) % 1440),
-  drawn: () => orb?.draw(),
-});
-/** Round the time ring: the year as an orbit with the Earth on it, and the storm arched over the top. */
-const yearOf = (day: DayNumber) => new Date(day * 86_400_000).getUTCFullYear();
-/** 1 January of the year on show, which the orbit goes round. */
-const newYear = () => parseDay(`${yearOf(date)}-01-01`);
-const orb = orbControl($("dock-orb"), {
-  year: () => yearOf(date),
-  day: () => date - newYear(),
-  today: () => (yearOf(today()) === yearOf(date) ? today() - newYear() : null),
-  place: () => JSON.stringify(here()),
-  heights: (day, rows) => altitudes(newYear() + day, steady(), rows),
-  ink: (altitude) => ink(lightAt(altitude)),
-  grabDate: () => {
-    stopDays();
-  },
-  setDay: (day) => setDate(newYear() + day),
-  doneDate: refreshCode,
-  storm: () => ({ kp: storm === null ? (sight?.kp ?? liveKp ?? 0) : Number(storm), chosen: storm !== null, live: liveKp }),
-  setStorm: (kp, done) => {
-    storm = String(kp);
-    lake()?.setAttribute("kp", storm);
-    sayStorm();
-    showNow();
-    if (done) refreshCode();
-  },
-  sun: () => ring.sun(),
-  dayName: (day) => new Date((newYear() + day) * 86_400_000).toLocaleDateString("en", { day: "numeric", month: "long", timeZone: "UTC" }),
-});
-
-const steady = (): Place => ({ ...here(), steady: true });
-const summer = () => summerTime(date, place.zone);
-/** The minute on the wall for a minute of the picture, which keeps winter time all year. */
-const wall = (m: number) => Math.round(m + summer() + 1440) % 1440;
-/** The night of the day on show: its darkest minute, and when it gets dark enough for the lights. */
-function night() {
-  const curve = altitudes(date, steady(), 288);
-  let darkest = 0;
-  for (let i = 0; i < 288; i++) if (curve[i]! < curve[darkest]!) darkest = i;
-  // From noon and on, the first minute of the evening that is dark enough.
-  let from: number | null = null;
-  const noon = Math.round(solarDay(date, steady()).noon / 5);
-  for (let i = 0; i < 288 && from === null; i++) if (curve[(noon + i) % 288]! < -8) from = ((noon + i) % 288) * 5;
-  return { ever: curve[darkest]! < -8, darkest: wall(darkest * 5), from: from === null ? null : wall(from) };
-}
-
+/** The controls of the lake, once its picture has been made. */
+let lakeSet: Lake | null = null;
+/** A day picked on the ring before the lake was made. */
+let early: DayNumber | null = null;
+/** If the menu asked for the northern lights before the lake was made. */
+let wantLights = location.hash === "#aurora-part";
+const dayDate = () => lakeSet?.date ?? early ?? today();
 function writeDay() {
-  const sun = sunDay(date, here());
-  const text = (options: Intl.DateTimeFormatOptions) => new Date(date * 86_400_000).toLocaleDateString("en", { ...options, timeZone: "UTC" });
-  $("date").textContent = text({ day: "numeric", month: "long" });
-  $("date-out").textContent = text({ day: "numeric", month: "short" });
-  $("sun").textContent = sunText(sun);
-  $("orbit").setAttribute("aria-valuetext", `${$("date").textContent}, ${$("sun").textContent}`);
-  ring.draw();
-  showNow();
-  writeLights();
-}
-function setDate(day: DayNumber) {
-  date = day;
-  const el = lake();
-  if (el) el.date = isoDay(day);
-  writeDay();
+  lakeSet?.placed();
 }
 const tall = matchMedia("(max-aspect-ratio: 1)");
 /** On a tall screen the date is in the sun's way, so there it stays lower. */
-const fitLake = () => lake()?.setAttribute("ceiling", tall.matches ? "0.7" : "0.93");
+const fitLake = () => lake()?.setAttribute("ceiling", tall.matches ? "0.7" : "0.86");
 tall.addEventListener("change", fitLake);
-
-// ---- The time ----
-
-/** Hands the lake the time that was chosen. */
-function showTime() {
-  const el = lake();
-  if (!el) return;
-  // Set afresh, so a time that was paused on or dragged to lets go even when it already followed the clock.
-  el.removeAttribute("now");
-  el.toggleAttribute("now", minute === null);
-  if (minute === null) el.removeAttribute("time");
-  else el.setAttribute("time", clockTime(minute));
-  showNow();
-}
-function setTime(to: number | null) {
-  stopDays();
-  clearTimeout(resting);
-  minute = to;
-  showTime();
-}
-let resting: ReturnType<typeof setTimeout>;
-/** While the year goes by the sun stands where it is highest, so it climbs and sinks with its path.
- *  After, it goes back to the time that was chosen. */
-function climb(soon: boolean) {
-  clearTimeout(resting);
-  lake()?.setAttribute("time", "noon");
-  if (soon) resting = setTimeout(showTime, 2500);
-}
-
-const LIT = [[44, 46, 98, 110], [255, 136, 74, 235], [255, 226, 158, 250]]; // night, dusk, day
-const ink = (light: number) => {
-  const [from, to, t] = light < 0.5 ? [LIT[0]!, LIT[1]!, light * 2] : [LIT[1]!, LIT[2]!, light * 2 - 1];
-  return from.map((v, i) => v + (to[i]! - v) * t);
-};
-// The lake says what time it shows, whoever set it: the ring, the picture, a jump or the play button.
-document.addEventListener("solvarv-time", (e) => {
-  if ((e.target as Element).id !== "day") return;
-  const t = (e as CustomEvent<DayTime>).detail;
-  if (t.held && !t.playing) minute = t.minute;
-  dayPlaying = t.playing;
-  $("time-out").textContent = clockTime(t.minute);
-  ring.draw();
-  $("play-hours").ariaPressed = String(t.playing);
-  $("play-hours").setAttribute("aria-label", t.playing ? "Stop the day" : "Play the day");
-  writeLights();
-  showNow();
-});
-$("play-hours").addEventListener("click", () => {
-  const el = lake();
-  if (!el) return;
-  if (el.playing) return el.pause();
-  stopDays();
-  clearTimeout(resting);
-  showTime();
-  el.play(14, Infinity);
-});
-
-// ---- The date ----
-
-const stopDays = () => {
-  cancelAnimationFrame(running);
-  if (running) climb(true);
-  running = 0;
-  $("play-days").ariaPressed = "false";
-  $("play-days").setAttribute("aria-label", "Play the year");
-  showNow();
-};
-$("play-days").hidden = $("play-hours").hidden = still.matches;
-$("play-days").addEventListener("click", () => {
-  if (running) return stopDays();
-  lake()?.pause();
-  // Once round the year on show, from the day on show.
-  const jan = newYear(), days = parseDay(`${yearOf(date) + 1}-01-01`) - jan, from = date - jan;
-  climb(false);
-  const start = performance.now();
-  const run = (now: number) => {
-    const t = Math.min(1, Math.max(0, now - start) / 16_000);
-    setDate(jan + (Math.round(from + t * days) % days));
-    if (t < 1) running = requestAnimationFrame(run);
-    else stopDays();
-  };
-  running = requestAnimationFrame(run);
-  $("play-days").ariaPressed = "true";
-  $("play-days").setAttribute("aria-label", "Stop the year");
-  showNow();
-});
-// Today has the weather that is there now. Any other day keeps its made-up weather.
-function showWeather(weather?: Weather | null) {
-  lake()?.toggleAttribute("live", true);
-  const w = weather === undefined ? lake()?.weather : weather;
-  const text = $("now-text");
-  if (!w) return void (text.textContent = "Now");
-  // On a phone the word before it is left out, to leave room for the place.
-  const roomy = Object.assign(document.createElement("span"), { className: "roomy", textContent: "Now: " });
-  text.replaceChildren(roomy, `${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}°, ` : ""}${{ clear: w.cloud < 0.2 ? "clear" : "some clouds", cloudy: "cloudy", rain: "rain", snow: "snow" }[weatherWord(w)]}`);
-}
-/** While the lake shows this very moment, the top says what it is like out. Once anything was changed, one button brings it all back. */
-let dayPlaying = false;
-function showNow() {
-  const atNow = minute === null && !dayPlaying && !running && date === today() && storm === null;
-  $("now-text").hidden = !atNow;
-  $("to-now").hidden = atNow;
-}
-$("to-now").addEventListener("click", () => {
-  stopDays();
-  const el = lake();
-  if (el?.playing) el.pause();
-  setDate(today());
-  storm = null;
-  showStorm();
-  setTime(null);
-  $("to-now").hidden = true;
-  $("now-text").hidden = false;
-  refreshCode();
-});
-document.addEventListener("solvarv-weather", (e) => {
-  if ((e.target as Element).id !== "day") return;
-  showWeather((e as CustomEvent<Weather>).detail);
-  writeLights();
-});
-// The ring hands its picked day to the lake. The text and the slider go along.
+// The ring hands its picked day to the lake, and the headline goes along.
 year.addEventListener("solvarv-select", (e) => {
-  if (running) return;
   const s = (e as CustomEvent<Selection>).detail;
   const picked = parseDay(s.date) + (s.days === 7 ? 3 : 0);
-  date = picked;
-  writeDay();
+  if (lakeSet) lakeSet.picked(picked);
+  else early = picked;
 });
-
-// ---- The northern lights ----
-
-/** Each step of the storm scale in words: as it is, and as what the lights need. */
-const SCALE = ["Calm", "Calm", "Calm", "Stirring", "Restless", "Small storm", "Storm", "Strong storm", "Severe storm", "Extreme"];
-const TAKES = ["a little more stir", "a little more stir", "a little more stir", "a little more stir", "a restless night", "a small storm", "a storm", "a strong storm", "a severe storm", "the strongest storm"];
-function showStorm() {
-  lake()?.setAttribute("kp", storm ?? "live");
-  sayStorm();
-  showNow();
-  refreshCode();
-}
-/** The storm NOAA measured last, once it has answered; the picture asks too, and the answer is kept for both. */
-let liveKp: number | null = null;
-stormNow().then((kp) => {
-  liveKp = kp;
-  sayStorm();
-}, () => {});
-/** The storm in a word over its arch, and for those who hear the page. */
-function sayStorm() {
-  const kp = storm === null ? sight?.kp ?? liveKp : Number(storm);
-  if (kp === null || kp === undefined) return;
-  const level = Math.round(kp);
-  $("kp-out").textContent = SCALE[level]!;
-  $("storm-say").classList.toggle("live", storm === null && liveKp !== null);
-  $("storm-live").hidden = storm === null || liveKp === null;
-  $("storm").setAttribute("aria-valuetext", `${SCALE[level]}, ${level} of 9${storm === null && liveKp !== null ? ", as measured now" : ""}`);
-  orb.draw();
-}
-/** If the lights can be seen tonight, in a line under the date. */
-function writeLights() {
-  if (!sight) return;
-  const { kp, needs, dark, above, facing } = sight;
-  const { ever, from } = night();
-  const lights = lat() < 0 ? "Southern lights" : "Northern lights";
-  // The side they are on is only worth saying when it is not the expected one.
-  const way = above ? " straight up" : facing === (lat() < 0 ? "south" : "north") ? "" : ` to the ${facing}`;
-  // With the weather of today the picture hides them behind the clouds, so the words say so too.
-  const cloud = lake()?.weather?.cloud ?? 0;
-  const sky = cloud > 0.9 ? ", but the clouds hide them" : cloud > 0.6 ? ", in the gaps in the clouds" : ", where the sky is clear";
-  $("kp-text").textContent = needs > 9 ? `No ${lights.toLowerCase()} here, in any storm`
-    : kp < needs ? `No ${lights.toLowerCase()}: it takes ${TAKES[Math.min(9, Math.ceil(needs))]}`
-    : !ever ? `${lights}, but the night is too light`
-    : dark ? `${lights}${way}${sky}`
-    : `${lights} after ${from === null ? "dark" : clockTime(from)}`;
-}
-document.addEventListener("solvarv-aurora", (e) => {
-  if ((e.target as Element).id !== "day") return;
-  sight = (e as CustomEvent<AuroraSight>).detail;
-  sayStorm();
-  writeLights();
-});
-/** For screenshots and checks: sets the date, the time and the storm as the controls do, and the controls follow. */
-(window as unknown as { dockTest: object }).dockTest = {
-  /** Days from 1 January. */
-  setDate(day: number) {
-    stopDays();
-    setDate(january() + day);
-  },
-  /** As "13:00". */
-  setTime(clock: string) {
-    const [h, m] = clock.split(":").map(Number);
-    setTime(h! * 60 + m!);
-  },
-  /** 0 to 9, or null for the one measured last. */
-  setStorm(kp: number | null) {
-    storm = kp === null ? null : String(kp);
-    showStorm();
-  },
-};
-
-$("storm-live").addEventListener("click", () => {
-  storm = null;
-  showStorm();
-});
-
-/** To the darkest minute of the night, where the lights show best. */
+/** To where the northern lights show. */
 function toNight() {
-  const { ever, darkest } = night();
-  if (ever) setTime(darkest);
+  if (lakeSet) lakeSet.lights();
+  else wantLights = true;
 }
-
-// The sliders are folded away until they are asked for.
-function openDock(on: boolean) {
-  $("lake").classList.toggle("open", on);
-  $("adjust").setAttribute("aria-expanded", String(on));
-}
-$("adjust").addEventListener("click", () => openDock(!$("lake").classList.contains("open")));
 
 // ---- The moon ----
 
@@ -642,10 +354,11 @@ const CODE: Record<string, Parameters<typeof codeBlock>[1]> = {
     return { tag: "solvarv-year", attributes, moments: true, css: [`color-scheme: ${theme()};`, ...changedInks().map((k) => `${INK_NAMES[k]}: ${$(k).value};`)] };
   },
   day: () => {
+    const date = dayDate(), minute = lakeSet?.minute ?? null, storm = lakeSet?.storm ?? null;
     const live = date === today();
     const attributes: [string, string][] = [...where(), live ? ["live", ""] : ["date", isoDay(date)]];
     if (minute !== null) attributes.push(["time", clockTime(minute)]);
-    else if (date === today()) attributes.push(["now", ""]);
+    else if (live) attributes.push(["now", ""]);
     if (storm !== null) attributes.push(["kp", storm]);
     else if (!live) attributes.push(["kp", "live"]);
     return { tag: "solvarv-day", attributes, css: ["--solvarv-height: 100svh;", "--solvarv-radius: 0;"] };
@@ -854,8 +567,6 @@ function scrollsItself(el: EventTarget | null, down: boolean): boolean {
 }
 addEventListener("wheel", (e) => {
   if (!paging.matches || e.ctrlKey || e.defaultPrevented || document.querySelector("dialog[open]")) return;
-  // Over the orb the wheel turns its parts, and between them it does nothing rather than leave the lake.
-  if ((e.target as Element | null)?.closest?.(".dock-orb")) return e.preventDefault();
   if (Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
   if (scrollsItself(e.target, e.deltaY > 0)) return;
   e.preventDefault();
@@ -872,7 +583,7 @@ addEventListener("keydown", (e) => {
   if (!by || !paging.matches || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   const t = e.target as HTMLElement;
   // Keys typed into a field, or meant for a picture, stay there.
-  if (t.closest("input, select, textarea, [contenteditable], dialog, [role='slider'], solvarv-year, solvarv-day, solvarv-moon, solvarv-earth, solvarv-aurora")) return;
+  if (t.closest("input, select, textarea, [contenteditable], dialog, [role='slider'], .word, solvarv-month, solvarv-year, solvarv-day, solvarv-moon, solvarv-earth, solvarv-aurora")) return;
   if (e.key === " " && t.closest("button, a, summary")) return;
   e.preventDefault();
   if (Math.abs(by) > 1) ride(by > 0 ? stops.length - 1 : 0);
@@ -937,21 +648,16 @@ function build(target: Element) {
       el.setAttribute("from", isoDay(today() - 364));
       el.setAttribute("to", isoDay(today()));
     }
-    if (target.querySelector("#day")) {
-      show();
-      setDate(date);
-      showWeather();
-    }
     const earth = target.querySelector<SolvarvEarth>("#earth");
     if (earth) earth.people = AROUND.map(({ name, lat, lon, zone }) => ({ name, lat, lon, timezone: zone }));
-    if (target.querySelector("#day")) {
+    const day = target.querySelector<SolvarvDay>("#day");
+    if (day) {
+      show();
       fitLake();
-      showStorm();
-      if (location.hash === "#aurora-part" && minute === null) {
-        minute = night().darkest;
-        openDock(true);
-      }
-      showTime();
+      if (early !== null) day.date = isoDay(early);
+      lakeSet = lakeControls(day, { place: here, name: () => place.name, changed: refreshCode });
+      if (early !== null) lakeSet.picked(early);
+      if (wantLights) lakeSet.lights();
     }
     if (target.querySelector("#moon")) {
       show();

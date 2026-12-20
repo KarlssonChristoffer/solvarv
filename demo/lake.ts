@@ -1,0 +1,765 @@
+// The controls of the lake. The headline is the control: "December 19, 14:01 in Stockholm" is a
+// sentence whose month, day and place are words that can be pressed, each opening the smallest thing
+// that does the job right under its line. The sun in the picture is the handle for the time of day:
+// taken hold of, it goes with the hand, and the time runs that way for as long as it is held. A row
+// of places to go takes the picture there in plain sight and says in a sentence what it did.
+
+import {
+  altitudes, clockTime, duration, isoDay, moonName, summerTime, sunDay, wallClock, weatherWord,
+  type AuroraSight, type DayNumber, type Place, type SolvarvDay, type SolvarvMonth,
+} from "../src/index";
+import { MINE } from "./find";
+
+export type LakeNeeds = {
+  /** Where the picture is, as it has it. */
+  place: () => Place;
+  /** The name of the place. */
+  name: () => string;
+  /** Something that the code for the picture says was changed, and has come to rest. */
+  changed: () => void;
+};
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const wrap = (m: number) => ((m % 1440) + 1440) % 1440;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const parts = (d: number) => {
+  const t = new Date(d * 86_400_000);
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth(), n: t.getUTCDate() };
+};
+/** The day number of a date. A day past the end of the month counts on into the next, so day 0 is the last of the month before. */
+const dayOf = (y: number, m: number, n: number) => Date.UTC(y, m, n) / 86_400_000;
+const daysIn = (y: number, m: number) => parts(dayOf(y, m + 1, 0)).n;
+const named = (d: number) => `${MONTHS[parts(d).m]} ${parts(d).n}`;
+
+/** The sun has to be this far under the horizon, in degrees, before the picture shows northern lights. */
+const DARK = -8;
+/** How strong the storm is set, and the word the sentence has for it. */
+const STORMS: Record<string, string> = { live: "as measured now", "1": "calm", "4": "active", "7": "strong", "9": "very strong" };
+
+export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const lake = $("lake");
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const today = () => wallClock(Date.now(), o.place().timeZone);
+  /** The place as the sentences have it: "in Stockholm", or "here" for the visitor's own. */
+  const inPlace = () => (o.name() === MINE ? "here" : `in ${o.name()}`);
+  const lightsName = () => (o.place().lat < 0 ? "southern lights" : "northern lights");
+  const Lights = () => lightsName()[0]!.toUpperCase() + lightsName().slice(1);
+
+  let day: DayNumber = today().day;
+  /** If the time or the date was moved off now. */
+  let moved = false;
+  let storm = "live";
+  let settling = 0;
+  /** Tells the page once things have come to rest, as its code is written from them. */
+  const settle = () => {
+    clearTimeout(settling);
+    settling = window.setTimeout(o.changed, 250);
+  };
+
+  // ---- What the sun does on a day, worked out once a day and place. ----
+  type Known = { curve: Float32Array; ahead: number; daylight: number };
+  const known = new Map<string, Known>();
+  function info(d: number): Known {
+    const place = o.place(), key = `${place.lat},${place.lon},${place.timeZone},${d}`;
+    let got = known.get(key);
+    if (!got) {
+      const steady = { ...place, steady: true };
+      const curve = altitudes(d, steady, 288);
+      got = { curve, ahead: summerTime(d, place.timeZone), daylight: sunDay(d, steady, curve).daylight };
+      if (known.size > 1500) known.clear();
+      known.set(key, got);
+    }
+    return got;
+  }
+  const sunSay = (d: number) => {
+    const { daylight } = info(d);
+    return daylight === 0 ? "The sun does not rise" : daylight >= 1439 ? "The sun does not set" : `${duration(daylight)} of sun`;
+  };
+  /** A minute of a day's curve as the clock on the wall has it. */
+  const wall = (k: Known, minute: number) => wrap(Math.round(minute + k.ahead));
+  /** Where on a day's curve the sun stands highest, or lowest, as a minute of the curve. */
+  function turnOf(curve: Float32Array, high: boolean) {
+    let at = 0;
+    for (let i = 1; i < curve.length; i++) if (high ? curve[i]! > curve[at]! : curve[i]! < curve[at]!) at = i;
+    return at * 5;
+  }
+  /** The longest and the shortest day of a year at the place. Over a whole day the sine of the sun's
+   *  height adds up to the most on the day the sun's path lies furthest to the place's own side of the
+   *  sky, which is its longest day, and to the least on its shortest. That sum is even from day to day,
+   *  so it also picks the middle of the weeks when the sun does not set, or does not rise, at all. */
+  const turns = new Map<string, { long: number; short: number }>();
+  function turnsOf(y: number) {
+    const place = o.place(), key = `${place.lat},${place.lon},${y}`;
+    let got = turns.get(key);
+    if (!got) {
+      const jan = dayOf(y, 0, 1), end = dayOf(y + 1, 0, 1);
+      let most = jan, least = jan, hi = -Infinity, lo = Infinity;
+      for (let d = jan; d < end; d++) {
+        const { curve } = info(d);
+        let sum = 0;
+        for (let i = 0; i < curve.length - 1; i++) sum += Math.sin((curve[i]! * Math.PI) / 180);
+        if (sum > hi) [hi, most] = [sum, d];
+        if (sum < lo) [lo, least] = [sum, d];
+      }
+      got = place.lat >= 0 ? { long: most, short: least } : { long: least, short: most };
+      turns.set(key, got);
+    }
+    return got;
+  }
+  /** A dark minute on a date, as on the wall: the first deep dark one of the evening, else the darkest
+   *  of the day. Null on a date whose night never gets the sun `under` degrees below the horizon. */
+  function darkOn(d: number, under = DARK): number | null {
+    const { curve, ahead } = info(d);
+    const last = Math.min(curve.length - 1, Math.floor((1435 - ahead) / 5));
+    let low = 0;
+    for (let i = 1; i <= last; i++) if (curve[i]! < curve[low]!) low = i;
+    if (curve[low]! > under) return null;
+    for (let i = 144; i <= last; i++) if (curve[i]! <= -14) return i * 5 + ahead;
+    return low * 5 + ahead;
+  }
+
+  function setDay(d: number) {
+    day = d;
+    el.date = isoDay(d);
+    say();
+  }
+  /** Writes the date into the sentence: the month and the day are its two words that can be pressed. */
+  function say() {
+    const p = parts(day);
+    $("w-month").textContent = MONTHS[p.m]!;
+    $("w-month").setAttribute("aria-label", `Month: ${MONTHS[p.m]}`);
+    $("w-day").textContent = String(p.n);
+    $("w-day").setAttribute("aria-label", `Day of the month: ${p.n}`);
+    // The year is only said when it is not this one.
+    $("w-year").textContent = p.y === parts(today().day).y ? "" : String(p.y);
+    $("sun").textContent = sunSay(day);
+    $("now-text").hidden = moved;
+    if (open === "month") fill();
+    if (open === "day") showMonth();
+    mark();
+    settle();
+  }
+  /** Writes the time into the sentence, as it runs. */
+  function sayTime() {
+    const text = el.minute === null ? "" : clockTime(sunPace ? wrap(Math.round(sunAt)) : el.minute);
+    const out = $("w-time");
+    if (out.textContent !== text) out.textContent = text;
+  }
+
+  // ---- The moon, in a line of its own: what it looks like, and when it is up. In the dark the
+  // picture turns to it, so the line says when that is worth waiting for. ----
+  let moonSaid = "", moonAt = 0;
+  function sayMoon(now = false) {
+    const minute = el.minute;
+    if (minute === null) return;
+    // While the time runs it is worked out a few times a second, not every frame.
+    const key = `${day},${Math.floor(minute / 5)},${o.place().lat},${o.place().lon}`;
+    if (key === moonSaid || (!now && performance.now() - moonAt < 200)) return;
+    moonSaid = key;
+    moonAt = performance.now();
+    const here = el.moon(minute);
+    if (!here) return;
+    const up = here.altitude > 0;
+    // When it next crosses the horizon, looked for through the day and night that follow.
+    let turn: number | null = null;
+    for (let m = minute + 5; m <= minute + 1440 && turn === null; m += 5) {
+      if ((el.moon(m)!.altitude > 0) !== up) turn = m;
+    }
+    const name = moonName(here.age), moon = /moon$/i.test(name) ? name : `${name} moon`;
+    const when = turn === null ? "" : `${clockTime(wrap(Math.round(turn / 5) * 5))}${turn >= 1440 ? " tomorrow" : ""}`;
+    const text = turn === null ? `${moon}, ${up ? "up" : "down"} all day and night`
+      : up ? `${moon}, up until ${when}` : `${moon}, rises at ${when}`;
+    const out = $("moon-say");
+    if (out.textContent !== text) out.textContent = text;
+  }
+
+  // ---- The picture is touched or playing by itself: then the controls follow it. ----
+  let touched = false;
+  el.addEventListener("pointerdown", () => {
+    closePick();
+    stopAll();
+    touched = true;
+    moved = true;
+    $("sun-hold").classList.add("held");
+    lake.classList.add("sun-used");
+  });
+  addEventListener("pointerup", () => {
+    if (!touched) return;
+    touched = false;
+    $("sun-hold").classList.remove("held");
+    say();
+  });
+  el.addEventListener("keydown", () => {
+    moved = true;
+    say();
+  });
+
+  // ---- The date moves a day at a time or glides, so the headline rolls through the days in between. ----
+  /** The date while it glides, in days and parts of days. */
+  let yearAt = day;
+  let yearRoll = 0;
+  function putYear(to: number) {
+    yearAt = to;
+    moved = true;
+    const d = Math.round(to);
+    if (d !== day) setDay(d);
+  }
+  /** The date glides to a day. `slow` is for a trip the visitor did not steer, so it can be followed. */
+  function glideYear(to: number, done?: () => void, slow = false) {
+    cancelAnimationFrame(yearRoll);
+    const from = yearAt, start = performance.now(), far = Math.abs(to - from);
+    const long = still() ? 0 : slow ? clamp(far * 22, 700, 2600) : clamp(far * 9, 160, 1400);
+    const step = (now: number) => {
+      const t = long ? Math.min(1, (now - start) / long) : 1;
+      putYear(from + (to - from) * (1 - Math.pow(1 - t, 3)));
+      if (t < 1) yearRoll = requestAnimationFrame(step);
+      else {
+        say();
+        done?.();
+      }
+    };
+    yearRoll = requestAnimationFrame(step);
+  }
+  /** Takes the date to a day that was picked. */
+  function goTo(d: number) {
+    stopAll();
+    moved = true;
+    if (d === day) return say();
+    glideYear(d);
+  }
+  /** One day back or on, at once. */
+  function stepDay(by: number) {
+    putYear(day + by);
+    say();
+  }
+  /** The same day of the month a month back or on, or the last day of a shorter month. */
+  function stepMonth(by: number) {
+    const p = parts(day), to = parts(dayOf(p.y, p.m + by, 1));
+    goTo(dayOf(to.y, to.m, Math.min(p.n, daysIn(to.y, to.m))));
+  }
+
+  // ---- The arrows by the date: a press is one day, and a hold keeps going, faster the longer it lasts. ----
+  for (const [id, by] of [["s-back", -1], ["s-on", 1]] as const) {
+    const b = $(id);
+    let timer = 0;
+    const stop = () => {
+      clearTimeout(timer);
+      timer = 0;
+    };
+    const run = (wait: number) => {
+      stepDay(by);
+      timer = window.setTimeout(run, wait, Math.max(40, wait * 0.88));
+    };
+    b.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      stop();
+      stopAll();
+      closePick();
+      stepDay(by);
+      timer = window.setTimeout(run, 420, 150);
+      try { b.setPointerCapture(e.pointerId); } catch { /* A pointer the page made up cannot be captured. */ }
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) b.addEventListener(type, stop);
+    addEventListener("blur", stop);
+    // A long press by finger must not bring up the menu for the arrow.
+    b.addEventListener("contextmenu", (e) => e.preventDefault());
+    // The keyboard presses with a click that no pointer made.
+    b.addEventListener("click", (e) => {
+      if (e.detail) return;
+      stopAll();
+      stepDay(by);
+    });
+  }
+  // With a word of the date in focus, the arrow keys step it.
+  for (const [id, step] of [["w-day", stepDay], ["w-month", stepMonth]] as const) {
+    $(id).addEventListener("keydown", (e) => {
+      const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+      if (by === undefined || open) return;
+      e.preventDefault();
+      stopAll();
+      step(by);
+    });
+  }
+
+  // ---- A pressed word opens what changes it, right under its own line, and a choice closes it again. ----
+  type Pick = "month" | "day" | "place" | "storm";
+  const WORDS: Record<Pick, string> = { month: "w-month", day: "w-day", place: "w-place", storm: "w-storm" };
+  /** The months and the storms are short lists. The day has the calendar, and the place its search. */
+  const PANELS: Record<Pick, string> = { month: "pick", storm: "pick", day: "cal-pick", place: "place-pick" };
+  let open: Pick | null = null;
+  /** The word whose panel shut by itself a moment ago, so the press that shut it does not open it again. */
+  let shut: { kind: Pick; at: number } | null = null;
+
+  function closePick(back = false) {
+    if (!open) return;
+    const kind = open, word = $(WORDS[kind]);
+    word.setAttribute("aria-expanded", "false");
+    open = null;
+    shut = { kind, at: performance.now() };
+    $(PANELS[kind]).hidden = true;
+    if (kind === "place") $("place-pick").querySelector("input")!.blur();
+    if (back) word.focus({ preventScroll: true });
+  }
+  function openPick(kind: Pick, byKeys: boolean) {
+    closePick();
+    stopAll();
+    open = kind;
+    const word = $(WORDS[kind]), panel = $(PANELS[kind]);
+    word.setAttribute("aria-expanded", "true");
+    word.closest(".line")!.after(panel);
+    if (kind === "day") showMonth();
+    else if (kind !== "place") fill();
+    panel.hidden = false;
+    if (kind === "place") panel.querySelector("input")!.focus({ preventScroll: true });
+    else if (byKeys && kind !== "day") panel.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  }
+  /** One choice in the open list. */
+  function choice(label: string, on: boolean, act: () => void) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.setAttribute("aria-pressed", String(on));
+    b.addEventListener("click", () => {
+      closePick(true);
+      act();
+    });
+    return b;
+  }
+  function fill() {
+    const pick = $("pick"), p = parts(day), all: HTMLElement[] = [];
+    pick.className = `pop ${open}s`;
+    if (open === "month") {
+      // The twelve months of the year on show. The day of the month stays, or is the last of a shorter month.
+      for (let m = 0; m < 12; m++) all.push(choice(MONTHS[m]!, m === p.m, () => goTo(dayOf(p.y, m, Math.min(p.n, daysIn(p.y, m))))));
+    } else {
+      for (const [kp, word] of Object.entries(STORMS).sort(([a], [b]) => (a === "live" ? -1 : b === "live" ? 1 : Number(a) - Number(b)))) {
+        all.push(choice(word[0]!.toUpperCase() + word.slice(1), kp === storm, () => chooseStorm(kp)));
+      }
+    }
+    pick.replaceChildren(...all);
+  }
+  /** The day is picked in solvarv's own month: each day is its own sky, as long as its light. It is made when first asked for. */
+  let month: SolvarvMonth | null = null;
+  function showMonth() {
+    if (!month) {
+      month = document.createElement("solvarv-month");
+      month.addEventListener("solvarv-select", () => {
+        const picked = month!.selected;
+        closePick(true);
+        if (picked !== null) goTo(picked);
+      });
+      $("cal-pick").append(month);
+    }
+    const place = o.place();
+    month.lat = place.lat;
+    month.lon = place.lon;
+    month.timezone = place.timeZone;
+    const iso = isoDay(day);
+    if (month.getAttribute("selected") !== iso) month.setAttribute("selected", iso);
+    if (month.getAttribute("month") !== iso.slice(0, 7)) month.setAttribute("month", iso.slice(0, 7));
+  }
+  for (const kind of Object.keys(WORDS) as Pick[]) {
+    $(WORDS[kind]).addEventListener("click", (e) => {
+      const just = shut?.kind === kind && performance.now() - shut.at < 400;
+      if (open === kind) closePick();
+      else if (!just) openPick(kind, !e.detail);
+    });
+  }
+  // A press anywhere else, or Escape, closes it. The search for a place also closes when it is left.
+  document.addEventListener("pointerdown", (e) => {
+    const on = e.target as Element | null;
+    if (open && !on?.closest?.(".pop, .word")) closePick();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && open) closePick(true);
+  });
+  $("place-pick").addEventListener("focusout", () => {
+    if (open === "place") closePick();
+  });
+
+  /** The ring round the sun in the picture, so it is plain that the sun is what is held. */
+  function placeSun() {
+    const spot = el.sunSpot, hold = $("sun-hold");
+    hold.style.opacity = spot ? "1" : "0";
+    if (!spot) return;
+    const box = lake.getBoundingClientRect(), down = spot.altitude < -0.833;
+    // After dark the picture turns to the moon, little by little as the light goes: the one handle
+    // rises with it from the horizon to the moon, straight up, and comes down again before dawn.
+    const moon = down ? el.moon() : null, over = moon?.turned ?? 0, onMoon = over > 0.5;
+    // Once the picture has turned all the way, the handle is right on the moon, also while the picture
+    // is still catching up with a time that runs fast. While it turns, the handle keeps to its column.
+    // Just after sunset the handle is still where the sun went down.
+    const column = spot.x + (0.5 + spot.lean - spot.x) * Math.min(1, over * 25), off = (moon?.x ?? column) - column;
+    const near = clamp((0.3 - Math.abs(off)) / 0.14, 0, 1), stick = clamp((over - 0.96) / 0.04, 0, 1) * near * near * (3 - 2 * near);
+    const x = clamp(down ? column + off * stick : spot.x, 0.06, 0.94) * box.width;
+    const y = (down ? 0.64 + ((moon?.y ?? 0.64) - 0.64) * over : spot.y) * box.height;
+    hold.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    hold.classList.toggle("down", down && !onMoon);
+    const hint = `Hold the ${onMoon ? "moon" : "sun"} and pull to a side`;
+    if ($("sun-hint").textContent !== hint) $("sun-hint").textContent = hint;
+    const text = el.minute === null ? "" : clockTime(sunPace ? wrap(Math.round(sunAt)) : el.minute);
+    // On a trip the date stands by the sun too, so the eye that follows the sun sees both change.
+    const more = hold.classList.contains("led") ? named(day) : onMoon ? "moon" : down ? "sun is down" : "";
+    const out = $("sun-time");
+    if (out.dataset.said !== `${text}${more}`) {
+      out.dataset.said = `${text}${more}`;
+      out.textContent = text;
+      if (more) {
+        const small = document.createElement("small");
+        small.textContent = ` ${more}`;
+        out.append(small);
+      }
+    }
+  }
+
+  // ---- The sun is a handle. Take hold of it and pull to a side: the sun stays in its place, a line
+  // shows the pull, and the time runs that way, faster the further, for as long as it is held, past
+  // midnight into the next day. The picture does not turn to the moon meanwhile. The
+  // arrows beside it run the time at a steady pace, and a short press on one is a quarter of an hour. ----
+  /** How fast the time runs by the sun's handle, in minutes a second. Zero when it is let go. */
+  let sunPace = 0;
+  let sunLast = 0;
+  /** The time the handle has run to, in minutes on the wall, which may pass midnight either way. */
+  let sunAt = 0;
+  function runSun() {
+    const now = performance.now(), dt = Math.min(0.1, (now - sunLast) / 1000);
+    sunLast = now;
+    if (!sunPace || el.minute === null) return;
+    sunAt += sunPace * dt;
+    if (sunAt >= 1440 || sunAt < 0) {
+      const by = sunAt < 0 ? -1 : 1;
+      sunAt -= by * 1440;
+      yearAt = day + by;
+      setDay(day + by);
+    }
+    el.hold(sunAt, true);
+  }
+  {
+    const hold = $("sun-hold"), knob = hold.querySelector("b")!;
+    /** As when a page is scrolled with the middle button held: the sun stays where it is, and the time
+     *  runs at a pace set by how far the hand is from where it took hold. Gently: a quarter of an hour
+     *  a second at 50 points, half an hour at 100, an hour and a quarter at 200, and four hours at the
+     *  most, so a small move of the hand is a small change. */
+    const pace = (dx: number) => {
+      const far = Math.max(0, Math.abs(dx) - 8);
+      return Math.sign(dx) * Math.min(240, 0.25 * far + 0.0006 * far * far);
+    };
+    const pull = hold.querySelector("u")!;
+    /** The line from the sun to the hand, which shows how hard the time is pulled and which way. */
+    const drawn = (dx: number) => {
+      const far = Math.max(0, Math.abs(dx) - 40);
+      pull.style.width = `${far}px`;
+      pull.style.transform = `translateX(${dx < 0 ? -40 - far : 40}px)`;
+      pull.classList.toggle("back", dx < 0);
+      pull.style.opacity = far ? "1" : "0";
+    };
+    let grip: { id: number; x: number; steady: number; at: number } | null = null;
+    const take = (e: PointerEvent, steady: number) => {
+      if (e.button || el.minute === null) return;
+      e.preventDefault();
+      closePick();
+      stopAll();
+      el.hold();
+      moved = true;
+      sunAt = el.minute;
+      sunPace = steady;
+      grip = { id: e.pointerId, x: e.clientX, steady, at: performance.now() };
+      try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* A pointer the page made up cannot be captured. */ }
+      hold.classList.add("held");
+      lake.classList.add("sun-used");
+    };
+    const drop = (e: PointerEvent) => {
+      if (!grip || e.pointerId !== grip.id) return;
+      // A short press on an arrow is one step of a quarter of an hour.
+      if (grip.steady && performance.now() - grip.at < 220) sunAt = Math.round(sunAt / 15) * 15 + Math.sign(grip.steady) * 15;
+      grip = null;
+      sunPace = 0;
+      drawn(0);
+      hold.classList.remove("held");
+      el.hold(wrap(sunAt));
+      say();
+    };
+    knob.addEventListener("pointerdown", (e) => take(e, 0));
+    knob.addEventListener("pointermove", (e) => {
+      if (!grip || e.pointerId !== grip.id || grip.steady) return;
+      const dx = e.clientX - grip.x;
+      // North of the equator the sun crosses the sky to the right, so there the right is later;
+      // south of it, where it crosses to the left, the left is.
+      drawn(dx);
+      sunPace = pace(dx) * (o.place().lat < 0 ? -1 : 1);
+    });
+    const [back, on] = [...hold.querySelectorAll("i")] as HTMLElement[];
+    back!.addEventListener("pointerdown", (e) => take(e, -110));
+    on!.addEventListener("pointerdown", (e) => take(e, 110));
+    for (const part of [knob, back!, on!]) for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) part.addEventListener(type, drop as EventListener);
+  }
+
+  // ---- Playing, and the way back to now. ----
+  /** The time is taken to a minute of the day on show at a pace the eye can follow. */
+  let sweep = 0;
+  let ledOff = 0;
+  function sweepTo(m: number, done: () => void) {
+    cancelAnimationFrame(sweep);
+    const from = el.minute ?? m, start = performance.now(), long = still() ? 0 : clamp(Math.abs(m - from) * 4, 700, 2400);
+    const step = (now: number) => {
+      const t = long ? Math.min(1, (now - start) / long) : 1;
+      if (t < 1) {
+        el.hold(from + (m - from) * t * t * (3 - 2 * t), true);
+        sweep = requestAnimationFrame(step);
+      } else {
+        sweep = 0;
+        el.hold(m);
+        done();
+      }
+    };
+    sweep = requestAnimationFrame(step);
+  }
+  /** Goes to a date and a time in plain sight, one after the other: first the date runs, and the sun's
+   *  path rises or sinks day by day, then the hours run. All the while the date stands by the sun.
+   *  With `stay` the hour is left as it is. */
+  function travel(d: number, m: number, done?: () => void, stay = false) {
+    stopAll();
+    moved = true;
+    const hold = $("sun-hold");
+    hold.classList.add("led");
+    const arrived = () => {
+      ledOff = window.setTimeout(() => hold.classList.remove("led"), 1800);
+      say();
+      done?.();
+    };
+    const hours = () => (stay ? arrived() : sweepTo(m, arrived));
+    if (d === day) hours();
+    else {
+      yearAt = day;
+      glideYear(d, hours, true);
+    }
+  }
+  /** Whatever runs by itself stops where it is. */
+  function stopAll() {
+    cancelAnimationFrame(yearRoll);
+    cancelAnimationFrame(sweep);
+    sweep = 0;
+    clearTimeout(ledOff);
+    $("sun-hold").classList.remove("led");
+    if (el.playing) el.pause();
+    yearAt = day;
+    $("lights-note").textContent = "";
+    pressed();
+  }
+  function pressed() {
+    $("b-day").setAttribute("aria-pressed", String(el.playing));
+  }
+  $("b-day").hidden = still();
+  $("b-day").addEventListener("click", () => {
+    const on = el.playing;
+    closePick();
+    stopAll();
+    if (on) return;
+    moved = true;
+    el.play(14, 1);
+    say();
+  });
+  /** Lets go of the time, so the picture follows the clock again. */
+  function follow() {
+    el.removeAttribute("time");
+    el.removeAttribute("now");
+    el.setAttribute("now", "");
+  }
+
+  // ---- Places to go. One press on a name goes there in plain sight, and a sentence says what is on show. ----
+  const row = $("row");
+  /** The pressed one of the row is what the picture shows: now, the northern lights, or the date of the
+   *  longest or the shortest day. */
+  function mark() {
+    const { long, short } = turnsOf(parts(day).y);
+    const on: Record<string, boolean> = { now: !moved, lights: el.sight.seen, long: moved && day === long, short: moved && day === short };
+    for (const b of row.querySelectorAll<HTMLElement>("[data-to]")) {
+      const is = String(!!on[b.dataset.to!]);
+      if (b.getAttribute("aria-pressed") !== is) b.setAttribute("aria-pressed", is);
+    }
+  }
+  function go(id: string) {
+    closePick();
+    if (id === "lights") return showLights();
+    if (id === "now") {
+      // Now is the sky as it is, so the solar activity goes back to what is measured too.
+      if (storm !== "live") setStorm("live");
+      const now = today();
+      travel(now.day, Math.floor(now.minute), () => {
+        moved = false;
+        follow();
+        say();
+      });
+      return;
+    }
+    const y = parts(day).y, d = turnsOf(y)[id === "long" ? "long" : "short"], k = info(d);
+    // The longest day is shown at its middle, or where the sun does not set, at the lowest it gets.
+    const never = id === "long" ? k.daylight >= 1439 : k.daylight === 0;
+    const m = wall(k, turnOf(k.curve, !(id === "long" && never)));
+    travel(d, m);
+    const which = `${named(d)} is the ${id === "long" ? "longest" : "shortest"} day of the year ${inPlace()}`;
+    $("lights-note").textContent = id === "long"
+      ? never ? `${which}: the sun does not set. This is the lowest it gets, at ${clockTime(m)}.`
+        : `${which}, with ${duration(k.daylight)} of sun. This is the middle of it, at ${clockTime(m)}.`
+      : never ? `${which}: the sun does not rise. This is the lightest it gets, at ${clockTime(m)}.`
+        : `${which}, with ${duration(k.daylight)} of sun. This is the middle of it, at ${clockTime(m)}.`;
+  }
+  row.addEventListener("click", (e) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>("[data-to]")?.dataset.to;
+    if (id) go(id);
+  });
+  el.addEventListener("solvarv-time", () => {
+    pressed();
+    settle();
+  });
+
+  // ---- The northern lights, in words: a sentence says what is seen and why, the storm is one word of
+  // it that can be changed, and one press on their name goes to where they show. ----
+  function lights(sight: AuroraSight) {
+    // With the weather of today the picture hides them behind the clouds, so the words say so too.
+    const cloud = el.weather?.cloud ?? 0;
+    $("lights-say").textContent = sight.seen
+      ? `${Lights()} ${sight.above ? "right above" : `to the ${sight.facing}`}${cloud > 0.9 ? ", but the clouds hide them" : cloud > 0.6 ? ", in the gaps in the clouds" : ""}.`
+      : sight.needs > 9 ? `Too far from the pole for ${lightsName()}.`
+      : !sight.dark ? `No ${lightsName()} now: the sky is too light.`
+      : `No ${lightsName()} now: they need more solar activity.`;
+    // The storm is only spoken of once it has been set to something: until then it is as measured.
+    $("storm-say").hidden = sight.needs > 9 || storm === "live";
+    mark();
+  }
+  function setStorm(kp: string) {
+    storm = kp;
+    el.kp = kp;
+    $("w-storm").textContent = STORMS[kp] ?? `${kp} of 9`;
+    lights(el.sight);
+    settle();
+  }
+  /** Takes the time, and the date if it has to, to the nearest sky dark enough for the lights, in
+   *  plain sight. Returns the sentence that says what was done. */
+  function toDark(): string {
+    let to: { d: number; m: number } | null = null;
+    for (let k = 0; k <= 190 && !to; k++) {
+      for (const d of k ? [day + k, day - k] : [day]) {
+        // A night where they show well, not one that is only just dark enough.
+        const m = darkOn(d, DARK - 4);
+        if (m !== null && !to) to = { d, m };
+      }
+    }
+    if (!to) return "";
+    const { d, m } = to, from = day, minute = el.minute, there = info(d);
+    // On the date it goes to, the hour on show may be a dark one already: then the time is left alone.
+    const stay = d !== day && minute !== null && there.curve[Math.round(clamp(minute - there.ahead, 0, 1435) / 5)]! <= DARK - 2;
+    travel(d, m, undefined, stay);
+    return d === from ? `${Lights()} need a dark sky, so the time moved to ${clockTime(m)}.`
+      : stay ? `The nights around ${named(from)} are too light for ${lightsName()}, so the date moved to ${named(d)}.`
+      : `The nights around ${named(from)} are too light for ${lightsName()}, so the date moved to ${named(d)} and the time to ${clockTime(m)}.`;
+  }
+  /** Whatever stands in the way of the lights is put right, and the line under says what was done. */
+  function showLights() {
+    closePick();
+    const sight = el.sight, note = $("lights-note");
+    if (sight.needs > 9) {
+      stopAll();
+      note.textContent = `${o.name() === MINE ? "This place" : o.name()} is too far from the pole: ${lightsName()} do not reach this sky, even when the sun is at its most active.`;
+      return;
+    }
+    if (sight.seen) return;
+    const said: string[] = [];
+    let raised = "";
+    if (sight.kp < sight.needs) {
+      raised = ["4", "7", "9"].find((kp) => Number(kp) >= sight.needs) ?? "9";
+      setStorm(raised);
+    }
+    if (!el.sight.dark) said.push(toDark());
+    else stopAll();
+    if (raised) said.push(`${Lights()} ${said.length ? "also " : ""}need an active sun, so solar activity was set to ${STORMS[raised]}.`);
+    note.textContent = said.join(" ");
+  }
+  el.addEventListener("solvarv-aurora", (e) => lights((e as CustomEvent<AuroraSight>).detail));
+  function chooseStorm(kp: string) {
+    stopAll();
+    setStorm(kp);
+    // Asking for a storm is asking to see the lights: if the sky is too light for them, it goes dark.
+    const sight = el.sight;
+    if (kp !== "live" && Number(kp) >= sight.needs && !sight.dark) $("lights-note").textContent = toDark();
+  }
+
+  // ---- What it is like out, while the picture shows this very moment. ----
+  function weather() {
+    const w = el.weather;
+    $("now-text").textContent = w
+      ? `. Now ${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}° and ` : ""}${{ clear: w.cloud < 0.2 ? "clear" : "some clouds", cloudy: "cloudy", rain: "rain", snow: "snow" }[weatherWord(w)]}.`
+      : "";
+    lights(el.sight);
+  }
+  el.addEventListener("solvarv-weather", weather);
+
+  // ---- The picture is only followed while it is in sight. ----
+  let seen = false, looping = 0;
+  /** Asked for before the picture had drawn: then it goes to the lights as soon as it has. */
+  let wanted = false;
+  function frame() {
+    looping = 0;
+    if (!seen) return;
+    placeSun();
+    runSun();
+    sayTime();
+    sayMoon();
+    if (wanted && el.minute !== null) {
+      wanted = false;
+      showLights();
+    }
+    looping = requestAnimationFrame(frame);
+  }
+  new IntersectionObserver(([entry]) => {
+    seen = entry!.isIntersecting;
+    if (seen && !looping) looping = requestAnimationFrame(frame);
+  }).observe(lake);
+
+  /** The place the words were last written for. */
+  let at = `${o.name()},${o.place().lat},${o.place().lon},${o.place().timeZone}`;
+  el.toggleAttribute("live", true);
+  el.kp = "live";
+  follow();
+  setDay(day);
+  $("w-place").textContent = o.name();
+  $("go-lights").textContent = Lights();
+  lights(el.sight);
+  weather();
+
+  return {
+    /** The date on show. */
+    get date() { return day; },
+    /** The minute that was chosen, as on the wall. Null follows the clock. */
+    get minute() { return moved ? el.minute : null; },
+    /** The strength of the storm that was chosen. Null is the one measured last. */
+    get storm() { return storm === "live" ? null : storm; },
+    /** The date was picked somewhere else on the page, and the picture already has it. */
+    picked(d: DayNumber) {
+      stopAll();
+      day = yearAt = d;
+      if (d !== today().day) moved = true;
+      say();
+    },
+    /** The place was changed. */
+    placed() {
+      const place = o.place(), now = `${o.name()},${place.lat},${place.lon},${place.timeZone}`;
+      if (now === at) return;
+      at = now;
+      closePick();
+      stopAll();
+      $("w-place").textContent = o.name();
+      $("go-lights").textContent = Lights();
+      if (!moved) setDay(today().day);
+      else say();
+      lights(el.sight);
+    },
+    /** Goes to where the northern lights show. */
+    lights() {
+      if (el.minute === null) wanted = true;
+      else showLights();
+    },
+  };
+}
+export type Lake = ReturnType<typeof lakeControls>;
