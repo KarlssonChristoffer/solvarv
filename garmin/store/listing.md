@@ -105,4 +105,5 @@ Garmin says a public release must be uploaded again under another app id in
 
 The face is public on the Connect IQ Store at
 https://apps.garmin.com/apps/03816b07-d77e-4e7c-9217-35a1d0a91a35. Version 1.0.9
-went up on 19 December 2026 (1.0.8 was built but never uploaded).
+went up on 19 December 2026 (1.0.8 was built but never uploaded). Version 1.0.10 was
+uploaded on 20 December 2026 and shows on the store once Garmin has reviewed it.
