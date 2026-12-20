@@ -47,7 +47,7 @@ Seven are left out for now: the Forerunner 70, 165 and 165 Music, the Descent G2
 
 The Venu 3's 454 px screen is the one everything was drawn for, and every other size is worked out from it, in `onLayout()` in `source/SolvarvView.mc` and in `screen()` in `tools/make_assets.py`. There are two measures. The sky grows with the screen (`scale`, the screen's width over 454): the glass, the moon, the light round the sun and the moon, and where the moon stands. The details grow only with the square root of that (`fine`): the size of the time, the date and the line under it and how far apart they are, the compass letters, the widths of the day's light and the seconds and how far they keep from the edge, the sun's bloom, the raindrops and snowflakes, and the always-on shift. All these screens have about 326 pixels to the inch, so a smaller screen is a smaller watch, and letters shrunk as much as the sky would be too small to read at a glance. On a 360 px screen the time is set at 82 px instead of 92, and the line under it at 20 px instead of 22. On 454 px both measures are 1 and the face is the Venu 3's, to the pixel.
 
-Each size has its own pictures and fonts in `resources-round-<side>x<side>`, which Connect IQ picks by the watch's screen, and `make_assets.py <captures> <font> [side ...]` makes them from the captures at that size. A new round size needs only its side added to `SIDES` there. The sun, the glow and the moon are placed by their pictures' own size, so the code has no picture sizes in it.
+Each size has its own pictures and fonts in `resources-round-<side>x<side>`, which Connect IQ picks by the watch's screen, and `make_assets.py <captures> <font> [side ...]` makes them from the captures at that size. A new round size needs only its side added to `SIDES` there. The glass is dithered into the screens' 16-bit colours, which would otherwise show its fall into dark toward the edge as rings. The sun, the glow and the moon are placed by their pictures' own size, so the code has no picture sizes in it.
 
 ## Build
 
@@ -95,7 +95,7 @@ What the first round of sizes settled, with the measurements to check against:
 - **Always-on:** 4.7 to 6.6 % of the screen is lit, most at 360 px.
 - **App memory:** about 30 KB of the 124 KB a face gets, on every size (the simulator's status line).
 - **Graphics pool:** the 416 px watches with 2 MB (Venu 2 and 2 Plus, D2 Air X10) are the tightest. Rain by day draws completely on them in the simulator.
-- **Store package:** 33 MB for the 44 watches. Garmin gives no limit, but uploads over about 50 MB are said to fail.
+- **Store package:** 40 MB for the 44 watches. Garmin gives no limit, but uploads over about 50 MB are said to fail.
 - **Pictures and fonts:** `make_assets.py` makes the 454 px ones exactly as they are committed.
 
 So a change needs only the checks it can touch:

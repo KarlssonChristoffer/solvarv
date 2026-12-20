@@ -95,8 +95,36 @@ def glass(captures: Path) -> None:
             mask = Image.new("L", (side * 4, side * 4), 0)
             ImageDraw.Draw(mask).ellipse((0, 0, side * 4 - 1, side * 4 - 1), fill=255)
             disc.putalpha(mask.resize((side, side), Image.LANCZOS))
+            if GLASS_DITHER:
+                disc = dithered(disc)
             # The morning's light comes from the other side: the watch turns the evening's glass over.
             disc.save(OUT / "drawables" / f"glass_{name}{weather}.png")
+
+
+# The screens have 16-bit colour: 32 steps of red and blue and 64 of green. Rounded to the nearest
+# step, the glass's smooth fall into dark toward its edge shows as rings, a few pixels to a dozen
+# wide. Dithered, each pixel takes the step above or below in a fine fixed pattern, and the eye
+# sees the shade in between: at 326 pixels to the inch the pattern itself is too fine to see. The
+# glass is then already in the watch's colours, so the compiler has nothing left to round.
+GLASS_DITHER = True
+BAYER = np.array([[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26],
+                  [12, 44, 4, 36, 14, 46, 6, 38], [60, 28, 52, 20, 62, 30, 54, 22],
+                  [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25],
+                  [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]])
+
+
+def dithered(im: Image.Image) -> Image.Image:
+    """The picture in the screen's 16-bit colours, ordered-dithered: each channel takes the step
+    below or above it by an 8 x 8 Bayer pattern, the same for all three so the shade does not
+    shimmer in colour. Each step is written as the 8-bit value the watch shows for it, which the
+    compiler turns back into that same step."""
+    a = np.asarray(im).astype(np.float64)
+    h, w = a.shape[:2]
+    t = (BAYER[np.arange(h)[:, None] % 8, np.arange(w)[None, :] % 8] + 0.5) / 64
+    for c, steps in ((0, 31), (1, 63), (2, 31)):
+        q = np.clip(np.floor(a[:, :, c] / 255 * steps + t), 0, steps)
+        a[:, :, c] = np.round(q * 255 / steps)
+    return Image.fromarray(a.astype(np.uint8), im.mode)
 
 
 class Noise:
@@ -246,9 +274,9 @@ def save_over(im: Image.Image, mask: Image.Image, n: int, name: str) -> None:
 # watch turns them into its 16-bit colours as it loads them; that is how 1.0.9 packed them. Then
 # every watch's app carries 2 MB of glass that no one can compress further, and the store package
 # for the 51 AMOLED watches is about 160 MB. Left to the compiler (None), the glass is turned into 16-bit
-# colours when the app is built, which the store package compresses to a sixth. The compiler rounds
-# a little differently from the watch, so a colour can land one 16-bit step away: bands on the
-# glass that the eye does not see. The see-through pictures (the sun, the glows, the moons, the
+# colours when the app is built, which the store package compresses to a sixth (to a fifth since
+# the glass is dithered). The glass is dithered into those colours first (GLASS_DITHER), so the
+# compiler's rounding has nothing left to change. The see-through pictures (the sun, the glows, the moons, the
 # weather) stay png: the compiler would coarsen their soft edges.
 GLASS_PACKING = None
 
