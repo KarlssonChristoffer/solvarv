@@ -1188,21 +1188,37 @@ void main() {
     }
     // The pines and the grass are a picture of their own, in front of the rest of the headland.
     vec4 fore_ = textureLod(uFront, p, 0.0), camp_ = textureLod(uCamp, p, 0.0);
-    // The camp fire lights the ground round it, by how far from the fire a place on the ground is,
-    // and the two pines it burns between throw their shadows straight away from it.
+    // The camp fire lights the ground round it, by how far from the fire a place on the ground is.
+    // The two pines it burns between and the chair throw their shadows straight away from it, and
+    // the hammock keeps the top of the flame from the ground far behind it.
     vec3 fire_ = hearth();
     float under_h = (SHORE - p.y) / (1.0 + uHead.y * HEAD_UP);
-    if (fire_.r > 0.001 && under_h > 0.004 && home_.a > 0.0) {
+    if (fire_.r > 0.001 && under_h > 0.004) {
       // Seen this flat along the ground the pool would be a thin line, so the way in is counted as shorter than it is.
-      vec2 squat = vec2(1.0, 0.4), from_ = (afoot((fract(turnAt(p.x) + 0.5) - 0.5) * ROUND + asideOf(under_h), under_h) - afoot(HEARTH_X, HEARTH_DEEP)) * squat;
+      vec2 squat = vec2(1.0, 0.4), hearth_ = afoot(HEARTH_X, HEARTH_DEEP);
+      float Xh = (fract(turnAt(p.x) + 0.5) - 0.5) * ROUND + asideOf(under_h);
+      vec2 from_ = (afoot(Xh, under_h) - hearth_) * squat;
       float pool = 1.0 / (1.0 + dot(from_, from_) / 4.0);
-      for (int i = 0; i < 2; i++) {
-        vec2 stem = (afoot(CAMP_X + CAMP_SPAN * float(i), CAMP_DEEP) - afoot(HEARTH_X, HEARTH_DEEP)) * squat;
+      for (int i = 0; i < 3; i++) {
+        // A stem is narrow and its shadow dark. The chair is wider, and the fire is seen under and through it.
+        bool seat = i == 2;
+        vec2 stem = ((seat ? afoot(SEAT_X, HEARTH_DEEP) : afoot(CAMP_X + CAMP_SPAN * float(i), CAMP_DEEP)) - hearth_) * squat;
         float along = dot(from_, stem) / dot(stem, stem), aside = abs(from_.x * stem.y - from_.y * stem.x) / length(stem);
-        pool *= 1.0 - 0.8 * smoothstep(1.0, 1.05, along) * (1.0 - smoothstep(0.09 * along, 0.2 * along, aside));
+        pool *= 1.0 - (seat ? 0.7 : 0.8) * smoothstep(1.0, seat ? 1.2 : 1.05, along) * (1.0 - smoothstep((seat ? 0.12 : 0.09) * along, (seat ? 0.34 : 0.2) * along, aside));
       }
+      // The line from the fire to the place crosses under the hammock: how far along it, and where between its ends.
+      vec2 hung = (afoot(CAMP_X, CAMP_DEEP) - hearth_) * squat;
+      float past = from_.y / hung.y, cross_ = from_.x / max(past, 1e-3) - hung.x, long_ = CAMP_SPAN * 1.7 / CAMP_DEEP;
+      pool *= 1.0 - 0.5 * smoothstep(1.15, 2.2, past) * smoothstep(0.5, 1.1, cross_) * (1.0 - smoothstep(long_ - 1.1, long_ - 0.5, cross_));
       // What the ground is in itself, from how it looks in the light of the hour.
       home_.rgb += min(home_.rgb / (dot(amb + key * 0.3, vec3(0.33)) + 0.02), vec3(0.85)) * fire_ * pool * 1.5;
+      // On the inlet the fire shows as a path of glints toward one, broken by the ripples and wider
+      // in a wind. On ice it is a dull glow. The land is laid over this, so only water takes it.
+      float nearer = under_h - HEARTH_DEEP + 0.012, calm = 1.0 - uLand.x;
+      float glint = pow(0.5 + 0.5 * sin(under_h * 800.0 - uTime * (1.6 + 2.0 * uFall.z) + 2.5 * sin(Xh * 31.0 + uTime * 0.7)), mix(1.0, 3.0, calm));
+      // Each ripple catches it only here and there along its length.
+      glint *= mix(1.0, smoothstep(0.38, 0.7, noise(vec2(Xh * 70.0 - uTime * 0.35, under_h * 260.0))), calm);
+      c += fire_ * (0.25 + 0.75 * calm) * 1.9 * glint * bell((Xh - HEARTH_X) / (0.3 + 0.1 * uFall.z)) * smoothstep(0.0, 0.012, nearer) * exp(-nearer / 0.07) * step(p.y, SHORE);
     }
     // A little of it reaches the trees that stand behind the camp, most low down.
     if (fire_.r > 0.001) {
