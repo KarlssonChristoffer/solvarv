@@ -47,6 +47,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   const Lights = () => lightsName()[0]!.toUpperCase() + lightsName().slice(1);
 
   let day: DayNumber = today().day;
+  /** The date the headline says. On a trip to a date far off it is the one the picture has come to. */
+  let shown = day;
   /** If the time or the date was moved off now. */
   let moved = false;
   let storm = "live";
@@ -121,19 +123,23 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
 
   function setDay(d: number) {
     day = d;
+    if (!trip) shown = d;
     el.date = isoDay(d);
     say();
   }
   /** Writes the date into the sentence: the month and the day are its two words that can be pressed. */
-  function say() {
-    const p = parts(day);
+  function sayDate() {
+    const p = parts(shown);
     $("w-month").textContent = MONTHS[p.m]!;
     $("w-month").setAttribute("aria-label", `Month: ${MONTHS[p.m]}`);
     $("w-day").textContent = String(p.n);
     $("w-day").setAttribute("aria-label", `Day of the month: ${p.n}`);
     // The year is only said when it is not this one.
     $("w-year").textContent = p.y === parts(today().day).y ? "" : String(p.y);
-    $("sun").textContent = sunSay(day);
+    $("sun").textContent = sunSay(shown);
+  }
+  function say() {
+    sayDate();
     $("now-text").hidden = moved;
     if (open === "month") fill();
     if (open === "day") showMonth();
@@ -154,7 +160,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     const minute = el.minute;
     if (minute === null) return;
     // While the time runs it is worked out a few times a second, not every frame.
-    const key = `${day},${Math.floor(minute / 5)},${o.place().lat},${o.place().lon}`;
+    const key = `${shown},${Math.floor(minute / 5)},${o.place().lat},${o.place().lon}`;
     if (key === moonSaid || (!now && performance.now() - moonAt < 200)) return;
     moonSaid = key;
     moonAt = performance.now();
@@ -195,29 +201,43 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     say();
   });
 
-  // ---- The date moves a day at a time or glides, so the headline rolls through the days in between. ----
-  /** The date while it glides, in days and parts of days. */
-  let yearAt = day;
+  // ---- The date moves a day at a time, or the picture is given a date far off and goes there by
+  // itself, in one even movement, as it then knows where it is going. The headline rolls through the
+  // days the picture passes. ----
+  /** A trip the picture is on: where to, when it has to be over at the latest, and what is done then. */
+  let trip: { to: number; until: number; done?: () => void } | null = null;
+  /** Where the picture was a frame ago on its trip, and when, and how fast it goes, in days a second. */
+  let tripWas: { at: number; now: number } | null = null;
+  let tripPace = 0;
   let yearRoll = 0;
-  function putYear(to: number) {
-    yearAt = to;
-    moved = true;
-    const d = Math.round(to);
-    if (d !== day) setDay(d);
-  }
-  /** The date glides to a day. `slow` is for a trip the visitor did not steer, so it can be followed. */
-  function glideYear(to: number, done?: () => void, slow = false) {
+  function glideYear(to: number, done?: () => void) {
     cancelAnimationFrame(yearRoll);
-    const from = yearAt, start = performance.now(), far = Math.abs(to - from);
-    const long = still() ? 0 : slow ? clamp(far * 22, 700, 2600) : clamp(far * 9, 160, 1400);
+    moved = true;
+    trip = { to, until: performance.now() + 4000, done };
+    tripWas = null;
+    tripPace = 0;
+    setDay(to);
     const step = (now: number) => {
-      const t = long ? Math.min(1, (now - start) / long) : 1;
-      putYear(from + (to - from) * (1 - Math.pow(1 - t, 3)));
-      if (t < 1) yearRoll = requestAnimationFrame(step);
-      else {
-        say();
-        done?.();
+      if (!trip) return;
+      const at = el.day;
+      // A picture that is not drawn, as when it is out of sight, does not hold the trip up.
+      const there = at === null || at === trip.to || still() || now > trip.until;
+      const on = there ? trip.to : Math.round(at);
+      if (at !== null) {
+        if (tripWas && now > tripWas.now) tripPace = (at - tripWas.at) / ((now - tripWas.now) / 1000);
+        tripWas = { at, now };
       }
+      if (on !== shown) {
+        shown = on;
+        sayDate();
+      }
+      if (!there) return void (yearRoll = requestAnimationFrame(step));
+      const { done } = trip;
+      trip = null;
+      // The moon was last said for a day on the way.
+      moonSaid = "";
+      say();
+      done?.();
     };
     yearRoll = requestAnimationFrame(step);
   }
@@ -230,8 +250,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   /** One day back or on, at once. */
   function stepDay(by: number) {
-    putYear(day + by);
-    say();
+    moved = true;
+    setDay(day + by);
   }
   /** The same day of the month a month back or on, or the last day of a shorter month. */
   function stepMonth(by: number) {
@@ -390,7 +410,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     // and comes on again on the moon when the picture is nearly there. Held, it is never put out.
     const x = clamp(down && onMoon && moon ? moon.x : spot.x, 0.06, 0.94) * box.width;
     const y = (down ? (onMoon && moon ? moon.y : 0.64) : spot.y) * box.height;
-    const seen = !down || hold.classList.contains("held") ? 1 : Math.max(clamp(1 - over / 0.18, 0, 1), clamp((over - 0.8) / 0.2, 0, 1));
+    // On a trip through the dates the moon races round the sky, and the handle does not chase it.
+    const seen = trip && down && over > 0.18 ? 0 : !down || hold.classList.contains("held") ? 1 : Math.max(clamp(1 - over / 0.18, 0, 1), clamp((over - 0.8) / 0.2, 0, 1));
     hold.style.opacity = seen.toFixed(2);
     hold.style.visibility = seen < 0.05 ? "hidden" : "visible";
     hold.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
@@ -399,7 +420,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     if ($("sun-hint").textContent !== hint) $("sun-hint").textContent = hint;
     const text = el.minute === null ? "" : clockTime(sunPace ? wrap(Math.round(sunAt)) : el.minute);
     // On a trip the date stands by the sun too, so the eye that follows the sun sees both change.
-    const more = hold.classList.contains("led") ? named(day) : onMoon ? "moon" : down ? "sun is down" : "";
+    const more = hold.classList.contains("led") ? named(shown) : onMoon ? "moon" : down ? "sun is down" : "";
     const out = $("sun-time");
     if (out.dataset.said !== `${text}${more}`) {
       out.dataset.said = `${text}${more}`;
@@ -429,7 +450,6 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     if (sunAt >= 1440 || sunAt < 0) {
       const by = sunAt < 0 ? -1 : 1;
       sunAt -= by * 1440;
-      yearAt = day + by;
       setDay(day + by);
     }
     el.hold(sunAt, true);
@@ -530,19 +550,27 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     const hours = () => (stay ? arrived() : sweepTo(m, arrived));
     if (d === day) hours();
     else {
-      yearAt = day;
-      glideYear(d, hours, true);
+      // The sun keeps its place in the day while the date runs, also where the clocks are changed on
+      // the way: else it would go an hour one way with the date and then back with the hours.
+      if (!stay) el.hold();
+      glideYear(d, hours);
     }
   }
   /** Whatever runs by itself stops where it is. */
   function stopAll() {
     cancelAnimationFrame(yearRoll);
+    if (trip) {
+      // The picture stops a little further on than it has come, so it slows down and does not halt, and never past where it was going.
+      const at = el.day, to = trip.to;
+      trip = null;
+      const on = at === null ? day : Math.round(at + clamp(tripPace * 0.12, -30, 30));
+      setDay(at === null ? day : at < to ? Math.min(to, on) : Math.max(to, on));
+    }
     cancelAnimationFrame(sweep);
     sweep = 0;
     clearTimeout(ledOff);
     $("sun-hold").classList.remove("led");
     if (el.playing) el.pause();
-    yearAt = day;
     $("lights-note").textContent = "";
     pressed();
   }
@@ -737,7 +765,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     /** The date was picked somewhere else on the page, and the picture already has it. */
     picked(d: DayNumber) {
       stopAll();
-      day = yearAt = d;
+      day = shown = d;
       if (d !== today().day) moved = true;
       say();
     },
