@@ -120,12 +120,17 @@ float gustAt(float x) {
   float way = uFall.w < 0.0 ? -1.0 : 1.0;
   return uFall.z * (0.3 + 1.2 * one((x + uLook) * 3.0 - way * uTime * (0.3 + 0.6 * uFall.z) + 31.0));
 }
-// How far over a stem that stands at x is pushed: a lean the way the wind goes, a slow sway of its
-// own, and a shiver when it blows hard.
+// How far over a stem that stands at x is pushed. All of it is the wind's doing, and all of it goes
+// the wind's way: a gust bends the stem over, and as it passes the stem springs back toward upright
+// and is bent again by the next. The gusts travel across the picture with the wind, so trees side by
+// side go over one after another, like a wave through them, and never toward each other. Only the
+// little shiver in a hard wind is each one's own.
 float bent(float x, float h) {
-  float push = gustAt(x);
-  return uFall.w * push * 0.9 + smoothstep(0.0, 0.12, uFall.z) * (0.2 + 0.6 * push) * sin(uTime * (0.9 + 0.8 * h) + h * 40.0)
-    + push * push * 0.14 * sin(uTime * (7.0 + 4.0 * h) + h * 90.0);
+  float push = gustAt(x), way = uFall.w < 0.0 ? -1.0 : 1.0;
+  // Wind that blows toward or away from the eye still moves them a little to the side.
+  float across = way * max(abs(uFall.w), 0.35);
+  float wave = sin((x + uLook) * 7.0 - way * uTime * (1.5 + 1.5 * uFall.z) + h * 1.2);
+  return across * push * (1.0 + 0.55 * wave) + push * push * 0.1 * sin(uTime * (7.0 + 4.0 * h) + h * 90.0);
 }`;
 
 /** The near point: spruces in tiers that narrow upward, and two birches that show the
@@ -499,7 +504,7 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
     // hang lowest, and the one over it is cut in above it.
     float whorl = t * sqrt(t) * (10.0 + 5.0 * h) + reach * (5.2 - 6.0 * reach) + right * (0.3 + 0.4 * h)
       + 0.2 * sin(reach * 33.0 + h * 40.0 + right * 2.0 + t * 7.0) + 0.3 * abs(fract(reach * 62.0 + h * 7.0) - 0.5)
-      + 0.45 * reach * sin(uTime * (1.2 + h) + h * 30.0 + t * 9.0 + right * 1.7) * min(1.0, uFall.z * 3.0), layer = fract(whorl);
+      + 0.5 * reach * bendS * (right * 2.0 - 1.0) * (0.6 + 0.4 * sin(h * 30.0 + t * 9.0)), layer = fract(whorl);
     float long_ = 0.62 + 0.56 * hash(vec2(floor(whorl) + nn * 7.0, salt + right * 3.0));
     float wide = tall * (0.15 + 0.06 * h) * (1.0 - t) * (1.0 - 0.5 * sqrt(layer)) * long_ * mix(0.3, 1.0, smoothstep(0.03, 0.12, t)) + 0.001;
     float bole = t < 0.2 ? tall * 0.012 - abs(off) : -1.0, inside = max(wide - abs(off), bole);
