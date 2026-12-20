@@ -193,6 +193,8 @@ export class SolvarvDay extends SolvarvPicture {
   #bound = false;
   /** How much the northern lights hold the camera, 0 to 1, and the side the moon was last turned to by. */
   #lit = 0;
+  /** How far the camera has turned to the northern lights, 0 to 1. */
+  #north = 0;
   #side = 0;
   /** The moon's way across the sky round the time on show, a point every ten minutes, and what it was worked out for. */
   #track: { up: number; turns: number }[] = [];
@@ -715,7 +717,18 @@ export class SolvarvDay extends SolvarvPicture {
     this.#moonward += Math.max(-most, Math.min(most, wish - this.#moonward));
     if (this.#moonward !== goal_) moving = true;
     const over = this.#over;
-    const facing = toSun + round * over - aside;
+    // The northern lights are looked at: while they show, the camera turns to the side of the sky they
+    // are on, as unhurried as it turns to the moon, and back when they are gone. Not while the time is
+    // pulled along by hand, when it stays as it was taken, nor through a day or a year that is played.
+    const sight_ = this.sight;
+    const north = this.seeksMoon && sight_.seen && this.#playing <= 0 && !trip ? 1 : 0;
+    if (quiet) this.#north = north;
+    else if (!this.#pulled && this.#north !== north) {
+      this.#north += Math.max(-passed / 2.6, Math.min(passed / 2.6, north - this.#north));
+      moving = true;
+    }
+    const n_ = this.#north, toLights = half((sight_.facing === "south" ? 0.5 : 0) - toSun);
+    const facing = toSun + round * over + toLights * n_ * n_ * n_ * (n_ * (n_ * 6 - 15) + 10) - aside;
     const turned = half(facing - this.#look);
     if (quiet || Number.isNaN(this.#look)) this.#look = facing;
     else if (Math.abs(turned) < 1e-4) this.#look += turned;
