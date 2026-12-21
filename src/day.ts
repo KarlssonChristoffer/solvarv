@@ -7,7 +7,9 @@ import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airAt, airOf, between, dice, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
-import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
+import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR, WILD } from "./scene-day.js";
+import { WILDS } from "./scene-wild.js";
+import { POINT_DEEP, wildlifeAt } from "./wildlife.js";
 import { FLAKES } from "./scene-fall.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
@@ -100,7 +102,7 @@ export type DayTime = {
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
   protected readonly scene = LANDSCAPE;
-  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, the headland to the north two more (its ground and forest, and its pines and grass in front), the camp there and what grows round it two, the northern lights one on the nights that have them, and the birds one more while any are in sight. */
+  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, the headland to the north two more (its ground and forest, and its pines and grass in front), the camp there and what grows round it two, the northern lights one on the nights that have them, and the birds one more while any are in sight, and the animals in the trees another. */
   protected override under() {
     // The storm drawn, which is on its way to the one asked for, decides, so the lights fade and do not go out at once.
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
@@ -122,6 +124,7 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uCamp", scene: CAMP, idle: away },
       { as: "uGrove", scene: GROVE, idle: away },
       { as: "uFowl", scene: this.#birds ? FLOCK : null },
+      { as: "uWild", scene: this.#wilds ? WILD : null },
     ];
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them. */
@@ -283,6 +286,9 @@ export class SolvarvDay extends SolvarvPicture {
   #bird = new Float32Array(BIRDS * 4);
   #wing = new Float32Array(BIRDS * 4);
   #birds = 0;
+  /** The animals in the trees, four numbers of each in each. */
+  #wild = ["uWildA", "uWildB", "uWildC", "uWildD"].map((name) => ({ name, of: new Float32Array(WILDS * 4) }));
+  #wilds = 0;
 
   /** "2026-12-14". Without it: today at the place. */
   get date(): string {
@@ -1014,7 +1020,7 @@ export class SolvarvDay extends SolvarvPicture {
     // Rain, birds and the northern lights are made ready in a quiet moment, one at a time, and not when
     // a day rolls by that has the first of them: the picture stands still while a program is built.
     this.#idle = moving || quiet || !this.onShow ? 0 : this.#idle + passed;
-    if (!this.#stocked && this.#idle > 1.5) this.#stocked = this.has(FALLING, true) && this.has(FLOCK, true) && (sight.needs > 9 || this.has(LIGHTS, true));
+    if (!this.#stocked && this.#idle > 1.5) this.#stocked = this.has(FALLING, true) && this.has(FLOCK, true) && this.has(WILD, true) && (sight.needs > 9 || this.has(LIGHTS, true));
     if (roll && roll.at >= 1) this.#roll = null;
     return { day: this.#day, minute: this.#shown, moving };
   }
@@ -1212,12 +1218,13 @@ export class SolvarvDay extends SolvarvPicture {
   #fly(quiet: boolean) {
     const day = this.#day;
     const seconds = quiet ? 60 + ((((Math.round(day) % 1000) + 1000) % 1000) * 211) : Date.now() / 1000;
-    const birds = birdsAt(seconds, {
-      day, lat: this.lat, sun: this.#altitude,
+    const air = {
+      sun: this.#altitude,
       falling: Math.max(this.#fall[0]!, this.#fall[1]!), wind: this.#fall[2]!, fog: this.#kind[3]!, thunder: this.#kind[1]!,
       // The snow on the ground is the one the picture shows.
       frost: Number.isNaN(this.#white) ? this.#frost(day) : this.#white,
-    });
+    };
+    const birds = birdsAt(seconds, { ...air, day, lat: this.lat });
     const box = size(this.root.querySelector(".scene")!);
     const wide = box.width / Math.max(1, box.height);
     let n = 0;
@@ -1232,6 +1239,24 @@ export class SolvarvDay extends SolvarvPicture {
       n++;
     }
     this.#birds = n;
+
+    // And the animals in the trees. What is near moves aside as the eye does, as the trees themselves do.
+    const north = Math.abs(this.lat);
+    const [aside, up] = this.#head as [number, number];
+    const x = (at: number, deep: number) => this.#across(at / ROUND) * wide - aside * 0.22 * deep;
+    let m = 0;
+    for (const one of wildlifeAt(seconds, { ...air, trees: (1 - ramp(70, 74, north)) * ramp(35, 37, north), point: Math.min(1.2, Math.max(0.8, wide * 0.55)) })) {
+      const across = x(one.x, one.deep), show = one.show * (1 - this.#rush);
+      if (m === WILDS || show < 0.004 || across < -one.size || across > wide + one.size) continue;
+      // The trees on the point take the wind by where they are in the picture, and the others by where they stand.
+      const gust = one.deep === POINT_DEEP ? x(one.gust, one.deep) : one.gust - this.#look * ROUND;
+      this.#wild[0]!.of.set([across, one.y - up * 0.065 * one.deep, one.size, one.turn], m * 4);
+      this.#wild[1]!.of.set([one.kind, one.back, one.limb, one.mood], m * 4);
+      this.#wild[2]!.of.set([one.sway, gust, one.own, show], m * 4);
+      this.#wild[3]!.of.set([one.hidden?.aside ?? 0, one.hidden?.half ?? 0, one.look, one.coat], m * 4);
+      m++;
+    }
+    this.#wilds = m;
   }
 
   /** How white the ground is on a day when no weather is known, 0 to 1: winter far enough from the equator. */
@@ -1323,6 +1348,8 @@ export class SolvarvDay extends SolvarvPicture {
       gl.uniform4fv(p.at("uBird"), this.#bird);
       gl.uniform4fv(p.at("uWing"), this.#wing);
     }
+    gl.uniform1f(p.at("uWilds"), this.#wilds);
+    if (this.#wilds) for (const { name, of } of this.#wild) gl.uniform4fv(p.at(name), of);
 
     // The moon stands where the sun will be in as many months as the moon is weeks past new.
     const moon = moonAt(day * DAY + this.#along * 60_000);

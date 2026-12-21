@@ -4,6 +4,7 @@ import { CAMP as CAMPED, GROVE as GROWN } from "./scene-camp.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL, FLAKES } from "./scene-fall.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
+import { WILD as WILDLIFE } from "./scene-wild.js";
 
 /** uYear: snow, autumn, bare trees, fresh leaves. uLand: ice, how tall trees grow, how much of the northern lights gets here,
  *  and 1 where it is warm all year, for broadleaves and palms.
@@ -20,7 +21,7 @@ ${SWING}
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
 uniform vec3 uGusts; uniform float uFlakes[${FLAKES.length}]; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
 uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, last, have run. The waves lie on the lake and follow uWave
-uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl; uniform mat3 uTurn;
+uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl, uWild; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;
 // The camp on the headland, to the north-north-east by the inlet: how far along the horizon from
@@ -154,6 +155,20 @@ float bent(float x, float h) {
   return across * push * (1.0 + 0.55 * wave) + push * push * 0.1 * sin(inTime(7.0 + 4.0 * h) + h * 90.0);
 }`;
 
+const TUFTS = `// Foliage grows in tufts: a spray of needles, a bunch of leaves. The tuft nearest to a place, of two
+// sets that lie in between one another, each tuft a little off its spot: xy is the way from the
+// tuft's middle to the place, z how far out in the tuft that is, 1 at its edge and over between
+// tufts, and w a number of the tuft's own.
+vec4 tuftAt(vec2 q) {
+  vec2 i1 = floor(q), i2 = floor(q + 0.5);
+  vec4 r1 = texelFetch(uHash, ivec2(i1) & 255, 0), r2 = texelFetch(uHash, (ivec2(i2) + 97) & 255, 0);
+  vec2 v1 = q - i1 - 0.5 - (r1.xy - 0.5) * 0.5, v2 = q - i2 - (r2.xy - 0.5) * 0.5;
+  bool first = dot(v1, v1) < dot(v2, v2);
+  vec2 v = first ? v1 : v2;
+  return vec4(v, length(v) / 0.44, first ? r1.z : r2.z);
+}
+`;
+
 /** The near point: spruces in tiers that narrow upward, and two birches that show the
  *  season. Returns light and cover. At 0, 0 is the left edge
  *  and the water. */
@@ -199,7 +214,7 @@ vec4 shore(vec2 p, float soft) {
     float n = float(i), h = hash(vec2(n, 5.0));
     float back = step(n, 4.5);
     float at = back > 0.0 ? n * 0.052 + 0.026 * h : (n - 5.0) * 0.04 - 0.012 + 0.016 * h;
-    float tall = (back > 0.0 ? 0.15 + 0.07 * h : (0.12 + 0.14 * hash(vec2(n, 9.0))) * (1.0 - 0.07 * (n - 5.0))) * uLand.y;
+    float tall = (back > 0.0 ? 0.13 + 0.09 * h : (0.09 + 0.18 * hash(vec2(n, 9.0))) * (1.0 - 0.07 * (n - 5.0))) * uLand.y;
     float t = (y - 0.006 - knoll(at)) / max(tall, 0.001);
     if (t < 0.0 || t > 1.0) continue;
     // A tree bends most at its top.
@@ -215,12 +230,12 @@ vec4 shore(vec2 p, float soft) {
     }
     // No spruce is quite straight, no two of its boughs are as long, and those on one side are not level with those on the other.
     off -= tall * 0.05 * (hash(vec2(n, 21.0)) - 0.5) * sin(t * 2.4 + h * 6.0);
-    float foot = max(tall, 0.001) * (0.17 + 0.07 * h);
+    float foot = max(tall, 0.001) * (0.16 + 0.09 * h);
     if (abs(off) > foot * 1.25 + 0.004) continue;
     // The boughs stand in whorls up the stem and droop outward, those toward the eye as much as those
     // to the sides, so a whorl is a skirt and not a roof. Its hem is not even: it hangs in sprays, some
     // longer than others.
-    float ax = off / foot, many = 13.0 + 5.0 * h, st = sqrt(t);
+    float ax = off / foot, many = 10.0 + 5.0 * h, st = sqrt(t);
     float level = t * st * many + 1.15 * sqrt(ax * ax + 0.08) + (0.35 + 0.5 * h) * smoothstep(-0.2, 0.2, ax);
     float swell = 0.5 + 0.5 * sin(ax * 7.3 - level * 1.7 + h * 3.0);
     float whorl = level + (0.2 + 0.5 * swell) * abs(sin(ax * 14.0 + level * 1.2 + h * 9.0)), tier = fract(whorl);
@@ -228,16 +243,21 @@ vec4 shore(vec2 p, float soft) {
     // How much of a whorl one pixel is: what is finer than that is evened out, and does not flicker.
     float fine = clamp(edge * 2.5 * (1.5 * st * many / max(tall, 0.001) + 0.6 / foot), 0.04, 0.5);
     // The lowest boughs have died off, so the stem shows at the foot.
-    float wide = foot * (1.0 - t) * (1.0 + 0.3 * t) * (1.0 - 0.42 * tier * (1.0 - smoothstep(1.0 - fine, 1.0, tier))) * long_ * mix(0.3, 1.0, smoothstep(0.02, 0.09 + 0.07 * h, t)) + 0.001;
+    float wide = foot * (1.0 - t) * (1.0 + 0.3 * t) * (1.0 - 0.6 * tier * (1.0 - smoothstep(1.0 - fine, 1.0, tier))) * long_ * mix(0.3, 1.0, smoothstep(0.02, 0.09 + 0.07 * h, t)) + 0.001;
     float across = off / wide;
     float sunward = mix(abs(across), across * toSun, round_);
     float facing = smoothstep(0.82 - 1.5 * abs(side), 1.0, sunward);
     // Each spruce has a green of its own, some bluer, some more yellow. The hem of a whorl is out in
     // the light of the sky; up under the whorl above it is dark, and so it is in by the stem and low down.
-    vec3 needle = mix(vec3(0.065, 0.15, 0.12), vec3(0.1, 0.165, 0.07), hash(vec2(n, 13.0))) * (0.75 + 0.45 * h);
-    float tip = smoothstep(0.3, 0.95, abs(across));
-    float open = (1.0 - smoothstep(0.3, 0.95, tier)) * smoothstep(0.0, fine, tier);
-    float form = (0.4 + 0.85 * open) * (0.66 + 0.34 * smoothstep(0.05, 0.85, abs(across))) * (0.55 + 0.45 * smoothstep(0.0, 0.45, t)) * (0.88 + 0.24 * swell);
+    // The needles hang in tufts, each light on top, and the tree is drawn in three tones of them, as
+    // the headland's trees are.
+    vec2 z_ = vec2(off / tall * 84.0, (t + abs(off) / tall * 0.6) * 42.0);
+    vec4 tf = tuftAt(z_ + 0.2 * sin(z_.yx * vec2(4.1, 5.3) + 2.0 * sin(z_ * 1.3)) + n * 7.3);
+    float open = (1.0 - smoothstep(0.3, 0.95, tier)) * smoothstep(0.0, fine, tier), tip = smoothstep(0.3, 0.95, abs(across));
+    float tone = 0.3 + 0.4 * open + 0.24 * tip + 0.16 * (across * toSun) * aside + 0.42 * tf.y + 0.26 * (tf.w - 0.5) + 0.12 * (t - 0.4);
+    float half_ = smoothstep(0.3, 0.4, tone), full = smoothstep(0.62, 0.72, tone);
+    vec3 needle = mix(vec3(0.1, 0.2, 0.15), vec3(0.17, 0.27, 0.11), hash(vec2(n, 13.0))) * (0.75 + 0.45 * h);
+    float form = 0.26 + 0.34 * half_ + 0.55 * full;
     // The sun lights the edge it stands behind, the tops of the whorls when it is high, and when it is
     // low the ends of the sprays on its side.
     float ends = (1.0 - smoothstep(0.0, 0.35, tier)) * smoothstep(0.3, 0.9, sunward) * (1.0 - high);
@@ -255,7 +275,7 @@ vec4 shore(vec2 p, float soft) {
     // The trees at the back are seen through more air than those in front.
     float far_ = back * (0.14 + 0.1 * h) + (1.0 - back) * 0.07 * fract(h * 7.3);
     lay(c, mix(lit(vec3(0.17, 0.12, 0.1), 0.2 + 0.4 * facing), air_, far_), under(abs(off) - tall * (0.008 + 0.008 * (1.0 - t))) * step(t, 0.35));
-    lay(c, mix(bough, air_, far_), under(abs(off) - wide));
+    lay(c, mix(bough, air_, far_), under(abs(off) - wide + max(0.0, tf.z - 0.45) * min(tall * 0.016, wide * 0.4)));
   }
   // The low growth stands in front of the stems. Each plant is lighter at its top, where the sky
   // reaches it, and snow lies on top of every one of them.
@@ -292,7 +312,9 @@ vec4 shore(vec2 p, float soft) {
     vec2 crown = (s - vec2(0.0, tall * 0.72)) / vec2(0.03 - 0.005 * n, tall_ * 0.46);
     crown.x *= 1.0 + 0.3 * crown.y;
     float flutter = here * 0.5 * sin(inTime(2.6) + s.y * 60.0 + n);
-    float mass = noise(s * 95.0 + n * 7.0 + flutter * 0.4), lace = noise(s * 260.0 + flutter), strand = abs(sin(s.x * 520.0 + 2.0 * sin(s.x * 170.0 + n)));
+    vec2 z_ = s * vec2(330.0, 210.0) + flutter * 0.4;
+    vec4 tf = tuftAt(z_ + 0.22 * sin(z_.yx * vec2(5.1, 6.7)) + n * 7.0);
+    float mass = noise(s * 95.0 + n * 7.0 + flutter * 0.4), lace = clamp(1.05 - 0.75 * tf.z, 0.0, 1.0), strand = abs(sin(s.x * 520.0 + 2.0 * sin(s.x * 170.0 + n)));
     float out_ = length(vec2(crown.x, crown.y / (1.0 + 0.16 * strand * step(crown.y, 0.0)))) + 0.45 * (mass - 0.5) + 0.22 * (lace - 0.5);
     // Leaves let the light through: against the sun the whole crown glows, yellower than it is.
     float through = behind * (1.0 - 0.6 * high) * smoothstep(0.0, 6.0, a);
@@ -318,7 +340,8 @@ vec4 shore(vec2 p, float soft) {
     float gap = 0.1 + 0.25 * crown.x * crown.x + 0.06 * out_ * out_ + uYear.z;
     float full = (1.0 - smoothstep(0.9, 0.98, out_)) * smoothstep(gap - 0.04, gap + 0.04, mass + 0.4 * (lace - 0.5));
     // A mass of leaves is light on top and dark under, and so is the crown as a whole.
-    float body = 0.45 + 0.7 * mass + 0.2 * crown.y + 0.35 * (lace - 0.5);
+    float tone = 0.3 + 0.7 * (mass - 0.3) + 0.2 * crown.y + 0.2 * crown.x * toSun + 0.6 * tf.y + 0.34 * (tf.w - 0.5);
+    float body = 0.42 + 0.3 * smoothstep(0.2, 0.3, tone) + 0.36 * smoothstep(0.5, 0.6, tone);
     lay(c, lit(mix(leaf, leaf * vec3(1.25, 1.15, 0.55), 0.6 * through) * body, max(0.15 + 0.8 * smoothstep(-0.8, 0.9, crown.x * toSun + crown.y * 0.5) * (1.0 - 0.5 * behind), through * (0.4 + 0.9 * mass))), full);
   }
   // Snow on the ground is in shade at the foot of the bank and catches the light on its top.
@@ -360,18 +383,6 @@ float groundAt(float u, float X) {
  *  midnight sun and the low northern sky are seen through it. Returns light and cover. */
 const HOME = `// How far round from north a way is, in turns: -0.5 to 0.5, with east above 0.
 float northOf(float t) { return fract(t + 0.5) - 0.5; }
-// Foliage grows in tufts: a spray of needles, a bunch of leaves. The tuft nearest to a place, of two
-// sets that lie in between one another, each tuft a little off its spot: xy is the way from the
-// tuft's middle to the place, z how far out in the tuft that is, 1 at its edge and over between
-// tufts, and w a number of the tuft's own.
-vec4 tuftAt(vec2 q) {
-  vec2 i1 = floor(q), i2 = floor(q + 0.5);
-  vec4 r1 = texelFetch(uHash, ivec2(i1) & 255, 0), r2 = texelFetch(uHash, (ivec2(i2) + 97) & 255, 0);
-  vec2 v1 = q - i1 - 0.5 - (r1.xy - 0.5) * 0.5, v2 = q - i2 - (r2.xy - 0.5) * 0.5;
-  bool first = dot(v1, v1) < dot(v2, v2);
-  vec2 v = first ? v1 : v2;
-  return vec4(v, length(v) / 0.44, first ? r1.z : r2.z);
-}
 ${GROUND_AT}//<front
 // A pine that stands at a place along the horizon, with its foot at a height in the picture. The
 // stem is bare most of the way up: grey bark in plates at the foot, thin and red higher up, wider
@@ -425,48 +436,59 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
   }
   if (t < 0.5) return;
   vec2 q = vec2(off, y - foot);
-  // Needles stand in sprays, so the edge of the crown is made of them, with sky between. A spray
-  // is lit on top and on the side the sun is on, and dark underneath. The pads behind the stem have
-  // sprays of their own, smaller as they are further off, and move less than the near ones with the head.
-  float lumpy = noise(q * (26.0 / tall) + h * 5.0), aside = uHead.x * tall * 0.012, rows = 0.5 + 0.5 * sin(q.x * (150.0 / tall) + 5.0 * sin(q.y * (40.0 / tall)) + h * 20.0);
-  float wisp = noise(q * (61.0 / tall) + h * 11.0);
+  // The crown gives in the wind, its outer parts the most, and they nod as they go. The air moves the
+  // place that is looked at, and not one mass or another, so nothing slides over anything else.
+  float give = tall * 0.011 * mix(bend, bough, 0.5 + 0.5 * sin(q.y * (9.0 / tall) + h * 20.0)) * (0.35 + abs(q.x) / (tall * 0.2));
+  q += give * vec2(-0.8, 0.7 * clamp(q.x / (tall * 0.05), -1.0, 1.0));
+  // Needles grow in tufts, and the crown is made of whole ones, each round and lit by itself: light on
+  // top and dark underneath, with needles that stand out at its rim. Those behind the stem are a set
+  // of their own, smaller as they are further off, and move less than the near ones with the head.
+  float aside = uHead.x * tall * 0.012, cell = tall * 0.027;
+  // Where two tufts meet their needles go in among each other: the line between them is ragged, not straight.
+  vec2 z_ = q / cell, mesh = 0.2 * sin(z_.yx * vec2(4.1, 5.3) + 2.0 * sin(z_ * 1.3 + h * 9.0)) + 0.1 * sin(z_.yx * vec2(17.0, 13.0) + z_ * 9.0);
+  vec4 near_ = tuftAt(z_ + mesh + h * 9.0), far_ = tuftAt((z_ - vec2(aside / cell, 0.0)) * 1.25 + mesh + h * 5.0 + 17.0);
+  float quiver = 0.05 * min(1.0, uFall.z * 3.0) * sin(inTime(2.3) + near_.w * 40.0);
+  vec2 star = abs(fract(vec2(atan(near_.y, near_.x + 1e-5), atan(far_.y, far_.x + 1e-5)) * 1.75 + vec2(near_.w, far_.w) * 7.0) - 0.5);
+  float open_ = 1.0 - abs(toSun);
   // Against a low sun the needles at the edge of the crown catch its light.
-  vec3 glow = key * vec3(1.0, 0.86, 0.55) * 0.3 * (1.0 - high) * (0.25 + 0.75 * (1.0 - abs(toSun)));
-  for (int j = 0; j < 7; j++) {
-    float m = float(j), a1 = hash(vec2(h * 91.0 + m, 3.0)), a2 = hash(vec2(g2 * 57.0 + m, 4.0)), sd = mod(m, 2.0) * 2.0 - 1.0, back = step(m, 2.5);
-    // First the three pads behind the stem, close in to it, and then the four in front: of these
-    // the lowest reach furthest out, and the top is one small pad.
-    float lift = mix((m - 3.0) / 3.0, (m + 0.6) / 3.3, back), reach = tall * (0.03 + 0.17 * a1) * (1.0 - 0.8 * lift * lift) * (1.0 - 0.45 * back);
-    // A pad rides on the end of its limb: it nods and swings in the wind, the outer ones the most.
-    float out_ = reach / (tall * 0.2), nod = tall * 0.011 * mix(bend, bough, a1) * (0.35 + out_);
-    vec2 pc = vec2(sd * reach, tall * (0.66 + 0.3 * lift + 0.03 * (a2 - 0.5)) - sd * nod * 0.7);
-    vec2 rr = tall * vec2(0.085 + 0.065 * a2, 0.04 + 0.025 * a1) * (0.76 + 0.9 * lift * (1.0 - lift) + 0.12 * back) * vec2(1.0, 0.85 + 0.45 * lift);
-    // The limb goes out from the stem and bends up to its pad, and it is crooked. It is round, lit from above.
-    float xs = q.x * sd, along = clamp(xs / max(reach, 1e-4), 0.0, 1.0), th = tall * 0.0055 * (1.0 - 0.6 * along);
+  vec3 glow = key * vec3(1.0, 0.86, 0.45) * 0.34 * (1.0 - high) * (0.3 + 0.7 * open_);
+  for (int j = 0; j < 9; j++) {
+    float m = float(j), a1 = hash(vec2(h * 91.0 + m, 3.0)), a2 = hash(vec2(g2 * 57.0 + m, 4.0)), sd = mod(m, 2.0) * 2.0 - 1.0, back = step(m, 3.5);
+    // First the four masses behind the stem, close in to it, and then the five in front: of these
+    // the lowest reach furthest out, and the top is one round cap.
+    float lift = mix((m - 4.0) / 4.0, (m + 0.5) / 4.2, back), reach = tall * (0.045 + 0.15 * a1) * (1.0 - 0.85 * lift * lift) * (1.0 - 0.4 * back);
+    vec2 pc = vec2(sd * reach, tall * (0.655 + 0.29 * lift + 0.035 * (a2 - 0.5)));
+    vec2 rr = tall * vec2(0.085 + 0.05 * a2, 0.046 + 0.022 * a1) * (0.8 + 0.8 * lift * (1.0 - lift) + 0.1 * back);
+    // The limb goes out from the stem and bends up to its mass, crooked, round and lit from above.
+    float xs = q.x * sd, along = clamp(xs / max(reach, 1e-4), 0.0, 1.0), th = tall * 0.006 * (1.0 - 0.6 * along);
     float dy = q.y - mix(pc.y - reach * 0.6 - rr.y, pc.y - rr.y * 0.4, along * (2.0 - along)) - tall * 0.03 * sin(along * 7.0 + a2 * 30.0) * along * (1.0 - along);
-    lay(c, lit(vec3(0.52, 0.29, 0.15) * (0.75 + 0.35 * clamp(dy / th, -1.0, 1.0)), 0.12 + 0.5 * smoothstep(0.0, 1.0, sd * toSun)), under(abs(dy) - th) * step(0.0, xs) * step(xs, reach));
-    vec2 k = (q - pc - vec2(back * aside + nod * 0.8, 0.0)) / rr;
+    lay(c, lit(vec3(0.56, 0.3, 0.15) * (0.7 + 0.4 * clamp(dy / th, -1.0, 1.0)), 0.12 + 0.6 * smoothstep(0.0, 1.0, sd * toSun)), under(abs(dy) - th) * step(0.0, xs) * step(xs, reach));
+    vec4 tf = mix(near_, far_, back);
+    float size = cell * (1.0 - 0.2 * back), fringe = mix(star.x, star.y, back);
+    vec2 o = q - pc - vec2(back * aside, 0.0), k = o / rr, mid = (o - tf.xy * size) / rr;
     // It tilts up toward its outer end, one more and one less.
-    k.y -= sd * k.x * (a1 - 0.25) * 0.45;
-    // Under a pad it is dark: on the stem, the limbs and the pads below it.
-    c.rgb *= 1.0 - 0.38 * (1.0 - smoothstep(0.5, 1.5, length(k + vec2(0.0, 0.9))));
-    // Flat underneath and heaped on top. A pad is made of whole sprays: where the middle of a
-    // spray is in it, the spray is there, smaller the nearer the rim it stands, so the rim is
-    // bristly and nothing floats free of it. Here and there the sky is seen through a pad.
-    k.y *= k.y < 0.0 ? 1.45 : 1.0;
-    // The outline is smooth and its own: heaps and hollows a few sprays wide, a hole to the sky here
-    // and there. Only at the very rim do the sprays show, as needles that stand out of it.
-    float d = length(k) - 1.0 + (lumpy - 0.5) * 0.5 + (wisp - 0.5) * 0.18 + 0.8 * smoothstep(0.64, 0.86, lumpy) * (1.0 - smoothstep(0.45, 0.8, length(k)));
-    d += 0.07 * rows * smoothstep(-0.45, 0.0, d);
-    // A pad is light on top and toward the sun, and dark underneath and in between its sprays.
-    float heap = k.y + (lumpy - 0.5) * 1.1 + (wisp - 0.5) * 0.5 + 0.1 * rows, topl = 0.55 * crisp(0.5 + 1.2 * (heap + 0.25)) + 0.45 * crisp(0.5 + 1.2 * (heap - 0.3)), rim = smoothstep(-0.3, 0.9, k.x * toSun);
-    vec3 needle = mix(vec3(0.035, 0.085, 0.07), vec3(0.16, 0.26, 0.12), topl) * (1.0 - 0.3 * back);
-    vec3 pad = lit(needle * (0.32 + 0.78 * topl), 0.07 + (0.5 * topl * high + 0.9 * rim * (0.4 + 0.6 * topl)) * 0.8);
-    pad += glow * smoothstep(-0.16, -0.1, d) * 0.75 * (0.35 + 0.65 * topl);
-    // Snow lies on top of a pad, deepest in the middle of each spray, and the needles at the rim stand out of it.
-    pad = mix(pad, mix(shade_, white, 0.25 + 0.5 * topl), uYear.x * smoothstep(0.0, 0.08, k.y + (lumpy - 0.5) * 0.7 + 0.12 * rows - 0.1) * smoothstep(-0.02, -0.14, d) * 0.94);
-    // The stem stands in front of the pads behind it.
-    lay(c, pad, under(d * min(rr.x, rr.y) * 1.3) * (1.0 - 0.92 * back * stemOn * (1.0 - smoothstep(0.8, 0.9, t))));
+    float tilt = sd * (a1 - 0.25) * 0.45;
+    k.y -= k.x * tilt; mid.y -= mid.x * tilt;
+    // Under a mass it is dark: on the stem, the limbs and the masses below it.
+    c.rgb *= 1.0 - 0.34 * (1.0 - smoothstep(0.5, 1.5, length(k + vec2(0.0, 0.9))));
+    // Heaped on top, flatter underneath, with a smaller heap on its one shoulder. A tuft whose middle
+    // is in it is there whole, and at the rim the sky is seen in between the tufts.
+    vec2 heap = (mid - vec2(sd * (0.3 + 0.4 * a2), 0.62)) * 1.75;
+    float in_ = 1.0 - min(length(mid * vec2(1.0, mid.y < 0.0 ? 1.7 : 1.1)), length(heap)) + 0.3 * (tf.w - 0.6);
+    float d = in_ < 0.0 ? 1.0 : mix(tf.z * 1.02 - 1.0 + 0.9 * fringe, -1.0, smoothstep(0.12, 0.5, in_));
+    // Three tones, by how the mass is turned to the light and how the tuft in it is.
+    float tone = 0.5 + 0.3 * k.y + 0.2 * k.x * toSun + 0.42 * tf.y + 0.26 * tf.x * toSun + 0.3 * (tf.w - 0.5) + quiver + 0.34 * (fringe - 0.25) * tf.z;
+    float half_ = smoothstep(0.3, 0.38, tone), full = smoothstep(0.6, 0.68, tone);
+    vec3 needle = mix(mix(vec3(0.028, 0.07, 0.066), vec3(0.075, 0.15, 0.085), half_), vec3(0.2, 0.3, 0.12), full) * (0.9 + 0.2 * tf.w);
+    vec3 mass = lit(needle, 0.06 + (0.55 * high + 0.95 * smoothstep(-0.5, 0.8, k.x * toSun) * abs(toSun) + 0.25 * open_) * (0.25 * half_ + 0.75 * full));
+    // Those behind have a little of the sky's light in them, so the ones in front stand out.
+    mass = mix(mass, mix(low, top, 0.5) * 0.5, 0.16 * back);
+    mass += glow * (0.35 * full + smoothstep(0.35, 0.0, in_) * (0.3 + 0.7 * half_));
+    // Snow lies on top of it, in a cushion on each tuft that has the sky over it.
+    float cap = smoothstep(0.5, 0.58, 0.5 + 0.45 * k.y + 0.75 * tf.y + 0.1 * (tf.w - 0.5));
+    mass = mix(mass, mix(shade_, white, 0.2 + 0.6 * full), uYear.x * cap * 0.94);
+    // The stem stands in front of the masses behind it.
+    lay(c, mass, under(d * size * 0.44) * (1.0 - 0.92 * back * stemOn * (1.0 - smoothstep(0.8, 0.9, t))));
   }
 }
 //front>
@@ -510,9 +532,9 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
     // hangs steepest near the stem and levels out toward its end, it is not straight, and the sprays
     // that hang from it end in points, one beside another. Each bough is widest where its sprays
     // hang lowest, and the one over it is cut in above it.
-    float whorl = t * sqrt(t) * (10.0 + 5.0 * h) + reach * (5.2 - 6.0 * reach) + right * (0.3 + 0.4 * h)
-      + 0.42 * (noise(vec2(reach * 44.0 + h * 70.0, t * 9.0 + right * 5.0)) - 0.3)
-      + 0.5 * reach * bendS * (right * 2.0 - 1.0) * (0.6 + 0.4 * sin(h * 30.0 + t * 9.0)), layer = fract(whorl);
+    float whorl = t * sqrt(t) * (10.0 + 5.0 * h) + reach * (5.2 - 6.0 * reach) + smoothstep(-0.035, 0.035, off / tall) * (0.3 + 0.4 * h)
+      + 0.42 * (noise(vec2(off / tall * 44.0 + h * 70.0, t * 9.0)) - 0.3)
+      + 0.5 * reach * bendS * clamp(off / tall * 30.0, -1.0, 1.0) * (0.6 + 0.4 * sin(h * 30.0 + t * 9.0)), layer = fract(whorl);
     float long_ = 0.62 + 0.56 * hash(vec2(floor(whorl) + nn * 7.0, salt + right * 3.0));
     float wide = tall * (0.165 + 0.06 * h) * (1.0 - t) * (1.0 - 0.72 * smoothstep(0.05, 0.9, layer)) * long_ * mix(0.05, 1.0, smoothstep(-0.03, 0.05, t + 0.03 * (layer - 0.5))) + 0.001;
     // The lowest boughs end above the ground, some lower than others, and only the stem goes down to it.
@@ -526,30 +548,31 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
   // The needles hang in sprays from the boughs, longer than they are wide and in lines that go down
   // and out as the boughs do: each is light on top, where the sky and the sun reach it, and dark
   // underneath, and at the ends of the boughs the sprays stand out one by one.
-  // They are large enough to be seen one by one, and they droop as the boughs do.
-  vec4 tf = tuftAt(vec2(offB / tallB * 90.0, (tB + abs(offB) / tallB * 0.6) * 37.0) + kind * 9.0);
-  float ball = 0.5, gap = 0.0, tip = 1.0 - deep_;
-  tf.w = 0.5;
-  // A bough is in the shade of the one over it where it comes out from under it, and takes the light
-  // where it hangs out lowest.
-  float under_ = smoothstep(0.5, 0.58, tier + 0.12 * tf.y), out_ = 1.0 - smoothstep(0.2, 0.27, tier + 0.16 * tf.y);
+  // They are large enough to be seen one by one, and they droop as the boughs do. Where two meet,
+  // their needles go in among each other.
+  vec2 z_ = vec2(offB / tallB * 96.0, (tB + abs(offB) / tallB * 0.6) * 46.0);
+  vec4 tf = tuftAt(z_ + 0.2 * sin(z_.yx * vec2(4.1, 5.3) + 2.0 * sin(z_ * 1.3)) + 0.12 * sin(z_.yx * vec2(17.0, 13.0) + z_ * 9.0) + kind * 9.0);
+  float tip = 1.0 - deep_, high = smoothstep(8.0, 40.0, a);
   float lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
-  // Dark in under the boughs and near the stem, lighter at the tips and on the side the sun is on.
-  vec3 needle = mix(vec3(0.03, 0.065, 0.058), vec3(0.135, 0.215, 0.1), ball * (0.35 + 0.65 * tip)) * (0.8 + 0.4 * kind) * (0.8 + 0.4 * tf.w) * (1.0 + 0.8 * tip * out_);
+  // Three tones, as on the pines: a bough is light where it hangs out over the one below and on the side
+  // the sun is on, and dark where it comes out from under the one above, and in by the stem.
+  float tone = 0.74 - 0.72 * tier + 0.26 * tip + 0.2 * (facing - 0.5) * abs(toSun) + 0.42 * tf.y + 0.22 * tf.x * toSun + 0.26 * (tf.w - 0.5);
+  float half_ = smoothstep(0.36, 0.44, tone), full = smoothstep(0.7, 0.78, tone);
+  vec3 needle = mix(mix(vec3(0.022, 0.056, 0.054), vec3(0.055, 0.118, 0.082), half_), vec3(0.125, 0.215, 0.115), full) * (0.85 + 0.3 * kind) * (0.9 + 0.2 * tf.w);
   // A low sun is warm on the side it reaches.
-  needle = mix(needle, needle * vec3(1.55, 1.2, 0.7), lowSun * facing * (0.4 + 0.6 * ball));
-  vec3 bough = lit(needle * (1.0 - 0.75 * under_) * (0.5 + 0.35 * out_ + 0.25 * tip) * (1.0 - 0.45 * gap), 0.07 + (0.75 * facing * (0.35 + 0.65 * out_) + 0.3 * smoothstep(10.0, 40.0, a) * out_) * (0.35 + 0.9 * ball));
+  needle = mix(needle, needle * vec3(1.55, 1.2, 0.7), lowSun * facing * full);
+  vec3 bough = lit(needle, 0.07 + (0.85 * facing * abs(toSun) + 0.5 * high + 0.2 * (1.0 - abs(toSun))) * (0.25 * half_ + 0.75 * full));
   // Against a low sun the sprays at the edge catch its light.
-  bough += key * vec3(1.0, 0.84, 0.52) * 0.22 * lowSun * (1.0 - abs(toSun)) * smoothstep(0.7, 1.0, tip) * ball * (1.0 - gap);
+  bough += key * vec3(1.0, 0.84, 0.45) * 0.26 * lowSun * (1.0 - abs(toSun)) * smoothstep(0.55, 0.95, tip) * (0.2 + 0.8 * half_);
   bough = mix(bough, lit(vec3(0.2, 0.15, 0.12), 0.15), stem_);
   // Snow lies along the top of every bough. The sprays hang dark under it, and it is dark in under the bough above.
-  float snowy = smoothstep(0.08, 0.16, tier + 0.08 * (tf.w - 0.5)) * (1.0 - smoothstep(0.34, 0.6, tier + 0.24 * (tf.w - 0.5))) * (0.55 + 0.45 * tip);
-  bough = mix(bough, mix(shade_, white, 0.25 + 0.5 * facing + 0.07 * ball), uYear.x * (1.0 - stem_) * snowy * (1.0 - 0.25 * gap) * 0.92);
+  float snowy = smoothstep(0.08, 0.16, tier + 0.3 * tf.y + 0.08) * (1.0 - smoothstep(0.42, 0.56, tier - 0.3 * tf.y + 0.24 * (tf.w - 0.5)));
+  bough = mix(bough, mix(shade_, white, 0.2 + 0.45 * facing + 0.2 * full), uYear.x * (1.0 - stem_) * snowy * 0.92);
   // In behind the nearest one it is dark: there the one behind shows, in its shadow.
   vec3 dim = mix(lit(vec3(0.03, 0.06, 0.05) * (0.8 + 0.4 * kind), 0.05), shade_ * 0.42, uYear.x * 0.5);
   // The edge is made of sprays, not cut straight. They are bitten out of the outer half of a bough
   // only, so nothing comes loose of the tree.
-  float bite = max(0.0, tf.z - 0.45) * min(tallB * 0.014, wideB * 0.35) * (1.0 - stem_) * smoothstep(0.0, 0.1, 1.0 - tB);
+  float bite = max(0.0, tf.z - 0.45) * min(tallB * 0.016, wideB * 0.4) * (1.0 - stem_) * smoothstep(0.0, 0.1, 1.0 - tB);
   float on = under(bite - mine), all_ = max(on, under(bite - best));
   vec3 ink = mix(dim, bough, on / max(all_, 1e-3));
   if (byDeep > front) ink = mix(ink, dim, smoothstep(-tallB * 0.035, -edge, by));
@@ -574,10 +597,10 @@ void birches(inout vec4 c, float X, float y, float trees, float toSun, vec3 shad
     // whole or not at all, and so is a bunch, by where its middle is: the edge of a clump is made of
     // bunches, and none of them hangs loose in the air.
     vec2 o = vec2(off / tall, t), q = o * vec2(62.0, 27.0) + h * 9.0, wC = vec2(0.13 + 0.05 * g2, 0.36);
-    vec4 big = tuftAt(o * vec2(13.0, 7.5) + vec2(h, g2) * 9.0);
+    vec4 big = tuftAt(o * vec2(13.0, 7.5) + 0.22 * sin(o.yx * vec2(61.0, 83.0) + h * 20.0) + 0.1 * sin(o.yx * vec2(190.0, 230.0)) + vec2(h, g2) * 9.0);
     // Birch leaves are never still: each clump's bunches shiver in what wind there is.
     q.x += 0.3 * sin(inTime(2.2 + 2.0 * big.w) + big.w * 30.0) * min(1.0, uFall.z * 3.0);
-    vec4 tf = tuftAt(q);
+    vec4 tf = tuftAt(q + 0.16 * sin(q.yx * vec2(5.1, 6.7) + h * 9.0));
     // The crown is an oval that is widest low down. k2 is the place in it, and kc the place of the clump's middle.
     vec2 k2 = vec2(o.x, t - 0.64) / wC, kc = k2 - big.xy / (vec2(13.0, 7.5) * wC);
     k2.x /= 1.0 - 0.22 * k2.y;
@@ -591,8 +614,7 @@ void birches(inout vec4 c, float X, float y, float trees, float toSun, vec3 shad
     float airy = noise(o * vec2(31.0, 22.0) + g2 * 20.0);
     far_ += 0.55 * max(0.0, tf.z - 0.45) * smoothstep(-0.6, 0.0, far_) + max(airy - 0.45, -0.07) * 0.7;
     float bunch = under(far_ * tall * 0.045);
-    float ball = clamp(0.5 + tf.y * 1.4 + tf.x * toSun, 0.0, 1.0), topl = crisp(0.5 + v.y * 1.7 + v.x * toSun * 0.9);
-    ball = 0.5;
+    float ball = clamp(0.5 + tf.y * 1.4 + tf.x * toSun, 0.0, 1.0), tone = 0.5 + v.y * 1.1 + v.x * toSun * 0.6 + tf.y * 0.55 + tf.x * toSun * 0.3 + 0.36 * (tf.w - 0.5) + 0.22 * k2.y, topl = 0.45 * smoothstep(0.3, 0.38, tone) + 0.55 * smoothstep(0.62, 0.7, tone);
     // Leaves let the light through: with the sun behind it the crown glows, yellower than it is.
     float through = (1.0 - abs(toSun)) * smoothstep(0.0, 6.0, a) * (1.0 - smoothstep(20.0, 45.0, a));
     // A clump is light on top and on the sun's side and dark underneath, and so is each bunch in it.
@@ -1292,6 +1314,9 @@ void main() {
     camp_ *= 1.0 - fore_.a * max(1.0 - smoothstep(0.225, 0.24, p.y), smoothstep(0.53, 0.57, aside_));
     c = c * (1.0 - camp_.a) + camp_.rgb * (1.0 - 0.6 * bolt.x);
   }
+  // The animals sit in front of the trees they are in, and behind the reeds.
+  vec4 wild_ = textureLod(uWild, p, 0.0);
+  c = c * (1.0 - wild_.a) + wild_.rgb * (1.0 - 0.6 * bolt.x);
   vec4 front = reeds(p);
   front.rgb *= 1.0 - 0.6 * bolt.x;
   c = mix(c, front.rgb, front.a);
@@ -1377,7 +1402,7 @@ export const LANDSCAPE = WORLD + LIGHT + GUSTS + REEDS + RAYS + ALL;
  *  `uNear`: the point for itself, for its mirror image, and for the shadow it throws over the lake,
  *  the headland only for itself. Clear where neither is.
  *  Its foot is drawn on a little way under the waterline, so that a blurred reading keeps its edge. */
-export const NEAR = WORLD + LIGHT + GUSTS + POINT + `void main() {
+export const NEAR = WORLD + LIGHT + GUSTS + TUFTS + POINT + `void main() {
   // Most of the picture is not the point: nothing is worked out there, not even the light.
   float k = clamp(uWide * 0.55, 0.8, 1.2);
   BASE = baseNow();
@@ -1402,10 +1427,10 @@ const HOME_MAIN = `void main() {
 /** The headland one stands on, with its ground, its forest and the shadows of its pines, drawn once
  *  a frame for the picture to read from `uHome`. It is a program of its own so that neither it nor
  *  the point's takes long to build. */
-export const HOMELAND = WORLD + LIGHT + GUSTS + half("back") + HOME_MAIN;
+export const HOMELAND = WORLD + LIGHT + GUSTS + TUFTS + half("back") + HOME_MAIN;
 /** What stands in front on the headland, the pines and the grass at one's feet, for the picture to
  *  read from `uFront` and lay over `uHome`. Apart from the rest for the same reason. */
-export const HOMEFRONT = WORLD + LIGHT + GUSTS + half("front") + HOME_MAIN;
+export const HOMEFRONT = WORLD + LIGHT + GUSTS + TUFTS + half("front") + HOME_MAIN;
 /** The camp on the headland, and the light its fire throws on what is round it, for `GROVE` to read
  *  from `uCamp`. Clear where neither is. */
 export const CAMP = WORLD + LIGHT + CAMPED;
@@ -1444,6 +1469,8 @@ export const FLOCK = WORLD + LIGHT + BIRDS + `void main() {
   oColour = flock(vAt);
 }
 `;
+/** The animals in the trees alone, as the picture reads them from `uWild`, while any are in sight. */
+export const WILD = WORLD + LIGHT + GUSTS + WILDLIFE;
 /** Fog, rain, snow and lightning, laid over the finished picture that it reads from `uScene`, on
  *  the days that have them. */
 export const FALLING = WORLD + LIGHT + RAYS + FALL + `void main() {

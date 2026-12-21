@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { CROW, OWL, PECKER, PINES, POINT_DEEP, SONGBIRD, SQUIRREL, groundAt, hash, wildlifeAt, type Creature, type Wilds } from "../src/wildlife";
+
+const sky = (more: Partial<Wilds> = {}): Wilds => ({ sun: 20, falling: 0, wind: 0.2, fog: 0, thunder: 0, frost: 0, trees: 1, point: 1, ...more });
+const night = sky({ sun: -20 });
+const START = 1_800_000_000;
+/** Every third second of two hours. */
+const moments = Array.from({ length: 2400 }, (_, i) => START + i * 3);
+const kinds = (all: Creature[]) => new Set(all.map((one) => one.kind));
+/** What the scene draws has to be numbers, every one. */
+const whole = (one: Creature) => [one.kind, one.x, one.y, one.deep, one.size, one.turn, one.back, one.limb, one.mood, one.look, one.coat, one.sway, one.gust, one.own, one.show].every(Number.isFinite);
+
+describe("the animals in the trees", () => {
+  it("are the same at the same moment, and are whole", () => {
+    for (const at of moments) for (const air of [sky(), night]) {
+      const all = wildlifeAt(at, air);
+      expect(all).toEqual(wildlifeAt(at, air));
+      expect(all.every(whole)).toBe(true);
+      expect(all.length).toBeLessThanOrEqual(16);
+    }
+  });
+
+  it("are squirrels, birds and a woodpecker by day, and only owls at night", () => {
+    const day = new Set(moments.flatMap((at) => [...kinds(wildlifeAt(at, sky()))]));
+    expect([...day].sort()).toEqual([SONGBIRD, SQUIRREL, PECKER]);
+    for (const at of moments) expect([...kinds(wildlifeAt(at, night))]).toEqual([OWL]);
+  });
+
+  it("are never owls and small birds at once as day turns to night", () => {
+    for (let sun = -10; sun < 2; sun += 0.1) expect(kinds(wildlifeAt(START, sky({ sun }))).has(OWL) && kinds(wildlifeAt(START, sky({ sun }))).size > 1).toBe(false);
+  });
+
+  it("stay away in a storm, in hard rain and where no such trees grow", () => {
+    for (const more of [{ thunder: 1 }, { falling: 1 }, { wind: 1 }, { fog: 1 }, { trees: 0 }]) for (const sun of [20, -20]) expect(wildlifeAt(START, sky({ sun, ...more }))).toEqual([]);
+  });
+
+  it("go from place to place without a jump", () => {
+    // Followed by their order, which stays the same as long as as many are out.
+    for (const air of [sky(), night]) for (let at = START; at < START + 400; at += 1 / 30) {
+      const now = wildlifeAt(at, air), then = wildlifeAt(at + 1 / 30, air);
+      if (now.length !== then.length) continue;
+      now.forEach((one, i) => {
+        const next = then[i]!;
+        if (one.kind !== next.kind || one.show < 0.05) return;
+        expect(Math.hypot(one.x - next.x, one.y - next.y)).toBeLessThan(0.045);
+      });
+    }
+  });
+
+  it("come and go out of sight or a little at a time", () => {
+    for (let at = START; at < START + 400; at += 1 / 30) {
+      const now = wildlifeAt(at, sky()).filter((one) => one.kind === SQUIRREL), then = wildlifeAt(at + 1 / 30, sky()).filter((one) => one.kind === SQUIRREL);
+      if (now.length === then.length) continue;
+      const more = now.length > then.length ? now : then;
+      expect(Math.min(...more.map((one) => one.show))).toBeLessThan(0.1);
+    }
+  });
+
+  it("have the squirrels on a stem or on the ground, and on land", () => {
+    for (const at of moments) for (const one of wildlifeAt(at, sky()).filter((one) => one.kind === SQUIRREL)) {
+      const foot = 0.36 - one.deep;
+      const climbs = PINES.some((p) => Math.abs(p.deep - one.deep) < 1e-9 && Math.abs(one.x - p.at) < p.tall * 0.09);
+      if (!climbs) {
+        expect(one.y - foot).toBeLessThan(0.08);
+        expect(foot).toBeLessThan(groundAt(Math.abs(one.x) / 6.4, one.x));
+      }
+    }
+  });
+
+  it("have no bird stand on the lake", () => {
+    for (const at of moments) for (const one of wildlifeAt(at, sky()).filter((one) => one.kind === SONGBIRD && one.mood === 0 && one.deep !== POINT_DEEP)) {
+      if (one.sway === 0) expect(one.y - 0.01).toBeLessThan(groundAt(Math.abs(one.x) / 6.4, one.x));
+    }
+  });
+
+  it("have no two birds sit in one place", () => {
+    for (const at of moments) {
+      const sitting = wildlifeAt(at, sky()).filter((one) => one.kind === SONGBIRD && one.mood === 0);
+      const spots = new Set(sitting.map((one) => `${one.x.toFixed(3)},${one.y.toFixed(1)}`));
+      expect(spots.size).toBe(sitting.length);
+    }
+  });
+
+  it("have crows on the point, all year, and owls there at night", () => {
+    for (const frost of [0, 1]) expect(wildlifeAt(START, sky({ frost })).filter((one) => one.coat === CROW && one.deep === POINT_DEEP)).toHaveLength(5);
+    expect(wildlifeAt(START, night).filter((one) => one.deep === POINT_DEEP)).toHaveLength(1);
+  });
+
+  it("know the trees by the scene's own numbers", () => {
+    for (let n = -5; n < 5; n++) for (const salt of [55, 61, 63]) {
+      const v = hash(n, salt);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(1);
+    }
+    expect(PINES.filter((p) => p.camp).map((p) => +p.at.toFixed(6))).toEqual([0.3, 0.58]);
+    expect(PINES.filter((p) => p.at < 0).length).toBeGreaterThan(1);
+  });
+});
