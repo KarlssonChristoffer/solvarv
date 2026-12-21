@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { airOf, dice } from "../src/air";
+import { airAt, airOf, between, dice } from "../src/air";
 import { asWeather } from "../src/live";
 
 const year = Array.from({ length: 365 }, (_, i) => 20454 + i);
@@ -117,5 +117,45 @@ describe("the weather a picture draws", () => {
     expect(rows).toBeGreaterThan(10);
     expect(fog).toBeGreaterThan(2);
     expect(fog).toBeLessThan(40);
+  });
+});
+
+describe("the weather between two days", () => {
+  const cloud = (day: number) => dice(day, 1);
+  const at = (moment: number, frost = 0) => airAt(moment, cloud, false, () => frost);
+  const all = ({ cloud, air }: ReturnType<typeof at>) => [cloud, ...air.fall, ...air.deck, ...air.kind];
+
+  it("is a day's own at its noon and halfway to the next day's at midnight", () => {
+    for (const day of year) {
+      expect(at(day)).toEqual({ cloud: cloud(day), air: airOf(null, cloud(day), day) });
+      const [one, two, mid] = [at(day), at(day + 1), at(day + 0.5)];
+      expect(mid.cloud).toBeCloseTo((one.cloud + two.cloud) / 2);
+      mid.air.deck.forEach((v, i) => expect(v).toBeCloseTo((one.air.deck[i]! + two.air.deck[i]!) / 2));
+    }
+  });
+
+  it("never changes more than a little in five minutes, at midnight or at noon either", () => {
+    const step = 1 / 288;
+    for (const frost of [0, 1]) for (const day of year.slice(0, 120)) for (let i = 0; i < 288; i++) {
+      const a = all(at(day + i * step, frost)), b = all(at(day + (i + 1) * step, frost));
+      a.forEach((v, k) => expect(Math.abs(v - b[k]!)).toBeLessThan(0.02));
+    }
+  });
+
+  it("does not let rain fall out of a sky that is mostly clear", () => {
+    for (const day of year) for (let i = 6; i <= 18; i++) {
+      const { fall, deck } = at(day + i / 24).air;
+      if (deck[0]! < 0.2) expect(fall[0]).toBe(0);
+    }
+  });
+
+  it("takes a number from one day's to the next without turning back on the way", () => {
+    let last = -1;
+    for (let i = 0; i <= 24; i++) {
+      const v = between(7 + i / 24, (day) => day);
+      expect(v).toBeGreaterThan(last);
+      last = v;
+    }
+    expect(last).toBe(8);
   });
 });

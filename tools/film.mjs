@@ -43,6 +43,8 @@ const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
 const JONKOPING = { lat: 57.78, lon: 14.16, tz: "Europe/Stockholm" };
 // The time played slowly: from `from` minutes after midnight on, `pace` minutes a second.
 const clock = (from, pace) => `{ const m = ${from} + t * ${pace}; e.setAttribute("time", String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(Math.floor(m % 60)).padStart(2, "0")); }`;
+// The time pulled along by hand from `from` minutes after midnight on `date`, `pace` minutes a second, for four seconds and then back.
+const pulled = (date, from, pace) => `{ const m = ${from} + (4 - Math.abs(4 - t)) * ${pace}, on = Math.floor(m / 1440); e.setAttribute("date", new Date(Date.parse("${date}") + on * 864e5).toISOString().slice(0, 10)); e.hold(m - on * 1440, true); }`;
 // A clear, cold day with snow on the ground, so the sun is seen.
 const CLEAR = { cloud: 0.04, temperature: -4, snow: 0.08, wind: 2 };
 /** Each film: where, what it starts at, and what is done to it each picture, as the body of a
@@ -61,6 +63,27 @@ const FILMS = {
   // behind them and comes up from behind them, the time playing slowly.
   "hill-sunset": { ...JONKOPING, date: "2026-12-19", time: "14:40", weather: CLEAR, seconds: 10, each: clock(880, 5) },
   "hill-sunrise": { ...JONKOPING, date: "2026-12-19", time: "08:50", weather: CLEAR, seconds: 15, each: clock(530, 5) },
+  // Snow in the air and on the ground: how the flakes fall, how the wind takes them, and how the glitter comes and goes.
+  "snow-falls": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: { cloud: 0.9, temperature: -4, snow: 0.3, snowfall: 0.8, wind: 3 }, seconds: 3, each: `` },
+  "snow-blows": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: { cloud: 1, temperature: -4, snow: 0.3, snowfall: 2.5, wind: 13 }, seconds: 3, each: `` },
+  "snow-glitters": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: { cloud: 0.05, temperature: -8, snow: 0.3, wind: 1 }, seconds: 4, each: `` },
+  // The time pulled on past midnight into the next day, as the sun's handle on the site does it, and back again:
+  // from a day with snowfall to a clear one, and in summer time, when the day on the wall changes an hour before the sun's.
+  "midnight-winter": { ...KIRUNA, date: "2026-03-03", time: "22:00", kp: "4", seconds: 8, each: pulled("2026-03-03", 22 * 60, 60) },
+  "midnight-summer": { ...STOCKHOLM, date: "2026-08-27", time: "22:00", seconds: 8, each: pulled("2026-08-27", 22 * 60, 60) },
+  // A day played round on one date: at midnight the time starts over and the date stays.
+  "midnight-round": { ...KIRUNA, date: "2026-03-03", time: "20:00", kp: "4", seconds: 10, start: `e.play(20, 1);`, each: `` },
+  // A still summer evening: midges over the shore and down from seeds that drifts by.
+  "midges": { ...STOCKHOLM, date: "2026-07-05", time: "20:30", weather: { cloud: 0.2, wind: 1, temperature: 18 }, seconds: 4, each: `` },
+  // One press on the arrow by the date: from blue sky to rain, on to broken clouds, and to blue sky again.
+  "day-step": { ...KIRUNA, date: "2026-06-25", time: "09:32", seconds: 9, start: `e.hold(9 * 60 + 32);`, each: `e.setAttribute("date", day(175 + Math.min(3, Math.floor((t + 2) / 3))));` },
+  // The same by night, with the camera on the moon, three quick presses, and a week at once.
+  "day-step-moon": { ...STOCKHOLM, date: "2026-12-22", time: "22:00", kp: "0", seconds: 6, start: `e.hold(22 * 60);`, each: `e.setAttribute("date", day(355 + Math.min(2, Math.floor((t + 2) / 3))));` },
+  "day-step-quick": { ...STOCKHOLM, date: "2026-03-10", time: "14:00", seconds: 6, start: `e.hold(14 * 60);`, each: `e.setAttribute("date", day(68 + Math.max(0, Math.min(3, Math.floor((t - 0.5) / 0.4) + 1)) + (t > 3.5 ? 7 : 0)));` },
+  // The arrow held down: one day, a moment, and then faster and faster, and let go.
+  "day-hold": { ...STOCKHOLM, date: "2026-07-10", time: "14:00", seconds: 6, start: `e.hold(14 * 60);`, each: `e.setAttribute("date", day(190 + (t < 0.5 ? 0 : t < 0.92 ? 1 : 2 + Math.floor((Math.min(t, 3) - 0.92) / 0.1))));` },
+  // On and back again: a step in spring, where the night is dark.
+  "day-step-back": { ...STOCKHOLM, date: "2026-04-14", time: "11:00", seconds: 6, start: `e.hold(11 * 60);`, each: `e.setAttribute("date", day(103 + (t < 0.5 || t >= 3 ? 0 : 1)));` },
   // The time slider dragged quickly back and forth.
   "time-scrub": { ...STOCKHOLM, date: "2026-08-20", time: "12:00", seconds: 5, each: `{ const m = Math.round(720 + 420 * Math.sin(t * 2.2) + 200 * Math.sin(t * 5.1)); e.setAttribute("time", String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0")); }` },
 };

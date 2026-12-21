@@ -398,7 +398,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     if (open === "place") closePick();
   });
 
-  /** The ring round the sun in the picture, so it is plain that the sun is what is held. */
+  /** The handle, which lies on the sun in the picture. After dark a ring shows where it is; by day the sun does. */
   function placeSun() {
     const spot = el.sunSpot, hold = $("sun-hold");
     if (!spot) return void (hold.style.opacity = "0");
@@ -412,9 +412,13 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     const y = (down ? (onMoon && moon ? moon.y : 0.64) : spot.y) * box.height;
     // On a trip through the dates the moon races round the sky, and the handle does not chase it.
     const seen = trip && down && over > 0.18 ? 0 : !down || hold.classList.contains("held") ? 1 : Math.max(clamp(1 - over / 0.18, 0, 1), clamp((over - 0.8) / 0.2, 0, 1));
-    hold.style.opacity = seen.toFixed(2);
-    hold.style.visibility = seen < 0.05 ? "hidden" : "visible";
+    // While a day rolls by the sun goes out of the picture on one side and comes in again on the other, and its handle with it.
+    const rolls = el.day !== null && !Number.isInteger(el.day) && !hold.classList.contains("held");
+    const inside = rolls ? clamp((0.52 - Math.abs((down && onMoon && moon ? moon.x : spot.x) - 0.5)) / 0.08, 0, 1) : 1;
+    hold.style.opacity = (seen * inside).toFixed(2);
+    hold.style.visibility = seen * inside < 0.05 ? "hidden" : "visible";
     hold.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    hold.classList.toggle("day", !down);
     hold.classList.toggle("down", down && !onMoon);
     const hint = `Hold the ${onMoon ? "moon" : "sun"} and pull to a side`;
     if ($("sun-hint").textContent !== hint) $("sun-hint").textContent = hint;

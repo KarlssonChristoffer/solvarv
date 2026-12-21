@@ -214,6 +214,9 @@ const SCENES = {
   "thunder": { ...STOCKHOLM, date: "2026-07-10", time: "15:00", weather: H(0.5, 0.3, 0.2, { rain: 3, code: 95, cape: 1500 }) },
   "mackerel sky": { ...STOCKHOLM, date: "2026-07-10", time: "09:00", weather: H(0.2, 0.5, 0.2, { wind: 9 }) },
   "fog": { ...STOCKHOLM, date: "2026-07-10", time: "06:00", weather: H(0.7, 0.2, 0.1, { code: 45, visibility: 300 }) },
+  "glitter on snow": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: H(0.05, 0, 0.05, { wind: 1, snow: 0.3 }) },
+  "summer evening": { ...STOCKHOLM, date: "2026-07-05", time: "20:30", weather: H(0.05, 0.1, 0.1, { wind: 1 }) },
+  "blizzard": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: H(1, 0.8, 0.5, { wind: 13, snow: 0.3, snowfall: 2.5 }) },
   "swifts at dusk": { ...STOCKHOLM, date: "2026-07-10", time: "21:15", weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "northern lights": { ...KIRUNA, date: "2026-12-18", time: "22:00", kp: 7, weather: H(0.05, 0, 0, { wind: 1 }) },
 };
@@ -392,7 +395,7 @@ const collect = () => {
   }
 };
 const result = {};
-for (const name of ["clear day", "heaped clouds", "rain and gale", "northern lights"]) {
+for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "northern lights"]) {
   const e = picture(SCENES[name]);
   // Ready once it draws as many times a frame for two seconds: every program it uses is built.
   const start = performance.now();

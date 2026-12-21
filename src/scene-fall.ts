@@ -1,9 +1,22 @@
+/** The snowflakes at each depth, the farthest first. `cells`: how many of them there is room for up
+ *  the picture. `fall`: how much of its height they fall in a second. `sharp`: how much of a flake is
+ *  solid before its edge fades, less when it is out of focus. `shows`: how much it hides. */
+export const FLAKES = [
+  { cells: 88, fall: 0.03, sharp: 0.2, shows: 0.5 },
+  { cells: 50, fall: 0.047, sharp: 0.35, shows: 0.7 },
+  { cells: 27, fall: 0.078, sharp: 0.3, shows: 0.8 },
+  { cells: 13, fall: 0.125, sharp: 0.1, shows: 0.5 },
+  { cells: 5.5, fall: 0.2, sharp: 0, shows: 0.24 },
+];
+const floats = (all: number[]) => `float[${all.length}](${all.map((v) => v.toFixed(4)).join(", ")})`;
 /** What hangs and falls in the air between the eye and the picture, laid over the finished colour
  *  `c` of the pixel at vAt: fog, rain and snow, and the light of a lightning flash. Part of the
  *  picture of a day: it needs what `WORLD` in scene-day.ts sets up (the noise, the light of the
  *  hour, uFall, uKind, strike), and is called last in `main`, before the picture's edge is darkened.
  *  With no fog, nothing falling and no thunder it gives the colour back untouched. */
-export const FALL = `vec3 falling(vec3 c) {
+export const FALL = `const float CELLS[${FLAKES.length}] = ${floats(FLAKES.map((f) => f.cells))}, FALLS[${FLAKES.length}] = ${floats(FLAKES.map((f) => f.fall))};
+const float SHARP[${FLAKES.length}] = ${floats(FLAKES.map((f) => f.sharp))}, SHOWS[${FLAKES.length}] = ${floats(FLAKES.map((f) => f.shows))};
+vec3 falling(vec3 c) {
   vec2 g = vec2(vAt.x * uWide + uLook, vAt.y);
   float up_ = vAt.y - SHORE, X = (vAt.x - 0.5) * uWide, deep = max(0.0, -up_) / SHORE;
   float rain = uFall.x, snow = uFall.y, wind = uFall.z, way = uFall.w;
@@ -105,26 +118,44 @@ export const FALL = `vec3 falling(vec3 c) {
       vec3 pale = mix(grey, white, 0.58);
       float veil_ = snow * (0.04 + 0.1 * snow + (0.25 + 0.62 * snow) * exp(-abs(up_) * mix(13.0, 6.0, snow)));
       c = mix(c, pale, clamp(veil_ * mix(1.0, 0.72 + 0.56 * gust, windy), 0.0, 0.93) * (1.0 - 0.6 * front));
-      vec3 flake_ = min(white * 1.08, vec3(1.0)) + blue * flash * 0.25;
-      float swirl = noise(g * 2.3 + vec2(-uGusts.z, steadily(20.0))) - 0.5, some = smoothstep(0.0, 0.12, snow);
-      for (int i = 0; i < 3; i++) {
-        // Three depths of flakes: tiny and many far off, large, soft and out of focus near. They sway
-        // as they fall, and the wind carries them sideways in swirls and draws them out.
-        float n = float(i), cells = 70.0 / (1.0 + 1.6 * n * n), fall_ = 0.03 + 0.03 * n + 0.015 * n * n, side = way * wind * 5.0 * fall_;
+      // Over the frozen lake a hard wind drags the snow along in long low streamers.
+      if (up_ < 0.0 && windy > 0.0) {
+        float rows = log2(deep + 0.12) * 7.0;
+        float stream = noise(vec2(g.x * 1.9 - uGusts.x, rows)) * 0.6 + noise(vec2(g.x * 5.7 - 3.0 * uGusts.x, rows * 2.6 + 9.0)) * 0.4;
+        c = mix(c, min(pale * 1.25, vec3(1.0)), smoothstep(0.45, 0.8, stream) * windy * uLand.x * (0.2 + 0.35 * snow) * smoothstep(0.0, 0.12, deep));
+      }
+      // A flake is always a little paler than what it falls in front of, or it would look like dirt on
+      // the picture. A low sun shines through those that fall in front of it.
+      vec2 to_ = (vAt - sun) * vec2(uWide, 1.0);
+      vec3 through = mix(uDusk * vec3(1.15, 0.8, 0.55), vec3(1.0, 0.95, 0.84), smoothstep(0.0, 14.0, a)) * exp(-length(to_) * 3.6) * smoothstep(-2.0, 2.0, a) * (1.0 - 0.75 * veil) * 0.5;
+      float swirl = noise(g * 2.3 + vec2(-uGusts.z, steadily(20.0))) - 0.5, some = smoothstep(0.0, 0.06, snow);
+      for (int i = 0; i < ${FLAKES.length}; i++) {
+        // From a fine dust far off to a few large ones right before the eye, out of focus. They sway as
+        // they fall, and the wind carries them sideways in swirls and draws them out.
+        float n = float(i), cells = CELLS[i], fall_ = FALLS[i], side = way * wind * 5.0 * fall_;
         vec2 f = g * cells + vec2(-uFlakes[i], 0.0);
-        f += swirl * vec2(1.0 + 2.2 * wind, 0.9 * wind) / (1.0 + 0.7 * n);
+        f += swirl * vec2(1.0 + 2.2 * wind, 0.9 * wind) / (1.0 + 0.5 * n);
         f.x += sin(inTime(0.7) + f.y * 0.8 + n * 2.0) * 0.2;
         float lane = hash(vec2(mod(floor(f.x), 256.0), n + 9.0));
         // Each lane falls at its own pace, rounded so that it has fallen whole rounds of the noise in an hour.
         f.y += uTime * floor(fall_ * cells * (0.8 + 0.4 * lane) * 14.0625 + 0.5) / 14.0625 + lane * 7.0;
         vec2 id = floor(f);
         float h = noise(id + n * 17.0), k = noise(id + vec2(31.0, 57.0) + n * 5.0), l = fract(h * 13.7 + k * 7.1);
-        float there = step(1.0 - (0.13 + 0.52 * snow) * (1.0 - 0.15 * n) * mix(1.0, 0.6 + 0.8 * gust, windy), fract(l * 5.3 + h));
-        vec2 at = fract(f) - 0.5 - (vec2(h, k) - 0.5) * 0.66, go = normalize(vec2(-side, fall_));
-        float wide = max(0.07 + 0.06 * l, 1.15 * uPixel * cells);
-        float far_ = length(vec2(dot(at, go) / (1.0 + 0.6 * wind * min(n, 1.0)), dot(at, vec2(go.y, -go.x))));
-        float flake = 1.0 - smoothstep(wide * (0.5 - 0.17 * n), wide, far_);
-        c = mix(c, flake_, flake * there * some * (0.55 + 0.1 * n));
+        float many = (0.1 + 0.68 * snow) * mix(1.0, 0.6 + 0.8 * gust, windy) * (i == ${FLAKES.length - 1} ? 0.5 : 1.0);
+        // As a gust goes by, flakes fade in and out with it.
+        float there = smoothstep(0.95 - many, 1.0 - many, fract(l * 5.3 + h));
+        if (there <= 0.0) continue;
+        // Many small ones and few large. One smaller than a pixel is drawn as a pixel, and fainter.
+        float real_ = (0.05 + 0.11 * l * l * l) * (1.0 - 0.3 * wind), wide = max(real_, 0.8 * uPixel * cells), drawn = 1.0 + 2.2 * wind * wind;
+        // A flake is a few crystals that hang together, so it is not round, and it turns as it falls.
+        // It is kept clear of the edges of its cell.
+        float spin = inTime(0.9) * floor(1.0 + 2.0 * k) * (h < 0.5 ? -1.0 : 1.0) + h * TAU;
+        vec2 at = fract(f) - 0.5 - (vec2(h, k) - 0.5) * max(0.0, 1.0 - 2.8 * wide * drawn), go = normalize(vec2(-side, fall_));
+        at = vec2(dot(at, go) / drawn, dot(at, vec2(go.y, -go.x)));
+        float far_ = min(length(at), length(at - wide * 0.6 * vec2(cos(spin), sin(spin))) * 1.35);
+        float flake = 1.0 - smoothstep(wide * SHARP[i], wide, far_);
+        vec3 ink = max(min(white * 1.08, vec3(1.0)), c + 0.07 + 0.18 * day + 0.08 * uLuna.z * (1.0 - day)) + through + blue * flash * 0.25;
+        c = mix(c, ink, flake * there * some * min(1.0, real_ / wide) * SHOWS[i] * (0.55 + 0.45 * k));
       }
     }
     // The flash lights all there is for a moment, and the rain in the air most of all.

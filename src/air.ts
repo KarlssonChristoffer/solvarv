@@ -9,6 +9,14 @@ export function dice(day: number, salt: number): number {
   return of(whole) + (of(whole + 1) - of(whole)) * (day - whole);
 }
 
+/** What the days have made up for them, at a moment in days where a whole number is the noon of that
+ *  day. A day's own is at its noon. From there it goes over into the next day's, slowly first and last,
+ *  and is halfway at midnight: nothing changes because the date does. */
+export function between(moment: number, of: (day: number) => number): number {
+  const from = Math.floor(moment), on = moment - from, t = on * on * (3 - 2 * on);
+  return t === 0 ? of(from) : of(from) * (1 - t) + of(from + 1) * t;
+}
+
 /** What a picture draws of the weather. */
 export interface Air {
   /** Rain, falling snow and wind, each 0 to 1, and which way the wind goes across, -1 to 1. */
@@ -21,6 +29,21 @@ export interface Air {
   /** Which way the wind goes, in turns from north through east. Where it is not known, east: the
    *  wind from the west that is most common far from the equator. */
   toward: number;
+}
+
+/** The weather made up for a moment, in days where a whole number is the noon of that day, as
+ *  `between` has it. `cloud` is how much of the sky is covered on a day, `frost` how white the ground is. */
+export function airAt(moment: number, cloud: (day: number) => number, south: boolean, frost: (day: number) => number): { cloud: number; air: Air } {
+  const from = Math.floor(moment);
+  const one = airOf(null, cloud(from), from, south, frost(from));
+  if (moment === from) return { cloud: cloud(from), air: one };
+  const two = airOf(null, cloud(from + 1), from + 1, south, frost(from + 1));
+  const mix = (a: number[], b: number[]) => a.map((v, i) => between(moment, (day) => (day === from ? v : b[i]!)));
+  const deck = mix(one.deck, two.deck), [rain, snow, wind, across] = mix(one.fall, two.fall);
+  // It stops falling before the sky has cleared, and starts once it has clouded over: not out of a
+  // half clear sky. At the noons nothing is taken away.
+  const on = moment - from, wet = 1 - (1 - ramp(0.2, 0.6, deck[0]!)) * ramp(0, 0.15, on * (1 - on));
+  return { cloud: between(moment, cloud), air: { fall: [rain! * wet, snow! * wet, wind!, across!], deck, kind: mix(one.kind, two.kind), toward: one.toward } };
 }
 
 /** What falls and blows, and the clouds by their height, for a sky `cloud` covered. Weather that

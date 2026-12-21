@@ -37,6 +37,10 @@ const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
 const CLEAR = [0.05, 0, 0.05, { wind: 1 }];
 /** name: where, when, the weather as low, middle and high cloud and the rest, and the storm. */
 const SCENES = {
+  // The insects in the air of a summer evening, against a low sun.
+  "midges evening": { ...STOCKHOLM, date: "2026-07-05", time: "20:30", weather: [0, 0.3, 0.2, { wind: 1 }] },
+  "midges morning": { ...STOCKHOLM, date: "2026-07-05", time: "04:50", weather: CLEAR },
+  "midges late": { ...STOCKHOLM, date: "2026-07-05", time: "21:40", weather: CLEAR },
   "winter noon": { ...STOCKHOLM, date: "2026-12-19", time: "noon", weather: CLEAR },
   "winter sunrise": { ...STOCKHOLM, date: "2026-12-19", time: "08:50", weather: CLEAR },
   "winter sunset": { ...STOCKHOLM, date: "2026-12-19", time: "14:40", weather: [0.2, 0.1, 0.3, { wind: 3 }] },
@@ -65,6 +69,13 @@ const SCENES = {
   "mist sun behind point": { ...STOCKHOLM, date: "2026-10-12", time: "08:25", weather: [0.1, 0, 0.1, { wind: 1 }] },
   "fog sun behind point": { ...STOCKHOLM, date: "2026-10-12", time: "08:40", weather: [0.1, 0, 0.1, { wind: 1, visibility: 1500 }] },
   "snowfall sun behind point": { ...STOCKHOLM, date: "2026-02-20", time: "08:30", weather: [0.15, 0, 0.1, { wind: 2, snow: 0.3, snowfall: 0.5 }] },
+  "flakes glitter noon": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: [0.05, 0, 0.05, { wind: 1, snow: 0.3 }] },
+  "flakes glitter march": { ...STOCKHOLM, date: "2026-02-25", time: "12:00", weather: [0.05, 0, 0.05, { wind: 1, snow: 0.3 }] },
+  "flakes glitter moon": { ...STOCKHOLM, date: "2026-12-24", time: "23:40", kp: 0, weather: [0.05, 0, 0.05, { wind: 1, snow: 0.3 }] },
+  "flakes light": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: [0.5, 0.2, 0.1, { wind: 1, snow: 0.3, snowfall: 0.15 }] },
+  "flakes steady": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: [0.9, 0.6, 0.3, { wind: 3, snow: 0.3, snowfall: 0.8 }] },
+  "flakes blizzard": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: [1, 0.8, 0.5, { wind: 13, snow: 0.3, snowfall: 2.5 }] },
+  "flakes night": { ...STOCKHOLM, date: "2026-12-21", time: "19:00", kp: 0, weather: [0.8, 0.4, 0.2, { wind: 3, snow: 0.3, snowfall: 0.8 }] },
   "north summer night": { ...STOCKHOLM, date: "2026-06-21", time: "00:50", kp: 0, weather: CLEAR },
   "sweep 00 18.40": { ...STOCKHOLM, date: "2026-06-10", time: "18:40", weather: [0.15, 0, 0.2, { wind: 2 }] },
   "sweep 01 19.20": { ...STOCKHOLM, date: "2026-06-10", time: "19:20", weather: [0.15, 0, 0.2, { wind: 2 }] },
@@ -230,10 +241,13 @@ async function main() {
       e.setAttribute("kp", ${JSON.stringify(String(o.kp ?? 0))});
       e.weather = { cloud: ${Math.max(low, mid, high)}, wind: 4, direction: 270, at: Date.now(), ahead: [{ at: Date.now(), low: ${low}, mid: ${mid}, high: ${high} }], ...${JSON.stringify(more)} };
       return true;`);
-    // The first picture builds every program; later ones reuse them.
-    await sleep(first ? 12000 : 3500);
+    // The first picture builds every program, and until that is done the page is white, which makes a
+    // small file. Later ones reuse the programs.
+    const take = () => send("browsingContext.captureScreenshot", { context, origin: "viewport" });
+    for (let i = 0; first && i < 45 && ((await take()).result?.data?.length ?? 0) < 60000; i++) await sleep(1000);
     first = false;
-    const shot = await send("browsingContext.captureScreenshot", { context, origin: "viewport" });
+    await sleep(3500);
+    const shot = await take();
     const data = shot.result?.data;
     if (!data) throw new Error(`no picture of ${name}: ${JSON.stringify(shot).slice(0, 200)}`);
     const file = join(OUT, `${name.replace(/\s+/g, "-")}.png`);
