@@ -92,6 +92,9 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     vec2 m = onLayer(p.x, pow(off, 1.3)) * vec2(1.2, 2.85) + vec2(uDeck.w * 0.01 + uRoam.y * 1.4, 0.0) + uAir.zy * 2.0;
     float tiny = smoothstep(0.15, 0.5, max(fwidth(m.y), fwidth(m.x) * 0.5) * 3.6);
     vec2 g = vec2(m.x * 8.5 + 1.3 * noise(m * vec2(0.6, 1.3) + 8.0), m.y * 3.6 + 1.3 * noise(m * vec2(1.1, 0.5) + 4.0) + 0.3 * sin(m.x * 2.3));
+    // The rows wander. Left straight, one of them points right at the eye wherever one looks along
+    // them, due west for one, and its cloudlets stand in a line straight up the picture.
+    g += (vec2(noise(g * 0.19 + 71.0), noise(g * 0.16 + 53.0)) - 0.5) * 1.9;
     // Wool has no straight side: every cloudlet is pulled a little out of shape.
     float lump = noise(g * 2.3 + 31.0), lump2 = noise(g * 5.9 + 17.0);
     g += (vec2(lump, noise(g * 1.9 + 47.0)) - 0.5) * 0.34;
