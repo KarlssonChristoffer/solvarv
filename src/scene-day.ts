@@ -1,7 +1,7 @@
 import { INKS, NOISE, SKY, SUN, SWING } from "./gl.js";
 import { CURTAINS } from "./lights.js";
 import { CLOUDS } from "./scene-clouds.js";
-import { FALL } from "./scene-fall.js";
+import { FALL, FLAKES } from "./scene-fall.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 
 /** uYear: snow, autumn, bare trees, fresh leaves. uLand: ice, how tall trees grow, how much of the northern lights gets here,
@@ -17,7 +17,7 @@ in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
 ${SWING}
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
-uniform vec3 uGusts, uFlakes; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
+uniform vec3 uGusts; uniform float uFlakes[${FLAKES.length}]; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
 uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, last, have run. The waves lie on the lake and follow uWave
 uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uFront, uScene, uFowl; uniform mat3 uTurn;
 uniform float uOver;
@@ -1196,14 +1196,30 @@ void main() {
     snow += wash * (0.07 + 0.42 * exp(-deep * 3.2)) * (0.65 + 0.7 * noise(vec2(wx * 2.4 + slowly(20.0), deep * 3.0 - slowly(10.0))));
     // Packed snow has a little sheen, so the brightest folds show in it faintly, drawn out toward the eye.
     snow += shimmer * (0.2 - 0.12 * deep);
-    // Snow glitters: each crystal throws the sun or the moon back one way only, so it is lit from
-    // one place and dark from the next, and as the head moves others light up. Most toward the lamp.
-    vec2 grain_ = floor(vec2(wx, w.y) / (uPixel * 2.0));
-    float g1 = noise(grain_), g2_ = noise(grain_ + vec2(37.0, 91.0));
-    float flash = pow(max(0.0, cos(TAU * (g1 + dot(uHead, vec2(1.9, 1.3)) * (1.5 + 3.0 * g2_)))), 40.0) * step(0.93, g2_) * smoothstep(0.02, 0.12, deep);
-    // Few of them, and nearly all where one looks along the snow toward the lamp.
-    snow += flash * (1.0 - shaded) * (key * (0.12 + 2.4 * exp(-abs(p.x - sun.x) * uWide * 3.0)) * smoothstep(-1.0, 4.0, a) * (1.0 - hidden)
-      + (uNight * 0.5 + 0.5) * uLuna.z * (1.0 - day) * (0.06 + 1.3 * exp(-abs(p.x - uLuna.x) * uWide * 3.5)));
+    // Snow glitters: each crystal throws the sun or the moon back one way only, so it is lit from one
+    // place and dark from the next, and as the head moves others light up. By themselves they come and
+    // go slowly. They lie on the lake, one to a cell, in rows that close up toward the far shore: a few
+    // large ones, and finer ones between them.
+    vec3 sparks = vec3(0.0);
+    for (int i = 0; i < 2; i++) {
+      float rows = i == 0 ? 13.0 : 31.0, away = log2(deep + 0.06) * rows, line_ = floor(away);
+      // How large a cell is in the picture. It is as wide as its row is high.
+      float cell = exp2((line_ + 0.5) / rows) * SHORE * 0.693 / rows;
+      vec2 u = vec2(wx / cell + 97.0 * noise(vec2(line_, 5.0)), away), id = floor(u) + float(i) * 59.0;
+      float h = noise(id), k = noise(id + vec2(37.0, 91.0)), l = fract(h * 13.7 + k * 7.1);
+      float turned = h + dot(uHead, vec2(1.9, 1.3)) * (1.5 + 3.0 * k);
+      float flash = pow(max(0.0, cos(TAU * turned + inTime(0.21) * floor(1.0 + 3.0 * l))), 14.0);
+      // Most are faint, and only a few flare up, with a little light round them.
+      float power = 0.12 + l * l * l * l, size = max(0.75 * uPixel, 0.0009) * (0.7 + 0.8 * power);
+      float off = length(fract(u) - 0.5 - (vec2(k, fract(h * 29.0 + k)) - 0.5) * 0.6) * cell;
+      float spot = bell(off / size) + (i == 0 ? 0.16 * power * exp(-off / (size * 2.2)) : 0.0);
+      // Ice splits the light, so each has a touch of a colour of its own.
+      sparks += spot * flash * power * mix(vec3(1.0), 0.6 + 0.6 * cos(TAU * (k + vec3(0.0, 0.33, 0.67))), 0.3) * step(0.45, fract(k * 31.0 + h * 3.0));
+    }
+    sparks *= smoothstep(0.03, 0.22, deep) * (0.4 + 0.9 * smoothstep(0.3, 0.65, drift));
+    // Nearly all of them are where one looks along the snow toward the lamp.
+    snow += sparks * (1.0 - shaded) * (key * (0.14 + 3.0 * exp(-abs(p.x - sun.x) * uWide * 2.6)) * smoothstep(-1.0, 4.0, a) * (1.0 - hidden)
+      + (uNight * 0.5 + 0.5) * uLuna.z * (1.0 - day) * (0.08 + 1.7 * exp(-abs(p.x - uLuna.x) * uWide * 3.0)));
     // Snow that the wind has packed has a sheen. The crests of the drifts throw a low sun or the moon
     // back to the eye from under it, and as the head moves the drifts slide along under that light.
     snow += smoothstep(0.35, 0.8, drift) * (1.0 - shaded) * (1.0 - 0.4 * deep) * (key * 0.24 * bell((p.x - sun.x) * uWide / (0.07 + 0.2 * deep)) * smoothstep(-1.0, 3.0, a) * (1.0 - smoothstep(12.0, 26.0, a)) * (1.0 - hidden)

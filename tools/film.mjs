@@ -61,6 +61,10 @@ const FILMS = {
   // behind them and comes up from behind them, the time playing slowly.
   "hill-sunset": { ...JONKOPING, date: "2026-12-19", time: "14:40", weather: CLEAR, seconds: 10, each: clock(880, 5) },
   "hill-sunrise": { ...JONKOPING, date: "2026-12-19", time: "08:50", weather: CLEAR, seconds: 15, each: clock(530, 5) },
+  // Snow in the air and on the ground: how the flakes fall, how the wind takes them, and how the glitter comes and goes.
+  "snow-falls": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: { cloud: 0.9, temperature: -4, snow: 0.3, snowfall: 0.8, wind: 3 }, seconds: 3, each: `` },
+  "snow-blows": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: { cloud: 1, temperature: -4, snow: 0.3, snowfall: 2.5, wind: 13 }, seconds: 3, each: `` },
+  "snow-glitters": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: { cloud: 0.05, temperature: -8, snow: 0.3, wind: 1 }, seconds: 4, each: `` },
   // The time slider dragged quickly back and forth.
   "time-scrub": { ...STOCKHOLM, date: "2026-08-20", time: "12:00", seconds: 5, each: `{ const m = Math.round(720 + 420 * Math.sin(t * 2.2) + 200 * Math.sin(t * 5.1)); e.setAttribute("time", String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0")); }` },
 };

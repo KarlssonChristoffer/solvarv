@@ -8,6 +8,7 @@ import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airOf, dice, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
 import { BACK, CAMP, FALLING, FAR, FLOCK, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
+import { FLAKES } from "./scene-fall.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -1133,9 +1134,8 @@ export class SolvarvDay extends SolvarvPicture {
     gl.uniform4f(p.at("uDeck"), this.#deck[0]!, this.#deck[1]!, this.#deck[2]!, this.#drift);
     gl.uniform2f(p.at("uWave"), this.#swim[0]!, this.#swim[1]!);
     gl.uniform3f(p.at("uGusts"), this.#gusts[0]!, this.#gusts[1]!, this.#gusts[2]!);
-    // The flakes at each depth are of their own size and fall at their own pace, as in the shader, and go sideways by that.
-    const flakes = [0, 1, 2].map((n) => (this.#blown * (0.03 + 0.03 * n + 0.015 * n * n) * (70 / (1 + 1.6 * n * n))) % 256);
-    gl.uniform3f(p.at("uFlakes"), flakes[0]!, flakes[1]!, flakes[2]!);
+    // The flakes at each depth are of their own size and fall at their own pace, and go sideways by that.
+    gl.uniform1fv(p.at("uFlakes"), FLAKES.map(({ cells, fall }) => (this.#blown * fall * cells) % 256));
     gl.uniform4f(p.at("uWaves"), this.#waves[0]!, this.#waves[1]!, this.#waves[2]!, this.#waves[3]!);
     gl.uniform1f(p.at("uBirds"), this.#birds);
     if (this.#birds) {
