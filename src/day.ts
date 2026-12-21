@@ -5,7 +5,7 @@ import { grounds, Survey } from "./ground.js";
 import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
-import { airOf, dice, type Air } from "./air.js";
+import { airAt, airOf, between, dice, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
 import { BACK, CAMP, FALLING, FAR, FLOCK, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
 import { FLAKES } from "./scene-fall.js";
@@ -119,9 +119,7 @@ export class SolvarvDay extends SolvarvPicture {
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them. */
   protected override over() {
-    const day = parseDay(this.date);
-    const weather = this.weather;
-    const air = airOf(weather, weather?.cloud ?? this.clouds(day), day, this.lat < 0, this.#frost(day));
+    const { air } = this.#around(this.weather, this.#now, 0);
     const now = (i: number, of: number[], goal: number[]) => Math.max(of[i]!, goal[i]!) > 0.003;
     const falls = now(1, this.#kind, air.kind) || now(0, this.#fall, air.fall) || now(1, this.#fall, air.fall) || now(3, this.#kind, air.kind);
     return falls ? { as: "uScene", scene: FALLING } : null;
@@ -221,6 +219,14 @@ export class SolvarvDay extends SolvarvPicture {
   /** How fast the date goes by, in days a second: evened out, and as it was in the last frame. */
   #rate = 0;
   #speed = 0;
+  /** The time is on its way over midnight to the next date, or the one before, and the date on show changes when it is there. */
+  #passing = false;
+  /** How many days the sun's path is still behind the date, after midnight was passed. */
+  #lag = 0;
+  /** How many days further on the weather is than the date and the time say. Where the time starts over
+   *  at midnight on the same date, as in a day that is played round, the weather does not jump with it:
+   *  it finds its way back to the date's own. */
+  #astray = 0;
   /** A trip to a date far off: where it began and ends, how far through its time it is, 0 to 1, how
    *  long it takes in seconds, how fast it set off, and the weather it set off in. */
   #trip: { from: number; to: number; at: number; long: number; lead: number; cloud: number; fall: number[]; deck: number[]; kind: number[] } | null = null;
@@ -282,7 +288,7 @@ export class SolvarvDay extends SolvarvPicture {
       const got = this.measured();
       if (got !== null) return got;
     }
-    return this.madeUp(parseDay(this.date));
+    return between(this.#now, (day) => this.madeUp(day));
   }
   set kp(v: number | string | null) {
     if (v === null) this.removeAttribute("kp");
@@ -342,12 +348,12 @@ export class SolvarvDay extends SolvarvPicture {
    *  picture has turned to it, 0 to 1. Null before it has been drawn. */
   moon(minute?: number): { altitude: number; age: number; lit: number; x: number; y: number; turned: number } | null {
     if (Number.isNaN(this.#minute) || Number.isNaN(this.#day) || Number.isNaN(this.#look)) return null;
-    const shown = minute === undefined ? this.#shown : minute - summerTime(Math.round(this.#day), this.timezone);
+    const shown = minute === undefined ? this.#along : minute - summerTime(Math.round(this.#day), this.timezone);
     const { up, age, lit, turns } = this.#moonAt(shown);
     return { altitude: up, age, lit, x: this.#across(turns), y: 1 - (0.36 + (up / this.#top) * (this.#ceiling - 0.36)), turned: this.#over };
   }
   /** The moon at a minute of the day on show. It stands where the sun will be in as many months as the moon is weeks past new. */
-  #moonAt(shown: number) {
+  #moonAt(shown = this.#along) {
     const { age, lit } = moonAt(this.#day * DAY + shown * 60_000);
     const { noon } = this.#path();
     const { declination } = solarDay(Math.round(this.#day + age * 365.25), this.place);
@@ -558,6 +564,17 @@ export class SolvarvDay extends SolvarvPicture {
       leftDay -= years;
       this.#places(this.#day).forEach((now, i) => (this.#shift[i]! += was[i]! - now));
     }
+    // Where the time that is asked for is on the other side of midnight, and so is the date, it is the
+    // same moment that moves on, and not another day. The date on show then waits for the time to pass
+    // midnight and changes with it, so whatever goes by the two together goes on and does not jump.
+    const wall = Number.isNaN(this.#minute) || Number.isNaN(this.#day) ? NaN : this.#clock;
+    this.#passing = false;
+    if (!quiet && !this.#playing && Math.abs(leftDay) === 1) {
+      const ahead = summerTime(goalDay, this.timezone);
+      const to = this.#held ?? this.rest(sunDay(goalDay, this.#steady), ahead, goalDay);
+      const comes = wall + half((to + ahead - wall) / 1440) * 1440;
+      this.#passing = leftDay > 0 ? comes > 1439.999 : comes < 0;
+    }
     const before = this.#day;
     // A date next to the one on show is followed closely. To one far off it is a trip, and the picture
     // knows where it ends: it sets off gently, goes one way all the time and comes gently to rest,
@@ -566,7 +583,7 @@ export class SolvarvDay extends SolvarvPicture {
     let trip = this.#trip;
     if (trip && (quiet || trip.to !== goalDay)) trip = this.#trip = null;
     if (quiet || Number.isNaN(this.#day)) this.#day = goalDay;
-    else {
+    else if (!this.#passing) {
       if (!trip && Math.abs(leftDay) > FAR_OFF) {
         const long = Math.min(2.6, Math.max(0.45, 0.14 * Math.sqrt(Math.abs(leftDay))));
         // No faster off than it can come to rest from without going past, and never the other way first.
@@ -646,6 +663,23 @@ export class SolvarvDay extends SolvarvPicture {
         moving = true;
       }
     }
+    if (quiet || Number.isNaN(wall)) this.#lag = this.#astray = 0;
+    else {
+      this.#lag = Math.abs(this.#lag) < 0.002 ? 0 : this.#lag * Math.exp(-passed * 11);
+      this.#astray -= Math.sign(this.#astray) * Math.min(Math.abs(this.#astray), passed / 3);
+      // Midnight was passed: 1 on into the next day, -1 back into the one before.
+      const over = -Math.round((this.#clock - wall) / 1440);
+      if (over && this.#passing) {
+        const was = this.#places(this.#day);
+        this.#day = goalDay;
+        this.#lag -= over;
+        // The night is the same one, and the clouds stay where they are.
+        this.#was[0]! += over;
+        this.#places(this.#day).forEach((now, i) => (this.#shift[i]! += was[i]! - now));
+        this.#passing = false;
+      } else this.#astray += over;
+      if (this.#lag || this.#astray) moving = true;
+    }
     // The camera turns to follow the sun, the short way round, and only quickly where the sun swings
     // round fast, as it does high up in the tropics.
     const { noon, declination } = this.#path();
@@ -688,7 +722,7 @@ export class SolvarvDay extends SolvarvPicture {
     if (Math.abs(lights - this.#lit) < 0.002) this.#lit = lights;
     else moving = true;
     if (this.seeksMoon && !Number.isNaN(this.#altitude) && !Number.isNaN(this.#day)) {
-      const moon = this.#moonAt(this.#shown);
+      const moon = this.#moonAt();
       toMoon = moon.turns;
       // Only on a night when it can turn all the way: one that gets properly dark, with a moon that
       // climbs clear of the horizon. In the light nights of summer, and for a moon that only skims
@@ -793,7 +827,8 @@ export class SolvarvDay extends SolvarvPicture {
     const weather = this.weather;
     // On a trip it is the weather of where it ends, and at rest that of the day alone.
     const wide = trip || this.#day === goalDay ? 0 : Math.min(20, Math.abs(this.#rate) * 0.5);
-    const about = trip ? trip.to : this.#day;
+    // The weather goes by the moment and not by the date: a day's own is at its noon, and it is halfway to the next day's at midnight.
+    const about = (trip ? trip.to : this.#day) + this.#past;
     // The weather of today is drawn for the days next to it too, so that the time can run past
     // midnight and nothing changes. Further off it gives way, over a few days, to the weather made
     // up from the date, so a date that comes to today does not arrive in one weather and then
@@ -815,11 +850,11 @@ export class SolvarvDay extends SolvarvPicture {
     // than is made up for the date has less all through: the made-up snow of the days and months
     // round today is as much thinner, so the ground does not turn white on the way out of a day with
     // little snow, or on the way in to it. Snow the season would not have lies only round today.
-    const near = Math.abs(this.#day - today);
+    const near = Math.abs(this.#day + this.#past - today);
     const here = this.#feed.own ?? (near < 4 ? this.#feed.read() : null);
     // Weather set by hand that says nothing of the snow leaves the ground as the season has it.
     if (here) this.#snow = here.given.includes("snow") ? ramp(0.004, 0.05, here.snow) : NaN;
-    const frost = this.#frost(this.#day);
+    const frost = this.#frost(this.#day + this.#past);
     let white = frost;
     if (this.#feed.own) white = Number.isNaN(this.#snow) ? frost : this.#snow;
     else if (!Number.isNaN(this.#snow) && this.hasAttribute("live")) {
@@ -893,9 +928,10 @@ export class SolvarvDay extends SolvarvPicture {
     this.#altitude = heightAt(curve, this.#shown);
     const sight = this.sight;
     let kp = sight.kp;
-    if (wide >= 0.05 && kp === this.madeUp(goalDay)) {
+    const storm = (day: number) => this.madeUp(day);
+    if (wide >= 0.05 && kp === between(this.#now, storm)) {
       kp = 0;
-      for (const [at, w] of TENT) kp += this.madeUp(this.#day + wide * at) * w;
+      for (const [at, w] of TENT) kp += between(about + wide * at, storm) * w;
     }
     const ring = { ...auroraAt(this.lat, this.lon, kp), kp };
     if (quiet || !this.#oval) this.#oval = { kp, away: ring.away, wide: ring.wide };
@@ -925,18 +961,21 @@ export class SolvarvDay extends SolvarvPicture {
     return { day: this.#day, minute: this.#shown, moving };
   }
 
-  /** The weather drawn for `day`: that day's, or with `wide` that of the days round it, as many to
-   *  each side, taken together. */
+  /** The weather drawn for a moment, in days where a whole number is the noon of that day: that
+   *  moment's, or with `wide` that of the days round it, as many to each side, taken together. */
   #around(weather: Weather | null, day: number, wide: number): { cloud: number; air: Air } {
+    const south = this.lat < 0;
+    // Weather that is known is the same whatever the day.
+    if (weather) return { cloud: weather.cloud, air: airOf(weather, weather.cloud, day, south) };
     const many = wide < 0.05 ? 1 : AROUND;
     let cloud = 0;
     let air: Air | null = null;
     const sum = { fall: [0, 0, 0], deck: [0, 0, 0], kind: [0, 0, 0, 0] };
     for (let i = 0; i < many; i++) {
       const [d, w] = many === 1 ? [day, 1] : [day + wide * TENT[i]![0], TENT[i]![1]];
-      const c = weather?.cloud ?? this.clouds(d);
-      air = airOf(weather, c, d, this.lat < 0, this.#frost(d));
-      cloud += c * w;
+      const at = airAt(d, (n) => this.clouds(n), south, (n) => this.#frost(n));
+      air = at.air;
+      cloud += at.cloud * w;
       for (const k of ["fall", "deck", "kind"] as const) sum[k].forEach((_, j) => (sum[k][j]! += air![k][j]! * w));
     }
     return { cloud, air: { ...air!, fall: [...sum.fall, air!.fall[3]!], deck: sum.deck, kind: sum.kind } };
@@ -994,7 +1033,7 @@ export class SolvarvDay extends SolvarvPicture {
 
   /** Sees to which night's northern lights are drawn, and to their shape. True while they are on their way. */
   #lights(passed: number, quiet: boolean, noon: number): boolean {
-    const fromNoon = (this.#shown - noon) / 1440;
+    const fromNoon = (this.#along - noon) / 1440;
     // Where in the nights it is, in days. It goes on with the time, also past midnight when a day is
     // played round and round, so the lights carry on into the next night and do not jump back to the
     // night before. A night ends at noon.
@@ -1076,7 +1115,7 @@ export class SolvarvDay extends SolvarvPicture {
   get #steady() { return { ...this.place, steady: true }; }
   /** When the sun is highest and how far north it stands, on the date on show, which may be between two days. */
   #path(): { noon: number; declination: number } {
-    const day = this.#day;
+    const day = this.#day + this.#lag;
     const early = solarDay(Math.floor(day), this.#steady);
     const late = solarDay(Math.ceil(day), this.#steady);
     const part = day - Math.floor(day);
@@ -1093,6 +1132,14 @@ export class SolvarvDay extends SolvarvPicture {
   }
   /** The minute on show. It runs below 0 for a moment after a day has been played through. */
   get #shown() { return (this.#minute + 1440) % 1440; }
+  /** The minute on show as on the wall, with its fraction. */
+  get #clock() { return (this.#shown + summerTime(Math.round(this.#day), this.timezone)) % 1440; }
+  /** The minute on show counted from midnight of the day on the wall. In summer time the first hour of a day is below 0. */
+  get #along() { return this.#clock - summerTime(Math.round(this.#day), this.timezone); }
+  /** How far the weather is from the noon of the date on show, in days. */
+  get #past() { return Number.isNaN(this.#minute) || Number.isNaN(this.#day) ? 0 : this.#clock / 1440 - 0.5 + this.#astray; }
+  /** The moment that is asked for, in days where a whole number is the noon of that day. */
+  get #now() { return (this.#passing ? this.#day : parseDay(this.date)) + this.#past; }
 
   /** The highest sun the place ever has sets the scale, the same for every date. */
   get #top() { return Math.max(20, 90 - Math.max(0, Math.abs(this.lat) - 23.44)); }
@@ -1114,8 +1161,9 @@ export class SolvarvDay extends SolvarvPicture {
     const north = Math.abs(this.lat);
     // Where in the year it is: `warm` is 1 in July and -1 in January, `turn` 1 in October and -1 in April.
     const pole = this.lat < 0 ? -90 : 90;
-    const warm = warmth(day, pole);
-    const turn = warmth(day - 91.3, pole);
+    const season = day + this.#past;
+    const warm = warmth(season, pole);
+    const turn = warmth(season - 91.3, pole);
     const mild = ramp(24, 40, north);
     const snow = this.#white;
     const bare = mild * (turn > 0 ? ramp(0.1, 0.45, -warm) : ramp(-0.3, 0.05, -warm));
@@ -1144,11 +1192,11 @@ export class SolvarvDay extends SolvarvPicture {
     }
 
     // The moon stands where the sun will be in as many months as the moon is weeks past new.
-    const moon = moonAt(day * DAY + this.#shown * 60_000);
+    const moon = moonAt(day * DAY + this.#along * 60_000);
     const { age, lit: full } = moon;
     const { declination } = solarDay(Math.round(day + age * 365.25), this.place);
     const lat = (this.lat * Math.PI) / 180;
-    const hour = ((this.#shown - noon) / 1440 - age) * 2 * Math.PI;
+    const hour = ((this.#along - noon) / 1440 - age) * 2 * Math.PI;
     const up = Math.asin(Math.sin(lat) * Math.sin(declination) + Math.cos(lat) * Math.cos(declination) * Math.cos(hour)) * (180 / Math.PI);
     const across = this.#across(bearing(hour, declination, lat));
     gl.uniform4f(p.at("uLuna"), across, 0.36 + (up / this.#top) * (this.#ceiling - 0.36), full * ramp(-1, 8, up) * (1 - this.#rush) * (1 - this.#cloud * 0.5), age);
@@ -1225,7 +1273,7 @@ export class SolvarvDay extends SolvarvPicture {
       sunward.style.opacity = over.toFixed(2);
       named.style.opacity = (over * calm).toFixed(2);
       if (over > 0.01 || bound) {
-        const from = Math.round(this.#shown / 10) * 10 - 420;
+        const from = Math.round(this.#along / 10) * 10 - 420;
         const key = [Math.round(this.#day * 40), from, this.lat, this.lon].join();
         if (key !== this.#tracked) {
           this.#tracked = key;
@@ -1242,7 +1290,7 @@ export class SolvarvDay extends SolvarvPicture {
         }
         const line = lunar.querySelector("path")!;
         if (line.getAttribute("d") !== d) line.setAttribute("d", d);
-        const moon = this.#moonAt(this.#shown);
+        const moon = this.#moonAt();
         const mx = this.#across(moon.turns) * w;
         // The line goes behind the moon, not across its face.
         const hole = lunar.querySelector("circle")!;

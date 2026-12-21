@@ -43,6 +43,8 @@ const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
 const JONKOPING = { lat: 57.78, lon: 14.16, tz: "Europe/Stockholm" };
 // The time played slowly: from `from` minutes after midnight on, `pace` minutes a second.
 const clock = (from, pace) => `{ const m = ${from} + t * ${pace}; e.setAttribute("time", String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(Math.floor(m % 60)).padStart(2, "0")); }`;
+// The time pulled along by hand from `from` minutes after midnight on `date`, `pace` minutes a second, for four seconds and then back.
+const pulled = (date, from, pace) => `{ const m = ${from} + (4 - Math.abs(4 - t)) * ${pace}, on = Math.floor(m / 1440); e.setAttribute("date", new Date(Date.parse("${date}") + on * 864e5).toISOString().slice(0, 10)); e.hold(m - on * 1440, true); }`;
 // A clear, cold day with snow on the ground, so the sun is seen.
 const CLEAR = { cloud: 0.04, temperature: -4, snow: 0.08, wind: 2 };
 /** Each film: where, what it starts at, and what is done to it each picture, as the body of a
@@ -65,6 +67,12 @@ const FILMS = {
   "snow-falls": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: { cloud: 0.9, temperature: -4, snow: 0.3, snowfall: 0.8, wind: 3 }, seconds: 3, each: `` },
   "snow-blows": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: { cloud: 1, temperature: -4, snow: 0.3, snowfall: 2.5, wind: 13 }, seconds: 3, each: `` },
   "snow-glitters": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: { cloud: 0.05, temperature: -8, snow: 0.3, wind: 1 }, seconds: 4, each: `` },
+  // The time pulled on past midnight into the next day, as the sun's handle on the site does it, and back again:
+  // from a day with snowfall to a clear one, and in summer time, when the day on the wall changes an hour before the sun's.
+  "midnight-winter": { ...KIRUNA, date: "2026-03-03", time: "22:00", kp: "4", seconds: 8, each: pulled("2026-03-03", 22 * 60, 60) },
+  "midnight-summer": { ...STOCKHOLM, date: "2026-08-27", time: "22:00", seconds: 8, each: pulled("2026-08-27", 22 * 60, 60) },
+  // A day played round on one date: at midnight the time starts over and the date stays.
+  "midnight-round": { ...KIRUNA, date: "2026-03-03", time: "20:00", kp: "4", seconds: 10, start: `e.play(20, 1);`, each: `` },
   // The time slider dragged quickly back and forth.
   "time-scrub": { ...STOCKHOLM, date: "2026-08-20", time: "12:00", seconds: 5, each: `{ const m = Math.round(720 + 420 * Math.sin(t * 2.2) + 200 * Math.sin(t * 5.1)); e.setAttribute("time", String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0")); }` },
 };
