@@ -376,6 +376,16 @@ float groundAt(float u, float X) {
     // Small bays and points, or the shore would be drawn with a ruler.
     + 0.03 * (one(X * 17.0 + 3.0) - 0.5) + 0.012 * (one(X * 43.0) - 0.5));
 }
+// How far out from north the inlet's shore is, that far under the horizon, on its west side (0) and its
+// east side (1). Each has bays and points of its own, that close up toward the horizon as they should.
+float inletAt(float d, float side) {
+  float z = log2(d + 0.012) * 2.2 + side * 13.0;
+  return (0.015 + 0.4 * d) * sqrt(clamp((0.115 - d) / 0.03, 0.0, 1.0)) * (0.76 + 0.34 * one(z + 2.0) + 0.1 * one(z * 3.1 + 9.0));
+}
+// The same at a place across. The near end winds in and out too, and is ragged with what grows there.
+float shoreAt(float X, float d) {
+  return inletAt(d + (0.046 * (one(X * 9.0 + 5.0) - 0.5) + 0.014 * (one(X * 31.0 + 2.0) - 0.5) + 0.003 * (one(X * 150.0) - 0.5)) * smoothstep(0.055, 0.1, d), step(0.0, X));
+}
 `;
 /** The headland one stands on. Its tip points south, so the lake lies open that way, and the land
  *  is behind one, to the north: ground from one's feet to a spruce forest, pines on the way there
@@ -679,16 +689,22 @@ vec4 home(vec2 p) {
   // the lake beyond shows as a strip there, and the inlet runs out into it.
   float gy = groundAt(u, X) - (1.0 - smoothstep(0.022, 0.04, u)) * 0.011 * (0.7 + 0.6 * one(X * 9.0 + 4.0));
   // The waterline is uneven, the more so the nearer it is.
-  gy += (0.001 + 0.045 * (SHORE - gy)) * (noise(vec2(X * 0.6 / (SHORE - gy + 0.02), 3.0)) - 0.5) * smoothstep(0.08, 0.11, u);
-  // Its two shores run straight away from one, so in the picture they meet toward the horizon, and
-  // its near end is round. The shores are uneven, in large and in small.
-  float jag = noise(vec2(X * 9.0 / (inl + 0.03), inl * 160.0)) - 0.5;
-  float wIn = (0.015 + 0.4 * inl) * sqrt(clamp((0.115 - inl) / 0.03, 0.0, 1.0)) * (0.9 + 0.2 * one(y * 70.0 + step(0.0, n) * 7.0) + 0.22 * jag);
+  gy += (0.001 + 0.075 * (SHORE - gy)) * (noise(vec2(X * 0.6 / (SHORE - gy + 0.02), 3.0)) - 0.5) * smoothstep(0.08, 0.11, u);
+  // Its two shores run away from one, so in the picture they meet toward the horizon, and its near end is round.
+  float wIn = shoreAt(X, inl);
   float inlet = under((u - wIn) * ROUND) * step(1e-4, wIn);
   // Where it is warm all year this shore is not drawn: its forest is one of spruce and pine.
   float land = under(y - gy) * (1.0 - inlet) * (1.0 - uLand.w);
   // The banks stand a little over the water and are dark in it.
-  if (inlet > 0.0 && uLand.w < 0.5) lay(c, lit(vec3(0.05, 0.06, 0.05), 0.1), 0.6 * inlet * (1.0 - smoothstep(0.0, 0.004 + 0.07 * inl, (wIn - u) * ROUND)) * step(y, gy) * (1.0 - uLand.x));
+  if (inlet > 0.0 && uLand.w < 0.5) {
+    float off_ = (wIn - u) * ROUND / (0.012 + inl), wet_ = inlet * step(y, gy);
+    // Close in one sees the brown bottom, then the bank's own dark mirror image, and a thin bright line where they meet.
+    lay(c, lit(vec3(0.05, 0.06, 0.045), 0.1), 0.75 * wet_ * (1.0 - smoothstep(0.1, 0.75, off_)) * (1.0 - uLand.x));
+    lay(c, lit(vec3(0.2, 0.15, 0.08), 0.2), 0.7 * wet_ * (1.0 - smoothstep(0.0, 0.22, off_)) * (1.0 - uLand.x));
+    lay(c, mix(low, top, 0.4), 0.5 * wet_ * bell((off_ - 0.05 - 0.02 * sin(inTime(0.7) + inl * 300.0)) / 0.025) * (1.0 - uLand.x));
+    // Ice is white and broken where it has frozen to the land.
+    lay(c, mix(shade_, white, 0.3), 0.6 * uLand.x * wet_ * (1.0 - crisp(off_ * 2.2 + 0.5 * noise(vec2(X, inl * 3.0) * 9.0 / (inl + 0.03)) - 0.1)));
+  }
   if (land > 0.0) {
     // Rock that the ice wore smooth, with moss, heather and blueberry in its hollows, seen along the ground.
     float far_ = 1.0 / (inl + 0.045);
@@ -705,13 +721,38 @@ vec4 home(vec2 p) {
     // Lichen makes the rock pale in patches.
     vec3 stone = mix(vec3(0.3, 0.27, 0.26), vec3(0.47, 0.47, 0.42), smoothstep(0.5, 0.75, noise(g * 9.0 + 11.0))) * (0.75 + 0.35 * fine_) * (0.85 + 0.3 * grain);
     vec3 soil = mix(green, stone, rock) * (1.0 - 0.5 * smoothstep(0.8, 1.0, brink) * (1.0 - uYear.x));
+    // The forest floor is covered by lingonberry and blueberry, knee high, in low mounds: row in front
+    // of row, each of them light on top and dark in at the foot. Each kind keeps to its own patches.
+    // Down between them it is dark.
+    soil = mix(soil, vec3(0.03, 0.05, 0.025), 0.85 * crisp((noise(vec2(X * 1.7, 1.73) / (inl + 0.02) * 0.45 + 3.0) - 0.36) * 4.0 + 0.5) * smoothstep(2.6, 3.0, length(vec2(X * 1.7, 1.73) / (inl + 0.02) - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP)));
+    float tips = 0.0, line_ = floor(log2(inl + 0.02) * 6.0);
+    for (int k = 1; k < 3; k++) {
+      float r = line_ + float(k), near_ = exp2(r / 6.0), tall = 0.2 * near_, wide_ = 1.6 * tall;
+      float cell = X / wide_ + 7.3 * hash(vec2(r, 201.0)), i = floor(cell), h = hash(vec2(i, r + 211.0)), aside = cell - i - 0.5;
+      vec2 foot = vec2((i + 0.5 - cell) * wide_ + X, 1.0) * vec2(1.7, 1.73) / near_;
+      // Not where rock lies bare, and not where one walks by the fire.
+      if (noise(foot * 0.45 + 3.0) < 0.3 + 0.12 * h || length(foot - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP) < 2.7) continue;
+      float leaf_ = noise(vec2(X / tall * 11.0, inl / tall * 13.0) + h * 20.0), v = (near_ - 0.02 - inl) / tall - 0.25 * fract(h * 31.0);
+      // Each is ragged with leaves above, and rounded in under itself at the foot.
+      float dome = (0.55 + 0.3 * h) * (1.0 - 2.4 * aside * aside) + (leaf_ - 0.5) * 0.35, on = smoothstep(-1.0, 1.0, min(dome - v, v + 0.25 - 1.3 * aside * aside + (leaf_ - 0.5) * 0.3) * tall / uPixel);
+      if (on < 0.01) continue;
+      float light_ = 0.4 * crisp(v / max(dome, 0.2) + (leaf_ - 0.5) * 0.5 + 0.1) + 0.6 * crisp(v / max(dome, 0.2) + (leaf_ - 0.5) * 0.9 - 0.2), blue = step(0.5, noise(foot * 0.2 + 20.0));
+      // Lingonberry is green all the year. Blueberry turns red, and then only its green twigs are left.
+      vec3 bush = mix(mix(vec3(0.035, 0.085, 0.035), vec3(0.12, 0.23, 0.08), light_),
+        mix(mix(mix(vec3(0.05, 0.11, 0.03), vec3(0.19, 0.34, 0.09), light_), mix(vec3(0.16, 0.035, 0.025), vec3(0.45, 0.11, 0.045), light_), uYear.y), mix(vec3(0.07, 0.065, 0.03), vec3(0.23, 0.21, 0.09), light_), uYear.z), blue);
+      // The berries, red on the one and blue on the other, from late in the summer.
+      vec2 b = vec2(X, inl) / tall * 6.0, ib = floor(b);
+      float ripe = max(smoothstep(0.02, 0.2, uYear.y), uYear.z * (1.0 - blue)), few = hash(ib + r);
+      bush = mix(bush, mix(vec3(0.7, 0.04, 0.03), vec3(0.09, 0.11, 0.3), blue), ripe * step(0.8, few) * (1.0 - smoothstep(0.2, 0.32, length(fract(b) - 0.5 - 0.3 * (few * 5.0 - 4.5)))));
+      soil = mix(soil, bush, on); tips = mix(tips, light_, on);
+    }
     // Under the trees the light comes down between the crowns in patches, which move a little.
     float dapple = smoothstep(0.035, 0.07, u) * trees * (1.0 - veil) * smoothstep(1.0, 12.0, a) * (1.0 - hidden);
     float sunny = smoothstep(0.38, 0.62, noise(g * 2.6 + toward * 0.4 + 0.05 * vec2(sin(inTime(0.5)), cos(inTime(0.37)))));
     float direct = (0.3 + 0.3 * lowSun + 0.45 * smoothstep(8.0, 40.0, a)) * (1.0 + lean * (0.5 + 1.3 * lowSun)) * mix(1.0, 0.45 + 1.15 * sunny, dapple);
     vec3 snow_ = mix(shade_, white, clamp(0.3 + 0.4 * smoothstep(0.3, 0.7, patch_) + lean * (0.35 + 0.5 * lowSun) + dapple * (sunny - 0.55) * 0.5, 0.0, 1.0));
     // When the lake is frozen and no snow has come, there is rime on the ground, most on what stands up.
-    float rime = uLand.x * (0.25 + 0.5 * smoothstep(0.35, 0.7, fine_ * 0.6 + grain * 0.4 + lean * 0.3));
+    float rime = uLand.x * (0.1 + 0.22 * tips);
     vec3 ground = mix(lit(soil, max(direct, 0.0)), snow_, max(uYear.x, rime));
     // A low sun lights the moss from behind, so the ground is not black against it.
     ground *= 1.0 + 0.8 * lowSun * (1.0 - uYear.x);
@@ -744,7 +785,7 @@ vec4 home(vec2 p) {
     for (int k = -1; k < 2; k++) {
       float nn = cell + float(k), h = hash(vec2(nn, 41.0)), g2 = hash(vec2(nn, 42.0));
       float at = (nn + 0.5 + (h - 0.5) * 0.8) * cw, ua = abs(at) / ROUND, wy = groundAt(ua, at), nearness = SHORE - wy;
-      if (nearness < 0.004 || h < 0.55) continue;
+      if (nearness < 0.004 || h < 0.3) continue;
       vec2 rr = (0.003 + 0.05 * nearness) * (0.35 + 1.0 * g2 * g2) * vec2(1.3 + 0.8 * h, 1.0);
       vec2 k2 = vec2(X - at, y - wy - rr.y * (0.5 * h - 0.2)) / rr;
       // Round on top and flat where it sits.
@@ -1063,10 +1104,12 @@ void main() {
       floe = mat2(0.94, -0.34, 0.34, 0.94) * floe;
       drift = noise(floe * vec2(2.6, 6.5));
       crust = noise(floe * 1.3 + 3.0) * 0.48 + drift * 0.34 + noise(floe * vec2(9.0, 24.0)) * 0.18;
-      float cover = crust + uLand.x * 0.68 + 0.2 * exp(-deep * 9.0);
+      // In a winter without snow the wind has swept it bare, but for a patch here and there.
+      float cover = crust + uLand.x * mix(0.45, 0.72, uYear.x) + 0.2 * exp(-deep * 9.0) * uYear.x;
       crust = smoothstep(0.795, 0.835, cover);
       // Round the snow lies a thin dusting, and the wind has drawn streaks of it over the bare ice.
       dust = max(smoothstep(0.72, 0.80, cover) * 0.55, smoothstep(0.5, 0.85, noise(floe * vec2(0.9, 13.0) + 5.0)) * 0.3);
+      dust *= mix(0.35, 1.0, uYear.x);
       // Snow that falls on the ice lies there.
       dust = max(dust, uFall.y * 0.45 * smoothstep(0.25, 0.7, drift));
       // Cracks run through the ice, a pixel or two wide wherever they are.
@@ -1193,14 +1236,14 @@ void main() {
     // On snow a shadow is plain to see: blue from the sky by day, and by moonlight only darker.
     snow = mix(snow, shadow * mix(0.9, 0.72, moonless * (1.0 - sunless)), shaded * 0.9);
     // Bare ice is dark glass: it mirrors the sky far off, and close by one sees down into it.
-    vec3 ice = mix(c * mix(1.0, 0.78, uLand.x), vec3(0.20, 0.40, 0.54) * dot(amb * 1.5 + key * 0.3, vec3(0.34)), min(1.0, uLand.x * (0.4 + 0.45 * deep) * (0.4 + 0.6 * into_)));
+    vec3 ice = mix(c * mix(1.0, 0.78, uLand.x), vec3(0.09, 0.17, 0.21) * dot(amb * 1.3 + key * 0.3, vec3(0.34)), min(1.0, uLand.x * (0.4 + 0.45 * deep) * (0.4 + 0.6 * into_)));
     ice = mix(ice, mix(shadow, white, 0.4 * (1.0 - shaded)), min(1.0, crack * 0.6 + dust * 0.6) * uLand.x);
     // The lights are bright enough to show in the lake: clear in water and ice, a wash of colour on snow.
     ice += shimmer * (0.45 - 0.2 * deep);
     // Snow mirrors nothing, but it takes the colour of what stands over it, most where one looks
     // along it toward the lights, and the glow moves slowly as they do.
     vec3 wash = mix(vec3(0.08, 0.72, 0.42), vec3(0.55, 0.22, 0.36), smoothstep(0.45, 1.05, uOval.z) * 0.3) * uOval.z * uOval.z * 1.3 * uOval.w * lights * (1.0 - veil) * (0.3 + 0.7 * uShape.x);
-    snow += wash * (0.07 + 0.42 * exp(-deep * 3.2)) * (0.65 + 0.7 * noise(vec2(wx * 2.4 + slowly(20.0), deep * 3.0 - slowly(10.0))));
+    snow += wash * (0.07 + 0.13 * exp(-deep * 3.2)) * (0.65 + 0.7 * noise(vec2(wx * 2.4 + slowly(20.0), deep * 3.0 - slowly(10.0))));
     // Packed snow has a little sheen, so the brightest folds show in it faintly, drawn out toward the eye.
     snow += shimmer * (0.2 - 0.12 * deep);
     // Snow glitters: each crystal throws the sun or the moon back one way only, so it is lit from one
