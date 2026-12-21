@@ -198,7 +198,7 @@ vec4 shore(vec2 p, float soft) {
   vec4 c = vec4(0.0);
   float land = landAt(x);
   // Grass and heather stand up along its top, where snow does not lie over them.
-  float bank = (0.012 + 0.010 * one(x * 17.0) + 0.004 * one(x * 61.0) + knoll(x) + 0.0035 * row(x * 190.0) * (1.0 - uYear.x)) * land - 0.0015;
+  float bank = (0.006 + 0.016 * one(x * 14.0 + 2.0) + 0.006 * one(x * 47.0) + knoll(x) + 0.0035 * row(x * 190.0) * (1.0 - uYear.x)) * land - 0.0015;
   // Snow in shade has the colour of the sky over it, as on the lake. The camera looks toward the
   // sun, so most of the snow one sees on the point is in shade.
   vec3 shade_ = mix(white, top * 1.15, 0.55);
@@ -350,6 +350,26 @@ vec4 shore(vec2 p, float soft) {
   vec3 earth = mix(lit(mix(vec3(0.1, 0.15, 0.06), leaf * 0.6, 0.45) * (0.7 + 0.6 * rag) * (0.82 + 0.36 * one(x * 29.0 + 4.0)), 0.12 + 0.3 * max(high, abs(side)) + 0.4 * crest), mix(shade_, white, 0.1 + 0.25 * max(high, abs(side)) + 0.55 * crest), uYear.x);
   // Where there is no land there is no shoreline either.
   lay(c, earth, under(y - bank) * smoothstep(-0.0015, 0.0, bank));
+  // In places the bank is cut away, and the rock under it shows in ledges, wet at the water. In others the turf goes all the way down.
+  if (uLand.w < 0.5 && y < bank) {
+    float bare = crisp(one(x * 12.0 + 6.0) * 1.3 - 0.05), upto = bank * (0.35 + 0.5 * one(x * 31.0 + 8.0));
+    float slab_ = crisp(noise(vec2(x * 60.0 + 9.0, y * 330.0 + 2.0 * one(x * 40.0)) + 3.0));
+    vec3 ledge = lit(mix(vec3(0.17, 0.15, 0.14), vec3(0.44, 0.4, 0.38), slab_) * mix(0.45, 1.0, smoothstep(0.0005, 0.003, y)), 0.12 + 0.45 * max(high, abs(side)));
+    ledge = mix(ledge, mix(shade_, white, 0.35), uYear.x * (0.25 + 0.6 * slab_));
+    lay(c, ledge, under(y - upto) * bare * smoothstep(-0.0015, 0.001, bank));
+    lay(c, lit(vec3(0.05, 0.04, 0.03), 0.1), 0.6 * (1.0 - bare) * (1.0 - uYear.x) * under(y - 0.003 - 0.002 * one(x * 90.0)) * smoothstep(-0.0015, 0.001, bank));
+  }
+  // A dead birch has fallen out over the water from the end of it, and reeds stand in the sound.
+  if (uLand.w < 0.5 && uLand.y > 0.0) {
+    vec2 l0 = vec2(0.3, 0.012), l1 = vec2(0.405, 0.001), ld = l1 - l0, lo = vec2(x, y) - l0;
+    float lt = clamp(dot(lo, ld) / dot(ld, ld), 0.0, 1.0);
+    lo -= ld * lt; lo.y -= 0.004 * sin(lt * 3.1);
+    float twig_ = abs(x - 0.352 - (y - 0.0095) * 0.7) + 9.0 * max(0.0, max(0.008 - y, y - 0.021)), lr = mix(0.0024, 0.001, lt);
+    float log_ = min(length(lo) - lr, twig_ - 0.0006);
+    lay(c, mix(lit(vec3(0.5, 0.47, 0.43) * (0.55 + 0.5 * crisp(0.5 + lo.y / lr)), 0.35), white * 0.9, uYear.x * step(0.0, lo.y)), under(log_));
+    float rx = (x + 0.2) / 0.0032 + 0.6 * here * sin(inTime(1.1) + x * 60.0) * y * 20.0, ri = floor(rx), rh = hash(vec2(ri, 271.0)), rl = (ri + 0.5) * 0.0032 / 0.055;
+    if (abs(rl) < 1.0) lay(c, lit(mix(vec3(0.2, 0.28, 0.09), vec3(0.5, 0.4, 0.22), max(max(uYear.y, uYear.z), uYear.x)), 0.35), under(abs(rx - ri - 0.5 - (rh - 0.5) * (0.6 + 30.0 * y)) * 0.0032 - 0.0005) * step(y, (0.01 + 0.018 * rh) * (1.0 - rl * rl)));
+  }
   // Rounded granite boulders lie along the water, lit from above, dark and wet at the waterline.
   for (int j = -1; j < 2; j++) {
     float cell = floor(x / 0.03) + float(j), g = hash(vec2(cell, 21.0)), big = g * g;
@@ -374,7 +394,7 @@ float groundAt(float u, float X) {
   float out_ = smoothstep(0.095, 0.21, u);
   return (SHORE + 0.004 + 0.004 * one(X * 5.0 + 2.0)) * (1.0 - pow(out_, 1.5)) - out_ * (1.0 - out_) * 4.0 * (0.012 * one(X * 11.0) + 0.04 * one(X * 5.3 + 5.0) + 0.07 * one(X * 2.2 + 1.0)
     // Small bays and points, or the shore would be drawn with a ruler.
-    + 0.03 * (one(X * 17.0 + 3.0) - 0.5) + 0.012 * (one(X * 43.0) - 0.5));
+    + 0.085 * (one(X * 11.0 + 3.0) - 0.5) + 0.03 * (one(X * 27.0) - 0.5) + 0.01 * (one(X * 71.0) - 0.5));
 }
 // How far out from north the inlet's shore is, that far under the horizon, on its west side (0) and its
 // east side (1). Each has bays and points of its own, that close up toward the horizon as they should.
@@ -774,8 +794,12 @@ vec4 home(vec2 p) {
       float crest = pow(0.5 + 0.5 * sin(ph * TAU / 1.4), 10.0) * exp(-out_ * 1.1) * (0.5 + 0.5 * noise(vec2(along * 9.0, ph)));
       // Foam where the water stops, a line that comes and goes along the shore.
       float swash = 0.24 + 0.17 * sin(inTime(0.8) + along * 3.0 + wob * 4.0), foam = (1.0 - smoothstep(0.0, swash, out_)) * (0.45 + 0.55 * noise(vec2(along * 30.0, out_ * 9.0 - steadily(60.0))));
-      lay(c, lit(vec3(0.82, 0.86, 0.88), 0.35 + 0.5 * smoothstep(0.0, 30.0, a)), clamp(0.75 * crest * wave + 0.85 * foam * (0.55 + 0.45 * wave), 0.0, 0.9) * open_);
-    } else if (out_ <= 0.0 && out_ > -1.2 && c.a > 0.5) {
+      lay(c, lit(vec3(0.82, 0.86, 0.88), 0.35 + 0.5 * smoothstep(0.0, 30.0, a)), clamp(0.6 * crest * wave * wave + 0.85 * foam * wave * smoothstep(0.35, 0.65, noise(vec2(along * 5.0, 4.0))), 0.0, 0.9) * open_);
+    } else if (out_ <= 0.0 && out_ > -3.0 && c.a > 0.5) {
+      // In stretches there is a beach of gravel, and in others the turf ends in a dark edge over the water.
+      float beach = noise(vec2(along * 1.7, 6.0)), grit = noise(vec2(along * 30.0, out_ * 7.0));
+      lay(c, lit(mix(vec3(0.27, 0.23, 0.17), vec3(0.47, 0.42, 0.33), crisp(grit)), 0.35), step(0.001, open_) * (1.0 - uYear.x) * crisp((beach - 0.5) * 3.0 + 0.9 + 0.55 * out_ + 0.5 * (grit - 0.5)));
+      lay(c, lit(vec3(0.07, 0.05, 0.035), 0.15), (1.0 - uYear.x) * 0.85 * (1.0 - crisp((beach - 0.5) * 5.0 + 0.5)) * crisp(1.0 + out_ * 1.6 + 0.6 * (grit - 0.5)));
       c.rgb *= 1.0 - 0.42 * (1.0 - smoothstep(0.25, 1.1, -out_ + 0.25 * (noise(vec2(along * 6.0, 2.0)) - 0.5))) * open_ * (1.0 - uYear.x);
     }
   }
@@ -785,8 +809,16 @@ vec4 home(vec2 p) {
     for (int k = -1; k < 2; k++) {
       float nn = cell + float(k), h = hash(vec2(nn, 41.0)), g2 = hash(vec2(nn, 42.0));
       float at = (nn + 0.5 + (h - 0.5) * 0.8) * cw, ua = abs(at) / ROUND, wy = groundAt(ua, at), nearness = SHORE - wy;
-      if (nearness < 0.004 || h < 0.3) continue;
-      vec2 rr = (0.003 + 0.05 * nearness) * (0.35 + 1.0 * g2 * g2) * vec2(1.3 + 0.8 * h, 1.0);
+      if (nearness < 0.004) continue;
+      vec2 rr = (0.003 + 0.05 * nearness) * (0.3 + 1.0 * g2 * g2) * vec2(1.0 + 0.7 * h, 1.0);
+      if (h < 0.42) {
+        // Sedge stands there instead, a tuft of blades from one foot.
+        vec2 q = vec2(X - at, y - wy) / (0.004 + 0.16 * nearness);
+        q.x -= 0.15 * q.y * sin(h * 40.0);
+        float way = atan(q.x, max(q.y, 1e-3)) * 4.5, b = floor(way + 0.5), long_ = 0.5 + 0.5 * hash(vec2(b, nn + 43.0)), r = length(q);
+        if (q.y > 0.0 && r < long_ && abs(b) < 4.0) lay(c, lit(mix(vec3(0.2, 0.3, 0.09), vec3(0.5, 0.4, 0.2), max(max(uYear.y, uYear.z), uYear.x)) * (0.5 + 0.7 * r), 0.35), under((abs(way - b) / 4.5 * r - 0.028 * (1.0 - r / long_)) * (0.004 + 0.16 * nearness)));
+        continue;
+      }
       vec2 k2 = vec2(X - at, y - wy - rr.y * (0.5 * h - 0.2)) / rr;
       // Round on top and flat where it sits.
       k2.y *= k2.y < 0.0 ? 1.8 : 1.0;
@@ -1163,6 +1195,8 @@ void main() {
   }
   if (water) {
     c *= mix(0.86, 0.6, deep);
+    // Far out the ripples that the wind leaves lie in long pale bands under the far shore.
+    c = mix(c, mix(low, top, 0.3), 0.42 * open * (1.0 - smoothstep(0.02, 0.13, deep)) * smoothstep(0.42, 0.6, noise(vec2(w.x * 2.2 + uDeck.w * 0.1, deep * 95.0))));
     vec3 body = mix(top * 0.45, vec3(0.05, 0.2, 0.3) * (0.4 + key), 0.4 * day);
     // Water mirrors most where one looks along it. With the head up one looks more steeply down at the
     // lake and sees further into it, and with the head down it is more of a mirror.

@@ -38,7 +38,7 @@ const CAPE = 0.336;
 export function groundAt(u: number, X: number): number {
   const out = step(0.095, 0.21, u);
   return (SHORE + 0.004 + 0.004 * one(X * 5 + 2)) * (1 - out ** 1.5) - out * (1 - out) * 4 * (0.012 * one(X * 11) + 0.04 * one(X * 5.3 + 5) + 0.07 * one(X * 2.2 + 1)
-    + 0.03 * (one(X * 17 + 3) - 0.5) + 0.012 * (one(X * 43) - 0.5));
+    + 0.085 * (one(X * 11 + 3) - 0.5) + 0.03 * (one(X * 27) - 0.5) + 0.01 * (one(X * 71) - 0.5));
 }
 
 /** A near pine on the headland: where along the horizon from north it stands, in picture heights, how

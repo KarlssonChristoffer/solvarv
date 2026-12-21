@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HOMELAND } from "../src/scene-day";
 import { CROW, OWL, PECKER, PINES, POINT_DEEP, SONGBIRD, SQUIRREL, groundAt, hash, wildlifeAt, type Creature, type Wilds } from "../src/wildlife";
 
 const sky = (more: Partial<Wilds> = {}): Wilds => ({ sun: 20, falling: 0, wind: 0.2, fog: 0, thunder: 0, frost: 0, trees: 1, point: 1, ...more });
@@ -94,5 +95,16 @@ describe("the animals in the trees", () => {
     }
     expect(PINES.filter((p) => p.camp).map((p) => +p.at.toFixed(6))).toEqual([0.3, 0.58]);
     expect(PINES.filter((p) => p.at < 0).length).toBeGreaterThan(1);
+  });
+});
+
+describe("the land the animals stand on", () => {
+  // The same formula is written twice: for the graphics card in the scene, and here for the animals.
+  it("is the land that the scene draws", () => {
+    const smoothstep = (from: number, to: number, v: number) => { const k = Math.min(1, Math.max(0, (v - from) / (to - from))); return k * k * (3 - 2 * k); };
+    const one = (x: number) => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return hash(i, 7) * (1 - k) + hash(i + 1, 7) * k; };
+    const body = /float groundAt\(float u, float X\) \{([\s\S]*?)\n\}/.exec(HOMELAND)![1]!.replace(/\bfloat (\w+) =/g, "const $1 =");
+    const drawn = new Function("u", "X", "SHORE", "smoothstep", "pow", "one", body) as (...all: unknown[]) => number;
+    for (let X = -1.6; X < 1.6; X += 0.013) expect(groundAt(Math.abs(X) / 6.4, X)).toBeCloseTo(drawn(Math.abs(X) / 6.4, X, 0.36, smoothstep, Math.pow, one), 6);
   });
 });

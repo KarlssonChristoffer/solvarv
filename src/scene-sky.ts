@@ -234,9 +234,9 @@ vec3 forest(float t, float f, float o, float broad) {
     float n = i + float(k), w = mod(n, steps), h = hash(vec2(w, 3.0)), g = hash(vec2(w, 8.0));
     float off = x - n - 0.5 - (g - 0.5) * 0.6, dx = abs(off), size = (0.25 + 0.75 * h * h) * step(0.07, fract(h * 13.0));
     float leafy = step(hash(vec2(w, 12.0)), broad);
-    // A birch's crown is an oval taller than wide; a spruce is a spire with a broad foot.
-    float r = dx / (0.26 + 0.12 * g);
-    float top_ = leafy > 0.5 ? size * 0.8 * pow(max(0.0, 1.0 - r * r), 0.7) : size * (1.0 - pow(min(1.0, dx / (0.3 + 0.3 * size)), 0.75));
+    // A birch is a round crown, lower and broader than a spruce, which is a spire with a broad foot.
+    float r = dx / (0.42 + 0.2 * g);
+    float top_ = leafy > 0.5 ? (0.25 + 0.4 * size) * sqrt(max(0.0, 1.0 - r * r)) : size * (1.0 - pow(min(1.0, dx / (0.3 + 0.3 * size)), 0.75));
     if (top_ > tall) { tall = top_; round_ = leafy; side = clamp(off * 3.5, -1.0, 1.0); }
   }
   return vec3(tall, round_, side);
@@ -303,7 +303,7 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   haze = mix(haze, grey(haze) * vec3(0.84, 0.97, 1.22), 0.28 * day * (1.0 - golden) * thin);
   float thick = 0.55 * wet + 0.12 * veil;
   vec3 pine = mix(mix(vec3(0.13, 0.2, 0.15), vec3(0.09, 0.22, 0.09), uLand.w), vec3(0.74, 0.8, 0.88), uYear.x * 0.55);
-  float wood = noiseR(t, 130.0, 0.0, y * 160.0);
+  float wood = noiseR(t, 130.0, 0.0, y * 160.0) * 0.55 + noiseR(t, 390.0, 0.0, y * 520.0) * 0.45;
   float low_ = (uCeil - SHORE) / 0.57; // where the sun goes lower, so do the hills it sets behind
   float sunward = sign(sun.x - p.x) * smoothstep(-4.0, 6.0, a);
   // Where a broken cover lets the sun through, the shadows of the clouds lie in patches on the hills.
@@ -328,7 +328,7 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   // Birches stand among the spruces, and in autumn they are the yellow in the far forest.
   float broad = uLand.w > 0.5 ? 1.0 : 0.24 * uLand.y;
   vec3 birch = mix(leaf, vec3(0.24, 0.19, 0.2), uYear.z);
-  vec3 mixed = mix(pine, leaf, smoothstep(0.45, 0.75, wood) * (1.0 - uYear.x * 0.7) * uLand.y * (1.0 - uLand.w));
+  vec3 mixed = mix(pine, leaf, 0.7 * smoothstep(0.4, 0.7, wood) * (1.0 - uYear.x * 0.7) * uLand.y * (1.0 - uLand.w));
   // The hills near the shore, low down the lake to the south and higher the more one turns from it,
   // with forest along their tops.
   vec3 t2 = forest(t, 170.0, 0.0, broad);
@@ -337,15 +337,20 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   c = mix(c, mix(lit(ridge * 0.8, 0.5 * shade), haze, mix(0.28 + 0.34 * (1.0 - clamp(y / max(h2, 0.001), 0.0, 1.0)), 0.86, thick)), under(y - h2));
   // The forest along the water: thick in some stretches and thin in others, with clearings, in two
   // rows, the one behind smaller and hazier.
+  // The shore is not level: it comes toward one in low points and draws back in bays between them.
+  float dip = max(0.0, 0.0075 * oneR(t, 13.0, 3.0) * oneR(t, 5.0, 8.0) + 0.0018 * oneR(t, 57.0, 6.0) - 0.0012), y0 = y;
+  y += dip;
+  // Boughs make the flanks of the trees ragged.
+  float tr = t + (noise(vec2(t * 2600.0, y * 900.0)) - 0.5) * 0.3 / steps_(132.0);
   float stand = (0.45 + 0.7 * oneR(t, 11.0, 0.0)) * smoothstep(0.1, 0.3, oneR(t, 4.7, 17.0)) * uLand.y;
   float floor_ = 0.003 + 0.005 * oneR(t, 3.0, 2.0) + 0.002 * oneR(t, 61.0, 0.0);
-  vec3 t3 = forest(t, 205.0, 0.5, broad);
+  vec3 t3 = forest(tr, 205.0, 0.5, broad);
   float h3 = floor_ + stand * (0.004 + 0.013 * t3.x);
   vec3 bank = lit(mix(mixed, leaf, uYear.y * 0.3) * 0.5, 0.35);
   // A bare birch far off is a haze of twigs the sky shows through.
   float see3 = t3.y * uYear.z * 0.7;
-  c = mix(c, mix(lit(mix(pine, birch, t3.y) * 0.62, 0.45), haze, 0.3 + 0.5 * thick), under(y - h3) * (1.0 - see3));
-  vec3 t4 = forest(t, 132.0, 0.0, broad);
+  c = mix(c, mix(lit(mix(pine, birch, t3.y) * 0.75, 0.45), haze, 0.42 + 0.45 * thick), under(y - h3) * (1.0 - see3));
+  vec3 t4 = forest(tr, 132.0, 0.0, broad);
   float see4 = t4.y * uYear.z * 0.7;
   float h4 = floor_ * 0.8 + stand * (0.004 + 0.021 * t4.x * (0.55 + 0.6 * oneR(t, 23.0, 5.0)));
   // Each tree is a little lighter or darker than the next, lighter at its top than down between
@@ -353,17 +358,22 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   float own = hash(vec2(floor(t * steps_(132.0)), 9.0)), down = clamp((h4 - y) / 0.011, 0.0, 1.0);
   float warm = (1.0 - smoothstep(4.0, 25.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - 0.8 * veil);
   float tone = (0.8 + 0.4 * own) * (1.08 - 0.22 * down) + (0.16 + 0.2 * warm) * sunward * t4.z * (1.0 - down);
-  vec3 trees = lit(mix(pine * 0.5, birch * 0.85, t4.y) * tone, 0.4 + 0.45 * warm * max(0.0, sunward * t4.z) * (1.0 - down));
+  vec3 trees = lit(mix(pine * 0.72, birch * 0.7, t4.y) * tone, 0.4 + 0.45 * warm * max(0.0, sunward * t4.z) * (1.0 - down));
   // Snow lies on them in patches, more toward their tops, and on some more than on others.
   trees = mix(trees, white, uYear.x * (1.0 - t4.y) * smoothstep(0.4, 0.7, noiseR(t, 900.0, 0.0, y * 1400.0) + 0.2 * (own - 0.5) + 0.12 - 0.3 * down) * 0.6);
-  c = mix(c, mix(trees, haze, 0.06 + 0.5 * thick), under(y - h4) * (1.0 - see4));
+  c = mix(c, mix(trees, haze, 0.17 + 0.48 * thick), under(y - h4) * (1.0 - see4));
   // The foot of the forest is in its own shadow, and where it is open the bank shows.
   c = mix(c, mix(bank * 0.8, haze, 0.06 + 0.5 * thick), under(y - floor_ * 0.55) * (1.0 - smoothstep(0.0, floor_, y)) * 0.6);
+  // Reeds and sedge stand in the bays, a pale strip along the water.
+  float reedy = smoothstep(0.45, 0.6, oneR(t, 29.0, 4.0)) * (1.0 - uYear.x) * uLand.y * (1.0 - uLand.w);
+  c = mix(c, mix(lit(mix(vec3(0.2, 0.27, 0.1), vec3(0.45, 0.36, 0.18), max(uYear.y, uYear.z)), 0.45), haze, 0.25 + 0.45 * thick), 0.8 * reedy * under(y - 0.0013 - 0.0016 * oneR(t, 700.0, 0.0)));
   // Rocks lie along the water in stretches, pale against the dark forest; in winter all of it is snow.
   float rocky = smoothstep(0.5, 0.68, oneR(t, 47.0, 9.0)) * (1.0 - uYear.x);
-  float stone = under(y - 0.0016 * smoothstep(0.35, 0.85, oneR(t, 420.0, 0.0))) * rocky;
+  float stone = under(y - 0.0024 * smoothstep(0.35, 0.85, oneR(t, 420.0, 0.0))) * rocky;
   c = mix(c, mix(lit(vec3(0.38, 0.36, 0.35), 0.6), haze, 0.3 + 0.4 * thick), stone * 0.85);
   c = mix(c, mix(white, haze, 0.1 + 0.4 * thick), uYear.x * under(y - 0.0012 - 0.0014 * oneR(t, 90.0, 0.0)) * 0.85);
+  float ashore = y0 < 0.0 ? under(-y) : 0.0;
+  y = y0;
   // The mist thins through the morning and is gone a little after noon: it never goes all at once.
   float mist = smoothstep(-9.0, 0.0, a) * (1.0 - smoothstep(6.0, 18.0, a)) * (1.0 - smoothstep(uNoon - 150.0, uNoon + 30.0, uMinute)) * (1.0 - uYear.x);
   c = mix(c, mix(low, vec3(1.0), 0.25) * 0.92, mist * 0.65 * exp(-y * 34.0));
@@ -393,5 +403,8 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   float rim = exp(-abs(y - line_) / (edge * 1.2)) * exp(-max(0.0, across - 0.8) * 2.2) * specks;
   float sliver = (1.0 - smoothstep(0.9, 1.08, length(d * vec2(1.0, mix(1.22, 1.0, smoothstep(0.0, 5.0, a)))) / mix(0.034, 0.027, smoothstep(0.0, 20.0, a)))) * open_ * smoothstep(-0.014, 0.004, sunk);
   c = screen_(c, glow + hot * (rim * 1.3 + sliver * 0.6) * crossing);
-  return islet(c, p, t, y, haze, thick);
+  c = islet(c, p, t, y, haze, thick);
+  // What of it lies under the far waterline the lake takes from here too.
+  isle_ = max(isle_, ashore);
+  return c;
 }`;

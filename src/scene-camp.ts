@@ -520,9 +520,17 @@ void trunk(inout vec4 c, vec2 p, vec2 a_, vec2 b_, vec2 r_, vec3 bark, float wet
 }
 void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, float lowSun) {
   float inl = (SHORE - vAt.y) / (1.0 + uHead.y * HEAD_UP);
-  if (inl < 0.002 || inl > 0.135) return;
+  if (inl < 0.002) return;
   float X = X0 + asideOf(inl), u = abs(X) / ROUND, side = step(0.0, X);
-  if (u > 0.09) return;
+  if (u > 0.09) {
+    // Out along the lake a pine lies in the water on either side, from the shore and outward.
+    float at = 0.93 - 0.17 * side, d_ = SHORE - groundAt(at / ROUND, at * (side * 2.0 - 1.0)), m_ = d_ / 1.7;
+    vec2 from = vec2(at - 0.5 * m_, -d_ - 0.25 * m_), to = vec2(at + 2.0 * m_, -d_ + 0.18 * m_), here_ = vec2(abs(X), -inl);
+    glow_ = vec3(0.0);
+    trunk(c, here_, from, to, vec2(0.11, 0.045) * m_, vec3(0.3, 0.21, 0.14), 1.0);
+    return;
+  }
+  if (inl > 0.135) return;
   // m is a metre there, in the picture.
   float wIn = shoreAt(X, inl), m = (inl + 0.012) / 1.7, open_ = 1.0 - uLand.x, dry = max(max(uYear.y, uYear.z), uYear.x);
   vec3 shade_ = mix(white, top * 1.15, 0.55);
