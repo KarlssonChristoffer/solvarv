@@ -19,7 +19,7 @@ ${SWING}
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
 uniform vec3 uGusts, uFlakes; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
 uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, last, have run. The waves lie on the lake and follow uWave
-uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uFront, uScene; uniform mat3 uTurn;
+uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uFront, uScene, uFowl; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;
 // The camp on the headland, to the north-north-east by the inlet: how far along the horizon from
@@ -877,6 +877,39 @@ const REEDS = `vec4 reeds(vec2 p) {
   return c;
 }`;
 
+/** The birds in the air, which the day view works out and hands over: for each, where it is in the
+ *  picture, how wide its wings are in picture heights and where they are in their beat, and then how it
+ *  banks, what kind it is, how pale, and how much of it shows. */
+const BIRDS = `uniform vec4 uBird[16], uWing[16];
+uniform float uBirds;
+// A bird is a pair of wings a few pixels wide: a line that bends with the wingbeat, thickest at the
+// body. A goose has straight wings, a swift a sickle, a gull a kink at the wrist. Returns light and
+// cover at a place in the picture.
+vec4 flock(vec2 at) {
+  vec4 c = vec4(0.0);
+  for (int i = 0; i < 16; i++) {
+    if (float(i) >= uBirds) break;
+    vec4 b = uBird[i], w = uWing[i];
+    vec2 q = vec2((at.x - b.x) * uWide, at.y - b.y);
+    if (abs(q.x) > b.z || abs(q.y) > b.z) continue;
+    float half_ = b.z * 0.5;
+    q = vec2(q.x * w.x + q.y * w.y, q.y * w.x - q.x * w.y) / half_;
+    float kind = floor(w.z), x = abs(q.x);
+    float swift = step(0.5, kind) * step(kind, 1.5), gull = step(1.5, kind);
+    float line = b.w * x * (0.35 + 0.3 * x) + (0.04 + 0.14 * gull) * sin(3.1416 * min(x, 1.0)) - (0.1 + 0.45 * swift + 0.14 * gull) * x * x;
+    float thick = (0.1 - 0.03 * swift - 0.015 * gull) * pow(max(0.0, 1.0 - x), 0.7);
+    // Smaller than a pixel it covers a part of the pixel, and so it fades with distance and does not flicker.
+    float e = uPixel / half_ * 0.6, dy = q.y - line;
+    float wings = clamp((min(dy + e, thick) - max(dy - e, -thick)) / (2.0 * e), 0.0, 1.0) * (1.0 - smoothstep(1.0 - e, 1.0 + e, x));
+    float r = 0.13 - 0.03 * swift;
+    float body = (1.0 - smoothstep(-e, e, length(q * vec2(1.0, 1.25)) - r)) * min(1.0, r / e);
+    // The camera looks toward the sun, so every bird has the light behind it: black, or grey if it is a white gull.
+    lay(c, mix(lit(vec3(0.05, 0.05, 0.06), 0.15), lit(vec3(0.36, 0.37, 0.4), 0.2), fract(w.z) * 2.0), max(wings, body) * w.w);
+  }
+  return c;
+}
+`;
+
 /** Puts the parts together: the lake with its wind, ice and ski track, the near point and its mirror
  *  image, and the sun's path as a bead for every hour and the light it leaves behind. */
 // The last of every picture: darker toward its edges, and a little grain against bands in the sky.
@@ -1069,6 +1102,10 @@ void main() {
   // The mirror image is softer than the sky, more so on rough water.
   c = textureLod(uSky, eye, water ? 1.0 + (soft - 0.5) * 4.0 : 0.0).rgb;
   if (eye.y - SHORE < 0.14) edge = uPixel * (1.0 + soft * 4.0);
+  // Birds fly in front of the sky and the far shore, and still water mirrors them. They are a picture
+  // of their own, which is empty when none are in sight.
+  vec4 fowl = textureLod(uFowl, eye, 0.0) * (water ? 0.7 * mirror * (1.0 - 0.7 * ruffle) : 1.0) * step(abs(eye.y - 0.5), 0.5);
+  c = c * (1.0 - fowl.a) + fowl.rgb;
   shimmer = vec3(0.0);
   if (water && lights > 0.0) {
     shimmer = textureLod(uGlow, eye, 0.0).rgb;
@@ -1490,6 +1527,13 @@ export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
 /** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim
  *  light is stored finer than bright. */
 export const LIGHTS = WORLD + CURTAINS + `void main() { oColour = vec4(sqrt(clamp(curtains(vAt), 0.0, 1.0)), 1.0); }
+`;
+/** The birds alone, as the picture reads them from `uFowl`, while any are in sight: their light, and
+ *  how much of each pixel they cover. */
+export const FLOCK = WORLD + LIGHT + BIRDS + `void main() {
+  light();
+  oColour = flock(vAt);
+}
 `;
 /** Fog, rain, snow and lightning, laid over the finished picture that it reads from `uScene`, on
  *  the days that have them. */

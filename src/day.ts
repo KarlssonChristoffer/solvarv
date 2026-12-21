@@ -6,7 +6,8 @@ import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airOf, dice, type Air } from "./air.js";
-import { BACK, CAMP, FALLING, FAR, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
+import { birdsAt } from "./birds.js";
+import { BACK, CAMP, FALLING, FAR, FLOCK, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -45,6 +46,8 @@ const bearing = (hour: number, declination: number, lat: number) =>
   (((0.5 + Math.atan2(Math.sin(hour), Math.sin(lat) * Math.cos(hour) - Math.cos(lat) * Math.tan(declination)) / (2 * Math.PI)) % 1) + 1) % 1;
 /** Back and forth from 0 to 1 over `days`. */
 const sway = (day: number, days: number) => Math.abs((((day / days) % 1) + 1) % 1 * 2 - 1);
+/** As many birds as the picture can draw at once. */
+const BIRDS = 16;
 
 /** What the time on show is, sent with `solvarv-time`. */
 export type DayTime = {
@@ -61,7 +64,8 @@ export type DayTime = {
  *  really does that day at that place: in winter the camera hardly turns, at midsummer it goes most
  *  of the way round. Drag across it to set the time, and it stays there. A mouse that moves over it
  *  moves the eye a little, as a head moves, so what is near slides in front of what is far. When it is dark the northern
- *  lights stand where a storm of strength `kp` puts them. It is drawn in winter time all year, so that
+ *  lights stand where a storm of strength `kp` puts them. Birds fly by day: skeins of geese in spring
+ *  and autumn, swifts on summer evenings, and a gull or a raven now and then. It is drawn in winter time all year, so that
  *  the light does not jump when the clocks change. Times that are written out are those on the wall.
  *
  * @tag solvarv-day
@@ -90,7 +94,7 @@ export type DayTime = {
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
   protected readonly scene = LANDSCAPE;
-  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, the headland to the north two more (its ground and forest, and its pines and grass in front), and the northern lights one on the nights that have them. */
+  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, the headland to the north two more (its ground and forest, and its pines and grass in front), the northern lights one on the nights that have them, and the birds one more while any are in sight. */
   protected override under() {
     // The storm drawn, which is on its way to the one asked for, decides, so the lights fade and do not go out at once.
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
@@ -109,6 +113,7 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uCamp", scene: CAMP, idle: away },
       // Its pines and grass are a picture of their own, so that neither program takes long to build.
       { as: "uFront", scene: HOMEFRONT, need: true, idle: away },
+      { as: "uFowl", scene: this.#birds ? FLOCK : null },
     ];
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them. */
@@ -242,6 +247,10 @@ export class SolvarvDay extends SolvarvPicture {
   #night = NaN;
   #glow = 1;
   #form = [0, 0, 0];
+  /** The birds in the picture, as the scene takes them, and how many. */
+  #bird = new Float32Array(BIRDS * 4);
+  #wing = new Float32Array(BIRDS * 4);
+  #birds = 0;
 
   /** "2026-12-14". Without it: today at the place. */
   get date(): string {
@@ -898,6 +907,7 @@ export class SolvarvDay extends SolvarvPicture {
       }
     }
     if (this.#lights(passed, quiet, noon)) moving = true;
+    this.#fly(quiet);
     const sent = `${sight.kp.toFixed(1)},${sight.dark},${sight.seen},${sight.above},${sight.facing},${Math.ceil(sight.needs)}`;
     if (sent !== this.#sent) {
       this.#sent = sent;
@@ -1023,6 +1033,34 @@ export class SolvarvDay extends SolvarvPicture {
     return on;
   }
 
+  /** Sees to the birds: which are in the air now, and where in the picture each is. They fly by the
+   *  clock, whatever time the picture shows, as the waves and the clouds do. A picture that stands
+   *  still has those of one moment, another for each date. */
+  #fly(quiet: boolean) {
+    const day = this.#day;
+    const seconds = quiet ? 60 + ((((Math.round(day) % 1000) + 1000) % 1000) * 211) : Date.now() / 1000;
+    const birds = birdsAt(seconds, {
+      day, lat: this.lat, sun: this.#altitude,
+      falling: Math.max(this.#fall[0]!, this.#fall[1]!), wind: this.#fall[2]!, fog: this.#kind[3]!, thunder: this.#kind[1]!,
+      // The snow on the ground is the one the picture shows.
+      frost: Number.isNaN(this.#white) ? this.#frost(day) : this.#white,
+    });
+    const box = size(this.root.querySelector(".scene")!);
+    const wide = box.width / Math.max(1, box.height);
+    let n = 0;
+    for (const bird of birds) {
+      const across = 0.5 + (half(bird.turn - this.#look) * ROUND) / Math.max(0.1, wide);
+      const span = (bird.span * ROUND) / (2 * Math.PI);
+      // While the days go by fast there are none: they would come and go with every day.
+      const show = bird.show * (1 - this.#rush);
+      if (n === BIRDS || show < 0.004 || Math.abs(across - 0.5) > 0.5 + span / wide) continue;
+      this.#bird.set([across, 0.36 + (bird.up / this.#top) * (this.#ceiling - 0.36), span, bird.lift], n * 4);
+      this.#wing.set([Math.cos(bird.lean), Math.sin(bird.lean), bird.kind + bird.pale * 0.499, show], n * 4);
+      n++;
+    }
+    this.#birds = n;
+  }
+
   /** How white the ground is on a day when no weather is known, 0 to 1: winter far enough from the equator. */
   #frost(day: number): number {
     const north = Math.abs(this.lat);
@@ -1099,6 +1137,11 @@ export class SolvarvDay extends SolvarvPicture {
     const flakes = [0, 1, 2].map((n) => (this.#blown * (0.03 + 0.03 * n + 0.015 * n * n) * (70 / (1 + 1.6 * n * n))) % 256);
     gl.uniform3f(p.at("uFlakes"), flakes[0]!, flakes[1]!, flakes[2]!);
     gl.uniform4f(p.at("uWaves"), this.#waves[0]!, this.#waves[1]!, this.#waves[2]!, this.#waves[3]!);
+    gl.uniform1f(p.at("uBirds"), this.#birds);
+    if (this.#birds) {
+      gl.uniform4fv(p.at("uBird"), this.#bird);
+      gl.uniform4fv(p.at("uWing"), this.#wing);
+    }
 
     // The moon stands where the sun will be in as many months as the moon is weeks past new.
     const moon = moonAt(day * DAY + this.#shown * 60_000);
