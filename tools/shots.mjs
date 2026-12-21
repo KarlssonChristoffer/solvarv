@@ -37,6 +37,10 @@ const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
 const CLEAR = [0.05, 0, 0.05, { wind: 1 }];
 /** name: where, when, the weather as low, middle and high cloud and the rest, and the storm. */
 const SCENES = {
+  // The insects in the air of a summer evening, against a low sun.
+  "midges evening": { ...STOCKHOLM, date: "2026-07-05", time: "20:30", weather: [0, 0.3, 0.2, { wind: 1 }] },
+  "midges morning": { ...STOCKHOLM, date: "2026-07-05", time: "04:50", weather: CLEAR },
+  "midges late": { ...STOCKHOLM, date: "2026-07-05", time: "21:40", weather: CLEAR },
   "winter noon": { ...STOCKHOLM, date: "2026-12-19", time: "noon", weather: CLEAR },
   "winter sunrise": { ...STOCKHOLM, date: "2026-12-19", time: "08:50", weather: CLEAR },
   "winter sunset": { ...STOCKHOLM, date: "2026-12-19", time: "14:40", weather: [0.2, 0.1, 0.3, { wind: 3 }] },

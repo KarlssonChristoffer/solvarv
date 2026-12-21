@@ -73,6 +73,8 @@ const FILMS = {
   "midnight-summer": { ...STOCKHOLM, date: "2026-08-27", time: "22:00", seconds: 8, each: pulled("2026-08-27", 22 * 60, 60) },
   // A day played round on one date: at midnight the time starts over and the date stays.
   "midnight-round": { ...KIRUNA, date: "2026-03-03", time: "20:00", kp: "4", seconds: 10, start: `e.play(20, 1);`, each: `` },
+  // A still summer evening: midges over the shore and down from seeds that drifts by.
+  "midges": { ...STOCKHOLM, date: "2026-07-05", time: "20:30", weather: { cloud: 0.2, wind: 1, temperature: 18 }, seconds: 4, each: `` },
   // The time slider dragged quickly back and forth.
   "time-scrub": { ...STOCKHOLM, date: "2026-08-20", time: "12:00", seconds: 5, each: `{ const m = Math.round(720 + 420 * Math.sin(t * 2.2) + 200 * Math.sin(t * 5.1)); e.setAttribute("time", String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0")); }` },
 };

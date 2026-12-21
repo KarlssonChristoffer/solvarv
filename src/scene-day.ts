@@ -1336,14 +1336,44 @@ void main() {
   float m = murk() * (1.0 - hidden), open_ = openTo(p, m);
   // With fog, rain or snow to come over the picture, the rays are laid on after that.
   if (uOver < 0.5) c = shafts(c, open_, m);
-  // Midges and dust in the air light up against a low sun, on a summer's evening or morning.
-  float glint = smoothstep(-1.0, 2.0, a) * (1.0 - smoothstep(9.0, 20.0, a)) * (1.0 - hidden) * (1.0 - veil) * (1.0 - uYear.x) * (1.0 - uLand.x) * (1.0 - uKind.w) * open_;
+  // What is in the air of a still summer's evening or morning lights up against a low sun, the more
+  // the nearer to it one looks: down from seeds that drifts by, and swarms of midges over the shore.
+  float glint = smoothstep(-1.0, 2.0, a) * (1.0 - smoothstep(9.0, 20.0, a)) * (1.0 - hidden) * (1.0 - veil) * (1.0 - uYear.x) * (1.0 - uLand.x) * (1.0 - uKind.w) * open_
+    * exp(-length((p - sun) * vec2(uWide, 1.0)) * 2.4);
   if (glint > 0.01) {
-    vec2 q = vec2(p.x * uWide, p.y) * 26.0, cell_ = floor(q);
-    float h1 = hash(cell_), h2 = hash(cell_ + 17.0);
-    vec2 at_ = cell_ + 0.5 + 0.3 * vec2(sin(inTime(0.5 + h1) + h1 * 40.0), cos(inTime(0.4 + h2) + h2 * 40.0));
-    float near_s = exp(-length((p - sun) * vec2(uWide, 1.0)) * 3.6);
-    c += mix(uDusk * vec3(1.2, 0.9, 0.6), vec3(1.0, 0.95, 0.8), smoothstep(0.0, 12.0, a)) * glint * near_s * 0.9 * step(0.8, h1) * (1.0 - smoothstep(0.015, 0.05 + 0.04 * h2, length(q - at_))) * (0.5 + 0.5 * sin(inTime(3.0) + h2 * 30.0));
+    vec2 w = vec2(p.x * uWide + uLook, p.y);
+    float lit = 0.0;
+    for (int i = 0; i < 2; i++) {
+      // A tuft of down is a few fine hairs. It goes with the wind and turns over as it goes, so it is a
+      // wisp one moment and a thread the next, and flashes when it lies right to the sun.
+      float n = float(i), cells = 15.0 - 8.0 * n;
+      vec2 f = w * cells - vec2(uGusts.x, 0.0);
+      f += 0.4 * vec2(sin(inTime(0.31) + f.y * 1.3), sin(inTime(0.23) + f.x * 0.9 + n));
+      vec2 id = vec2(mod(floor(f.x), 256.0), floor(f.y) + 40.0 * n);
+      float h = hash(id), k = fract(h * 57.3), l = fract(h * 311.7);
+      if (h < 0.8) continue;
+      float spin = inTime(0.17) * floor(1.0 + 3.0 * k) + l * TAU, over = abs(sin(inTime(0.29) * floor(1.0 + 2.0 * l) + k * TAU));
+      vec2 at = fract(f) - 0.5 - (vec2(k, l) - 0.5) * 0.5;
+      at = vec2(dot(at, vec2(cos(spin), sin(spin))), dot(at, vec2(-sin(spin), cos(spin))));
+      float long_ = 0.05 + 0.05 * l, thin = max(long_ * (0.1 + 0.5 * over), 0.7 * uPixel * cells);
+      at.y += at.x * at.x * 5.0 * (k - 0.5);
+      lit += exp(-dot(at / vec2(long_, thin), at / vec2(long_, thin)) * 1.6) * (0.12 + 0.88 * pow(over, 6.0)) * (0.75 - 0.4 * n);
+    }
+    // The midges dance up and down in the same place, each a short bright stroke along the way it goes.
+    // They are out while the leaves are, and not in a wind.
+    float nest = floor(w.x / 0.6), s = hash(vec2(nest, 71.0)), still_ = (1.0 - smoothstep(0.35, 0.6, uFall.z)) * (1.0 - uYear.z);
+    vec2 o = w - vec2((nest + 0.35 + 0.3 * s) * 0.6 + 0.012 * sin(inTime(0.21) + s * TAU), SHORE - 0.075 + 0.06 * fract(s * 7.0) + 0.01 * sin(inTime(0.34) + s * 40.0));
+    float within = exp(-dot(o / vec2(0.055, 0.06), o / vec2(0.055, 0.06))) * step(0.3, s) * still_;
+    if (within > 0.03) for (int i = 0; i < 2; i++) {
+      float n = float(i), cells = 58.0 + 31.0 * n;
+      vec2 f = o * cells + 0.5 * n, id = floor(f);
+      float h = hash(id + nest * 3.0 + 19.0 * n), k = fract(h * 91.7), go = inTime(0.85) * floor(1.0 + 3.0 * k) + h * TAU;
+      vec2 at = fract(f) - 0.5 - 0.3 * vec2(sin(go + k * 9.0), sin(2.0 * go)), way_ = 0.09 * vec2(0.4 * cos(go + k * 9.0), cos(2.0 * go));
+      at -= way_ * clamp(dot(at, way_) / max(dot(way_, way_), 1e-4), -1.0, 1.0);
+      float r = max(0.055, 0.8 * uPixel * cells);
+      lit += (1.0 - smoothstep(r * 0.2, r, length(at))) * smoothstep(1.0 - within, 1.15 - within, k * 0.5 + fract(h * 13.0) * 0.5) * (0.55 - 0.2 * n);
+    }
+    c += mix(uDusk * vec3(1.25, 0.9, 0.55), vec3(1.0, 0.93, 0.74), smoothstep(0.0, 12.0, a)) * glint * lit;
   }
   // The sun's path, by the way one looks: the minute the sun stands that way, worked out backward
   // from its bearing. In the tropics it can stand the same way twice in a day, so both answers are tried.
