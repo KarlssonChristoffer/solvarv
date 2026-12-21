@@ -82,17 +82,6 @@ function borrow(scene: string, before: string[]): Brush | null {
   return { gl, program: programs.get(scene)! };
 }
 
-/** The picture that was kept, laid over the one that is drawn: `uLeft` of it, and as far to the side
- *  as the camera has turned since, so what stands still in both stays in one place. Where the camera
- *  has turned past its edge there is none of it. */
-const THROUGH = `uniform sampler2D uKept; uniform float uLeft, uAside;
-in vec2 vAt; out vec4 oColour;
-void main() {
-  float x = vAt.x + uAside, soft = min(0.06, abs(uAside));
-  float on = soft > 0.0 ? uLeft * smoothstep(0.0, soft, min(x, 1.0 - x)) : uLeft;
-  oColour = vec4(texture(uKept, vec2(x, vAt.y)).rgb * on, on);
-}`;
-
 /** A component that is one picture of the sky at one minute of one day.
  *
  * @attr {boolean} calm - Stands still until it is touched.
@@ -111,8 +100,6 @@ export abstract class SolvarvPicture extends SolvarvElement {
   #lost = 0;
   #prepared: Program | null = null; // the program that `prepare` has finished for
   #warming = 0;
-  #keep = false;
-  #hasKept = false;
   #make: (() => void) | null = null; // what makes its graphics, until it has had its turn
 
   protected abstract readonly scene: string;
@@ -136,15 +123,6 @@ export abstract class SolvarvPicture extends SolvarvElement {
   /** A scene that is drawn last, over the picture, which it reads under the name `as`. The picture's
    *  own scene is told of it with `uOver`, and leaves the finishing to it. */
   protected over(): { as: string; scene: string } | null { return null; }
-
-  /** How much is left of the picture that was kept with `keep`, 1 to 0, which lies over the one that is
-   *  drawn, and how far the camera has turned since, in parts of the picture's width. */
-  protected kept(): { left: number; aside: number } | null { return null; }
-  /** Keeps the picture as it is once this frame is drawn. `hasKept` is true from then on. */
-  protected keep() { this.#keep = true; }
-  protected get hasKept() { return this.#hasKept && !this.#keep; }
-  /** If a picture can be kept and laid over the next. The first asking starts the preparing of what does it. */
-  protected canKeep(): boolean { return this.has(THROUGH, true); }
 
   protected get works() { return this.#works; }
   /** True while the picture is where it can be seen, false while it gets ready out of sight. */
@@ -223,7 +201,6 @@ export abstract class SolvarvPicture extends SolvarvElement {
     cancelAnimationFrame(this.#warming);
     this.#warming = 0;
     release(this);
-    this.#hasKept = false;
     super.disconnectedCallback();
   }
 
@@ -307,7 +284,6 @@ export abstract class SolvarvPicture extends SolvarvElement {
     if (!brush) return this.#works ? "slow" : moving;
     const { gl, program: p } = brush;
     if (gl.isContextLost()) {
-      this.#hasKept = false;
       // It mostly comes back at once. When it does not, another picture needed it more.
       this.#lost ||= now;
       if (now - this.#lost > 1500) {
@@ -390,28 +366,6 @@ export abstract class SolvarvPicture extends SolvarvElement {
       set(last);
       gl.uniform1i(last.at(over!.as), UNDER_UNIT + layers.length);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
-    const kept = this.kept();
-    if (this.#hasKept && kept && kept.left > 0) {
-      const through = this.#brush(THROUGH, true)!.program;
-      const sheet = sheetOf(this, gl, layers.length + 1, false);
-      gl.bindTexture(gl.TEXTURE_2D, sheet.texture);
-      gl.activeTexture(gl.TEXTURE0);
-      through.use();
-      gl.uniform1i(through.at("uKept"), UNDER_UNIT + layers.length + 1);
-      gl.uniform1f(through.at("uLeft"), kept.left);
-      gl.uniform1f(through.at("uAside"), kept.aside);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.disable(gl.BLEND);
-    }
-    if (this.#keep) {
-      this.#keep = false;
-      this.#hasKept = true;
-      gl.bindTexture(gl.TEXTURE_2D, sheetOf(this, gl, layers.length + 1, false).texture);
-      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, w, h, 0);
-      gl.activeTexture(gl.TEXTURE0);
     }
     if (pen) {
       pen.globalCompositeOperation = "copy";

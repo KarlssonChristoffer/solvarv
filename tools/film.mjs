@@ -82,6 +82,8 @@ const FILMS = {
   "day-step-quick": { ...STOCKHOLM, date: "2026-03-10", time: "14:00", seconds: 6, start: `e.hold(14 * 60);`, each: `e.setAttribute("date", day(68 + Math.max(0, Math.min(3, Math.floor((t - 0.5) / 0.4) + 1)) + (t > 3.5 ? 7 : 0)));` },
   // The arrow held down: one day, a moment, and then faster and faster, and let go.
   "day-hold": { ...STOCKHOLM, date: "2026-07-10", time: "14:00", seconds: 6, start: `e.hold(14 * 60);`, each: `e.setAttribute("date", day(190 + (t < 0.5 ? 0 : t < 0.92 ? 1 : 2 + Math.floor((Math.min(t, 3) - 0.92) / 0.1))));` },
+  // On and back again: a step in spring, where the night is dark.
+  "day-step-back": { ...STOCKHOLM, date: "2026-04-14", time: "11:00", seconds: 6, start: `e.hold(11 * 60);`, each: `e.setAttribute("date", day(103 + (t < 0.5 || t >= 3 ? 0 : 1)));` },
   // The time slider dragged quickly back and forth.
   "time-scrub": { ...STOCKHOLM, date: "2026-08-20", time: "12:00", seconds: 5, each: `{ const m = Math.round(720 + 420 * Math.sin(t * 2.2) + 200 * Math.sin(t * 5.1)); e.setAttribute("time", String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0")); }` },
 };
