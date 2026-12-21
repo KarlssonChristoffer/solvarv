@@ -1,4 +1,4 @@
-import { INKS, NOISE, SUN } from "./gl.js";
+import { INKS, NOISE, SUN, SWING } from "./gl.js";
 
 /** How much of the face the sheet with the figures covers, from its middle, where the face ends at 1.12. */
 export const FIGURES = 0.8;
@@ -15,6 +15,7 @@ export const PANE = 0.952, DEEP = 0.26, LIP = 1;
 export const DIAL = `${INKS}${NOISE}${SUN}
 in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uSecond; // uSecond is how far the minute has gone, or under 0 for no second
+${SWING}
 uniform vec2 uTilt;          // how the clock leans: the slope of its face to the right and upward
 uniform sampler2D uSheet;    // red: the figures. green: the stars. blue: how warm each star is
 uniform float uFigures;      // 1 when the figures are on the sheet
@@ -72,7 +73,9 @@ vec3 sky(vec2 z, vec2 spot, vec2 way, float a, vec3 N, vec3 D, vec3 Y, float px)
 
   // Clouds. With the weather known they are as many as there are, also at night.
   float known = uCloud.y, cover = uCloud.x;
-  vec2 q = z * (1.7 + 0.5 * r * r) + 30.0 * vec2(hash(vec2(uSeed, 1.0)), hash(vec2(uSeed, 2.0))) + vec2(uTime * 0.008, 0.0);
+  // The clouds are noise at many sizes that share no whole round, so their drift cannot start over
+  // unseen. It follows the slow clock as it is, which starts over after a day and a half.
+  vec2 q = z * (1.7 + 0.5 * r * r) + 30.0 * vec2(hash(vec2(uSeed, 1.0)), hash(vec2(uSeed, 2.0))) + vec2(uDrift * 4.0, 0.0);
   q += (vec2(fbm(q * 1.1), fbm(q * 1.1 + 5.2)) - 0.5) * 0.9;
   float f = fbm(q * 1.5), g = fbm((q + way * 0.10) * 1.5);
   float much = mix(mix(0.58, 0.48, hash(vec2(uSeed, 3.0))), mix(0.80, 0.24, cover), known);
@@ -92,7 +95,7 @@ vec3 sky(vec2 z, vec2 spot, vec2 way, float a, vec3 N, vec3 D, vec3 Y, float px)
     float size = float(textureSize(uSheet, 0).x);
     vec4 s = sheet(z, log2(max(1.0, px * size * 0.5)));
     float warm = s.b / max(s.g, 0.004);
-    float beat = 0.80 + 0.20 * sin(uTime * (0.9 + 2.0 * hash(floor(z * 70.0))) + hash(floor(z * 70.0) + 3.0) * 90.0);
+    float beat = 0.80 + 0.20 * sin(inTime(0.9 + 2.0 * hash(floor(z * 70.0))) + hash(floor(z * 70.0) + 3.0) * 90.0);
     c = add(c, mix(vec3(0.74, 0.84, 1.0), vec3(1.0, 0.74, 0.50), warm) * s.g * 3.4 * beat * night);
   }
 

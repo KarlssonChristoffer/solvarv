@@ -25,6 +25,7 @@ export class SolvarvAurora extends SolvarvDay {
   protected override readonly sharpest = 1.25;
   protected override readonly path = 0;
   protected override readonly touch = false;
+  protected override readonly seeksMoon = false;
 
   /** How strong the storm is, 0 to 9: `kp` if that is set, else what was measured last when it is `live`, else 4. */
   override get kp(): number {
