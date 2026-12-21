@@ -41,9 +41,8 @@ const DRAG = 600;
 const half = (turns: number) => turns - Math.round(turns);
 /** A date more days off than this is a trip there, and not followed closely. */
 const FAR_OFF = 10;
-/** How long a day takes to roll by on the way to one near it, in seconds, how far the camera looks after
- *  the sun meanwhile, in turns, and how much of the wind of all those hours the clouds take. */
-const ROLL = 1.8, GLANCE = 0.03, STREAM = 0.3;
+/** How long a day takes to roll by on the way to one near it, in seconds, and how much of the wind of all those hours the clouds take. */
+const ROLL = 1.8, STREAM = 0.3;
 /** In how many parts the way round is timed, and how much longer dusk and dawn take there than the day and the night,
  *  most of all while the sun sets or rises, when the clouds lose or catch its light. */
 const PARTS = 96, LINGER = 2.5;
@@ -856,9 +855,9 @@ export class SolvarvDay extends SolvarvPicture {
     const g_ = this.#glance;
     const n_ = this.#north, toLights = half((sight_.facing === "south" ? 0.5 : 0) - toSun);
     let facing = toSun + round * over + toLights * n_ * n_ * n_ * (n_ * (n_ * 6 - 15) + 10) + 0.5 * g_ * g_ * g_ * (g_ * (g_ * 6 - 15) + 10) - aside;
-    // It looks a little after the sun as that leaves, and then to the side it comes back on.
+    // The camera keeps still, but for what the sun or the moon stands further on the day after.
     if (jump && !Number.isNaN(this.#facing)) this.#swing = half(this.#facing - facing);
-    if (roll) facing += this.#swing * (1 - roll.come) + ((roll.to - roll.from) / 1440) * (this.lat < 0 ? -1 : 1) * GLANCE * Math.sin(2 * Math.PI * roll.come);
+    if (roll) facing += this.#swing * (1 - roll.come);
     this.#facing = facing;
     const turned = half(facing - this.#look);
     if (quiet || Number.isNaN(this.#look)) this.#look = facing;
