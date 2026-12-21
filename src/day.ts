@@ -41,6 +41,8 @@ const DRAG = 600;
 const half = (turns: number) => turns - Math.round(turns);
 /** A date more days off than this is a trip there, and not followed closely. */
 const FAR_OFF = 10;
+/** How long it takes for one day to give way to another next to it, in seconds. */
+const GIVE_WAY = 1.2;
 /** The way to something in the sky, 0 to 1 round from north through east, from its hour angle in
  *  radians (0 when it is highest) and its declination, seen from latitude `lat` in radians. */
 const bearing = (hour: number, declination: number, lat: number) =>
@@ -219,6 +221,23 @@ export class SolvarvDay extends SolvarvPicture {
   /** How fast the date goes by, in days a second: evened out, and as it was in the last frame. */
   #rate = 0;
   #speed = 0;
+  /** One day gives way to another near it as one picture does to another: the old one is kept, the new
+   *  one is there whole under it, and all of it comes through at once. How much of that time is left, 1
+   *  to 0, and which way the camera faced. */
+  #giving = 0;
+  #faced = 0;
+  /** Where the camera is on its way to, and how far that was off when the next day came, in turns. */
+  #facing = NaN;
+  #swing = 0;
+  /** The day on show waits for its picture to be kept, or for a program the next day needs, and for how long it has. */
+  #stays = false;
+  #waited = 0;
+  /** The date that was asked for last, how long ago in seconds, and if it came right after another, as when an arrow is held. */
+  #dated = NaN;
+  #since = Infinity;
+  #quick = false;
+  /** What lays one day over the next is ready. */
+  #primed = false;
   /** The time is on its way over midnight to the next date, or the one before, and the date on show changes when it is there. */
   #passing = false;
   /** How many days the sun's path is still behind the date, after midnight was passed. */
@@ -575,6 +594,11 @@ export class SolvarvDay extends SolvarvPicture {
       const comes = wall + half((to + ahead - wall) / 1440) * 1440;
       this.#passing = leftDay > 0 ? comes > 1439.999 : comes < 0;
     }
+    if (quiet) {
+      this.#giving = 0;
+      this.#stays = false;
+    }
+    const jump = !quiet && this.#next(passed, goalDay, leftDay);
     const before = this.#day;
     // A date next to the one on show is followed closely. To one far off it is a trip, and the picture
     // knows where it ends: it sets off gently, goes one way all the time and comes gently to rest,
@@ -583,7 +607,7 @@ export class SolvarvDay extends SolvarvPicture {
     let trip = this.#trip;
     if (trip && (quiet || trip.to !== goalDay)) trip = this.#trip = null;
     if (quiet || Number.isNaN(this.#day)) this.#day = goalDay;
-    else if (!this.#passing) {
+    else if (!this.#passing && !this.#stays && !jump) {
       if (!trip && Math.abs(leftDay) > FAR_OFF) {
         const long = Math.min(2.6, Math.max(0.45, 0.14 * Math.sqrt(Math.abs(leftDay))));
         // No faster off than it can come to rest from without going past, and never the other way first.
@@ -620,7 +644,7 @@ export class SolvarvDay extends SolvarvPicture {
       const from = at(Math.floor(this.#day));
       goal = (from + half((at(Math.ceil(this.#day)) - from) / 1440) * 1440 * part + 1440) % 1440;
     }
-    let moving = this.#day !== goalDay || this.#rate !== 0 || this.#rushing;
+    let moving = this.#day !== goalDay || this.#rate !== 0 || this.#rushing || this.#giving > 0;
     // Days that go by fast put out what would flicker from one day to the next: the thunderhead, which
     // is built anew each day, and the moon, which races through its phases and round the sky. They go
     // out at once and come back in a moment.
@@ -647,6 +671,7 @@ export class SolvarvDay extends SolvarvPicture {
       // The short way round the clock, through midnight if that is nearer, never back through noon.
       if (!Number.isNaN(this.#minute)) this.#minute = goal - (((goal - this.#minute) % 1440) + 2160) % 1440 + 720;
       const left = goal - this.#minute;
+      if (jump && Math.abs(left) < 60) this.#minute = goal;
       // A spring that starts gently and does not overshoot, so a jump of hours shows its dusk.
       if (quiet || Number.isNaN(this.#minute) || (Math.abs(left) < 0.5 && Math.abs(this.#pace) < 5)) {
         this.#minute = goal;
@@ -758,7 +783,7 @@ export class SolvarvDay extends SolvarvPicture {
     // While the days go by fast the moon races round the sky, many times in a trip of months. The
     // camera does not chase it: it keeps the way round it had, and turns back to the sun from there.
     // Otherwise it follows the moon's way round at a pace, so that it never flips.
-    if (quiet || Number.isNaN(this.#way) || this.#moonward === 0) this.#way = round;
+    if (quiet || jump || Number.isNaN(this.#way) || this.#moonward === 0) this.#way = round;
     else {
       const most = passed * 0.6 * (1 - this.#rush);
       this.#way += Math.max(-most, Math.min(most, round - this.#way));
@@ -787,8 +812,9 @@ export class SolvarvDay extends SolvarvPicture {
     // A rainbow is nothing one goes to. It stands opposite the sun when rain falls and a low sun is
     // out, which is behind the one who looks. So once, when a shower in the sun has lasted a moment,
     // the camera looks round at it for a while and turns back, unless the time is in the hand.
-    const rainy = Number.isNaN(this.#deck[0]!) || Number.isNaN(this.#altitude) ? 0
+    const shower = () => Number.isNaN(this.#deck[0]!) || Number.isNaN(this.#altitude) ? 0
       : ramp(0.03, 0.15, this.#fall[0]!) * (1 - ramp(0.55, 0.85, this.#deck[0]!)) * ramp(1, 5, this.#altitude) * (1 - ramp(34, 40, this.#altitude)) * (1 - this.#kind[3]!);
+    const rainy = shower();
     if (quiet) this.#bow = rainy;
     else if (Math.abs(rainy - this.#bow) > 0.002) {
       this.#bow += (rainy - this.#bow) * (1 - Math.exp(-passed * 0.8));
@@ -809,7 +835,11 @@ export class SolvarvDay extends SolvarvPicture {
     }
     const g_ = this.#glance;
     const n_ = this.#north, toLights = half((sight_.facing === "south" ? 0.5 : 0) - toSun);
-    const facing = toSun + round * over + toLights * n_ * n_ * n_ * (n_ * (n_ * 6 - 15) + 10) + 0.5 * g_ * g_ * g_ * (g_ * (g_ * 6 - 15) + 10) - aside;
+    let facing = toSun + round * over + toLights * n_ * n_ * n_ * (n_ * (n_ * 6 - 15) + 10) + 0.5 * g_ * g_ * g_ * (g_ * (g_ * 6 - 15) + 10) - aside;
+    // To where the next day has it, the camera turns along with the picture that gives way.
+    if (jump && !Number.isNaN(this.#facing)) this.#swing = half(this.#facing - facing);
+    facing += this.#swing * this.#remains;
+    this.#facing = facing;
     const turned = half(facing - this.#look);
     if (quiet || Number.isNaN(this.#look)) this.#look = facing;
     else if (Math.abs(turned) < 1e-4) this.#look += turned;
@@ -862,7 +892,7 @@ export class SolvarvDay extends SolvarvPicture {
       const thin = usual > 0 ? Math.min(1, this.#snow / usual) : 1;
       white = frost * (1 + (thin - 1) * (1 - ramp(60, 150, near))) + Math.max(0, this.#snow - usual) * (1 - ramp(1.2, 4, near));
     }
-    if (quiet || Number.isNaN(this.#white) || Math.abs(white - this.#white) < 0.002) this.#white = white;
+    if (quiet || jump || Number.isNaN(this.#white) || Math.abs(white - this.#white) < 0.002) this.#white = white;
     else {
       this.#white += (white - this.#white) * (1 - Math.exp(-passed * 2.5));
       moving = true;
@@ -875,8 +905,8 @@ export class SolvarvDay extends SolvarvPicture {
     // Out of sight the weather is there at once: what comes in before the picture is scrolled to is not seen arriving.
     const hid = this.#hid || !this.onShow;
     this.#hid = !this.onShow;
-    const ease = quiet || Number.isNaN(this.#cloud) || hid ? 1 : 1 - Math.exp((-passed * 4) / (1 + 3 * this.#rush));
-    if (this.#clouds(passed, quiet)) moving = true;
+    const ease = quiet || jump || Number.isNaN(this.#cloud) || hid ? 1 : 1 - Math.exp((-passed * 4) / (1 + 3 * this.#rush));
+    if (this.#clouds(passed, quiet || jump)) moving = true;
     if (ease === 1) this.#cloud = cloud;
     // Which way the wind goes across the picture follows the way the camera faces as it turns.
     air.fall[3] = Math.sin(2 * Math.PI * (air.toward - this.#look));
@@ -922,6 +952,7 @@ export class SolvarvDay extends SolvarvPicture {
     if (set) this.#cloud = trip!.cloud + (cloud - trip!.cloud) * come;
     else this.#cloud += (cloud - this.#cloud) * ease;
     if (Math.abs(cloud - this.#cloud) > 0.004) moving = true;
+    if (jump) this.#bow = shower();
 
     // The ring of the lights moves to where a new storm puts it, and does not jump there. A storm made
     // up from the date is, like the weather, that of the days round it while they go by fast.
@@ -934,7 +965,7 @@ export class SolvarvDay extends SolvarvPicture {
       for (const [at, w] of TENT) kp += between(about + wide * at, storm) * w;
     }
     const ring = { ...auroraAt(this.lat, this.lon, kp), kp };
-    if (quiet || !this.#oval) this.#oval = { kp, away: ring.away, wide: ring.wide };
+    if (quiet || jump || !this.#oval) this.#oval = { kp, away: ring.away, wide: ring.wide };
     else for (const k of ["kp", "away", "wide"] as const) {
       const left = ring[k] - this.#oval[k];
       if (Math.abs(left) < 0.01) this.#oval[k] = ring[k];
@@ -943,7 +974,7 @@ export class SolvarvDay extends SolvarvPicture {
         moving = true;
       }
     }
-    if (this.#lights(passed, quiet, noon)) moving = true;
+    if (this.#lights(passed, quiet || jump, noon)) moving = true;
     this.#fly(quiet);
     const sent = `${sight.kp.toFixed(1)},${sight.dark},${sight.seen},${sight.above},${sight.facing},${Math.ceil(sight.needs)}`;
     if (sent !== this.#sent) {
@@ -959,6 +990,53 @@ export class SolvarvDay extends SolvarvPicture {
     this.#label(day, sun, curve, ahead);
     if (!this.works) this.#plain(curve);
     return { day: this.#day, minute: this.#shown, moving };
+  }
+
+  /** Sees to a day that gives way to another near it. True in the frame where the new one is there. */
+  #next(passed: number, goalDay: number, leftDay: number): boolean {
+    this.#giving = Math.max(0, this.#giving - passed / GIVE_WAY);
+    // An arrow that is held takes the days too fast for that. Then they go by as in a year that is played.
+    if (goalDay !== this.#dated) {
+      this.#quick = this.#since < 0.2;
+      // The date it starts with is not a press.
+      if (!Number.isNaN(this.#dated)) this.#since = 0;
+      this.#dated = goalDay;
+    } else this.#since += passed;
+    // What the next day needs, such as rain, is there before the picture gives way, and does not come after it.
+    const there = () => [this.over(), ...this.under()].map((one) => !one?.scene || this.has(one.scene, true)).every(Boolean);
+    // What lays the one over the other is made ready in a quiet moment, when the rest of the picture is there.
+    if (!this.#primed && this.#since > 1 && this.onShow && there()) this.#primed = this.canKeep();
+    const kept = this.#stays && this.hasKept;
+    const may = !this.#passing && !this.#trip && !this.#quick && this.#playing <= 0 && this.onShow
+      && leftDay !== 0 && Math.abs(leftDay) <= FAR_OFF && Number.isInteger(this.#day);
+    this.#stays = false;
+    if (!may) {
+      this.#waited = 0;
+      return false;
+    }
+    if (kept) {
+      this.#waited = 0;
+      this.#day = goalDay;
+      this.#lag = this.#rate = this.#speed = 0;
+      this.#giving = 1;
+      this.#faced = this.#look;
+      return true;
+    }
+    const all = there() && this.canKeep();
+    this.#waited += passed;
+    if (!all && this.#waited > 1.5) return false;
+    this.#stays = true;
+    if (all) this.keep();
+    return false;
+  }
+  /** How much of the day before is left in the picture, 1 to 0. It lets go and settles gently. */
+  get #remains() {
+    const t = this.#giving;
+    return t * t * (3 - 2 * t);
+  }
+  protected override kept() {
+    if (this.#giving <= 0) return null;
+    return { left: this.#remains, aside: (half(this.#look - this.#faced) * ROUND) / this.#aspect() };
   }
 
   /** The weather drawn for a moment, in days where a whole number is the noon of that day: that
@@ -1139,7 +1217,7 @@ export class SolvarvDay extends SolvarvPicture {
   /** How far the weather is from the noon of the date on show, in days. */
   get #past() { return Number.isNaN(this.#minute) || Number.isNaN(this.#day) ? 0 : this.#clock / 1440 - 0.5 + this.#astray; }
   /** The moment that is asked for, in days where a whole number is the noon of that day. */
-  get #now() { return (this.#passing ? this.#day : parseDay(this.date)) + this.#past; }
+  get #now() { return (this.#passing || this.#stays ? this.#day : parseDay(this.date)) + this.#past; }
 
   /** The highest sun the place ever has sets the scale, the same for every date. */
   get #top() { return Math.max(20, 90 - Math.max(0, Math.abs(this.lat) - 23.44)); }

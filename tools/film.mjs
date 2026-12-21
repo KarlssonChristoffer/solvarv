@@ -75,6 +75,13 @@ const FILMS = {
   "midnight-round": { ...KIRUNA, date: "2026-03-03", time: "20:00", kp: "4", seconds: 10, start: `e.play(20, 1);`, each: `` },
   // A still summer evening: midges over the shore and down from seeds that drifts by.
   "midges": { ...STOCKHOLM, date: "2026-07-05", time: "20:30", weather: { cloud: 0.2, wind: 1, temperature: 18 }, seconds: 4, each: `` },
+  // One press on the arrow by the date: from blue sky to rain, on to broken clouds, and to blue sky again.
+  "day-step": { ...KIRUNA, date: "2026-06-25", time: "09:32", seconds: 9, start: `e.hold(9 * 60 + 32);`, each: `e.setAttribute("date", day(175 + Math.min(3, Math.floor((t + 2) / 3))));` },
+  // The same by night, with the camera on the moon, three quick presses, and a week at once.
+  "day-step-moon": { ...STOCKHOLM, date: "2026-12-22", time: "22:00", kp: "0", seconds: 6, start: `e.hold(22 * 60);`, each: `e.setAttribute("date", day(355 + Math.min(2, Math.floor((t + 2) / 3))));` },
+  "day-step-quick": { ...STOCKHOLM, date: "2026-03-10", time: "14:00", seconds: 6, start: `e.hold(14 * 60);`, each: `e.setAttribute("date", day(68 + Math.max(0, Math.min(3, Math.floor((t - 0.5) / 0.4) + 1)) + (t > 3.5 ? 7 : 0)));` },
+  // The arrow held down: one day, a moment, and then faster and faster, and let go.
+  "day-hold": { ...STOCKHOLM, date: "2026-07-10", time: "14:00", seconds: 6, start: `e.hold(14 * 60);`, each: `e.setAttribute("date", day(190 + (t < 0.5 ? 0 : t < 0.92 ? 1 : 2 + Math.floor((Math.min(t, 3) - 0.92) / 0.1))));` },
   // The time slider dragged quickly back and forth.
   "time-scrub": { ...STOCKHOLM, date: "2026-08-20", time: "12:00", seconds: 5, each: `{ const m = Math.round(720 + 420 * Math.sin(t * 2.2) + 200 * Math.sin(t * 5.1)); e.setAttribute("time", String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0")); }` },
 };
