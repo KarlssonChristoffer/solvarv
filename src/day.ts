@@ -8,6 +8,7 @@ import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airAt, airOf, between, dice, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
 import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR, WILD } from "./scene-day.js";
+import { insectsAt } from "./insects.js";
 import { WILDS } from "./scene-wild.js";
 import { POINT_DEEP, wildlifeAt } from "./wildlife.js";
 import { FLAKES } from "./scene-fall.js";
@@ -1245,7 +1246,8 @@ export class SolvarvDay extends SolvarvPicture {
     const [aside, up] = this.#head as [number, number];
     const x = (at: number, deep: number) => this.#across(at / ROUND) * wide - aside * 0.22 * deep;
     let m = 0;
-    for (const one of wildlifeAt(seconds, { ...air, trees: (1 - ramp(70, 74, north)) * ramp(35, 37, north), point: Math.min(1.2, Math.max(0.8, wide * 0.55)) })) {
+    const trees = (1 - ramp(70, 74, north)) * ramp(35, 37, north), warm = warmth(day + this.#past, this.lat < 0 ? -90 : 90);
+    for (const one of [...wildlifeAt(seconds, { ...air, trees, point: Math.min(1.2, Math.max(0.8, wide * 0.55)) }), ...insectsAt(seconds, { ...air, trees, warm })]) {
       const across = x(one.x, one.deep), show = one.show * (1 - this.#rush);
       if (m === WILDS || show < 0.004 || across < -one.size || across > wide + one.size) continue;
       // The trees on the point take the wind by where they are in the picture, and the others by where they stand.

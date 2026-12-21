@@ -1,8 +1,8 @@
 /** As many animals are drawn at once at most. */
-export const WILDS = 16;
+export const WILDS = 28;
 
 /** The animals in the trees: squirrels, small birds, crows, a woodpecker and an owl, as `wildlife.ts`
- *  places them. Each is a few soft shapes in its own colours, drawn in its own measure: the nose along
+ *  places them, and the insects, as `insects.ts` does. Each is a few soft shapes in its own colours, drawn in its own measure: the nose along
  *  +x, the back along +y, its feet at 0, 0, and about 1 long.
  *  uWildA: across and up in the picture, both in picture heights, how long it is, and which way its nose points.
  *  uWildB: what it is, which side its back is, its limbs, and how much it flies or sits up.
@@ -149,6 +149,40 @@ float owl(inout vec4 c, vec2 q, float beat, float flies, float look) {
   return clamp(0.5 - eye / lap, 0.0, 1.0) * clamp(0.5 + dot_ / lap, 0.0, 1.0);
 }
 
+// Something thin that one sees through, as an insect's wing.
+void veiled(inout vec4 c, vec3 stuff, float d, float on) { lay(c, stuff, clamp(0.5 - d / lap, 0.0, 1.0) * on); }
+void insect(inout vec4 c, vec2 q, float kind, float beat, float coat) {
+  if (kind < 4.5) {
+    // A butterfly or a moth, from behind: two pairs of wings that open and shut, dark round the edge.
+    vec3 ink_ = vec3(0.92, 0.88, 0.2), rim_ = vec3(0.75, 0.68, 0.12), spot_ = vec3(0.95, 0.5, 0.08);
+    if (coat > 0.5) { ink_ = vec3(0.9, 0.36, 0.06); rim_ = vec3(0.1, 0.06, 0.05); spot_ = vec3(0.08, 0.05, 0.04); }
+    if (coat > 1.5) { ink_ = vec3(0.32, 0.5, 0.95); rim_ = vec3(0.85, 0.88, 0.95); spot_ = ink_; }
+    if (coat > 2.5) { ink_ = vec3(0.6, 0.5, 0.38); rim_ = vec3(0.36, 0.28, 0.2); spot_ = rim_; }
+    float open_ = 0.16 + 0.84 * beat;
+    vec2 g = vec2(abs(q.x) / open_, q.y - 0.12 * (1.0 - open_));
+    float d = min(rod(g, vec2(0.02, 0.04), vec2(0.36, 0.25), vec2(0.05, 0.16)), rod(g, vec2(0.02, -0.02), vec2(0.2, -0.2), vec2(0.06, 0.15))) * mix(open_, 1.0, 0.4);
+    ink(c, rim_, d);
+    mark(c, ink_, d + 0.04);
+    mark(c, spot_, min(blob(g, vec2(0.36, 0.33), vec2(0.045, 0.04)), min(blob(g, vec2(0.22, 0.22), vec2(0.04, 0.035)), blob(g, vec2(0.08, -0.08), vec2(0.07, 0.06)))));
+    ink(c, vec3(0.12, 0.09, 0.07), rod(q, vec2(0.0, -0.2), vec2(0.0, 0.2), vec2(0.025, 0.04)));
+  } else if (kind < 5.5) {
+    // A dragonfly: a long thin body in rings, a head that is all eyes, and four clear wings that whirr.
+    vec3 body = coat < 0.5 ? vec3(0.1, 0.42, 0.8) : vec3(0.72, 0.2, 0.06);
+    vec3 clear_ = vec3(0.75, 0.82, 0.86);
+    veiled(c, clear_, min(rod(q, vec2(0.1, 0.03), vec2(0.16, 0.4 * beat + 0.12), vec2(0.03, 0.06)), rod(q, vec2(0.0, 0.03), vec2(-0.1, -0.38 * beat + 0.12), vec2(0.03, 0.065))), 0.35);
+    ink(c, body * (0.55 + 0.45 * step(0.0, sin(q.x * 62.0))), rod(q, vec2(0.05, 0.0), vec2(-0.55, -0.02), vec2(0.035, 0.026)));
+    ink(c, body * 0.55, blob(q, vec2(0.1, 0.0), vec2(0.11, 0.075)));
+    ink(c, mix(body, vec3(0.2, 0.4, 0.15), 0.5), blob(q, vec2(0.24, 0.0), vec2(0.055, 0.06)));
+    veiled(c, clear_, min(rod(q, vec2(0.1, 0.03), vec2(0.05, 0.42 * beat + 0.1), vec2(0.03, 0.06)), rod(q, vec2(0.02, 0.03), vec2(-0.2, -0.4 * beat + 0.1), vec2(0.03, 0.065))), 0.5);
+  } else if (kind < 6.5) {
+    // A bumblebee: round and furry, black with a yellow collar and belt and a white end.
+    float d = blob(q, vec2(0.0), vec2(0.42, 0.3)) + 0.05 * (noise(q * 24.0) - 0.5);
+    vec3 fur = mix(vec3(0.05, 0.04, 0.04), vec3(0.95, 0.68, 0.08), max(step(abs(q.x - 0.2), 0.08), step(abs(q.x + 0.1), 0.07)));
+    ink(c, mix(fur, vec3(0.9), step(q.x, -0.27)), d);
+    veiled(c, vec3(0.75, 0.8, 0.84), rod(q, vec2(0.06, 0.24), vec2(-0.14, 0.42 + 0.2 * beat), vec2(0.05, 0.12)), 0.5);
+  }
+}
+
 void main() {
   vec4 c = vec4(0.0);
   bool known = false;
@@ -167,7 +201,14 @@ void main() {
     vec4 one_ = vec4(0.0);
     float eye = 0.0;
     // The birds are asked for in one place: every call makes the program longer to build.
-    if (B.x > 0.5 && B.x < 1.5) squirrel(one_, q, B.z, B.w, D.z);
+    if (B.x > 6.5) {
+      // A glow-worm is only its light: a small green point, and what that lights in the grass round it.
+      float far_ = length(q);
+      lay(c, vec3(0.62, 1.0, 0.28), (exp(-far_ * far_ * 160.0) * 0.95 + exp(-far_ * 5.5) * 0.3 * smoothstep(1.0, 0.4, far_)) * B.z * C.w);
+      continue;
+    }
+    if (B.x > 3.5) insect(one_, q, B.x, B.z, D.w);
+    else if (B.x > 0.5 && B.x < 1.5) squirrel(one_, q, B.z, B.w, D.z);
     else if (B.x > 1.5 && B.x < 2.5) eye = owl(one_, q, B.z, B.w, D.z);
     else songbird(one_, q, B.z, B.w, D.z, D.w, step(2.5, B.x));
     if (one_.a < 0.004) continue;
@@ -183,7 +224,7 @@ void main() {
     float X = (fract(turnAt(A.x / uWide) + 0.5) - 0.5) * ROUND;
     vec2 toFire = vec2(HEARTH_X - X, SHORE - HEARTH_DEEP - A.y);
     float near_ = exp(-dot(toFire, toFire) / 0.075);
-    vec3 fire = hearth() * near_ * step(0.5, day + dark);
+    vec3 fire = hearth() * near_;
     col += stuff * fire * (0.75 + 0.5 * smoothstep(-0.5, 0.5, dot(r, normalize(toFire)) / A.z));
     col += stuff * uNight * dark * (0.5 + 0.6 * uLuna.z) * (0.5 + edge_);
     // Eyes throw back what light there is.

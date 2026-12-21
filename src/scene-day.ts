@@ -580,9 +580,9 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
   bough = mix(bough, mix(shade_, white, 0.2 + 0.45 * facing + 0.2 * full), uYear.x * (1.0 - stem_) * snowy * 0.92);
   // In behind the nearest one it is dark: there the one behind shows, in its shadow.
   vec3 dim = mix(lit(vec3(0.03, 0.06, 0.05) * (0.8 + 0.4 * kind), 0.05), shade_ * 0.42, uYear.x * 0.5);
-  // The edge is made of sprays, not cut straight. They are bitten out of the outer half of a bough
-  // only, so nothing comes loose of the tree.
-  float bite = max(0.0, tf.z - 0.45) * min(tallB * 0.016, wideB * 0.4) * (1.0 - stem_) * smoothstep(0.0, 0.1, 1.0 - tB);
+  // The edge is made of sprays, not cut straight. How deep it is cut in depends on how high up it is
+  // and not on how far out, so nothing comes loose of the tree.
+  float bite = max(0.0, noise(vec2(tB * tallB * 330.0, kind * 50.0 + step(0.0, offB) * 7.0)) - 0.25) * min(tallB * 0.016, wideB * 0.4) * (1.0 - stem_) * smoothstep(0.0, 0.1, 1.0 - tB);
   float on = under(bite - mine), all_ = max(on, under(bite - best));
   vec3 ink = mix(dim, bough, on / max(all_, 1e-3));
   if (byDeep > front) ink = mix(ink, dim, smoothstep(-tallB * 0.035, -edge, by));
