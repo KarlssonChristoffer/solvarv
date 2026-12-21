@@ -4,7 +4,7 @@
 //
 //   node tools/shots.mjs --out <folder>              every scene
 //   node tools/shots.mjs --out <folder> --only a,b   the scenes whose names contain a or b
-//   node tools/shots.mjs --out <folder> --width 1600
+//   node tools/shots.mjs --out <folder> --width 1600 --height 1200
 //
 // It writes one PNG for each scene and `sheet.png` with all of them, and closes the browser and the
 // server it started.
@@ -24,7 +24,7 @@ const option = (name, fallback) => {
 const OUT = resolve(option("out", join(tmpdir(), "solvarv-shots")));
 const ONLY = option("only", "").split(",").filter(Boolean);
 const WIDTH = Number(option("width", 1400));
-const HEIGHT = Math.round(WIDTH / 2.1);
+const HEIGHT = Number(option("height", Math.round(WIDTH / 2.1)));
 const COLUMNS = Number(option("columns", 3));
 const FIREFOX = process.env.FIREFOX ?? [
   "C:/Program Files/Mozilla Firefox/firefox.exe",
@@ -37,6 +37,15 @@ const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
 const CLEAR = [0.05, 0, 0.05, { wind: 1 }];
 /** name: where, when, the weather as low, middle and high cloud and the rest, and the storm. */
 const SCENES = {
+  // The camp by the inlet, which one sees looking to the north-north-east.
+  "camp aurora snow": { ...STOCKHOLM, date: "2026-12-10", time: "22:30", kp: 8, weather: [0.03, 0, 0, { wind: 1, snow: 0.4 }] },
+  "camp aurora autumn": { ...STOCKHOLM, date: "2026-10-08", time: "23:00", kp: 7, weather: [0.03, 0, 0, { wind: 2, snow: 0 }] },
+  "camp aurora low": { ...STOCKHOLM, date: "2026-09-08", time: "23:30", kp: 8, weather: [0.03, 0, 0, { wind: 2, snow: 0 }] },
+  "camp summer night": { ...STOCKHOLM, date: "2026-06-21", time: "02:10", kp: 0, weather: CLEAR },
+  "camp august night": { ...STOCKHOLM, date: "2026-08-12", time: "02:30", kp: 0, weather: CLEAR },
+  "camp sunrise": { ...STOCKHOLM, date: "2026-06-21", time: "03:35", weather: CLEAR },
+  "camp midnight sun": { ...KIRUNA, date: "2026-06-21", time: "02:20", weather: CLEAR },
+  "camp rain": { ...STOCKHOLM, date: "2026-08-12", time: "02:30", kp: 0, weather: [0.9, 0.6, 0.3, { rain: 2, wind: 9, code: 63 }] },
   // The insects in the air of a summer evening, against a low sun.
   "midges evening": { ...STOCKHOLM, date: "2026-07-05", time: "20:30", weather: [0, 0.3, 0.2, { wind: 1 }] },
   "midges morning": { ...STOCKHOLM, date: "2026-07-05", time: "04:50", weather: CLEAR },
@@ -176,6 +185,8 @@ async function main() {
   const waits = new Map();
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
+    // What the page warns of, such as a shader that does not build.
+    if (d.method === "log.entryAdded" && /warn|error/.test(d.params.level)) console.log(`page ${d.params.level}: ${d.params.text}`);
     waits.get(d.id)?.(d);
   };
   const send = (method, params = {}, limit = 60000) => Promise.race([
@@ -183,6 +194,7 @@ async function main() {
     sleep(limit).then(() => { throw new Error(`${method} took longer than ${limit / 1000} s`); }),
   ]);
   await send("session.new", { capabilities: {} });
+  await send("session.subscribe", { events: ["log.entryAdded"] });
   const context = (await send("browsingContext.getTree", {})).result.contexts[0].context;
   await send("browsingContext.setViewport", { context, viewport: { width: WIDTH, height: HEIGHT } });
   await send("browsingContext.navigate", { context, url: `http://127.0.0.1:${at}/tools/perf.html`, wait: "complete" });

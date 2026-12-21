@@ -7,7 +7,7 @@ import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airAt, airOf, between, dice, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
-import { BACK, CAMP, FALLING, FAR, FLOCK, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
+import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR } from "./scene-day.js";
 import { FLAKES } from "./scene-fall.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
@@ -100,7 +100,7 @@ export type DayTime = {
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
   protected readonly scene = LANDSCAPE;
-  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, the headland to the north two more (its ground and forest, and its pines and grass in front), the northern lights one on the nights that have them, and the birds one more while any are in sight. */
+  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, the headland to the north two more (its ground and forest, and its pines and grass in front), the camp there and what grows round it two, the northern lights one on the nights that have them, and the birds one more while any are in sight. */
   protected override under() {
     // The storm drawn, which is on its way to the one asked for, decides, so the lights fade and do not go out at once.
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
@@ -115,10 +115,12 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uNear", scene: NEAR, need: true },
       // The headland is to the north, and is not drawn while one looks away from it.
       { as: "uHome", scene: HOMELAND, need: true, idle: away },
-      // The camp on it comes a moment after the rest, the first time: the picture does not wait for it.
-      { as: "uCamp", scene: CAMP, idle: away },
       // Its pines and grass are a picture of their own, so that neither program takes long to build.
       { as: "uFront", scene: HOMEFRONT, need: true, idle: away },
+      // The camp on it, and what grows round it, come a moment after the rest, the first time: the
+      // picture does not wait for them. The camp's fire lights the headland, so it reads the two before it.
+      { as: "uCamp", scene: CAMP, idle: away },
+      { as: "uGrove", scene: GROVE, idle: away },
       { as: "uFowl", scene: this.#birds ? FLOCK : null },
     ];
   }

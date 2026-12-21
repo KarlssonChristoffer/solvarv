@@ -7,6 +7,7 @@
 //   npm run perf -- --base v0.1.2     against another git ref
 //   npm run perf -- --no-base         this checkout only
 //   npm run perf -- --only builds     builds, first, frames (comma-separated)
+//   npm run perf -- --scenes camp     only the scenes whose names contain this (comma-separated)
 //
 // It measures:
 //   builds  every program the picture builds, cold: the fastest of three builds, each from a changed source so no cache helps
@@ -218,8 +219,12 @@ const SCENES = {
   "summer evening": { ...STOCKHOLM, date: "2026-07-05", time: "20:30", weather: H(0.05, 0.1, 0.1, { wind: 1 }) },
   "blizzard": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: H(1, 0.8, 0.5, { wind: 13, snow: 0.3, snowfall: 2.5 }) },
   "swifts at dusk": { ...STOCKHOLM, date: "2026-07-10", time: "21:15", weather: H(0.05, 0, 0.05, { wind: 1 }) },
+  // Looking to the north-north-east, where the camp fire burns.
+  "camp": { ...STOCKHOLM, date: "2026-08-12", time: "02:30", kp: 0, weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "northern lights": { ...KIRUNA, date: "2026-12-18", time: "22:00", kp: 7, weather: H(0.05, 0, 0, { wind: 1 }) },
 };
+const ONLY_SCENES = ${JSON.stringify(option("scenes", "").split(",").filter(Boolean))};
+if (ONLY_SCENES.length) for (const name of Object.keys(SCENES)) if (!ONLY_SCENES.some((p) => name.includes(p))) delete SCENES[name];
 /** A day picture as wide as the window. */
 const picture = (o) => {
   const e = document.createElement("solvarv-day");
@@ -274,7 +279,7 @@ for (const m of made) {
 /** What a program draws, from the functions it has. */
 const label = (fs) => {
   const has = (f) => new RegExp("\\b(?:vec[234]|float|void)\\s+" + f + "\\s*\\(").test(fs);
-  const named = [["curtains", "northern lights"], ["falling", "rain, snow, fog"], ["clouds", "clouds"], ["behind", "sky"], ["sky", "sky"], ["far", "far shores"], ["reeds", "lake and land"], ["shore", "near point"], ["spruces", "headland"], ["pine", "headland pines and grass"], ["flock", "birds"]].filter(([f]) => has(f)).map(([, n]) => n);
+  const named = [["curtains", "northern lights"], ["falling", "rain, snow, fog"], ["clouds", "clouds"], ["behind", "sky"], ["sky", "sky"], ["far", "far shores"], ["reeds", "lake and land"], ["shore", "near point"], ["spruces", "headland"], ["pine", "headland pines and grass"], ["flock", "birds"], ["cloth", "camp"], ["plant", "undergrowth and fire"]].filter(([f]) => has(f)).map(([, n]) => n);
   return [...new Set(named)].join(" + ") || "other";
 };
 const result = [];
@@ -366,10 +371,14 @@ const timer = (gl) => {
   return timers.get(gl);
 };
 if (!timer(document.createElement("canvas").getContext("webgl2"))) return { error: "Firefox gave no timer" };
-let frameNo = 0, timing = false, draws = 0;
+let frameNo = 0, passNo = 0, timing = false, draws = 0;
 const open = [], sums = new Map();
 const raf = W.requestAnimationFrame.bind(W);
-W.requestAnimationFrame = (cb) => raf((t) => { frameNo++; cb(t); });
+W.requestAnimationFrame = (cb) => raf((t) => { frameNo++; passNo = 0; cb(t); });
+// The picture draws itself less sharp when frames come late, which the timing itself makes them do, now
+// and then. It is never told how long the card was at work, so both checkouts are timed at one size.
+P.clientWaitSync = function () { return this.CONDITION_SATISFIED; };
+const passes = new Map();
 // Each call is made a dozen times inside one query: one is too short for the timer to tell apart.
 for (const name of ["drawArrays", "generateMipmap"]) {
   const real = P[name];
@@ -381,21 +390,22 @@ for (const name of ["drawArrays", "generateMipmap"]) {
     this.beginQuery(ext.TIME_ELAPSED_EXT, q);
     for (let r = 0; r < 12; r++) real.apply(this, a);
     this.endQuery(ext.TIME_ELAPSED_EXT);
-    open.push([this, q, frameNo]);
+    open.push([this, q, frameNo, passNo++]);
     return undefined;
   };
 }
 const collect = () => {
   for (let i = open.length - 1; i >= 0; i--) {
-    const [g, q, f] = open[i];
+    const [g, q, f, n] = open[i];
     if (!g.getQueryParameter(q, g.QUERY_RESULT_AVAILABLE)) continue;
     sums.set(f, (sums.get(f) || 0) + g.getQueryParameter(q, g.QUERY_RESULT) / 1e6 / 12);
+    passes.set(n, [...(passes.get(n) || []), g.getQueryParameter(q, g.QUERY_RESULT) / 1e6 / 12]);
     g.deleteQuery(q);
     open.splice(i, 1);
   }
 };
 const result = {};
-for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "northern lights"]) {
+for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "camp", "northern lights"].filter((n) => SCENES[n])) {
   const e = picture(SCENES[name]);
   // Ready once it draws as many times a frame for two seconds: every program it uses is built.
   const start = performance.now();
@@ -408,6 +418,7 @@ for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on s
     if (calls > 0 && performance.now() - steady > 2000) break;
   }
   sums.clear();
+  passes.clear();
   timing = true;
   const until = performance.now() + 4000;
   while (performance.now() < until) { await frame(); collect(); }
@@ -416,7 +427,8 @@ for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on s
   const canvas = e.shadowRoot.querySelector("canvas");
   const each = [...sums.values()].sort((x, y) => x - y);
   const mp = (canvas.width * canvas.height) / 1e6;
-  result[name] = each.length ? { perMp: +(each[each.length >> 1] / mp).toFixed(3), ms: +each[each.length >> 1].toFixed(2), size: canvas.width + "x" + canvas.height } : null;
+  result[name] = each.length ? { perMp: +(each[each.length >> 1] / mp).toFixed(3), ms: +each[each.length >> 1].toFixed(2), size: canvas.width + "x" + canvas.height,
+    passes: [...passes].sort((x, y) => x[0] - y[0]).map(([, l]) => +(l.sort((x, y) => x - y)[l.length >> 1] / mp).toFixed(3)) } : null;
   e.remove();
   await wait(500);
 }
@@ -495,7 +507,9 @@ function report(now, before) {
     if (now.frames.error) failures.push(`frames: ${now.frames.error}`);
     else for (const [name, r] of Object.entries(now.frames)) {
       const b = before.frames?.[name];
-      console.log(`  ${pad(name, 18)}${lpad(r?.perMp ?? "-", 8)}${before.frames ? lpad(b?.perMp ?? "-", 8) : ""}   ${r?.size ?? ""}`);
+      console.log(`  ${pad(name, 18)}${lpad(r?.perMp ?? "-", 8)}${before.frames ? lpad(b?.perMp ?? "-", 8) : ""}   ${r?.size ?? ""}${b && b.size !== r?.size ? ` (base ${b.size}: not comparable)` : ""}`);
+      // What each pass costs, in the order they are drawn.
+      if (args.includes("--passes")) for (const [who, x] of [["this", r], ["base", b]]) if (x?.passes) console.log(`    ${who}: ${x.passes.join("  ")}`);
       if (!r) failures.push(`${name}: no frames were timed`);
       else if (b && r.perMp > b.perMp * SLACK) failures.push(`${name} costs ${r.perMp} ms per megapixel a frame, against ${b.perMp} in the base`);
     }

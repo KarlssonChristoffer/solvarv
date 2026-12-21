@@ -27,7 +27,7 @@ const option = (name, fallback) => {
 const OUT = resolve(option("out", join(tmpdir(), "solvarv-film")));
 const ONLY = option("only", "").split(",").filter(Boolean);
 const WIDTH = Number(option("width", 960));
-const HEIGHT = 2 * Math.round(WIDTH / 4.2);
+const HEIGHT = Number(option("height", 2 * Math.round(WIDTH / 4.2)));
 const SECONDS = Number(option("seconds", 0));
 const FPS = 30;
 // --probe: also writes `<name>-uniforms.json`, what the picture handed its programs for each picture, by name.
@@ -50,6 +50,9 @@ const CLEAR = { cloud: 0.04, temperature: -4, snow: 0.08, wind: 2 };
 /** Each film: where, what it starts at, and what is done to it each picture, as the body of a
  *  function of `e` (the picture), `t` (seconds in) and `day` (a function from a day number to a date). */
 const FILMS = {
+  // The camp fire by the inlet, on a still night and in a gale.
+  "camp-calm": { ...STOCKHOLM, date: "2026-06-21", time: "02:10", seconds: 3, weather: { cloud: 0.04, wind: 1 }, each: `` },
+  "camp-gale": { ...STOCKHOLM, date: "2026-08-12", time: "02:30", seconds: 3, weather: { cloud: 0.3, wind: 14 }, each: `` },
   // As the play button by the date does it: the year in 16 seconds, at noon, with the made-up weather.
   "date-play": { ...STOCKHOLM, date: "2026-03-01", time: "noon", seconds: 6, each: `e.setAttribute("date", day(59 + Math.round(t / 16 * 365)));` },
   // The same through the dark half of the year up north, late in the evening, so the lights show.
