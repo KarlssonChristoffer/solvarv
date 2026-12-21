@@ -11,7 +11,7 @@ vec3 starry(vec2 p, float size, float lowness) {
   float h = hash(i), k = hash(i + 3.1), big = max(0.0, h - 0.86) * 7.0;
   float d = length(fract(g) - 0.5 - (vec2(k, fract(k * 17.0)) - 0.5) * 0.7);
   vec3 hue = mix(vec3(1.0), mix(vec3(0.70, 0.82, 1.0), vec3(1.0, 0.82, 0.62), smoothstep(0.35, 0.8, fract(k * 57.0))), 0.6);
-  float blink = 1.0 - (0.10 + 0.55 * lowness) * (0.5 + 0.5 * sin(uTime * (1.0 + 3.0 * fract(k * 31.0)) + h * 90.0));
+  float blink = 1.0 - (0.10 + 0.55 * lowness) * (0.5 + 0.5 * sin(inTime(1.0 + 3.0 * fract(k * 31.0)) + h * 90.0));
   return hue * step(0.86, h) * (1.0 - smoothstep(0.02, 0.085 + 0.06 * big, d)) * (0.4 + 0.6 * big * big) * blink;
 }
 float grey(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
@@ -324,7 +324,7 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   // The air lies thickest in the valleys, so every ridge fades toward its foot.
   c = mix(c, mix(snowy, haze, mix(0.5 + 0.34 * (1.0 - clamp(y / max(h1, 0.001), 0.0, 1.0)), 0.95, thick)), under(y - h1));
   // Haze lies in a thin layer in the valley behind the nearer ridge, not quite even along it.
-  c = mix(c, mix(haze, vec3(grey(haze)) * 1.08, 0.3), bell((y - 0.016 * low_ - 0.006) / 0.009) * (0.16 + 0.4 * wet) * (0.5 + 0.7 * noise(vec2(fx * 7.0 + uTime * 0.01, 4.0))) * step(y, h1));
+  c = mix(c, mix(haze, vec3(grey(haze)) * 1.08, 0.3), bell((y - 0.016 * low_ - 0.006) / 0.009) * (0.16 + 0.4 * wet) * (0.5 + 0.7 * noise(vec2(fx * 7.0 + slowly(5.0), 4.0))) * step(y, h1));
   // Birches stand among the spruces, and in autumn they are the yellow in the far forest.
   float broad = uLand.w > 0.5 ? 1.0 : 0.24 * uLand.y;
   vec3 birch = mix(leaf, vec3(0.24, 0.19, 0.2), uYear.z);

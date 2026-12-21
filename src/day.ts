@@ -154,6 +154,9 @@ export class SolvarvDay extends SolvarvPicture {
   #roam = [0, 0, 0];
   #hourWas = NaN;
   #swim = [0, 0]; // how far the wind has carried the waves, east and north
+  #gusts = [0, 0, 0]; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, each round the noise's 256 squares
+  #blown = 0; // how far the wind has carried the snowflakes sideways
+  #waves = [0, 0, 0, 0]; // how far the swell, the waves, the small waves on them and the gusts over the land have run, each round the noise's 256 squares. The picture reads the first and the last: its waves lie on the lake and follow #swim
   #left = 0;
   #storm: number | null = null;
   #asked = false;
@@ -846,6 +849,14 @@ export class SolvarvDay extends SolvarvPicture {
     // The clouds and the waves go with the wind, faster the harder it blows, and faster while the days
     // go by, as in a film of a long time.
     this.#drift = quiet ? 20 : this.#drift - passed * this.#fall[3]! * (0.4 + 2 * this.#fall[2]!) * (1 + 2 * this.#rush);
+    // The waves are added up as they run, so they neither jump when the shaders' clock starts over
+    // nor race when the wind changes. They come round with the noise, unseen.
+    const gale = this.#fall[2]!, lull = quiet || this.hasAttribute("calm");
+    [0.2, 0.25 + 0.45 * gale, 0.3 + 0.8 * gale, (this.#fall[3]! < 0 ? -1 : 1) * (0.3 + 0.6 * gale)].forEach((pace, i) => (this.#waves[i] = lull ? 20 * pace : (this.#waves[i]! + passed * pace) % 256));
+    // What falls goes sideways with the wind in the same way.
+    const side = this.#fall[3]!;
+    [side * (0.3 + gale), side * (0.04 + 0.25 * gale), side * 0.35].forEach((pace, i) => (this.#gusts[i] = lull ? 20 * pace : (this.#gusts[i]! + passed * pace) % 256));
+    this.#blown = lull ? 100 * side * gale : this.#blown + passed * side * gale * 5;
     // The waves on the lake go the way the wind does over the land, whichever way the camera faces.
     const run = passed * (0.012 + 0.05 * this.#fall[2]!) * (1 + 2 * this.#rush), going = 2 * Math.PI * air.toward;
     this.#swim = quiet ? [20, 20] : [(this.#swim[0]! + run * Math.sin(going) + 4096) % 4096, (this.#swim[1]! + run * Math.cos(going) + 4096) % 4096];
@@ -1083,6 +1094,11 @@ export class SolvarvDay extends SolvarvPicture {
     gl.uniform4f(p.at("uRoam"), this.#roam[0]!, this.#roam[1]!, this.#roam[2]!, this.#bow);
     gl.uniform4f(p.at("uDeck"), this.#deck[0]!, this.#deck[1]!, this.#deck[2]!, this.#drift);
     gl.uniform2f(p.at("uWave"), this.#swim[0]!, this.#swim[1]!);
+    gl.uniform3f(p.at("uGusts"), this.#gusts[0]!, this.#gusts[1]!, this.#gusts[2]!);
+    // The flakes at each depth are of their own size and fall at their own pace, as in the shader, and go sideways by that.
+    const flakes = [0, 1, 2].map((n) => (this.#blown * (0.03 + 0.03 * n + 0.015 * n * n) * (70 / (1 + 1.6 * n * n))) % 256);
+    gl.uniform3f(p.at("uFlakes"), flakes[0]!, flakes[1]!, flakes[2]!);
+    gl.uniform4f(p.at("uWaves"), this.#waves[0]!, this.#waves[1]!, this.#waves[2]!, this.#waves[3]!);
 
     // The moon stands where the sun will be in as many months as the moon is weeks past new.
     const moon = moonAt(day * DAY + this.#shown * 60_000);

@@ -336,7 +336,19 @@ float noise(vec2 p) {
   vec2 m = mix(h.xz, h.yw, f.x);
   return mix(m.x, m.y, f.y);
 }
+// A slow clock for what drifts through the noise. It goes once round the noise's 256 squares in
+// 128 000 s, so k whole steps of 0.002 a second end where they began and nothing jumps as it starts over.
+uniform float uDrift;
+float slowly(float k) { return mod(uDrift * k, 256.0); }
+// The same for what goes faster: once round in 25 600 s, so in whole steps of 0.01 a second.
+uniform float uPace;
+float steadily(float k) { return mod(uPace * k, 256.0); }
 float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }`;
+
+/** For a picture with uTime, after that is declared. */
+export const SWING = `// What swings to and fro keeps its own pace, w, rounded to whole swings an hour. That is when uTime
+// starts over, so the swing goes on unbroken. The pace changes by less than 0.001 radians a second.
+float inTime(float w) { return uTime * floor(w * 572.9578 + 0.5) / 572.9578; }`;
 
 /** The sky with the sun at a height: the colour straight up and the colour at the horizon. */
 export const SKY = `

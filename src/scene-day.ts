@@ -1,4 +1,4 @@
-import { INKS, NOISE, SKY, SUN } from "./gl.js";
+import { INKS, NOISE, SKY, SUN, SWING } from "./gl.js";
 import { CURTAINS } from "./lights.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL } from "./scene-fall.js";
@@ -15,7 +15,10 @@ import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
+${SWING}
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
+uniform vec3 uGusts, uFlakes; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
+uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, last, have run. The waves lie on the lake and follow uWave
 uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uFront, uScene; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;
@@ -121,7 +124,7 @@ void lay(inout vec4 c, vec3 ink, float on) { c = mix(c, vec4(ink, 1.0), on); }
 // The light of the camp fire just now, where pines grow to camp under: it flickers, burns lower in
 // rain, and is little against daylight. Asked for after the light of the hour is known.
 vec3 hearth() {
-  return vec3(1.0, 0.45, 0.14) * (1.0 - 0.5 * uFall.x) * (0.82 + 0.18 * sin(uTime * 11.0) * sin(uTime * 7.3 + 1.0)) * (1.0 - 0.85 * day) * step(0.5, uLand.y * (1.0 - uLand.w));
+  return vec3(1.0, 0.45, 0.14) * (1.0 - 0.5 * uFall.x) * (0.82 + 0.18 * sin(inTime(11.0)) * sin(inTime(7.3) + 1.0)) * (1.0 - 0.85 * day) * step(0.5, uLand.y * (1.0 - uLand.w));
 }
 // How much land there is at a place along the near point, in its own size from its foot. It runs out
 // into the lake on the right and sinks into the water on the left, and a sound all but cuts it
@@ -132,8 +135,9 @@ float landAt(float x) { return (1.0 - smoothstep(0.22, 0.37, x)) * smoothstep(-0
 const GUSTS = `// How hard it blows just now at a place across the picture, in picture heights from the left: the
 // gusts come one after another and travel with the wind. Nothing in a calm, 1 and over in a gale.
 float gustAt(float x) {
-  float way = uFall.w < 0.0 ? -1.0 : 1.0;
-  return uFall.z * (0.3 + 1.2 * one((x + uLook) * 3.0 - way * uTime * (0.3 + 0.6 * uFall.z) + 31.0));
+  // As one(), but it comes round every 256 steps, as the count of how far the gusts have run does.
+  float at = (x + uLook) * 3.0 - uWaves.w + 31.0, i = floor(at), f = at - i; f = f * f * (3.0 - 2.0 * f);
+  return uFall.z * (0.3 + 1.2 * mix(hash(vec2(mod(i, 256.0), 7.0)), hash(vec2(mod(i + 1.0, 256.0), 7.0)), f));
 }
 // How far over a stem that stands at x is pushed. All of it is the wind's doing, and all of it goes
 // the wind's way: a gust bends the stem over, and as it passes the stem springs back toward upright
@@ -144,8 +148,8 @@ float bent(float x, float h) {
   float push = gustAt(x), way = uFall.w < 0.0 ? -1.0 : 1.0;
   // Wind that blows toward or away from the eye still moves them a little to the side.
   float across = way * max(abs(uFall.w), 0.35);
-  float wave = sin((x + uLook) * 7.0 - way * uTime * (1.5 + 1.5 * uFall.z) + h * 1.2);
-  return across * push * (1.0 + 0.55 * wave) + push * push * 0.1 * sin(uTime * (7.0 + 4.0 * h) + h * 90.0);
+  float wave = sin((x + uLook) * 7.0 - way * inTime(1.5 + 1.5 * uFall.z) + h * 1.2);
+  return across * push * (1.0 + 0.55 * wave) + push * push * 0.1 * sin(inTime(7.0 + 4.0 * h) + h * 90.0);
 }`;
 
 /** The near point: spruces in tiers that narrow upward, and two birches that show the
@@ -183,7 +187,7 @@ vec4 shore(vec2 p, float soft) {
   vec3 shade_ = mix(white, top * 1.15, 0.55);
   // The boughs shiver in a gust.
   float here = gustAt(cape + x * K);
-  float rag = noise(p * vec2(260.0, 420.0) + vec2(here * here * 0.5 * sin(uTime * 9.0 + y * 70.0), 0.0));
+  float rag = noise(p * vec2(260.0, 420.0) + vec2(here * here * 0.5 * sin(inTime(9.0) + y * 70.0), 0.0));
   // Low growth under the trees, young spruce and juniper, so the point is a wood and not a row of trees.
   // It grows in thickets with open ground between them, thickest under the big trees.
   float thicket = max(smoothstep(0.3, 0.65, one(x * 9.0 + 3.0)), bell((x - 0.1) / 0.14));
@@ -266,7 +270,7 @@ vec4 shore(vec2 p, float soft) {
     float trunk = under(abs(x - foot.x - lean * u * u) - 0.0028 * (1.3 - 0.5 * u)) * step(foot.y, y) * step(y, crown.y);
     lay(c, lit(vec3(0.32, 0.25, 0.18) * (0.8 + 0.3 * step(0.5, fract(u * 34.0))), 0.4), trunk);
     for (int j = 0; j < 7; j++) {
-      float th = float(j) / 7.0 * 6.2832 + n * 0.7 + 0.14 * here * sin(uTime * (0.7 + 1.5 * uFall.z) + float(j)), long_ = 0.055 + 0.012 * hash(vec2(float(j), n));
+      float th = float(j) / 7.0 * 6.2832 + n * 0.7 + 0.14 * here * sin(inTime(0.7 + 1.5 * uFall.z) + float(j)), long_ = 0.055 + 0.012 * hash(vec2(float(j), n));
       vec2 r = vec2(x, y) - crown, dir = vec2(cos(th), sin(th) * 0.3 + 0.12), way = normalize(dir);
       float along = dot(r, way) / long_, side = dot(r, vec2(-way.y, way.x)) + along * along * long_ * 0.9;
       float frond = under(abs(side) - 0.009 * sin(3.1416 * clamp(along, 0.0, 1.0)) * (0.75 + 0.25 * sin(along * 60.0))) * step(0.0, along) * step(along, 1.0);
@@ -285,7 +289,7 @@ vec4 shore(vec2 p, float soft) {
     // boughs with sky between them. Its hem hangs in strands.
     vec2 crown = (s - vec2(0.0, tall * 0.72)) / vec2(0.03 - 0.005 * n, tall_ * 0.46);
     crown.x *= 1.0 + 0.3 * crown.y;
-    float flutter = here * 0.5 * sin(uTime * 2.6 + s.y * 60.0 + n);
+    float flutter = here * 0.5 * sin(inTime(2.6) + s.y * 60.0 + n);
     float mass = noise(s * 95.0 + n * 7.0 + flutter * 0.4), lace = noise(s * 260.0 + flutter), strand = abs(sin(s.x * 520.0 + 2.0 * sin(s.x * 170.0 + n)));
     float out_ = length(vec2(crown.x, crown.y / (1.0 + 0.16 * strand * step(crown.y, 0.0)))) + 0.45 * (mass - 0.5) + 0.22 * (lace - 0.5);
     // Leaves let the light through: against the sun the whole crown glows, yellower than it is.
@@ -580,7 +584,7 @@ void birches(inout vec4 c, float X, float y, float trees, float toSun, vec3 shad
     vec2 o = vec2(off / tall, t), q = o * vec2(62.0, 27.0) + h * 9.0, wC = vec2(0.13 + 0.05 * g2, 0.36);
     vec4 big = tuftAt(o * vec2(13.0, 7.5) + vec2(h, g2) * 9.0);
     // Birch leaves are never still: each clump's bunches shiver in what wind there is.
-    q.x += 0.3 * sin(uTime * (2.2 + 2.0 * big.w) + big.w * 30.0) * min(1.0, uFall.z * 3.0);
+    q.x += 0.3 * sin(inTime(2.2 + 2.0 * big.w) + big.w * 30.0) * min(1.0, uFall.z * 3.0);
     vec4 tf = tuftAt(q);
     // The crown is an oval that is widest low down. k2 is the place in it, and kc the place of the clump's middle.
     vec2 k2 = vec2(o.x, t - 0.64) / wC, kc = k2 - big.xy / (vec2(13.0, 7.5) * wC);
@@ -684,7 +688,7 @@ vec4 home(vec2 p) {
     vec3 soil = mix(green, stone, rock) * (1.0 - 0.5 * smoothstep(0.8, 1.0, brink) * (1.0 - uYear.x));
     // Under the trees the light comes down between the crowns in patches, which move a little.
     float dapple = smoothstep(0.035, 0.07, u) * trees * (1.0 - veil) * smoothstep(1.0, 12.0, a) * (1.0 - hidden);
-    float sunny = smoothstep(0.38, 0.62, noise(g * 2.6 + toward * 0.4 + 0.05 * vec2(sin(uTime * 0.5), cos(uTime * 0.37))));
+    float sunny = smoothstep(0.38, 0.62, noise(g * 2.6 + toward * 0.4 + 0.05 * vec2(sin(inTime(0.5)), cos(inTime(0.37)))));
     float direct = (0.3 + 0.45 * smoothstep(8.0, 40.0, a)) * (1.0 + lean * (0.5 + 1.3 * lowSun)) * mix(1.0, 0.45 + 1.15 * sunny, dapple);
     vec3 snow_ = mix(shade_, white, clamp(0.3 + 0.4 * smoothstep(0.3, 0.7, patch_) + lean * (0.35 + 0.5 * lowSun) + dapple * (sunny - 0.55) * 0.5, 0.0, 1.0));
     // When the lake is frozen and no snow has come, there is rime on the ground, most on what stands up.
@@ -704,10 +708,10 @@ vec4 home(vec2 p) {
       float see = exp(-out_ * 2.2), bed = noise(vec2(along * 4.0, out_ * 3.0 + 9.0));
       lay(c, lit(vec3(0.13, 0.12, 0.09) * (0.6 + 0.8 * bed), 0.25 + 0.3 * smoothstep(8.0, 40.0, a)), 0.85 * see * open_);
       // Each wave is a bright line that moves in and fades, and it is not straight.
-      float wob = noise(vec2(along * 2.5, uTime * 0.25)) - 0.5, ph = out_ * 2.2 + uTime * (0.45 + 0.35 * wave) + wob * 1.6;
+      float wob = noise(vec2(along * 2.5, steadily(25.0))) - 0.5, ph = out_ * 2.2 + uTime * (0.45 + 0.35 * wave) + wob * 1.6;
       float crest = pow(0.5 + 0.5 * sin(ph * TAU / 1.4), 10.0) * exp(-out_ * 1.1) * (0.5 + 0.5 * noise(vec2(along * 9.0, ph)));
       // Foam where the water stops, a line that comes and goes along the shore.
-      float swash = 0.24 + 0.17 * sin(uTime * 0.8 + along * 3.0 + wob * 4.0), foam = (1.0 - smoothstep(0.0, swash, out_)) * (0.45 + 0.55 * noise(vec2(along * 30.0, out_ * 9.0 - uTime * 0.6)));
+      float swash = 0.24 + 0.17 * sin(inTime(0.8) + along * 3.0 + wob * 4.0), foam = (1.0 - smoothstep(0.0, swash, out_)) * (0.45 + 0.55 * noise(vec2(along * 30.0, out_ * 9.0 - steadily(60.0))));
       lay(c, lit(vec3(0.82, 0.86, 0.88), 0.35 + 0.5 * smoothstep(0.0, 30.0, a)), clamp(0.75 * crest * wave + 0.85 * foam * (0.55 + 0.45 * wave), 0.0, 0.9) * open_);
     } else if (out_ <= 0.0 && out_ > -1.2 && c.a > 0.5) {
       c.rgb *= 1.0 - 0.42 * (1.0 - smoothstep(0.25, 1.1, -out_ + 0.25 * (noise(vec2(along * 6.0, 2.0)) - 0.5))) * open_ * (1.0 - uYear.x);
@@ -861,8 +865,8 @@ const REEDS = `vec4 reeds(vec2 p) {
       // swaying, and in a gale they shiver.
       float push = gustAt(bed - cell / many * K + n * 0.13);
       float lean = (h - 0.45) * 1.1 * (1.0 - 0.5 * min(1.0, push)) - uFall.w * push * 0.95
-        + (smoothstep(0.0, 0.1, uFall.z) * (0.08 + 0.22 * push) * sin(uTime * (0.8 + 1.2 * uFall.z) + cell * 0.35 + h * 3.0)
-        + push * push * 0.1 * sin(uTime * 9.0 + cell * 1.9)) * (1.0 - uYear.x * 0.6);
+        + (smoothstep(0.0, 0.1, uFall.z) * (0.08 + 0.22 * push) * sin(inTime(0.8 + 1.2 * uFall.z) + cell * 0.35 + h * 3.0)
+        + push * push * 0.1 * sin(inTime(9.0) + cell * 1.9)) * (1.0 - uYear.x * 0.6);
       lean = clamp(lean, -1.45, 1.45);
       float off = abs(x - cell - 0.5 - lean * t * t) / many;
       float head = step(0.62, h) * smoothstep(0.74, 0.78, t) * (1.0 - smoothstep(0.93, 0.97, t)) * 0.0022;
@@ -999,13 +1003,14 @@ void main() {
     // The lake as from above, for what lies on it and gets smaller with distance.
     float out_ = 1.0 / (deep + 0.25);
     lake = onLayer(w.x, out_) * 1.7;
-    swell = (noise(vec2(lake.x * 1.9 + uDeck.w * 0.2, lake.y * 1.9 - uTime * 0.2)) - 0.5) * smoothstep(0.0, 0.05, deep);
+    swell = (noise(vec2(lake.x * 1.9 + uDeck.w * 0.2, lake.y * 1.9 - uWaves.x)) - 0.5) * smoothstep(0.0, 0.05, deep);
     // Rain rings are laid on across the picture, smaller toward the far shore.
     fine = mix(150.0, 26.0, sqrt(deep)) * (1.2 - 0.4 * blow);
     // The wind comes down on the water in gusts that wander over it. A light breeze ruffles it in
     // patches, cat's paws, and leaves the rest a mirror. A fresh wind ruffles all of it.
-    vec2 g = lake * 0.9 + vec2(uDeck.w * 0.1, uTime * 0.02);
-    gust = noise(g) * 0.65 + noise(g * 2.9 + 7.0) * 0.35;
+    // The finer noise drifts 2.9 times as fast, in whole steps of its own, so it too starts over unseen.
+    vec2 g = lake * 0.9 + vec2(uDeck.w * 0.1, 0.0);
+    gust = noise(g + vec2(0.0, slowly(10.0))) * 0.65 + noise(g * 2.9 + 7.0 + vec2(0.0, slowly(29.0))) * 0.35;
     ruffle = smoothstep(0.02, 0.2, blow) * smoothstep(0.66 - 0.75 * blow, 0.80 - 0.75 * blow, gust) * open;
     gusty = blow * (0.55 + 0.9 * gust);
     // Foam is drawn out in long thin lines along the wind.
@@ -1014,7 +1019,7 @@ void main() {
     float far = 1.0 / (deep + 0.09);
     vec2 floe = onLayer(w.x, far) * 1.25;
     if (uLand.x > 0.0) {
-      wind = smoothstep(0.35, 0.7, noise(vec2(wx * 1.4 + uTime * 0.02, deep * 5.0 + 3.0))) * mix(0.4, 1.0, day);
+      wind = smoothstep(0.35, 0.7, noise(vec2(wx * 1.4 + slowly(10.0), deep * 5.0 + 3.0))) * mix(0.4, 1.0, day);
       floe = mat2(0.94, -0.34, 0.34, 0.94) * floe;
       drift = noise(floe * vec2(2.6, 6.5));
       crust = noise(floe * 1.3 + 3.0) * 0.48 + drift * 0.34 + noise(floe * vec2(9.0, 24.0)) * 0.18;
@@ -1096,7 +1101,7 @@ void main() {
       // A ring is gone before the camera has turned far, so the rings can be laid on across the picture.
       vec2 q = vec2(w.x * uWide * fine * 1.1, w.y * fine * 5.5);
       float h1 = hash(floor(q)), age = fract(uTime * 1.4 + h1 * 7.0);
-      float ring = bell((length(fract(q) - 0.5 - (vec2(h1, fract(h1 * 17.0)) - 0.5) * 0.3) - 0.32 * age) / 0.09) * (1.0 - age) * step(1.0 - 0.75 * uFall.x, fract(h1 * 41.0 + floor(uTime * 1.4 + h1 * 7.0) * 0.37));
+      float ring = bell((length(fract(q) - 0.5 - (vec2(h1, fract(h1 * 17.0)) - 0.5) * 0.3) - 0.32 * age) / 0.09) * (1.0 - age) * step(1.0 - 0.75 * uFall.x, fract(h1 * 41.0 + floor(uTime * 1.4 + h1 * 7.0) * 0.375));
       c += low * ring * wet_ * 0.22 * smoothstep(0.03, 0.4, deep);
     }
     // In the point's shadow the water has no glitter, and one sees a little way down into it.
@@ -1151,7 +1156,7 @@ void main() {
     // Snow mirrors nothing, but it takes the colour of what stands over it, most where one looks
     // along it toward the lights, and the glow moves slowly as they do.
     vec3 wash = mix(vec3(0.08, 0.72, 0.42), vec3(0.55, 0.22, 0.36), smoothstep(0.45, 1.05, uOval.z) * 0.3) * uOval.z * uOval.z * 1.3 * uOval.w * lights * (1.0 - veil) * (0.3 + 0.7 * uShape.x);
-    snow += wash * (0.07 + 0.42 * exp(-deep * 3.2)) * (0.65 + 0.7 * noise(vec2(wx * 2.4 + uTime * 0.04, deep * 3.0 - uTime * 0.02)));
+    snow += wash * (0.07 + 0.42 * exp(-deep * 3.2)) * (0.65 + 0.7 * noise(vec2(wx * 2.4 + slowly(20.0), deep * 3.0 - slowly(10.0))));
     // Packed snow has a little sheen, so the brightest folds show in it faintly, drawn out toward the eye.
     snow += shimmer * (0.2 - 0.12 * deep);
     // Snow glitters: each crystal throws the sun or the moon back one way only, so it is lit from
@@ -1218,7 +1223,7 @@ void main() {
     vec4 home_ = textureLod(uHome, p, 0.0);
     // The trees by the inlet stand mirrored in it, upside down under the horizon and broken by the ripples.
     if (p.y < SHORE && p.y > SHORE - 0.13 && home_.a < 0.97 && abs(fract(turnAt(p.x) + 0.5) - 0.5) < 0.075) {
-      float down = SHORE - p.y, shake = (0.0005 + 0.003 * uFall.z) * sin(down * 420.0 - uTime * (1.2 + 2.0 * uFall.z)) * smoothstep(0.0, 0.02, down);
+      float down = SHORE - p.y, shake = (0.0005 + 0.003 * uFall.z) * sin(down * 420.0 - inTime(1.2 + 2.0 * uFall.z)) * smoothstep(0.0, 0.02, down);
       vec4 over_ = textureLod(uHome, vec2(p.x + shake, SHORE + down * 1.05 + 0.004), 0.0), fore2 = textureLod(uFront, vec2(p.x + shake, SHORE + down * 1.05 + 0.004), 0.0);
       over_ = over_ * (1.0 - fore2.a) + fore2;
       float glass = (1.0 - uLand.x) * (1.0 - 0.5 * smoothstep(0.0, 0.6, uFall.z)) * 0.9;
@@ -1253,9 +1258,9 @@ void main() {
       // On the inlet the fire shows as a path of glints toward one, broken by the ripples and wider
       // in a wind. On ice it is a dull glow. The land is laid over this, so only water takes it.
       float nearer = under_h - HEARTH_DEEP + 0.012, calm = 1.0 - uLand.x;
-      float glint = pow(0.5 + 0.5 * sin(under_h * 800.0 - uTime * (1.6 + 2.0 * uFall.z) + 2.5 * sin(Xh * 31.0 + uTime * 0.7)), mix(1.0, 3.0, calm));
+      float glint = pow(0.5 + 0.5 * sin(under_h * 800.0 - inTime(1.6 + 2.0 * uFall.z) + 2.5 * sin(Xh * 31.0 + inTime(0.7))), mix(1.0, 3.0, calm));
       // Each ripple catches it only here and there along its length.
-      glint *= mix(1.0, smoothstep(0.38, 0.7, noise(vec2(Xh * 70.0 - uTime * 0.35, under_h * 260.0))), calm);
+      glint *= mix(1.0, smoothstep(0.38, 0.7, noise(vec2(Xh * 70.0 - steadily(35.0), under_h * 260.0))), calm);
       c += fire_ * (0.25 + 0.75 * calm) * 1.9 * glint * bell((Xh - HEARTH_X) / (0.3 + 0.1 * uFall.z)) * smoothstep(0.0, 0.012, nearer) * exp(-nearer / 0.07) * step(p.y, SHORE);
     }
     // A little of it reaches the trees that stand behind the camp, most low down.
@@ -1283,9 +1288,9 @@ void main() {
   if (glint > 0.01) {
     vec2 q = vec2(p.x * uWide, p.y) * 26.0, cell_ = floor(q);
     float h1 = hash(cell_), h2 = hash(cell_ + 17.0);
-    vec2 at_ = cell_ + 0.5 + 0.3 * vec2(sin(uTime * (0.5 + h1) + h1 * 40.0), cos(uTime * (0.4 + h2) + h2 * 40.0));
+    vec2 at_ = cell_ + 0.5 + 0.3 * vec2(sin(inTime(0.5 + h1) + h1 * 40.0), cos(inTime(0.4 + h2) + h2 * 40.0));
     float near_s = exp(-length((p - sun) * vec2(uWide, 1.0)) * 3.6);
-    c += mix(uDusk * vec3(1.2, 0.9, 0.6), vec3(1.0, 0.95, 0.8), smoothstep(0.0, 12.0, a)) * glint * near_s * 0.9 * step(0.8, h1) * (1.0 - smoothstep(0.015, 0.05 + 0.04 * h2, length(q - at_))) * (0.5 + 0.5 * sin(uTime * 3.0 + h2 * 30.0));
+    c += mix(uDusk * vec3(1.2, 0.9, 0.6), vec3(1.0, 0.95, 0.8), smoothstep(0.0, 12.0, a)) * glint * near_s * 0.9 * step(0.8, h1) * (1.0 - smoothstep(0.015, 0.05 + 0.04 * h2, length(q - at_))) * (0.5 + 0.5 * sin(inTime(3.0) + h2 * 30.0));
   }
   // The sun's path, by the way one looks: the minute the sun stands that way, worked out backward
   // from its bearing. In the tropics it can stand the same way twice in a day, so both answers are tried.
@@ -1374,7 +1379,7 @@ void main() {
   vec4 c = vec4(0.0);
   float toSun = clamp((sun.x - vAt.x) * uWide * 3.0, -1.0, 1.0);
   vec3 flame = hearth();
-  float burn = 1.0 - 0.5 * uFall.x, flick = 0.82 + 0.18 * sin(uTime * 11.0) * sin(uTime * 7.3 + 1.0), gust = gustAt(CAMP_X - uLook);
+  float burn = 1.0 - 0.5 * uFall.x, flick = 0.82 + 0.18 * sin(inTime(11.0)) * sin(inTime(7.3) + 1.0), gust = gustAt(CAMP_X - uLook);
   // f is the place in metres from the middle of the fire, p from the foot of the first pine.
   float metre = HEARTH_DEEP / 1.7, far_ = CAMP_DEEP / 1.7, span = CAMP_SPAN / far_;
   vec2 f = vec2(X + asideOf(HEARTH_DEEP) - HEARTH_X, vAt.y + lift * HEARTH_DEEP - SHORE + HEARTH_DEEP) / metre;
@@ -1396,7 +1401,7 @@ void main() {
   lay(c, vec3(0.07) * (amb + key * 0.3 + warm), under(min(rope(p, vec2(0.12, 1.9), endA), rope(p, vec2(span - 0.12, 1.9), endB)) - thin));
   // The hammock: olive cloth gathered to a point at each end and deepest a little past the middle,
   // with a black net over it up to the line. It swings a little in a wind.
-  float ridge = endA.y, hx = p.x - 0.05 * gust * sin(uTime * 1.3) * clamp((ridge - p.y) / 0.8, 0.0, 1.0);
+  float ridge = endA.y, hx = p.x - 0.05 * gust * sin(inTime(1.3)) * clamp((ridge - p.y) / 0.8, 0.0, 1.0);
   float u = (hx - endA.x) / (endB.x - endA.x), on = step(0.0, u) * step(u, 1.0), arch = sin(3.1416 * clamp(u, 0.0, 1.0));
   float lip = ridge - 0.25 * arch - 0.05 * sin(6.2832 * clamp(u, 0.0, 1.0)), belly = ridge - 0.84 * pow(arch, 1.2) * (1.12 - 0.3 * u);
   lay(c, vec3(0.03) * (amb + key * 0.2 + warm * 0.5), under(p.y - ridge) * under(lip - p.y) * on * 0.72);
@@ -1411,7 +1416,7 @@ void main() {
   // The rain fly over it, pitched from the ropes: the side toward one hangs down to a corner that
   // is pulled out to a peg, its edges cut in a curve, and it shivers in a gust.
   float v = (p.x - 0.4) / (span - 0.8), peak = 0.45, corner = max(0.0, 1.0 - abs(v - peak) / (v < peak ? peak : 1.0 - peak));
-  float top_ = ridge + 0.16, eave = top_ + 0.02 - 0.5 * pow(corner, 1.35) + 0.035 * gust * corner * sin(uTime * 6.0 + v * 21.0);
+  float top_ = ridge + 0.16, eave = top_ + 0.02 - 0.5 * pow(corner, 1.35) + 0.035 * gust * corner * sin(inTime(6.0) + v * 21.0);
   float down = clamp((top_ - p.y) / 0.5, 0.0, 1.0);
   vec3 fly = vec3(0.27, 0.29, 0.18) * (0.78 + 0.22 * down) * (1.0 + 0.2 * (1.0 - smoothstep(0.0, 0.035, p.y - eave)) - 0.25 * (1.0 - smoothstep(0.0, 0.03, top_ - p.y)));
   fly *= amb + key * (0.4 + 0.35 * smoothstep(-1.0, 1.0, (v - peak) * toSun * 4.0)) + warm * (0.55 + 0.9 * down);
@@ -1432,19 +1437,19 @@ void main() {
   float sling = min(rope(q, vec2(0.36, 0.46), vec2(-0.15, 0.33)), rope(q, vec2(-0.15, 0.33), vec2(-0.44, 0.98)));
   lay(c, vec3(0.5, 0.13, 0.08) * (amb + key * 0.5 + heat * (0.7 + 0.5 * smoothstep(-0.1, 0.1, q.x + 0.15 + 0.3 * (q.y - 0.33)))), under(sling - 0.055));
   // Smoke rises from the fire and goes with the wind, lit from under by the flame.
-  float rise = f.y / 3.75, wisp = f.x - uFall.w * uFall.z * 3.0 * rise * rise - 0.2 * rise * sin(rise * 9.0 - uTime * 0.8);
-  lay(c, lit(vec3(0.62), 0.5) + flame * 0.5 * (1.0 - smoothstep(0.1, 0.5, rise)), bell(wisp / (0.1 + 0.55 * rise)) * smoothstep(0.12, 0.3, rise) * (1.0 - smoothstep(0.45, 1.0, rise)) * (0.2 + 0.1 * sin(rise * 14.0 - uTime * 1.6)) * burn);
+  float rise = f.y / 3.75, wisp = f.x - uFall.w * uFall.z * 3.0 * rise * rise - 0.2 * rise * sin(rise * 9.0 - inTime(0.8));
+  lay(c, lit(vec3(0.62), 0.5) + flame * 0.5 * (1.0 - smoothstep(0.1, 0.5, rise)), bell(wisp / (0.1 + 0.55 * rise)) * smoothstep(0.12, 0.3, rise) * (1.0 - smoothstep(0.45, 1.0, rise)) * (0.2 + 0.1 * sin(rise * 14.0 - inTime(1.6))) * burn);
   // A ring of stones, two logs laid across each other, and the flame over them.
   lay(c, vec3(0.0), 0.35 * bell(length(vec2(f.x / 0.75, (f.y - 0.02) / 0.09))));
   vec2 ring = vec2(abs(f.x) - 0.5, f.y - 0.06), near_ = vec2(abs(f.x) - 0.24, f.y + 0.03);
   lay(c, vec3(0.4, 0.37, 0.36) * (amb + key * 0.6 + heat * (0.35 + 0.65 * smoothstep(0.1, -0.1, ring.x))), under(length(ring / vec2(1.0, 0.75)) - 0.15));
-  lay(c, vec3(0.1, 0.07, 0.05) * (amb + key * 0.3) + vec3(0.9, 0.25, 0.04) * (flame.r) * (0.25 + 0.2 * sin(f.x * 31.0 + uTime * 3.0)), under(min(rope(f, vec2(-0.36, 0.05), vec2(0.36, 0.17)), rope(f, vec2(0.36, 0.05), vec2(-0.36, 0.17))) - 0.06));
+  lay(c, vec3(0.1, 0.07, 0.05) * (amb + key * 0.3) + vec3(0.9, 0.25, 0.04) * (flame.r) * (0.25 + 0.2 * sin(f.x * 31.0 + inTime(3.0))), under(min(rope(f, vec2(-0.36, 0.05), vec2(0.36, 0.17)), rope(f, vec2(0.36, 0.05), vec2(-0.36, 0.17))) - 0.06));
   // The stones on this side of it are dark against it.
   lay(c, vec3(0.3, 0.28, 0.27) * (amb + key * 0.5 + heat * 0.12), under(length(near_ / vec2(1.0, 0.7)) - 0.13));
   // Two tongues of flame that lick up by turns, lighter at the heart.
-  float tallest = 0.9 * burn * flick, h = f.y / tallest, h2 = f.y / (tallest * (0.62 + 0.2 * sin(uTime * 5.3)));
+  float tallest = 0.9 * burn * flick, h = f.y / tallest, h2 = f.y / (tallest * (0.62 + 0.2 * sin(inTime(5.3))));
   float lean = uFall.w * gustAt(HEARTH_X - uLook) * 0.25;
-  float lick = f.x - 0.1 * h * sin(uTime * 8.0 + h * 5.0) - lean * h * h, lick2 = f.x + 0.16 - 0.12 * h2 * sin(uTime * 6.1 + h2 * 4.0 + 2.0) - lean * h2 * h2;
+  float lick = f.x - 0.1 * h * sin(inTime(8.0) + h * 5.0) - lean * h * h, lick2 = f.x + 0.16 - 0.12 * h2 * sin(inTime(6.1) + h2 * 4.0 + 2.0) - lean * h2 * h2;
   float wide = 0.4 * (1.0 - h) * sqrt(max(h, 0.0) + 0.08), wide2 = 0.26 * (1.0 - h2) * sqrt(max(h2, 0.0) + 0.08);
   float in1 = max(h, abs(lick) / max(wide, 1e-4)), in2 = max(h2, abs(lick2) / max(wide2, 1e-4));
   vec3 fire = mix(vec3(1.25, 1.05, 0.6), vec3(1.0, 0.3, 0.04), smoothstep(0.1, 1.0, min(in1, in2)));
