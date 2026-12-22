@@ -45,6 +45,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   const inPlace = () => (o.name() === MINE ? "here" : `in ${o.name()}`);
   const lightsName = () => (o.place().lat < 0 ? "southern lights" : "northern lights");
   const Lights = () => lightsName()[0]!.toUpperCase() + lightsName().slice(1);
+  /** The name on the button, of which a phone shows the last word only. */
+  const sayGoLights = () => ($("go-lights").querySelector(".roomy")!.textContent = o.place().lat < 0 ? "Southern " : "Northern ");
 
   let day: DayNumber = today().day;
   /** The date the headline says. On a trip to a date far off it is the one the picture has come to. */
@@ -772,7 +774,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   follow();
   setDay(day);
   $("w-place").textContent = o.name();
-  $("go-lights").textContent = Lights();
+  sayGoLights();
   lights(el.sight);
   weather();
 
@@ -798,7 +800,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       closePick();
       stopAll();
       $("w-place").textContent = o.name();
-      $("go-lights").textContent = Lights();
+      sayGoLights();
       if (!moved) setDay(today().day);
       else say();
       lights(el.sight);

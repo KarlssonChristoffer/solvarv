@@ -303,7 +303,7 @@ th { color: var(--soft); font-weight: 400; }
 /* The places to go, along the bottom. */
 .lake-acts { position: absolute; z-index: 2; left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; pointer-events: none; }
 .lake-acts .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.lake-acts .row span { margin-right: 6px; font-size: 14px; font-weight: 600; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+.lake-acts .row > span { margin-right: 6px; font-size: 14px; font-weight: 600; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
 .lake-acts button { display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 36px; padding: 0 14px; border-radius: 18px; font-size: 14px; color: #f3f2f8; background: rgb(16 17 29 / .72); pointer-events: auto; }
 .lake-acts button:hover { background: rgb(16 17 29 / .9); }
 .lake-acts button[aria-pressed="true"], .lake-acts .strong, .lake-acts .strong:hover { background: #f3f2f8; color: #07080f; }
