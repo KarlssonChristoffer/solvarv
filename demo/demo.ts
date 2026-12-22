@@ -172,11 +172,12 @@ function reset() {
   setPlace(home);
 }
 
-// The picture stays while the text goes by, and shows what the text is about.
+const phone = matchMedia("(max-width: 639px), (max-width: 959px) and (orientation: portrait)");
+// The picture stays while the text goes by, and shows what the text is about. A phone has the view's buttons right under the ring, so there it shows what was chosen.
 const steps = all(".step");
 function at(index: number) {
   step = index;
-  const view = (steps[index]!.dataset.view as typeof look | undefined) ?? look;
+  const view = (phone.matches ? undefined : (steps[index]!.dataset.view as typeof look | undefined)) ?? look;
   if (year.view !== view) year.view = view;
   part.dataset.at = String(index);
   part.dataset.view = view;
@@ -208,13 +209,16 @@ $("open-table").addEventListener("click", () => {
 
 // About, Customize and Your dates share one place beside the ring.
 const tabs = all('[role="tab"]');
+let pane = "read";
 function openPane(name: string) {
+  pane = name;
   for (const t of tabs) {
     const on = t.dataset.pane === name;
     t.ariaSelected = String(on);
     t.tabIndex = on ? 0 : -1;
   }
-  for (const p of all(".pane[data-pane]")) p.hidden = p.dataset.pane !== name;
+  // On a phone the words about the view stay on the page, and the other two are in the panel.
+  for (const p of all(".pane[data-pane]")) p.hidden = p.dataset.pane !== name && !(phone.matches && p.dataset.pane === "read");
 }
 for (const t of tabs) {
   t.addEventListener("click", () => openPane(t.dataset.pane!));
@@ -227,6 +231,32 @@ for (const t of tabs) {
   });
 }
 holdSun(year);
+
+// On a phone Play joins the view's buttons under the ring, and the settings slide up from the bottom.
+const panel = $<HTMLElement>("year-more");
+const playRow = $("play").parentElement!;
+const codeRow = $("open-table").parentElement!;
+function arrange() {
+  if (phone.matches) {
+    $("view-row").append($("play"));
+    panel.before($("pane-read"));
+    panel.append($("open-table"));
+    panel.popover = "auto";
+    openPane(pane === "read" ? "style" : pane);
+  } else {
+    panel.removeAttribute("popover");
+    playRow.prepend($("play"));
+    $("pane-style").before($("pane-read"));
+    codeRow.append($("open-table"));
+    openPane(pane);
+  }
+}
+phone.addEventListener("change", () => { arrange(); at(step); show(); });
+arrange();
+// The ring goes to the top of the screen as the panel comes up, so what is changed can be seen.
+panel.addEventListener("toggle", (e) => {
+  if ((e as ToggleEvent).newState === "open") part.querySelector(".stage")!.scrollIntoView({ behavior: still.matches ? "instant" : "smooth" });
+});
 
 $("use").addEventListener("click", () => {
   const lines = $<HTMLTextAreaElement>("times").value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);

@@ -47,16 +47,20 @@
         <div class="steps">
           <div class="lead">
             <p>solvarv is twenty-two web components that set your dates against the light outside.<span class="roomy"> About 103 kB gzipped, and no dependencies.</span></p>
-            <p class="buttons"><button type="button" id="play" class="strong">Play the year</button> <span class="soft">Or drag the ring.</span></p>
+            <p class="buttons"><button type="button" id="play" class="strong">Play the year</button> <span class="soft roomy">Or drag the ring.</span></p>
           </div>
 
           <div class="step bench" id="year-set" data-stop="Make it yours">
             <h2 id="view-title">Noon faces the sun. Midnight faces out.</h2>
-            <div class="seg" role="group" aria-label="View">
-              <button type="button" data-look="orbit" aria-pressed="true">Orbit</button>
-              <button type="button" data-look="sky" aria-pressed="false">Sky</button>
-              <button type="button" data-look="cells" aria-pressed="false">Cells</button>
+            <div class="view-row" id="view-row">
+              <div class="seg" role="group" aria-label="View">
+                <button type="button" data-look="orbit" aria-pressed="true">Orbit</button>
+                <button type="button" data-look="sky" aria-pressed="false">Sky</button>
+                <button type="button" data-look="cells" aria-pressed="false">Cells</button>
+              </div>
             </div>
+            <div class="year-panel" id="year-more" role="group" aria-label="Settings">
+            <div class="panel-head"><strong>Settings</strong><button type="button" popovertarget="year-more" popovertargetaction="hide">Close</button></div>
             <div class="tabs" role="tablist" aria-label="About the year">
               <button type="button" role="tab" id="tab-read" data-pane="read" aria-controls="pane-read" aria-selected="true">About</button>
               <button type="button" role="tab" id="tab-style" data-pane="style" aria-controls="pane-style" aria-selected="false" tabindex="-1">Customize</button>
@@ -74,7 +78,7 @@
               </div>
               <div data-about="cells" hidden>
                 <p>One square is one hour, through one week.</p>
-                <p class="fold">Point at a week to read it. <span class="keys">The arrow keys step through them.</span></p>
+                <p class="fold"><span class="pointer">Point at a week to read it.</span><span class="touch">Tap a week to read it.</span> <span class="keys">The arrow keys step through them.</span></p>
               </div>
               <p class="soft fold" id="source"></p>
             </div>
@@ -104,6 +108,8 @@
               <p class="buttons"><button type="button" id="use">Show them</button> <button type="button" id="sample" hidden>Back to the sample</button></p>
               <p id="read" role="status"></p>
             </div>
+            </div>
+            <button type="button" class="panel-open" popovertarget="year-more">Settings</button>
 
             <p class="buttons get">
               <button type="button" class="strong" data-get="year" data-title="The year, in your page" data-note="The code has the place, view and colours you chose.">Get code</button>
