@@ -140,7 +140,7 @@ describe("the weather between two days", () => {
       const a = all(at(day + i * step, frost)), b = all(at(day + (i + 1) * step, frost));
       a.forEach((v, k) => expect(Math.abs(v - b[k]!)).toBeLessThan(0.02));
     }
-  });
+  }, 30_000); // it goes through 120 days twice, and a busy computer needs more than the usual five seconds
 
   it("does not let rain fall out of a sky that is mostly clear", () => {
     for (const day of year) for (let i = 6; i <= 18; i++) {

@@ -48,6 +48,8 @@ vec3 sunlight(vec3 c) {
   vec3 gold = mix(uDusk * vec3(1.25, 0.82, 0.5), vec3(1.0, 0.93, 0.78), smoothstep(-2.0, 13.0, a));
   vec3 hot = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.97, 0.9), smoothstep(-0.5, 7.0, a));
   vec3 past = seenSun(low_);
+  // Rain before the sun takes its glare.
+  past.x *= 1.0 - 0.85 * smoothstep(0.0, 0.5, uFall.x);
   float size = mix(0.034, 0.027, smoothstep(0.0, 20.0, a));
 
   // Light goes straight in the picture too, so a beam is the way from the sun to here with nothing on it, and a tree
@@ -115,7 +117,7 @@ vec3 sunlight(vec3 c) {
   float down = SHORE - vAt.y;
   if (down > 0.004 && uLand.x < 0.95) {
     float wide_ = 0.03 + 0.42 * down, path_ = bell(off.x / wide_) * mix(1.0, 0.5, smoothstep(0.0, 0.36, down)), lit_ = 0.0;
-    float water = path_ < 0.01 ? 0.0 : (1.0 - textureLod(uHome, vAt, 0.0).a * north) * (1.0 - stands) * (1.0 - uLand.x) * (1.0 - hidden * (0.4 + 0.6 * hidden)) * (1.0 - 0.7 * uFall.x) * (down > 0.03 ? 1.0 : 1.0 - textureLod(uSky, vAt, 0.0).a);
+    float water = path_ < 0.01 ? 0.0 : (1.0 - textureLod(uHome, vAt, 0.0).a * north) * (1.0 - stands) * (1.0 - uLand.x) * (1.0 - hidden * (0.4 + 0.6 * hidden)) * (1.0 - 0.85 * smoothstep(0.0, 0.5, uFall.x)) * (down > 0.03 ? 1.0 : 1.0 - textureLod(uSky, vAt, 0.0).a);
     if (water * path_ > 0.01) for (int i = 0; i < 2; i++) {
       float rows = i == 0 ? 30.0 : 47.0, away = log2(down + 0.05) * rows, line_ = floor(away), cell = exp2((line_ + 0.5) / rows) * 0.693 / rows * 1.7;
       vec2 u = vec2(g.x / cell + 97.0 * hash(vec2(mod(line_, 256.0), 5.0)), away), id = floor(u);

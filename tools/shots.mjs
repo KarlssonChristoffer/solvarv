@@ -51,6 +51,9 @@ const SCENES = {
   "cloud summer overcast": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [1, 0.7, 0.3, { wind: 3 }] },
   "cloud august evening": { ...STOCKHOLM, date: "2026-08-22", time: "19:22", weather: [0.25, 0.1, 0.6, { wind: 3 }] },
   "cloud august overcast": { ...STOCKHOLM, date: "2026-08-22", time: "19:22", weather: [0.9, 0.5, 0.5, { wind: 3 }] },
+  "cloud day overcast": { ...STOCKHOLM, date: "2026-12-22", time: "10:20", weather: [1, 0, 0, { wind: 3 }] },
+  "cloud moon fog": { ...KIRUNA, date: "2026-12-22", time: "18:29", kp: 0, weather: [0.85, 0.5, 0.3, { wind: 2, visibility: 3000 }] },
+  "cloud moon nearly whole": { ...STOCKHOLM, date: "2026-12-22", time: "18:29", kp: 0, weather: [0.72, 0.4, 0.3, { wind: 2, visibility: 3000 }] },
   "cloud rainbow": { ...STOCKHOLM, date: "2026-07-08", time: "19:30", weather: [0.5, 0.2, 0.1, { rain: 1.5, wind: 4, code: 80 }] },
   "cloud thunderhead": { ...STOCKHOLM, date: "2026-07-10", time: "12:50", weather: [0.5, 0.3, 0.2, { rain: 1, code: 95, cape: 1500 }] },
   // The camp by the inlet, which one sees looking to the north-north-east.

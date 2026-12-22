@@ -212,6 +212,9 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   // A whole cover has no holes in it that the bare sun could shine through, only thinner places, so
   // there every place hides most of it.
   float hide = mix(shut, 0.74 + 0.26 * shut, veil), open_ = 1.0 - smoothstep(0.05, mix(0.85, 1.0, veil), hide);
+  // Rain hangs before it too, and takes the edge from it and much of its light.
+  vec3 bare_ = c; float pour = smoothstep(0.0, 0.5, uFall.x);
+  hide = max(hide, 0.5 * pour); open_ *= 1.0 - 0.6 * pour * (1.0 - veil);
   // Behind a low cover it is a pale spot with no edge.
   // High up it is too bright to have an edge: a white middle that goes over into its glare.
   float high = smoothstep(4.0, 26.0, a) * thin;
@@ -232,7 +235,7 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - vec3(1.0, 0.99, 0.96) * (exp(-out_ * 48.0) * 0.62 * open_ + exp(-out_ * 15.0) * 0.27 * (1.0 - 0.8 * hide) + exp(-out_ * 4.0) * 0.12) * high);
   c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(hot, vec3(1.0, 0.98, 0.94), 0.5) * (exp(-r * 22.0) * mix(0.46, 0.66, veil) + exp(-r * 7.0) * 0.27 + exp(-r * 2.6) * 0.30 * veil) * hide * (1.0 - open_ * 0.5) * (1.0 - 0.15 * shut * veil) * smoothstep(-2.0, 2.0, a));
   c = min(mix(c, mix(hot, vec3(1.0, 0.985, 0.96), max(veil * 0.7, high)), disc), 1.0);
-  return c;
+  return mix(c, bare_, 0.3 * pour);
 }`;
 
 /** The far shores, over the sky with its clouds that is read from `uClear`: three low ridges,
