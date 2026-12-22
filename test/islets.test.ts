@@ -116,7 +116,7 @@ test("in Stockholm on 22 December the last of the sun is seen until a few minute
 
 test("the pines are thin enough that the sun is seen past them", () => {
   // Their crowns, as wide as the painted pine is at its widest. No more than half of the sun's width is behind them.
-  const crowns = BENT_PINES.map((p) => { const o = ISLETS[p.on]!; return { x: o.turn * ROUND + p.at * o.half, half: 0.2 * p.tall }; });
+  const crowns = BENT_PINES.map((p) => { const o = ISLETS[p.on]!; return { x: o.turn * ROUND + p.at * o.half, half: 0.22 * p.tall }; });
   for (let x = 0.36 * ROUND; x < 0.7 * ROUND; x += 0.002) {
     let behind = 0;
     for (let k = -50; k <= 50; k++) if (crowns.some((c) => Math.abs(x + (k / 50) * WIDE - c.x) < c.half)) behind++;

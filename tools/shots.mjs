@@ -5,6 +5,8 @@
 //   node tools/shots.mjs --out <folder>              every scene
 //   node tools/shots.mjs --out <folder> --only a,b   the scenes whose names contain a or b
 //   node tools/shots.mjs --out <folder> --width 1600 --height 1200
+//   node tools/shots.mjs --out <folder> --still      without motion, for a slow or busy computer: each picture is
+//                                                    drawn at once, sharp and at its own time (Chrome only)
 //
 // Where there is no Firefox, set CHROME to the path of Chrome and it is used instead. Chrome builds the
 // shaders another way than Firefox, so its pictures say how it looks, not how long it takes.
@@ -35,6 +37,7 @@ const FIREFOX = process.env.FIREFOX ?? [
   "/Applications/Firefox.app/Contents/MacOS/firefox",
 ].find((p) => existsSync(p)) ?? "firefox";
 const CHROME = process.env.CHROME ?? "";
+const STILL = args.includes("--still");
 
 const STOCKHOLM = { lat: 59.33, lon: 18.07, tz: "Europe/Stockholm" };
 const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
@@ -247,6 +250,7 @@ async function main() {
   if (CHROME) {
     for (const domain of ["Page", "Runtime", "Log"]) await send(`${domain}.enable`);
     await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+    if (STILL) await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await send("Page.navigate", { url: page });
     // A script that is run before the new page is there would run in the old one.
     for (let i = 0; i < 60 && (await send("Runtime.evaluate", { expression: "location.href + document.readyState" })).result?.result?.value !== `${page}complete`; i++) await sleep(250);
@@ -317,8 +321,9 @@ async function main() {
     // small file. Later ones reuse the programs.
     const take = () => (CHROME ? send("Page.captureScreenshot", { format: "png" }) : send("browsingContext.captureScreenshot", { context, origin: "viewport" }));
     for (let i = 0; first && i < 45 && ((await take()).result?.data?.length ?? 0) < 60000; i++) await sleep(1000);
+    // What the first picture does not wait for, such as the camp and the islets, is built after it.
+    await sleep(STILL ? (first ? 6000 : 1200) : 3500);
     first = false;
-    await sleep(3500);
     const shot = await take();
     const data = shot.result?.data;
     if (!data) throw new Error(`no picture of ${name}: ${JSON.stringify(shot).slice(0, 200)}`);
