@@ -67,17 +67,17 @@ export function footing(x: number, deep: number, frost: number): number {
 
 /** A near pine on the headland: where along the horizon from north it stands, in picture heights, how
  *  far under the horizon its foot is, how tall it is in the picture, and its own two numbers. */
-export interface Pine { at: number; deep: number; tall: number; h: number; g: number; camp: boolean }
+export interface Pine { which: number; at: number; deep: number; tall: number; h: number; g: number; camp: boolean }
 export const PINES: Pine[] = Array.from({ length: 10 }, (_, i) => i - 5).flatMap((n) => {
   const camp = n === 1 || n === 2;
   const h = camp ? 0.42 + 0.2 * (n - 1) : hash(n, 61), g = camp ? 0.47 + 0.06 * (n - 1) : hash(n, 62);
   const at = camp ? CAMP_X + CAMP_SPAN * (n - 1) : (n + 0.5 + (h - 0.5) * 0.7) * 0.27, u = Math.abs(at) / ROUND;
   if (!camp && step(0.03, 0.05, u) * (1 - step(0.12, 0.2, u)) < 0.2 + 0.6 * hash(n, 63)) return [];
   const deep = camp ? CAMP_DEEP : SHORE - Math.min(groundAt(u, at) * (0.5 + 0.4 * g), SHORE - 0.045);
-  return [{ at, deep, tall: deep * (3.9 + 2.6 * h), h, g, camp }];
+  return [{ which: ((n % 4) + 4) % 4, at, deep, tall: deep * (3.9 + 2.6 * h), h, g, camp }];
 });
 /** Where the middle of a pine's stem is when no wind blows, and half how wide it is, `t` of its way up. */
-const stemAt = (p: Pine, t: number) => p.at + p.tall * 0.06 * (p.g - 0.5) * Math.sin(t * 2.6 + p.h * 6);
+const stemAt = (p: Pine, t: number) => p.at + p.tall * (p.g - 0.5) * (0.1 * Math.sin(t * 2.6 + p.h * 6) + 0.12 * t);
 const stemHalf = (p: Pine, t: number) => p.tall * 0.017 * (1 - 0.5 * t) * (1 - 0.8 * step(0.64, 0.95, t)) * (1 + Math.exp(-t * 84) + 0.35 * Math.exp(-t * 42));
 
 /** A place to sit: along the horizon and up in the picture, how far under the horizon the ground there
@@ -92,8 +92,8 @@ const PERCHES: Perch[] = PINES.flatMap((p) => {
     out.push({ x: stemAt(p, t) + side * far, y: foot + t * p.tall + 0.45 * far + 0.002 * p.tall, deep: p.deep, sway: 0.034 * p.tall * t * t, gust: p.at, own: p.h, on: "stub" });
   }
   // In the crowns of the camp's two pines the lower limbs are bare near the stem, and free to sit on.
-  if (p.camp) for (const seat of SEATS[p.h < 0.5 ? 0 : 1]!) {
-    const x = seat.x * (p.g < 0.5 ? -1 : 1) * (0.9 + 0.24 * fract(p.h * 5)), y = foot + seat.y * p.tall, at = stemAt(p, seat.y) + x * p.tall;
+  if (p.camp) for (const seat of SEATS[p.which]!) {
+    const x = seat.x * (p.g < 0.5 ? -1 : 1) * (0.92 + 0.2 * fract(p.h * 5)), y = foot + seat.y * p.tall, at = stemAt(p, seat.y) + x * p.tall;
     // Not right by another place, or two birds would sit in each other.
     if (out.some((other) => Math.hypot(other.x - at, other.y - y) < metre(p.deep) * 0.4)) continue;
     out.push({ x: at, y, deep: p.deep, sway: 0.034 * p.tall * seat.y ** 2, gust: p.at, own: p.h, on: "limb" });
@@ -338,8 +338,10 @@ export function wildlifeAt(seconds: number, sky: Wilds): Creature[] {
   const out: Creature[] = [];
   if (sky.trees < 0.95) return out;
   const calm = (1 - sky.thunder) * (1 - ramp(0.5, 0.9, sky.fog)) * (1 - ramp(0.75, 1, sky.wind));
-  const day = ramp(-5, -1, sky.sun) * calm * (1 - ramp(0.35, 0.7, sky.falling));
-  const night = (1 - ramp(-7.5, -5, sky.sun)) * calm * (1 - ramp(0.5, 0.8, sky.falling));
+  // They come and go in a moment as it gets dark: one that stood there half seen for long would be a ghost.
+  const seen = (v: number) => ramp(0.5, 0.51, v);
+  const day = seen(ramp(-5, -1, sky.sun) * calm * (1 - ramp(0.35, 0.7, sky.falling)));
+  const night = seen((1 - ramp(-7.5, -5, sky.sun)) * calm * (1 - ramp(0.5, 0.8, sky.falling)));
   if (night > 0) {
     owl(seconds, night, out);
     owlOut(seconds, sky, night, out);

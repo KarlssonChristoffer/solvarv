@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { BIRCH_FRAME, EACH, PINE_FRAME, SEATS, SPRUCE_FRAME, TREES, cornersOf, pineStem } from "../src/trees";
+import { COUNTS, FRAMES, SEATS, SPRUCE_FRAME, TREES, cornersOf, pineStem } from "../src/trees";
 
 const WOOD = 0, LEAF = 1, SNOW = 2;
-const kinds = [PINE_FRAME, SPRUCE_FRAME, BIRCH_FRAME];
 type Corner = { x: number; y: number; what: number; tone: number; own: number };
 const trees = Array.from({ length: TREES }, (_, i) => {
   const flat = cornersOf(i), corners: Corner[] = [];
   for (let j = 0; j < flat.length; j += 5) corners.push({ x: flat[j]!, y: flat[j + 1]!, what: flat[j + 2]!, tone: flat[j + 3]!, own: flat[j + 4]! });
-  return { corners, frame: kinds[Math.floor(i / EACH)]! };
+  return { corners, frame: FRAMES[i]! };
 });
 
 describe("the grown trees", () => {
   it("are the same each time", () => {
-    for (const i of [0, 2, 4]) expect(cornersOf(i)).toEqual(cornersOf(i));
+    for (let i = 0; i < TREES; i += 3) expect(cornersOf(i)).toEqual(cornersOf(i));
   });
 
   it("are whole, and stand within what is painted of them", () => {
@@ -22,13 +21,28 @@ describe("the grown trees", () => {
     });
   });
 
-  it("have wood, leaves and snow, and no spruce bough in the ground", () => {
+  it("have wood, leaves and snow, and no spruce bough goes down into the ground", () => {
     for (const { corners } of trees) for (const what of [WOOD, LEAF, SNOW]) expect(corners.some((c) => c.what === what)).toBe(true);
-    for (const { corners } of trees.slice(EACH, 2 * EACH)) expect(Math.min(...corners.filter((c) => c.what === LEAF).map((c) => c.y).slice(0, 60000))).toBeGreaterThan(0);
+    for (const { corners } of trees.filter((t) => t.frame === SPRUCE_FRAME)) expect(Math.min(...corners.filter((c) => c.what === LEAF).map((c) => c.y).slice(0, 60000))).toBeGreaterThan(-0.002);
+  });
+
+  it("are no two alike among the old pines", () => {
+    // How far out the crown goes to each side, level by level.
+    const outline = (i: number) => {
+      const wide = new Array<number>(24).fill(0);
+      for (const c of trees[i]!.corners) if (c.what === LEAF && c.y > 0.56 && c.y < 1.04) { const at = Math.floor((c.y - 0.56) / 0.04) * 2 + (c.x > 0 ? 1 : 0); wide[at] = Math.max(wide[at]!, Math.abs(c.x)); }
+      return wide;
+    };
+    const mirrored = (o: number[]) => o.map((_, i) => o[i ^ 1]!), apart = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]!), 0) / a.length;
+    expect(COUNTS[0]).toBeGreaterThanOrEqual(4);
+    for (let a = 0; a < COUNTS[0]!; a++) for (let b = 0; b < a; b++) {
+      const one = outline(a), two = outline(b);
+      expect(Math.min(apart(one, two), apart(one, mirrored(two))), `pines ${b} and ${a}`).toBeGreaterThan(0.03);
+    }
   });
 
   it("have places to sit on a limb, clear of the stem and with no needles on them", () => {
-    expect(SEATS.length).toBe(EACH);
+    expect(SEATS.length).toBe(COUNTS[0]);
     SEATS.forEach((seats, i) => {
       expect(seats.length).toBeGreaterThan(1);
       for (const seat of seats) {

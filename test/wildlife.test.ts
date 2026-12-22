@@ -31,6 +31,12 @@ describe("the animals in the trees", () => {
     for (let sun = -10; sun < 2; sun += 0.1) expect(kinds(wildlifeAt(START, sky({ sun }))).has(OWL) && kinds(wildlifeAt(START, sky({ sun }))).size > 1).toBe(false);
   });
 
+  it("do not stand about half seen while it gets dark", () => {
+    const suns = Array.from({ length: 200 }, (_, i) => -9 + i * 0.05);
+    const half = suns.filter((sun) => wildlifeAt(START, sky({ sun })).filter((one) => one.kind === SONGBIRD || one.kind === OWL).some((one) => one.show > 0.05 && one.show < 0.95));
+    expect(half.length).toBeLessThan(5);
+  });
+
   it("stay away in a storm, in hard rain and where no such trees grow", () => {
     for (const more of [{ thunder: 1 }, { falling: 1 }, { wind: 1 }, { fog: 1 }, { trees: 0 }]) for (const sun of [20, -20]) expect(wildlifeAt(START, sky({ sun, ...more }))).toEqual([]);
   });
