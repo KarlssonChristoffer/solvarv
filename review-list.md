@@ -42,6 +42,10 @@ Seen on the way, small, for Christoffer to judge:
 - The thunder tower ends bluntly on one side, and its rain ends in a hard line at the water. A dark bar of cloud can cross the moon.
 - The biggest islet looks a little put together from slabs, and the islets are much the same size.
 
+Being made (branch claude/north-and-south, started 22 December):
+- North: a grand mountain wall with snowfields, a tall thin waterfall and more open water, so it catches the northern lights, the moon and the dusk. The valley due north stays open for the midnight sun.
+- South: a gap in the forest where the lake goes on between paler and paler blue ridges, and one distant mountain with a shape of its own.
+
 Queued, not to be started until Christoffer says so:
 - The fog. It looks like one flat layer over the picture, hardly changes and has little depth (seen in Kiruna, 22 December, 11:38). It should lie between things: thick in the distance and thin close by, in banks that drift, thin out and close again, round the trees and over the water, and take the light of the sun, the moon and the camp fire. The horizon shows through it now as a straight line. Best after the closer shore, which gives it trees to lie among.
 - Snow and rain that follow the real weather, hour by hour, from real data and not only from this moment. Snow builds up while it falls, stays while it is cold, and thaws and slides off the trees when it is mild, gradually over the day. What fell the day before still lies there. Rain leaves things wet and dries up. Today the picture uses only the weather of this moment, for all of today and a day or so round it, and fades to made-up weather four days off. The clouds of the coming 24 hours are fetched, but the day view does not use them. Nothing is fetched of what has been. The first step is to fetch the days round today hour by hour, and to let the time one slides to decide which hour is shown.
