@@ -7,7 +7,7 @@ import { HORIZON, parseDay, solarDay, sunDay, type Place } from "../src/sun";
 const ROUND = 6.4, SHORE = 0.36, CEILING = 0.93, TREES = 1;
 const js = (glsl: string) => glsl.replace(/\/\/.*/g, "").replace(/\bfloat\(/g, "(").replace(/\b(float|int|bool|vec[234]) (?=\w)/g, "let ").replace(/\.x\b/g, "[0]").replace(/\.y\b/g, "[1]").replace(/\.z\b/g, "[2]").replace(/\.w\b/g, "[3]").replace(/\bvec[234]\(/g, "V(");
 function body(name: string) {
-  const from = FAR.search(new RegExp(`^(float|vec3|vec4) ${name}\\(`, "m"));
+  const from = FAR.search(new RegExp(`^(float|vec2|vec3|vec4) ${name}\\(`, "m"));
   expect(from, name).toBeGreaterThan(-1);
   const open = FAR.indexOf("{", from), names = [...FAR.slice(from, open).matchAll(/float (\w+)[,)]/g)].map((m) => m[1]);
   let deep = 0, end = open;
@@ -25,12 +25,12 @@ const MATHS = `
   const degrees = (x) => x * 180 / Math.PI, asin = Math.asin;
   const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const SPAN = ${ROUND} / 1.15, uCeil = ${CEILING}, SHORE = ${SHORE}, uLand = [0, ${TREES}, 0, 0], broad = 0.24;
-  const V = (...v) => v, ISLE_A = 0.83, ISLE_B = 0.14;
+  let foot_ = 0; const V = (...v) => v, ISLE_A = 0.83, ISLE_B = 0.14;
   function hash(p) { let x = f32(fract(f32(p[0] * 123.34))), y = f32(fract(f32(p[1] * 456.21))); const d = f32(x * (x + 45.32) + y * (y + 45.32)); x = f32(x + d); y = f32(y + d); return fract(f32(x * y)); }
 `;
 // Every function but the ridges' own is left as it is. That one ends in a vector times a number, which is taken apart.
 const ridges = () => body("ridges").replace(/return V\((.*)\) \* (.*);/, "return [$1].map((h) => h * $2);");
-const parts = ["steps_", "oneR", "hillR", "topsR", "forest", "fells", "fell", "beyond", "nearR", "waterline", "groundR", "rowOf_", "planted"].map(body).join("\n");
+const parts = ["steps_", "oneR", "hillR", "topsR", "forest", "fells", "fell", "beyond", "nearR", "bayR", "waterline", "crownR", "groundR", "rowOf_", "planted"].map(body).join("\n");
 const tallest = new Function("t", `${MATHS}${parts}\n${ridges()}
   ${line("vec3 hills = ")} ${line("float h0 = ")} ${line("float h1 = ")} ${line("vec3 t2 = ")} ${line("float h2 = ")}
   return { hills: Math.max(h0, h1, h2), plain: Math.max(...hills), shore: groundR(t), water: waterline(t) };`) as (t: number) => { hills: number; plain: number; shore: number; water: number };
