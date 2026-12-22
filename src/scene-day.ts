@@ -882,7 +882,7 @@ void main() {
   // The sky is a picture of its own, read here for the point itself or for its mirror image in the lake.
   bool water = p.y < SHORE;
   vec2 eye = p;
-  float soft = 0.06, far_ = 0.0, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x;
+  float soft = 0.06, far_ = 0.0, edge_ = 0.0, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x;
   float blow = uFall.z, way = uFall.w < 0.0 ? -1.0 : 1.0, ruffle = 0.0, gusty = 0.0, rough = 0.0, broken = 0.0;
   float fine = 1.0, lap = 0.0, gust = 0.5, row_ = 0.0, bump_ = 0.0, tilt = 0.0, unseen = 0.0, crest = 0.0;
   vec2 lake = vec2(0.0);
@@ -957,8 +957,8 @@ void main() {
     unseen = high * (1.0 - 0.6 * small) * (1.0 - smoothstep(0.1, 0.5, deep));
     eye = vec2(p.x + (heave + 0.5 * wave) * high * 0.03 * (0.25 + deep) / uWide, SHORE + (SHORE - p.y) * 1.2 + tilt + unseen * 0.03);
     // What stands on the shore is mirrored from the water's edge down and not from the horizon, and the sky from the horizon.
-    float edge_ = textureLod(uSky, vec2(p.x, SHORE + WATER_AT), 0.0).a * WATER_MOST;
-    eye.y = max(SHORE - edge_ + 0.002, eye.y - 2.2 * edge_ * (1.0 - smoothstep(0.04, 0.17, SHORE - p.y)));
+    edge_ = textureLod(uSky, vec2(p.x, SHORE + WATER_AT), 0.0).a * WATER_MOST;
+    eye.y = max(SHORE - edge_ + 0.002, eye.y - unseen * 0.03 * (1.0 - smoothstep(0.02, 0.08, SHORE - p.y - edge_)) - 2.2 * edge_ * (1.0 - smoothstep(0.04, 0.17, SHORE - p.y)));
     soft = 0.5 + 0.5 * min(1.0, rough * 0.7) + 0.2 * min(1.0, unseen);
   }
   // How wide a line of foam is, and how far the waves change from one pixel to the next.
@@ -982,7 +982,7 @@ void main() {
     c += max(c - 0.45, 0.0) * 1.1 * uLuna.z * (1.0 - day);
     c *= mix(0.86, 0.6, deep);
     // Far out the ripples that the wind leaves lie in long pale bands under the far shore.
-    c = mix(c, mix(low, top, 0.3), 0.42 * open * (1.0 - smoothstep(0.02, 0.13, deep)) * smoothstep(0.42, 0.6, noise(vec2(w.x * 2.2 + uDeck.w * 0.1, deep * 95.0))));
+    c = mix(c, mix(low, top, 0.3), 0.42 * open * smoothstep(0.004, 0.03, SHORE - p.y - edge_) * (1.0 - smoothstep(0.02, 0.17, deep)) * smoothstep(0.42, 0.6, noise(vec2(w.x * 2.2 + uDeck.w * 0.1, deep * 95.0))));
     vec3 body = mix(top * 0.45, vec3(0.05, 0.2, 0.3) * (0.4 + key), 0.4 * day);
     // Water mirrors most where one looks along it. With the head up one looks more steeply down at the
     // lake and sees further into it, and with the head down it is more of a mirror.

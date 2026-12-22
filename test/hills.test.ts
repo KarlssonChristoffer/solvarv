@@ -30,7 +30,7 @@ const MATHS = `
 `;
 // Every function but the ridges' own is left as it is. That one ends in a vector times a number, which is taken apart.
 const ridges = () => body("ridges").replace(/return V\((.*)\) \* (.*);/, "return [$1].map((h) => h * $2);");
-const parts = ["steps_", "oneR", "hillR", "topsR", "forest", "fells", "fell", "beyond", "waterline", "groundR", "rowOf_", "planted"].map(body).join("\n");
+const parts = ["steps_", "oneR", "hillR", "topsR", "forest", "fells", "fell", "beyond", "nearR", "waterline", "groundR", "rowOf_", "planted"].map(body).join("\n");
 const tallest = new Function("t", `${MATHS}${parts}\n${ridges()}
   ${line("vec3 hills = ")} ${line("float h0 = ")} ${line("float h1 = ")} ${line("vec3 t2 = ")} ${line("float h2 = ")}
   return { hills: Math.max(h0, h1, h2), plain: Math.max(...hills), shore: groundR(t), water: waterline(t) };`) as (t: number) => { hills: number; plain: number; shore: number; water: number };
@@ -76,7 +76,7 @@ test("the near shore is solid only low down, and lies between the horizon and th
   expect(Math.min(...water)).toBeGreaterThan(0.008);
   expect(Math.max(...water)).toBeLessThan(0.03);
   // Points and bays, and not one even edge.
-  expect(Math.max(...water) - Math.min(...water)).toBeGreaterThan(0.009);
+  expect(Math.max(...water) - Math.min(...water)).toBeGreaterThan(0.012);
 });
 
 const places = new Function("row", `${MATHS}${parts} const many = rowOf_(row); return Array.from({ length: many }, (_, n) => [(n + 0.5 + planted(row, n)[0]) * ${ROUND} / many, ...planted(row, n).slice(1)]);`) as (row: number) => number[][];
