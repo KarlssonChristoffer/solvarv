@@ -176,7 +176,7 @@ void main() {
   bool near_camp = X > 0.18 && X < 0.72 && vAt.y > 0.2 && vAt.y < SHORE + 0.018;
   vec4 home_ = textureLod(uHome, vAt, 0.0), fore_ = textureLod(uFront, vAt, 0.0);
   if (!near_camp && fore_.a < 0.02 && (vAt.y >= SHORE - 0.004 || home_.a < 0.02)) return;
-  hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
+  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   light();
   vec3 flame = hearth();
   // Followed from the eye: it goes to the same places as the ground and the trees are drawn at.
@@ -613,7 +613,7 @@ void main() {
   vec2 f = vec2(X0 + asideOf(HEARTH_DEEP) - HEARTH_X, vAt.y - SHORE + HEARTH_DEEP * (1.0 + uHead.y * HEAD_UP)) / metre;
   bool by_fire = abs(f.x) < 4.5 && f.y > -1.5 && f.y < 6.5;
   if (vAt.y >= SHORE + 0.05 && !by_fire) return;
-  hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
+  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   light();
   vec3 flame = hearth();
   float toSun = clamp((sun.x - vAt.x) * uWide * 3.0, -1.0, 1.0), lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);

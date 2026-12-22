@@ -36,7 +36,7 @@ vec3 seenSun(float low_) {
   return vec3(got.x, got.y / all, smoothstep(0.02, 0.4, got.z)) * step(abs(sun.x - 0.5), 0.5) * step(sun.y, 1.0);
 }
 vec3 sunlight(vec3 c) {
-  hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
+  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   // Nothing of it comes through a whole cover of low cloud, and then this is not drawn at all.
   float up_ = smoothstep(-3.0, 0.5, a) * (1.0 - smoothstep(0.6, ${OVERCAST}, uDeck.x));
   // When the last of the sun has gone behind the hills its rays go out in a few minutes: only the sky is lit after that.
@@ -115,7 +115,7 @@ vec3 sunlight(vec3 c) {
   float down = SHORE - vAt.y;
   if (down > 0.004 && uLand.x < 0.95) {
     float wide_ = 0.03 + 0.42 * down, path_ = bell(off.x / wide_) * mix(1.0, 0.5, smoothstep(0.0, 0.36, down)), lit_ = 0.0;
-    float water = path_ < 0.01 ? 0.0 : (1.0 - textureLod(uHome, vAt, 0.0).a * north) * (1.0 - stands) * (1.0 - uLand.x) * (1.0 - hidden * hidden * hidden) * (1.0 - 0.7 * uFall.x);
+    float water = path_ < 0.01 ? 0.0 : (1.0 - textureLod(uHome, vAt, 0.0).a * north) * (1.0 - stands) * (1.0 - uLand.x) * (1.0 - hidden * hidden * hidden) * (1.0 - 0.7 * uFall.x) * (down > 0.03 ? 1.0 : 1.0 - textureLod(uSky, vAt, 0.0).a);
     if (water * path_ > 0.01) for (int i = 0; i < 2; i++) {
       float rows = i == 0 ? 30.0 : 47.0, away = log2(down + 0.05) * rows, line_ = floor(away), cell = exp2((line_ + 0.5) / rows) * 0.693 / rows * 1.7;
       vec2 u = vec2(g.x / cell + 97.0 * hash(vec2(mod(line_, 256.0), 5.0)), away), id = floor(u);
