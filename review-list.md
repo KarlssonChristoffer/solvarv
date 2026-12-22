@@ -23,17 +23,24 @@ Live: https://solvarv.xyz (main, commit 83e012c)
 
 ## The new sky: what Christoffer has asked for
 
-Made by two sessions and combined on the preview (branches claude/sky-moon-sun-tincan and claude/sky-clouds-tincan).
+Made by three sessions and combined on the preview (branches claude/sky-moon-sun-tincan, claude/sky-clouds-tincan and claude/south-islets).
 
-- Fixed: the whole sky went black under full cloud with a low sun.
-- Being made: the moon keeps its face in thin cloud, and can be made out through thick cloud.
-- Being made: low heap clouds that are soft and share the light of the sky, not hard, flat and brown.
-- Being made: overcast that looks like cloud, not like fluid.
-- Next: lower far hills, so that the sun sets at the horizon at the right time and Kiruna's midnight sun is seen all night. The light through the trees stays.
-- Next: mountains due north, two peaks with a wide valley, under the northern lights. Never in the way of the sun.
-- Decided, after the mountains: to the south, a chain of low, bare granite islets with a few wind-bent pines. Snow and ice round them in winter, seabirds on them in summer. A gap due south keeps the glitter open, and they never hide the low winter sun. Nature only, nothing man-made.
-- Keep as they are: the long high streaks.
-- Not measured yet: speed and shader build time in Firefox.
+On the preview:
+- The black sky under full cloud with a low sun is fixed, and so is the see-through hammock in the morning mist.
+- The moon has no ring, keeps its face in thin cloud and glows through thick cloud.
+- Low hills, so the sun sets at the horizon and Kiruna's midnight sun is never behind land.
+- Mountains due north, two peaks with a wide valley. In Kiruna they are mostly behind the trees.
+- Soft low clouds, overcast in lumps, and the first high streaks back. Keep the streaks as they are.
+
+Being made:
+- The far shore closer, with trees one can see and the low sun shining through them. It looks like a giant lake now.
+- A few low granite islets to the south, with wind-bent pines and a gap due south. Nature only, nothing man-made.
+- Clouds: the dark heap beside the moon, storm clouds like boulders, pale stains in the overcast, a day cloud shaped like a wedge.
+- The glitter in September that goes out a few minutes before the sun.
+
+Before any of it goes live:
+- Loading. In Firefox on Christoffer's PC the first picture takes 13.8 s, against about 10 s on the live site.
+- Speed in each kind of weather, Chrome and WebKit, and a real phone: not measured or tried yet.
 
 ## Fix next
 
