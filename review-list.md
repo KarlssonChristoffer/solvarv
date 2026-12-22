@@ -41,6 +41,9 @@ Being made:
 Queued, not to be started until Christoffer says so:
 - The fog. It looks like one flat layer over the picture, hardly changes and has little depth (seen in Kiruna, 22 December, 11:38). It should lie between things: thick in the distance and thin close by, in banks that drift, thin out and close again, round the trees and over the water, and take the light of the sun, the moon and the camp fire. The horizon shows through it now as a straight line. Best after the closer shore, which gives it trees to lie among.
 
+- Snow and rain that follow the real weather, hour by hour, from real data and not only from this moment. Snow builds up while it falls, stays while it is cold, and thaws and slides off the trees when it is mild, gradually over the day. What fell the day before still lies there. Rain leaves things wet and dries up. Today the picture knows only the weather now and the clouds of the coming 24 hours: earlier today and yesterday get the weather of this moment, and days further off are made up. The first step is to fetch the hours that have been.
+- After that, a sweep of the water: go through how the lake looks in all weathers, lights and seasons, and improve it.
+
 Before any of it goes live:
 - Loading. In Firefox on Christoffer's PC the first picture takes 13.8 s, against about 10 s on the live site.
 - Speed in each kind of weather, Chrome and WebKit, and a real phone: not measured or tried yet.
