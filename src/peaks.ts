@@ -225,3 +225,42 @@ export function peaksAt(lat: number): [wall: number, left: number, south: number
   const south = lat > -60 ? clamp((upOf(lowestSun(lat, 170), lat) - 0.0288 - LOW) / 0.082, 0.03, 1) : 0.03;
   return [Math.min(north, warm), Math.min(north, warm) * left, lat < 0 ? Math.min(1, south) : south, Math.min(north, warm) * (lat > 0 ? 1 - step(59.8, 60.8, lat) : 1)];
 }
+
+/** How high the mountains stand in every column of each strip, as they are worked out, in picture heights up from the horizon. */
+export const crests = (pixels: Uint8Array): Float32Array[] => STRIPS.map((s, i) => {
+  const from = i ? NORTH.rows : 0;
+  return Float32Array.from({ length: COLUMNS }, (_, c) => {
+    const near = (row: number) => (row < 0 ? 0 : pixels[((from + row) * COLUMNS + c) * 4 + 3]!);
+    let row = s.rows - 1;
+    while (row >= 0 && !near(row)) row--;
+    // The last row is only as strong as it is covered.
+    return row < 0 ? 0 : ((row + Math.min(1, near(row) / Math.max(1, near(row - 1)))) / s.rows) * s.up;
+  });
+});
+/** How high they stand at a latitude that way, 0 to 1 round from north: what the shader's `rocksAt` shows. */
+export function standing(lines: readonly Float32Array[], tall: ReturnType<typeof peaksAt>, turn: number): number {
+  for (const [i, s] of STRIPS.entries()) {
+    const x = ((((turn - s.turn + 0.5) % 1) + 1) % 1 - 0.5) * ROUND;
+    if (Math.abs(x) >= s.half) continue;
+    const at = clamp((x / s.half + 1) / 2 * COLUMNS - 0.5, 0, COLUMNS - 1), c = Math.floor(at), line = lines[i]!, h = mix(line[c]!, line[Math.min(COLUMNS - 1, c + 1)]!, at - c);
+    return i ? Math.min(h, LOW) + Math.max(0, h - LOW) * tall[2] : h * (x > 0 ? mix(tall[0], tall[3], step(GOES_ON[0], GOES_ON[1], x)) : tall[1]);
+  }
+  return 0;
+}
+/** What the mountains do to a lamp in the sky, the sun or the moon, that stands that way and so high, `wide` and `high` from its middle to
+ *  its edges: how much of its disc they cover, 0 to 1, how far from its middle the middle of what is left of it is, and how much its light
+ *  comes from behind something tall. Low land far off covers it too, but nothing is seen against the light there.
+ *  The horizon itself is not theirs. */
+export function cover(lines: readonly Float32Array[], tall: ReturnType<typeof peaksAt>, turn: number, up: number, wide: number, high: number): { part: number; x: number; y: number; behind: number } {
+  let all = 0, left = 0, x = 0, y = 0, top = 0;
+  for (let i = 0; i < 48; i++) {
+    const u = (i + 0.5) / 24 - 1, half = high * Math.sqrt(1 - u * u), crest = standing(lines, tall, turn + (u * wide) / ROUND), foot = crest > 0 ? clamp(crest - up, -half, half) : -half;
+    all += 2 * half; left += half - foot;
+    x += (half - foot) * u * wide; y += (half - foot) * (half + foot) / 2;
+    top = Math.max(top, crest);
+  }
+  const open = left / all, part = 1 - open;
+  // With the last of it the place goes back to its middle, so that nothing jumps when it is gone.
+  const k = left > 0 ? step(0, 0.02, open) / left : 0;
+  return { part, x: x * k, y: y * k, behind: part * step(0.022, 0.045, top) };
+}

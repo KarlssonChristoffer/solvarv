@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "vitest";
-import { COLUMNS, FALLS, GOES_ON, LOW, Peaks, STRIPS, lowestSun, peaksAt, upOf } from "../src/peaks";
+import { COLUMNS, cover, crests, FALLS, GOES_ON, LOW, Peaks, STRIPS, lowestSun, peaksAt, upOf } from "../src/peaks";
 import { FAR, LANDSCAPE } from "../src/scene-day";
 import { HORIZON, parseDay, solarDay, sunDay, type Place } from "../src/sun";
 
@@ -203,6 +203,42 @@ test("in Kiruna the midsummer sun comes down in the north-west and stands free d
   // Minutes after the sun is lowest.
   expect(Math.min(...behind)).toBeGreaterThan(15);
   expect(Math.max(...behind)).toBeLessThan(160);
+});
+
+let skyline: Float32Array[] | undefined;
+/** What the wall leaves of the midsummer sun so many minutes after it is lowest. */
+function passing(p: Place, after: number) {
+  const { a, t } = sunAt("2026-06-20", p, 720 + after), up = upOf(a, p.lat) - 0.014 * (1 - Math.min(1, Math.max(0, (a + 0.833) / 1.833)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, (a + 0.833) / 1.833))));
+  return cover((skyline ??= crests(peaks.pixels)), peaksAt(p.lat), t, up, 0.034, HALF_SUN);
+}
+
+test("the sun goes in behind the wall as its disc does and comes out the same way: never early, and gone only with the last of it", () => {
+  // At 65 and 63.8 north it rises behind the wall, and only comes out.
+  for (const [latitude, goesIn] of [[KIRUNA.lat, true], [65, false], [63.8, false]] as const) {
+    const film = Array.from({ length: 1000 }, (_, i) => passing({ ...KIRUNA, lat: latitude }, i / 5));
+    const gone = film.findIndex((s) => s.part > 0.999), out = film.findIndex((s, i) => i > gone && s.part < 0.999), free = film.findIndex((s, i) => i > out && s.part < 0.001);
+    const ways = [film.slice(out, free).reverse()];
+    if (goesIn) ways.push(film.slice(film.findIndex((s) => s.part > 0.001), gone));
+    for (const way of ways) {
+      // It moves its own width, 0.068 picture heights, in about 15 minutes, and the wall leans over it.
+      expect(way.length / 5, `${latitude}`).toBeGreaterThan(9);
+      expect(way.length / 5, `${latitude}`).toBeLessThan(40);
+      for (let i = 1; i < way.length; i++) {
+        expect(way[i]!.part - way[i - 1]!.part, `${latitude}, step ${i}`).toBeGreaterThan(-0.004);
+        expect(way[i]!.part - way[i - 1]!.part, `${latitude}, step ${i}`).toBeLessThan(0.04);
+      }
+    }
+    // What is left is on the open side, inside the disc: to the left as it goes in, to the right as it comes out.
+    if (goesIn) expect(film.find((s) => s.part > 0.8)!.x).toBeLessThan(-0.01);
+    expect(film.slice(out).find((s) => s.part < 0.9)!.x).toBeGreaterThan(0.01);
+    expect(Math.max(...film.map((s) => (s.x / 0.034) ** 2 + (s.y / HALF_SUN) ** 2))).toBeLessThan(1);
+  }
+});
+
+test("the shader dims the sun by what is really covered, and never the disc itself", () => {
+  // It once asked a blurred copy of the mountains at the middle of the sun, which was nearly full when half of the disc was in the open.
+  expect(FAR).not.toContain("shutBy");
+  expect(FAR).toContain("shut_ = uShut.x");
 });
 
 test("where the noon sun stands in the north, the mountains are under it", () => {

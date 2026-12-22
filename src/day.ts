@@ -5,7 +5,7 @@ import { Feed, stormNow, type Weather } from "./live.js";
 import { size, turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
 import { Trees } from "./trees.js";
-import { COLUMNS, peaksAt, ROWS } from "./peaks.js";
+import { COLUMNS, cover, crests, peaksAt, ROWS } from "./peaks.js";
 import { rise } from "./rise.js";
 import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
@@ -22,6 +22,8 @@ import { FLAKES } from "./scene-fall.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+/** The same as the shader's smoothstep, of what `ramp` gives. */
+const ease = (t: number) => t * t * (3 - 2 * t);
 /** Days in a year, on average. */
 const YEAR = 365.2425;
 /** How many days are taken together for the weather while the days go by fast, where each lies,
@@ -47,13 +49,13 @@ const TREES_UNIT = 1;
 /** The mountains' ground, worked out once for the page, and the contexts that have it. It lies on a texture unit of its own, over those the
  *  pictures use, and stays there. */
 const PEAKS_UNIT = 30;
-let ground: Uint8Array | null = null, rising = false;
+let ground: Uint8Array | null = null, skyline: Float32Array[] | null = null, rising = false;
 const raised = new WeakMap<GL, WebGLTexture>();
 /** Begins on it at once. */
 function begin() {
   if (rising) return;
   rising = true;
-  rise((pixels) => { ground = pixels; });
+  rise((pixels) => { ground = pixels; skyline = crests(pixels); });
 }
 /** True when it is there for this context. */
 function raise(gl: GL): boolean {
@@ -1451,7 +1453,15 @@ export class SolvarvDay extends SolvarvPicture {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, groves.get(gl)?.texture ?? null);
     gl.uniform1i(p.at("uTrees"), TREES_UNIT);
     gl.uniform1i(p.at("uPeaks"), PEAKS_UNIT);
-    gl.uniform4f(p.at("uPeak"), ...peaksAt(this.lat));
+    const tall = peaksAt(this.lat), scale = (this.#ceiling - 0.36) / this.#top;
+    gl.uniform4f(p.at("uPeak"), ...tall);
+    // What they cover of the sun and of the moon, each as large as it is drawn low down.
+    const way = ((this.#shown - noon) / 1440) * 2 * Math.PI, high = Math.asin(Math.sin(lat) * Math.sin(sun) + Math.cos(lat) * Math.cos(sun) * Math.cos(way)) * (180 / Math.PI);
+    const none = { part: 0, x: 0, y: 0, behind: 0 }, half = 0.034 - 0.007 * ease(ramp(0, 20, high));
+    const shut = skyline && high > -3 ? cover(skyline, tall, bearing(way, sun, lat), (high + 0.833) * scale - 0.014 * (1 - ease(ramp(-0.833, 1, high))), half, half / (1.22 - 0.22 * ease(ramp(0, 5, high)))) : none;
+    const dim = skyline && up > -3 ? cover(skyline, tall, bearing(hour, declination, lat), up * scale, 0.031, 0.031) : none;
+    gl.uniform4f(p.at("uShut"), shut.part, shut.x, shut.y, dim.behind);
+    gl.uniform1f(p.at("uAgainst"), shut.behind);
     gl.activeTexture(gl.TEXTURE0);
   }
 

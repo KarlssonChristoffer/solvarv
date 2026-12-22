@@ -81,6 +81,10 @@ const SCENES = {
   "grand midnight sun later": { ...KIRUNA, date: "2026-06-21", time: "02:30", weather: CLEAR },
   "grand august dusk": { ...KIRUNA, date: "2026-08-08", time: "23:20", kp: 0, weather: CLEAR },
   "grand overcast night": { ...STOCKHOLM, date: "2026-10-12", time: "23:30", kp: 0, weather: [1, 0.6, 0.3, { wind: 3 }] },
+  // Behind the wall: the moon as it comes out in the evening, and the first sun of midsummer further south.
+  "wall moon": { ...KIRUNA, date: "2026-10-30", time: "17:30", weather: CLEAR },
+  "wall sun 65": { ...KIRUNA, lat: 65, date: "2026-06-21", time: "02:30", weather: CLEAR },
+  "wall sun 64": { ...KIRUNA, lat: 63.8, date: "2026-06-21", time: "02:50", weather: CLEAR },
   "grand oslo june": { lat: 61, lon: 10, tz: "Europe/Oslo", date: "2026-06-21", time: "00:50", kp: 0, weather: CLEAR },
   // The way out to the south: the gap in the wood, the ridges behind it and the one mountain.
   "out summer noon": { ...STOCKHOLM, date: "2026-07-08", time: "13:00", weather: CLEAR },
