@@ -145,7 +145,10 @@ nav .places-list a:hover { background: var(--lift); text-decoration: none; }
 
 /* The three titles take the room of the longest, so the settings under them stay put from one view to the next. */
 .bench h2 { min-height: 3em; align-content: end; }
-.bench > .seg { align-self: start; margin-top: 22px; }
+.view-row > .seg { align-self: start; margin-top: 22px; }
+/* On a phone the year has a row of its own for the view, and a panel for its settings. Here they are not boxes. */
+.view-row, .year-panel { display: contents; }
+.panel-head, .panel-open, .touch { display: none; }
 .tabs { display: flex; gap: 22px; margin: 26px 0 16px; border-bottom: 1px solid var(--lift); }
 .tabs button { min-height: 40px; padding: 0 0 6px; border-radius: 0; background: none; color: var(--soft); box-shadow: inset 0 -2px transparent; }
 .tabs button:hover { background: none; color: var(--text); }
@@ -471,7 +474,7 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
 /* Short screens: the workbench and the moon tighten so each still fits one screen. */
 @media (max-height: 820px) and (min-width: 640px) {
   .bench h2 { font-size: clamp(28px, 3vw, 42px); }
-  .bench > .seg { margin-top: 14px; }
+  .view-row > .seg { margin-top: 14px; }
   .tabs { margin: 14px 0 10px; }
   .pane { min-height: 19em; font-size: 16px; }
   .bench .get { margin-top: 10px; }
