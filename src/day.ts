@@ -428,9 +428,12 @@ export class SolvarvDay extends SolvarvPicture {
     // the horizon, and not in the light nights of summer.
     const deep = -(90 - Math.abs(this.lat + (declination * 180) / Math.PI));
     const night = ramp(-11, -13, deep) * ramp(5, 9, peak);
-    const kp = this.#kpAt(day + (minute + summerTime(Math.round(day), this.timezone)) / 1440 - 0.5, Math.round(day) === wallClock(Date.now(), this.timezone).day);
+    const today = Math.round(day) === wallClock(Date.now(), this.timezone).day;
+    const kp = this.#kpAt(day + (minute + summerTime(Math.round(day), this.timezone)) / 1440 - 0.5, today);
+    // Behind a closed cover of clouds there are none to look at. Only weather that is known closes it.
+    const closed = ((this.#feed.own ?? (today ? this.#feed.read() : null))?.cloud ?? 0) > 0.9;
     const { needs, above, facing } = auroraAt(this.lat, this.lon, kp);
-    return { moon: ramp(-5, -11, altitude) * ramp(1, 5, up) * night, turns, lights: altitude < -8 && kp >= needs, side: (above ? this.lat < 0 : facing === "south") ? 0.5 : 0 };
+    return { moon: ramp(-5, -11, altitude) * ramp(1, 5, up) * night, turns, lights: altitude < -8 && kp >= needs && !closed, side: (above ? this.lat < 0 : facing === "south") ? 0.5 : 0 };
   }
 
   /** How far to the side of the middle of the picture the sun stands, in parts of its width: 0 in

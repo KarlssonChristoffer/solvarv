@@ -238,3 +238,17 @@ test("right behind, it turns on the side the sun goes", () => {
     expect(Math.sign(all)).toBe(along);
   }
 });
+
+// Under a closed sky the camera once stood looking north at lights that could not be seen, away from the moon and the sun.
+test("northern lights behind a closed cover of clouds are not looked for, and are again when it opens", () => {
+  const at = { ...KIRUNA, kp: "4" }, sky = (cloud: number) => ({ cloud, rain: 0, snowfall: 0, wind: 2 });
+  const { el, run, facing, free, inner } = view("2026-12-22", 16 * 60 + 21, at, sky(0.98));
+  expect(el.sight.seen).toBe(true);
+  expect(inner.moon().turned).toBe(1);
+  expect(apart(facing(), 0)).toBeGreaterThan(20);
+  free();
+  (el as { weather: unknown }).weather = sky(0.05);
+  run(8);
+  expect(inner.moon().turned).toBe(0);
+  expect(apart(facing(), 0)).toBeLessThan(1);
+});

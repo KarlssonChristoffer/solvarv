@@ -6,10 +6,11 @@
 
 import { legs } from "./trip";
 import {
-  altitudes, clockTime, duration, isoDay, moonName, summerTime, sunDay, wallClock, weatherWord,
+  altitudes, clockTime, duration, isoDay, moonName, summerTime, sunDay, wallClock,
   type AuroraSight, type DayNumber, type Place, type SolvarvDay, type SolvarvMonth,
 } from "../src/index";
 import { MINE } from "./find";
+import { covered, foggy, outside } from "./out";
 
 export type LakeNeeds = {
   /** Where the picture is, as it has it. */
@@ -629,9 +630,10 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   const row = $("row");
   /** The pressed one of the row is what the picture shows: now, the northern lights, or the date of the
    *  longest or the shortest day. */
+  const isNow = () => !moved && !cleared && storm === "live";
   function mark() {
     const at = bound ?? day, { long, short } = turnsOf(parts(at).y);
-    const on: Record<string, boolean> = { now: !moved, lights: el.sight.seen, long: moved && at === long, short: moved && at === short };
+    const on: Record<string, boolean> = { now: isNow(), lights: el.sight.seen && !covered(el.weather), long: moved && at === long, short: moved && at === short };
     for (const b of row.querySelectorAll<HTMLElement>("[data-to]")) {
       const is = String(!!on[b.dataset.to!]);
       if (b.getAttribute("aria-pressed") !== is) b.setAttribute("aria-pressed", is);
@@ -640,6 +642,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   function go(id: string) {
     closePick();
     if (id === "lights") return showLights();
+    const already = isNow();
     cloudsBack();
     if (id === "now") {
       // Now is the sky as it is, so the solar activity goes back to what is measured too.
@@ -650,6 +653,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
         follow();
         say();
       });
+      // A press that has nowhere to go says so, or it looks as if the button is broken.
+      if (already) $("lights-note").textContent = `This is already now ${inPlace()}.${foggy(el.weather) ? " The fog hides most of the view." : ""}`;
       return;
     }
     const y = parts(day).y, d = turnsOf(y)[id === "long" ? "long" : "short"], k = info(d);
@@ -679,7 +684,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     // With the weather of today the picture hides them behind the clouds, so the words say so too.
     const cloud = el.weather?.cloud ?? 0;
     $("lights-say").textContent = sight.seen
-      ? `${Lights()} ${sight.above ? "right above" : `to the ${sight.facing}`}${cloud > 0.9 ? ", but the clouds hide them" : cloud > 0.6 ? ", in the gaps in the clouds" : ""}.`
+      ? `${Lights()} ${sight.above ? "right above" : `to the ${sight.facing}`}${covered(el.weather) ? ", but the clouds hide them" : cloud > 0.6 ? ", in the gaps in the clouds" : ""}.`
       : sight.needs > 9 ? `Too far from the pole for ${lightsName()}.`
       : !sight.dark ? `No ${lightsName()} now: the sky is too light.`
       : `No ${lightsName()} now: they need more solar activity.`;
@@ -755,6 +760,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     }
     if (raised) said.push(`${Lights()} ${said.length ? "also " : ""}need an active sun, so solar activity was set to ${STORMS[raised]}.`);
     note.textContent = said.join(" ");
+    mark();
   }
   el.addEventListener("solvarv-aurora", (e) => lights((e as CustomEvent<AuroraSight>).detail));
   function chooseStorm(kp: string) {
@@ -770,7 +776,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   function weather() {
     const w = cleared ? null : el.weather;
     $("now-text").textContent = w
-      ? `. Now ${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}° and ` : ""}${{ clear: w.cloud < 0.2 ? "clear" : "some clouds", cloudy: "cloudy", rain: "rain", snow: "snow" }[weatherWord(w)]}.`
+      ? `. Now ${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}° and ` : ""}${outside(w)}.`
       : "";
     lights(el.sight);
   }
