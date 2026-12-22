@@ -35,7 +35,7 @@ export const BENT_PINES = [
   { on: 0, at: 0.2, tall: 0.03, bent: 0.3, which: 5, turned: 1, from: 0.6, slim: 0.6 },
 ];
 /** The gulls that rest there in summer: which islet, and where on it. */
-export const RESTING = [{ on: 4, at: 0.08 }, { on: 4, at: 0.19 }, { on: 4, at: -0.72 }, { on: 5, at: 0 }, { on: 1, at: 0.15 }];
+export const RESTING = [{ on: 4, at: 0.06 }, { on: 4, at: 0.3 }, { on: 4, at: -0.72 }, { on: 5, at: 0 }, { on: 1, at: 0.15 }];
 /** Round what way they stand, and how far to each side, 0 to 1 round. */
 export const ISLES_AT = 0.5345, ISLES_REACH = 0.094;
 
@@ -123,7 +123,7 @@ vec4 isles(vec2 at) {
       // k is how far up it this is: the rock is round, so high up it leans away, and what is on it is drawn together there.
       float k = clamp(v / h, 0.0, 1.0), x = (u - m.x) / m.y;
       vec2 q = vec2(X, v + 1.4 * h * (1.0 - sqrt(1.0 - k * k))) / metre + float(3 * i + n) * 11.0;
-      float grain = noise(q * 0.7), rough = noise(q * vec2(1.8, 1.5)), fine = noise(q * 11.0);
+      float grain = noise(q * 0.7), rough = noise(q * vec2(1.8, 1.5)), fine = mix(noise(q * 11.0), 0.5, smoothstep(0.75, 0.97, k));
       vec3 N = normalize(vec3(x * abs(x) * 1.2 + (rough - 0.5) * 0.7, 0.1 + 1.1 * k * k + (grain - 0.5) * 0.5, 1.05 * (1.0 - k) + 0.12));
       // Grey granite with red in it.
       vec3 stone = mix(vec3(0.50, 0.47, 0.455), vec3(0.64, 0.51, 0.45), smoothstep(0.35, 0.65, grain)) * (0.62 + 0.36 * rough + 0.36 * fine);
@@ -148,8 +148,8 @@ vec4 isles(vec2 at) {
     }
     // In winter the ice has broken up against the foot of it and snow has blown in there. In summer the water has a thin line of light.
     if (most > 0.0) {
-      float heap = metre * (0.07 + 0.1 * abs(sin(X * 95.0)) + 0.07 * abs(sin(X * 233.0)));
-      lay(c, mix(mix(shade * 0.92, white, 0.6 * smoothstep(0.0, heap, v)), haze, air_), uLand.x * (1.0 - smoothstep(heap - px, heap + px, v)));
+      float heap = metre * (0.13 + 0.05 * sin(X * 95.0) + 0.04 * sin(X * 233.0)) * smoothstep(0.0, 0.5, most / metre);
+      lay(c, mix(mix(shade * 0.92, white, 0.6 * smoothstep(0.0, heap, v)), haze, air_), uLand.x * (1.0 - 0.85 * deep_) * (1.0 - smoothstep(heap - px, heap + px, v)));
       lay(c, mix(low, top, 0.35), (1.0 - uLand.x) * 0.3 * (0.6 + 0.4 * sin(X * 90.0)) * exp(-pow(edge / (0.8 * px + 0.0003), 2.0)));
     }
     // Gulls rest here in summer. Not all of them are here every day.
@@ -159,9 +159,9 @@ vec4 isles(vec2 at) {
       // In metres from its feet, and turned the way it looks.
       vec2 q = vec2((X - r.y) * (own < 0.6 ? -1.0 : 1.0), v - r.z) / metre;
       if (int(r.x) != i || own < 0.25 || abs(q.x) > 0.5 || q.y > 0.6 || q.y < -0.05) continue;
-      float body = length((q - vec2(-0.02, 0.22)) * mat2(0.97, -0.22, 0.22, 0.97) * vec2(1.0, 2.2)) - 0.26, head = length(q - vec2(0.17, 0.37)) - 0.08;
+      float body = length((q - vec2(-0.02, 0.22)) * mat2(0.97, -0.22, 0.22, 0.97) * vec2(1.0, 2.2)) - 0.26, head = min(length(q - vec2(0.17, 0.335)) - 0.062, length((q - vec2(0.25, 0.325)) * vec2(1.0, 3.0)) - 0.05);
       // White, with a grey back and black tips to its wings.
-      vec3 ink = mix(vec3(0.95), mix(vec3(0.5, 0.54, 0.58), vec3(0.06), step(q.x, -0.2)), step(q.x + 0.35 * q.y, 0.14) * step(0.21, q.y));
+      vec3 ink = mix(mix(vec3(0.82), vec3(0.75, 0.5, 0.12), step(0.232, q.x)), mix(vec3(0.5, 0.54, 0.58), vec3(0.06), step(q.x, -0.2)), step(q.x + 0.35 * q.y, 0.14) * step(0.21, q.y));
       lay(c, mix(ink * (amb + beam * (0.3 + 0.35 * way.y)), haze, air_), smoothstep(0.0, 0.3, uWarm) * show * (1.0 - smoothstep(-ep, ep, min(min(body, head), max(abs(q.x) - 0.018, abs(q.y - 0.07) - 0.07)))));
     }
   }
