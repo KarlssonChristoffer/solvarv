@@ -264,14 +264,14 @@ float noiseR(float t, float f, float o, float y) {
   vec2 m = mix(h.xz, g.xz, u.x);
   return mix(m.x, m.y, u.y);
 }
-// How high over the far shore the three ridges stand that way, the farthest first, without the trees on them. They are
+${PEAKS}// How high over the far shore the three ridges stand that way, the farthest first, without the trees on them. They are
 // long and low all round: the sun goes down behind them, in the north in summer and in the south in winter, and so
 // does the moon, and a hill as tall as a finger's width would take the last hour of the day away. What the sun is
 // hidden by is asked here too, so the two can't come apart.
 vec3 ridges(float t) {
-  return vec3(0.003 + 0.0145 * smoothstep(0.22, 0.8, hillR(t, 1.25, 40.0)), 0.002 + 0.0125 * smoothstep(0.22, 0.8, hillR(t, 2.1, 3.0)), 0.0015 + 0.0085 * smoothstep(0.25, 0.8, hillR(t, 2.9, 21.0))) * (uCeil - SHORE) / 0.57 * mix(1.0, smoothstep(0.026, 0.05, abs(t - 0.514)), 0.97);
+  return vec3(0.003 + 0.0145 * smoothstep(0.22, 0.8, hillR(t, 1.25, 40.0)), 0.002 + 0.0125 * smoothstep(0.22, 0.8, hillR(t, 2.1, 3.0)), 0.0015 + 0.0085 * smoothstep(0.25, 0.8, hillR(t, 2.9, 21.0))) * (uCeil - SHORE) / 0.57 * mix(1.0, smoothstep(0.026, 0.05, abs(t - 0.514)), 0.97) * mix(1.0, 0.3 * uPeak.x + 1.0 - uPeak.x, smoothstep(0.012, 0.03, t) * (1.0 - smoothstep(0.07, 0.088, t)));
 }
-${PEAKS}${WOODS}vec3 far(vec2 p, vec4 rock) {
+${WOODS}vec3 far(vec2 p, vec4 rock) {
 ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   float y = p.y - SHORE;
   edge = uPixel * 1.24;

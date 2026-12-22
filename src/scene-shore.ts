@@ -15,7 +15,7 @@ const vec4 FIRST = ${vec(ORDER.map(from))}, MANY = ${vec(ORDER.map((k) => COUNTS
 const vec4 WIDE = ${vec(frames.map((f) => f.wide))}, LOW = ${vec(frames.map((f) => f.low))}, HIGH = ${vec(frames.map((f) => f.high))};
 // How near the far shore is that way: 1 all round, but in the south the lake goes on, and there the shore runs away on both sides
 // and is lost in the distance, 0. The way to the middle of that opening a little east of south.
-float outR(float t) { float w = t * 360.0 - 180.5; return w < 0.0 ? -w - 0.5 : w; }
+float outR(float t) { float w = t * 360.0 - 180.5; return w < 0.0 ? -w - 1.5 : w + 0.5; }
 float awayR(float t) { return smoothstep(6.6, 9.4, outR(t) + 1.8 * (oneR(t, 40.0, 5.0) - 0.5)); }
 // How far out on a point that way is: 0 in the bays, and 1 a little way in from its end. Two of the points are long, in
 // the north-west and the north-east.

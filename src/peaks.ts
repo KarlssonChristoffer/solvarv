@@ -17,13 +17,13 @@ type Ridge = { steep: number; line: readonly Corner[] };
 interface Strip { turn: number; half: number; up: number; rows: number; near: number; far: number; rough: number; ridges: Ridge[] }
 
 /** The waterfall: along the horizon from north, where it leaves its valley and where it lands, up from the horizon. */
-export const FALLS = { x: 0.152, top: 0.108, foot: 0.03 };
+export const FALLS = { x: 0.152, top: 0.102, foot: 0.028 };
 const NORTH: Strip = { turn: 0, half: 0.66, up: 0.31, rows: 376, near: 2.9, far: 11, rough: 1, ridges: [
   // The great one, to the right of due north. It rises step by step behind the camp, a shoulder with the waterfall's valley, a first top, a
   // saw of teeth, and the summit where the sky is clear between the crowns of the camp's two pines. Behind it falls off steeply.
-  { steep: 1.75, line: [[0.05, 0.01, 4.4], [0.09, 0.036, 4.7], [0.132, 0.088, 5], [0.17, 0.15, 5.2], [0.2, 0.166, 5.25], [0.236, 0.21, 5.3], [0.268, 0.172, 5.3], [0.305, 0.188, 5.35], [0.335, 0.186, 5.4], [0.366, 0.235, 5.45], [0.395, 0.3, 5.5], [0.416, 0.35, 5.5], [0.44, 0.3, 5.5], [0.466, 0.235, 5.5], [0.5, 0.145, 5.5], [0.535, 0.07, 5.4], [0.575, 0.015, 5.2]] },
+  { steep: 1.75, line: [[0.05, 0.01, 4.4], [0.09, 0.036, 4.7], [0.13, 0.098, 5], [0.162, 0.172, 5.2], [0.2, 0.182, 5.25], [0.236, 0.21, 5.3], [0.268, 0.172, 5.3], [0.305, 0.188, 5.35], [0.335, 0.186, 5.4], [0.366, 0.235, 5.45], [0.395, 0.294, 5.5], [0.416, 0.336, 5.5], [0.44, 0.292, 5.5], [0.466, 0.235, 5.5], [0.5, 0.145, 5.5], [0.535, 0.07, 5.4], [0.575, 0.015, 5.2]] },
   // Its spurs, which come down toward the lake with a cirque between each two.
-  { steep: 1.35, line: [[0.416, 0.35, 5.5], [0.408, 0.21, 4.8], [0.385, 0.1, 4.2], [0.37, 0.03, 3.5]] },
+  { steep: 1.35, line: [[0.416, 0.336, 5.5], [0.408, 0.21, 4.8], [0.385, 0.1, 4.2], [0.37, 0.03, 3.5]] },
   { steep: 1.3, line: [[0.236, 0.21, 5.3], [0.232, 0.12, 4.7], [0.212, 0.04, 3.9]] },
   { steep: 1.3, line: [[0.305, 0.188, 5.35], [0.318, 0.1, 4.7], [0.31, 0.04, 4]] },
   { steep: 1.3, line: [[0.466, 0.215, 5.5], [0.478, 0.11, 4.8], [0.47, 0.03, 4]] },
@@ -47,7 +47,7 @@ const SOUTH: Strip = { turn: 0.519, half: 0.36, up: 0.066, rows: 96, near: 4, fa
   { steep: 0.5, line: [[-0.36, 0.018, 11], [-0.25, 0.02, 11], [-0.17, 0.0175, 11], [-0.1, 0.004, 10.5]] },
   { steep: 0.45, line: [[0.3, 0.016, 15], [0.05, 0.018, 15], [-0.06, 0.0195, 15.2], [-0.15, 0.015, 15], [-0.36, 0.019, 15]] },
   // It leans: a face toward the open water, and a long back away from it.
-  { steep: 1.9, line: [[-0.05, 0.012, 19], [-0.005, 0.02, 19.2], [0.024, 0.036, 19.4], [0.05, 0.063, 19.5], [0.085, 0.061, 19.5], [0.112, 0.045, 19.5], [0.128, 0.0385, 19.5], [0.15, 0.047, 19.5], [0.172, 0.036, 19.4], [0.23, 0.024, 19.2], [0.31, 0.012, 19]] },
+  { steep: 1.9, line: [[-0.05, 0.012, 19], [-0.005, 0.02, 19.2], [0.024, 0.036, 19.4], [0.052, 0.06, 19.5], [0.082, 0.0615, 19.5], [0.112, 0.045, 19.5], [0.128, 0.0385, 19.5], [0.15, 0.047, 19.5], [0.172, 0.036, 19.4], [0.23, 0.024, 19.2], [0.31, 0.012, 19]] },
   { steep: 1.5, line: [[0.052, 0.068, 19.5], [0.056, 0.038, 18.6], [0.05, 0.02, 17.4]] },
   { steep: 1.5, line: [[0.15, 0.047, 19.5], [0.145, 0.03, 18.5], [0.13, 0.016, 17.2]] },
 ] };
@@ -123,7 +123,7 @@ function ground(x: number, z: number, all: Piece[], rough: number, near: number,
     if (k < 2.4 && back > -1.1) {
       // Round in the bottom, as the ice left it, and before it a wall that drops straight down.
       const wild = 0.05 * (cut - 0.5), low = (FALLS.foot * (z - 0.25)) / FLAT, floor = back > 0 ? HANGS.h + 0.12 * back + 0.09 * k * k : mix(HANGS.h, low, step(0, 0.3, -back)) + wild * Math.min(1, -back * 9) + 0.12 * k * k * low;
-      h = back > 0 ? Math.min(h, mix(floor, h, step(1.2, 2.4, k))) : mix(floor, h, Math.max(step(0.45, 1.5, k + 0.8 * (cut - 0.5)), step(0.55, 1.1, -back)));
+      h = back > 0 ? Math.min(h, mix(floor, h, Math.max(step(1.1, 2.2, k), step(0.12, 0.42, back)))) : mix(floor, h, Math.max(step(0.45, 1.5, k + 0.8 * (cut - 0.5)), step(0.55, 1.1, -back)));
     }
   }
   // It begins at the water's edge.

@@ -525,8 +525,8 @@ vec4 home(vec2 p) {
   if (inlet > 0.0 && uLand.w < 0.5) {
     float off_ = (wIn - u) * ROUND / (0.012 + inl), wet_ = inlet * step(y, gy);
     // Close in one sees the brown bottom, then the bank's own dark mirror image, and a thin bright line where they meet.
-    lay(c, lit(vec3(0.05, 0.06, 0.045), 0.1), 0.75 * wet_ * (1.0 - smoothstep(0.1, 0.75, off_)) * (1.0 - uLand.x));
-    lay(c, lit(vec3(0.2, 0.15, 0.08), 0.2), 0.7 * wet_ * (1.0 - smoothstep(0.0, 0.22, off_)) * (1.0 - uLand.x));
+    lay(c, lit(vec3(0.05, 0.06, 0.045), 0.1), mix(0.75, 0.3, smoothstep(0.07, 0.13, inl)) * wet_ * (1.0 - smoothstep(0.1, 0.75, off_)) * (1.0 - uLand.x));
+    lay(c, lit(vec3(0.2, 0.15, 0.08), 0.2), mix(0.7, 0.45, smoothstep(0.07, 0.13, inl)) * wet_ * (1.0 - smoothstep(0.0, 0.22, off_)) * (1.0 - uLand.x));
     // Close by it is broken, and faint, or it would be an outline round the bay.
     lay(c, mix(low, top, 0.4), mix(0.5, 0.3 * smoothstep(0.45, 0.7, noise(vec2(X * 55.0, 7.0))), smoothstep(0.06, 0.12, inl)) * wet_ * bell((off_ - 0.05 - 0.02 * sin(inTime(0.7) + inl * 300.0)) / 0.025) * (1.0 - uLand.x));
     // Ice is white and broken where it has frozen to the land.

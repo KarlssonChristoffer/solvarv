@@ -62,17 +62,17 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
     }
     green_ = (green_ * 1.25 + vec3(0.02, 0.16, 0.09) * uOval.z * uOval.w * smoothstep(0.3, 1.0, n.y)) * lights * (1.0 - veil);
     // Strong lights do not make it brighter than they are themselves, and snow far off has less of their colour.
-    green_ = mix(green_, vec3(dot(green_, vec3(0.33))), 0.3);
+    green_ = mix(green_, vec3(dot(green_, vec3(0.33))), 0.5);
     green_ /= 1.0 + 2.0 * max(green_.g, green_.r);
     ink += stuff * (0.4 + 0.6 * snows) * green_ * (1.0 - 0.6 * deep_) * 1.6;
   }
   // The waterfall leaves its valley over the edge and falls slowly, as what is far off does. In winter it is blue ice.
-  float v = (h - ${f(FALLS.foot)}) / ${f(FALLS.top - FALLS.foot)}, x = X - ${f(FALLS.x)} - 0.0012 * sin(h * 90.0), still_ = uLand.x, px = uPixel;
+  float v = (h - ${f(FALLS.foot)}) / ${f(FALLS.top - FALLS.foot)}, x = X - ${f(FALLS.x)} - 0.0014 * sin(h * 90.0) - 0.0016 * (noise(vec2(h * 75.0, 3.0)) - 0.5), still_ = uLand.x, px = uPixel;
   vec3 water = vec3(0.9, 0.95, 1.0) * (amb * 1.1 + key * 0.5 + silver * 0.3 + (green_ * 1.4 + 0.1 * uNight * lights) + late_ * vec3(0.3, 0.2, 0.32));
   if (abs(x) < 0.035 && v > -0.6 && v < 1.03 && warm_ < 0.5) {
-    float wide = (0.0008 + 0.001 * (1.0 - v)) * (1.0 + 0.7 * still_), run = noise(vec2(x * 1500.0 + 40.0, h * 230.0 + (1.0 - still_) * steadily(150.0)));
+    float wide = (0.0008 + 0.001 * (1.0 - v)) * (1.0 + 1.6 * still_) * (0.6 + 0.8 * noise(vec2(h * 110.0, 9.0))), run = noise(vec2(x * 1500.0 + 40.0, h * 230.0 + (1.0 - still_) * steadily(150.0)));
     float sheet = (1.0 - smoothstep(wide * 0.5, wide * 1.3 + px, abs(x + 0.0007 * (run - 0.5)))) * smoothstep(-0.03, 0.02, v) * smoothstep(1.03, 0.98, v);
-    ink = mix(ink, mix(water * (0.6 + 0.55 * run), water * vec3(0.52, 0.78, 0.98) * (0.65 + 0.5 * noise(vec2(x * 1900.0, h * 60.0))), still_), sheet * (0.45 + 0.5 * run));
+    ink = mix(ink, mix(water * (0.6 + 0.55 * run), water * vec3(0.42, 0.66, 0.86) * (0.5 + 0.5 * noise(vec2(x * 1900.0, h * 60.0))), still_), sheet * (0.45 + 0.5 * run));
     // Mist stands at its foot and drifts.
     float drift_ = noise(vec2(X * 130.0 - steadily(9.0), h * 170.0 - steadily(14.0)));
     ink = mix(ink, water * 0.8, (1.0 - still_) * 0.75 * exp(-x * x * 9000.0 / (1.0 + 1.5 * max(v, 0.0)) - max(v, 0.0) * 5.5 - max(-v, 0.0) * 6.0) * (0.35 + 0.9 * drift_));
