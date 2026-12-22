@@ -128,7 +128,7 @@
         <div class="lake" id="lake">
           <div class="later layer"><template><solvarv-day id="day"></solvarv-day></template></div>
 
-          <div class="lake-head" id="lake-head">
+          <div class="lake-head" id="lake-head" data-folds>
             <h2 class="line">
               <button type="button" class="word" id="w-month" aria-label="Month" aria-expanded="false"></button>
               <button type="button" class="word bare" id="w-day" aria-label="Day of the month" aria-expanded="false"></button>
@@ -140,8 +140,8 @@
             </h2>
             <p class="line where"><output id="w-time"></output> in <button type="button" class="word" id="w-place" aria-label="Place" aria-expanded="false"></button></p>
             <p class="sun"><span id="sun"></span><span id="now-text" aria-live="polite"></span></p>
-            <p class="sun" id="moon-say"></p>
-            <p class="line lights">
+            <p class="sun fold" id="moon-say"></p>
+            <p class="line lights fold">
               <span id="lights-say" aria-live="polite"></span>
               <span id="storm-say" hidden>Solar activity is set to <button type="button" class="word" id="w-storm" aria-expanded="false">as measured now</button>.</span>
             </p>
@@ -157,12 +157,12 @@
             <div class="row" id="row" role="group" aria-label="Go to">
               <span aria-hidden="true">Go to</span>
               <button type="button" data-to="now" aria-pressed="true">Now</button>
-              <button type="button" data-to="lights" id="go-lights" aria-pressed="false">Northern lights</button>
-              <button type="button" data-to="long" aria-pressed="false">Longest day</button>
-              <button type="button" data-to="short" aria-pressed="false">Shortest day</button>
+              <button type="button" data-to="lights" id="go-lights" aria-pressed="false"><span><span class="roomy">Northern </span><span class="cap">lights</span></span></button>
+              <button type="button" data-to="long" aria-pressed="false"><span>Longest<span class="roomy"> day</span></span></button>
+              <button type="button" data-to="short" aria-pressed="false"><span>Shortest<span class="roomy"> day</span></span></button>
             </div>
             <div class="row">
-              <button type="button" id="b-day" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.4 8z" /></svg>Play the day</button>
+              <button type="button" id="b-day" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.4 8z" /></svg><span>Play<span class="roomy"> the day</span></span></button>
               <button type="button" class="strong" data-get="day" data-title="A day over a lake" data-note="The sun is real, and so is where the northern lights stand in a storm of that strength. Their shapes, the clouds, the rain and the snow are made up, unless you write live: then today has the clouds, the rain, the wind and the storm that are there now.">Get code</button>
             </div>
           </div>
