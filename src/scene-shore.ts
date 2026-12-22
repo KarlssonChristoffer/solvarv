@@ -26,6 +26,10 @@ float pointR(float t) { return 0.0052 + 0.0068 * smoothstep(0.2, 0.8, oneR(t, 3.
 float groundR(float t) { return (0.002 * oneR(t, 7.0, 3.0) + 0.0075 * oneR(t, 150.0, 1.0)) * (0.4 + 0.6 * uLand.y); }
 // Those two depths here, worked out once for all the trees, and how far under the horizon the foot of the tree asked for last is.
 float bay_ = 0.0, wet_ = 0.0, foot_ = 0.0;
+// How dense and high a stand grows there, in the two rows behind (3) or in the nearest (9), and how far from the north it is. In the
+// north the trees are few and low, so that the mountains and the midnight sun are seen over them.
+float standR(float t, float seed) { return smoothstep(0.15, 0.8, oneR(t, 8.0, seed)); }
+float northR(float t) { return smoothstep(24.0, 42.0, abs(fract(t + 0.5) - 0.5) * 360.0); }
 // The n:th place for a tree in one of the three rows, 0 the one farthest off: how far to the side of its middle the tree stands, in
 // places, how high over the horizon it reaches, 0 where none grows, which kind it is, and a number of its own.
 float rowOf_(float row) { return steps_(108.0 - 21.0 * row); }
@@ -33,9 +37,7 @@ vec4 planted(float row, float n) {
   float many = rowOf_(row), w = mod(n, many), t = (w + 0.5) / many;
   float h = hash(vec2(w, 21.0 + row)), k = hash(vec2(w, 33.0 + row)), g = fract(h * 37.0 + k * 11.0);
   // They stand in groups with openings between them, one kind here and another there.
-  float group = smoothstep(0.15, 0.8, oneR(t, 8.0, 3.0 + 6.0 * step(1.5, row))), kind_ = 0.55 * k + 0.45 * (0.5 + 0.5 * sin(TAU * steps_(3.0) * t + 2.0 * row));
-  // In the north they are few and low, so that the mountains and the midnight sun are seen over them.
-  float north_ = smoothstep(24.0, 42.0, abs(fract(t + 0.5) - 0.5) * 360.0);
+  float group = standR(t, 3.0 + 6.0 * step(1.5, row)), north_ = northR(t), kind_ = 0.55 * k + 0.45 * (0.5 + 0.5 * sin(TAU * steps_(3.0) * t + 2.0 * row));
   float grows = step(g, mix(row > 1.5 ? 0.7 : 0.3, 1.0, smoothstep(0.05, 0.22, group)) * mix(0.35, 1.0, north_));
   // All three rows leave openings with only young trees in them, closer together than the sun is wide, so that some of it
   // always comes through.
@@ -90,7 +92,7 @@ vec3 bank(float t, float up_, float behind, vec3 shade_) {
   return mix(c, shade_ * (0.4 + 0.5 * bright), uYear.x * mix(0.5, 0.95, max(low_, stones))) + key * vec3(0.9, 0.7, 0.3) * behind * 0.12 * bright;
 }
 vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, float lowSun) {
-  float near_ = nearR(t), got = 0.0, top_ = groundR(t), toSun = clamp((sun.x - p.x) * uWide * 9.0, -1.0, 1.0);
+  float near_ = nearR(t), top_ = groundR(t), toSun = clamp((sun.x - p.x) * uWide * 9.0, -1.0, 1.0);
   bay_ = bayR(t);
   wet_ = bay_ + pointR(t);
   float edge_ = near_ > 0.0 ? wet_ : bay_;
@@ -99,37 +101,34 @@ vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, f
   vec3 shade_ = mix(white, top * 1.15, 0.55);
   // Under the water's edge lies the bank's own shade, which the lake's blurred mirror image reads a little of.
   c = mix(mix(lit(vec3(0.06, 0.08, 0.045), 0.3), shade_ * 0.8, uYear.x), c, under(-edge_ - y));
-  // Low down in the picture is written how much of the sun is hidden. There the same trees are asked how much they stand
-  // in front of it. Each hides as much as there is of it before the disc, so it glides.
-  bool asked = y < HIDDEN_AT + 0.007;
-  if (asked ? lowSun <= 0.0 : y < -edge_ - 0.004) return c;
+  // Low down in the picture is written how much of the sun is hidden. The wood takes up to half of it before the ground does,
+  // by how high and dense it is there and not by single trees, so it glides.
+  if (y < HIDDEN_AT + 0.007) {
+    if (lowSun <= 0.0) return c;
+    float north_ = northR(ts), high_ = (0.019 + 0.0125 * standR(ts, 3.0)) * mix(0.38, 1.0, north_) * uLand.y;
+    hidden = 1.0 - (1.0 - hidden) * (1.0 - 0.5 * uLand.y * mix(0.35, 1.0, north_) * smoothstep(-0.026, 0.026, high_ - sun.y + SHORE));
+    return c;
+  }
+  if (y < -edge_ - 0.004) return c;
   float behind = exp(-abs((sun.x - p.x) * uWide) * 2.6) * (1.0 - smoothstep(6.0, 30.0, a)) * (1.0 - 0.8 * veil);
   vec4 land = vec4(0.0);
   // The ground is either the point's, which is low at its end so that the bay is seen behind it, or the bay's.
   float to_ = 0.001 - wet_ + (0.0065 + 1.6 * top_) * near_ * (1.6 - 0.6 * near_) * (1.0 - 0.5 * uYear.x);
   bool front = near_ > 0.0 && y < to_;
   float foot = front ? wet_ : bay_;
-  vec4 soil = asked ? vec4(0.0) : vec4(mix(bank(t, y + foot, behind, shade_), haze, (front ? 0.03 : 0.46) + 0.42 * thick), 1.0) * under(-foot - y) * (front ? 1.0 : under(y - top_));
+  vec4 soil = vec4(mix(bank(t, y + foot, behind, shade_), haze, (front ? 0.03 : 0.46) + 0.42 * thick), 1.0) * under(-foot - y) * (front ? 1.0 : under(y - top_));
   // The row behind, the land round the bay, a row on it, the points before it, and the row nearest to us.
-  for (int i = 0; i < 21; i++) {
-    int k = i % 7 - 3;
-    if (!asked && abs(k) > 1) continue;
-    float row = float(i / 7), many = rowOf_(row), here = (asked ? ts : t) * many, n = floor(here) + float(k);
-    if (!asked && i == (front ? 16 : 9)) land = land * (1.0 - soil.a) + soil;
+  for (int i = 0; i < 9; i++) {
+    if (i == (front ? 6 : 3)) land = land * (1.0 - soil.a) + soil;
+    float row = float(i / 3), many = rowOf_(row), here = t * many, n = floor(here) + float(i % 3 - 1);
     vec4 it = planted(row, n);
     if (it.y < 0.003) continue;
-    if (asked) {
-      float off = (n + 0.5 + it.x - here) * ROUND / many;
-      got += (1.0 - smoothstep(0.012, 0.042, abs(off))) * smoothstep(-0.026, 0.026, it.y - sun.y + SHORE) * it.y;
-      continue;
-    }
     float at = n + 0.5 + it.x, tall = it.y + foot_;
     vec2 q = vec2((here - at) * ROUND / many, y + foot_) / tall;
     vec4 one_ = small(vec2(it.w > 0.5 ? q.x : -q.x, q.y), int(it.z), fract(it.w * 2.0), edge / tall, behind, it.w > 0.5 ? toSun : -toSun, shade_);
     one_.rgb = mix(one_.rgb, haze * one_.a, (foot_ > bay_ + 0.002 ? 0.02 : 0.44 - 0.06 * row) + 0.45 * thick);
     land = land * (1.0 - one_.a) + one_;
   }
-  if (asked) hidden = 1.0 - (1.0 - hidden) * (1.0 - min(got * 2.6, 0.5));
   isle_ = land.a;
   return c * (1.0 - land.a) + land.rgb;
 }
