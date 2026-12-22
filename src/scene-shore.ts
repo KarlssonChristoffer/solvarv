@@ -22,15 +22,8 @@ float nearR(float t) {
 // How far under the horizon the water meets the land in the bays, and how much further down on the points before them.
 float bayR(float t) { return 0.0082 + 0.0075 * smoothstep(0.25, 0.75, oneR(t, 6.0, 4.0)) + 0.001 * oneR(t, 47.0, 2.0); }
 float pointR(float t, float n) { return n > 0.0 ? 0.0045 + 0.0066 * smoothstep(0.2, 0.8, oneR(t, 3.0, 2.0)) + 0.002 * sqrt(n) : 0.0; }
-// The low wood that covers the ground, in tiers from the back down to the water: how high the tree here in the tier is
-// just here, in parts of the tallest, and a number of its own. Some are pointed and some are round.
-vec2 crownR(float t, float tier) {
-  float many = steps_(104.0 - 16.0 * tier), x = t * many + 0.5 * (oneR(t, 290.0, tier) - 0.5), h = hash(vec2(mod(floor(x), many), 71.0 + tier));
-  float off = 2.0 * abs(fract(x) - 0.5 - 0.3 * (h - 0.5));
-  return vec2((0.35 + 0.65 * h) * (0.55 + 0.6 * oneR(t, 21.0, tier)) * (fract(h * 7.0) < 0.6 + 0.3 * uYear.x ? pow(max(0.0, 1.0 - off), 1.4) : sqrt(max(0.0, 1.0 - off * off)) * 0.8), h);
-}
 // How high the ground is behind the water's edge with that wood on it. It is all of the shore that nothing shines through.
-float groundR(float t) { return (0.002 * oneR(t, 7.0, 3.0) + 0.0085 * crownR(t, 0.0).x) * (0.4 + 0.6 * uLand.y); }
+float groundR(float t) { return (0.002 * oneR(t, 7.0, 3.0) + 0.0075 * oneR(t, 150.0, 1.0)) * (0.4 + 0.6 * uLand.y); }
 // How far under the horizon the foot of the tree asked for last is.
 float foot_ = 0.0;
 // The n:th place for a tree in one of the three rows, 0 the one farthest off: how far to the side of its middle the tree stands, in
@@ -86,30 +79,15 @@ vec4 small(vec2 q, int kind, float own, float px, float behind, float toSun, vec
 // How much of this pixel the near shore covers, which the lake and the sun's light take from here, and how far down its
 // mirror image begins: that goes over from the bay's to the point's little by little where a point ends.
 float isle_ = 0.0, line_ = 0.0;
-// A piece of the shore from its waterline up to its top: stones and grass along the water, and over them the low wood.
-vec4 bank(float t, float y, float wet_, float top_, float tall, float behind, vec3 shade_) {
-  float k = clamp((y + wet_) / (top_ + wet_), 0.0, 1.0), up_ = y + wet_, fine_ = noiseR(t, 300.0, 0.0, y * 900.0), rough_ = oneR(t, 210.0, 1.0);
-  vec3 grass = mix(vec3(0.2, 0.27, 0.09), vec3(0.45, 0.35, 0.16), max(uYear.y, uYear.z)) * (0.6 + 0.8 * fine_);
-  float stones = smoothstep(0.38, 0.5, oneR(t, 27.0, 9.0)) * (1.0 - smoothstep(0.0035, 0.005, up_ + 0.007 * (0.5 - rough_)));
-  grass = mix(grass, vec3(0.5, 0.47, 0.44) * (0.55 + 0.75 * fine_), stones);
-  vec3 c = mix(lit(grass, 0.3 + 0.2 * fine_), mix(shade_, white, 0.25 + 0.5 * fine_), uYear.x * smoothstep(0.0, 0.0016, up_));
-  for (int i = 0; i < 4; i++) {
-    float tier = float(i);
-    vec2 it = crownR(t, tier);
-    float tip = i == 0 ? top_ : mix(top_ - 0.004, 0.0015 - wet_, tier / 3.0) + tall * (it.x + 0.22 * (rough_ - 0.5)) * (0.55 + 0.45 * smoothstep(0.0, 0.02, top_ + wet_)), under_ = clamp((tip - y) / 0.009, 0.0, 1.0);
-    bool birchy = fract(it.y * 7.0) >= 0.6 + 0.3 * uYear.x;
-    vec3 green = birchy ? mix(mix(vec3(0.17, 0.27, 0.07), leaf, 0.3), vec3(0.7, 0.47, 0.09), uYear.y) : mix(vec3(0.07, 0.13, 0.07), vec3(0.12, 0.18, 0.08), fract(it.y * 13.0));
-    if (birchy) green = mix(green, vec3(0.24, 0.19, 0.16), max(uYear.x, uYear.z));
-    // Light falls on the tops, and it is dark in under them, where the next ones stand.
-    vec3 ink = lit(green * (1.25 - 0.95 * under_) * (0.75 + 0.5 * fine_), 0.42 - 0.3 * under_);
-    // In winter there is rime on all of it, and snow on the tops.
-    ink = mix(ink, shade_ * (0.72 - 0.3 * under_), uYear.x * (birchy ? 0.34 : 0.46));
-    ink = mix(ink, mix(shade_, white, 0.4), uYear.x * (1.0 - smoothstep(-0.3, 0.8, under_ + 0.7 * (fine_ - 0.5))) * (birchy ? 0.12 : 0.42));
-    ink += key * vec3(0.9, 0.7, 0.3) * behind * (i == 0 ? 0.3 : 0.1) * (1.0 - smoothstep(0.0, 0.3, under_));
-    c = mix(c, ink, under(y - tip) * smoothstep(0.0002, 0.0022, up_) * (1.0 - stones * step(up_, 0.006)));
-  }
-  float solid = under(y - top_) * under(-up_);
-  return vec4(c * mix(0.5, 1.0, smoothstep(0.0, 0.0014, up_)), 1.0) * solid;
+// A piece of the shore from its waterline up: stones and grass along the water, and over them the low wood, in soft tufts
+// that are light on top and dark in between.
+vec3 bank(float t, float up_, float behind, vec3 shade_) {
+  float fine_ = noiseR(t, 300.0, 0.0, up_ * 900.0), tuft = noiseR(t, 110.0, 5.0, up_ * 260.0), low_ = 1.0 - smoothstep(0.0004, 0.002, up_);
+  float stones = smoothstep(0.44, 0.56, oneR(t, 27.0, 9.0)) * step(up_ + 0.007 * (0.5 - fine_), 0.0045), bright = 0.4 + 0.8 * smoothstep(0.25, 0.8, 0.6 * tuft + 0.4 * fine_);
+  vec3 green = mix(vec3(0.09, 0.15, 0.07), mix(mix(vec3(0.17, 0.27, 0.07), vec3(0.7, 0.47, 0.09), uYear.y), vec3(0.24, 0.19, 0.16), max(uYear.x, uYear.z)), smoothstep(0.5, 0.62, tuft) * 0.8);
+  green = mix(green * bright, vec3(0.2, 0.24, 0.1), low_);
+  vec3 c = lit(mix(green, vec3(0.5, 0.47, 0.44), stones) * (0.7 + 0.6 * fine_), 0.2 + 0.25 * bright);
+  return mix(c, shade_ * (0.4 + 0.5 * bright), uYear.x * mix(0.5, 0.95, max(low_, stones))) + key * vec3(0.9, 0.7, 0.3) * behind * 0.12 * bright;
 }
 vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, float lowSun) {
   float near_ = nearR(t), bay_ = bayR(t), wet_ = bay_ + pointR(t, near_), got = 0.0, top_ = groundR(t), toSun = clamp((sun.x - p.x) * uWide * 9.0, -1.0, 1.0);
@@ -124,18 +102,17 @@ vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, f
   if (asked ? lowSun <= 0.0 : y < -wet_ - 0.004) return c;
   float behind = exp(-abs((sun.x - p.x) * uWide) * 2.6) * (1.0 - smoothstep(6.0, 30.0, a)) * (1.0 - 0.8 * veil);
   vec4 land = vec4(0.0);
+  // The ground is either the point's, which is low at its end so that the bay is seen behind it, or the bay's.
+  float to_ = 0.001 - wet_ + (0.0065 + 1.6 * top_) * near_ * (1.6 - 0.6 * near_) * (1.0 - 0.5 * uYear.x);
+  bool front = near_ > 0.0 && y < to_;
+  float foot = front ? wet_ : bay_;
+  vec4 soil = asked ? vec4(0.0) : vec4(mix(bank(t, y + foot, behind, shade_), haze, (front ? 0.03 : 0.46) + 0.42 * thick), 1.0) * under(-foot - y) * (front ? 1.0 : under(y - top_));
   // The row behind, the land round the bay, a row on it, the points before it, and the row nearest to us.
   for (int i = 0; i < 21; i++) {
     int k = i % 7 - 3;
     if (!asked && abs(k) > 1) continue;
     float row = float(i / 7), many = rowOf_(row), here = (asked ? ts : t) * many, n = floor(here) + float(k);
-    if (!asked && (i == 9 || (i == 16 && near_ > 0.0))) {
-      // A point is low at its end, so that the bay is seen behind it.
-      float wet = i == 9 ? bay_ : wet_, to = i == 9 ? top_ : 0.001 - wet_ + (0.0065 + 0.014 * crownR(t, 1.0).x) * (1.0 - 0.5 * uYear.x) * near_ * (1.6 - 0.6 * near_);
-      vec4 some = bank(t, y, wet, to, i == 9 ? 0.0125 : 0.0115 - 0.006 * uYear.x, behind, shade_);
-      some.rgb = mix(some.rgb, haze * some.a, (i == 9 ? 0.46 : 0.03) + 0.42 * thick);
-      land = land * (1.0 - some.a) + some;
-    }
+    if (!asked && i == (front ? 16 : 9)) land = land * (1.0 - soil.a) + soil;
     vec4 it = planted(row, n);
     if (it.y < 0.003) continue;
     if (asked) {
