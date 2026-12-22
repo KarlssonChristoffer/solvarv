@@ -5,6 +5,8 @@
 //   node tools/shots.mjs --out <folder>              every scene
 //   node tools/shots.mjs --out <folder> --only a,b   the scenes whose names contain a or b
 //   node tools/shots.mjs --out <folder> --width 1600 --height 1200
+//   node tools/shots.mjs --out <folder> --still      without motion, for a slow or busy computer: each picture is
+//                                                    drawn at once, sharp and at its own time (Chrome only)
 //
 // Where there is no Firefox, set CHROME to the path of Chrome and it is used instead. Chrome builds the
 // shaders another way than Firefox, so its pictures say how it looks, not how long it takes.
@@ -35,6 +37,7 @@ const FIREFOX = process.env.FIREFOX ?? [
   "/Applications/Firefox.app/Contents/MacOS/firefox",
 ].find((p) => existsSync(p)) ?? "firefox";
 const CHROME = process.env.CHROME ?? "";
+const STILL = args.includes("--still");
 
 const STOCKHOLM = { lat: 59.33, lon: 18.07, tz: "Europe/Stockholm" };
 const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
@@ -66,6 +69,22 @@ const SCENES = {
   "camp sunrise": { ...STOCKHOLM, date: "2026-06-21", time: "03:35", weather: CLEAR },
   "camp midnight sun": { ...KIRUNA, date: "2026-06-21", time: "02:20", weather: CLEAR },
   "camp rain": { ...STOCKHOLM, date: "2026-08-12", time: "02:30", kp: 0, weather: [0.9, 0.6, 0.3, { rain: 2, wind: 9, code: 63 }] },
+  // The bare islets out on the lake to the south.
+  "isles summer noon": { ...STOCKHOLM, date: "2026-07-08", time: "12:00", weather: CLEAR },
+  "isles summer morning": { ...STOCKHOLM, date: "2026-07-08", time: "10:00", weather: CLEAR },
+  "isles summer afternoon": { ...STOCKHOLM, date: "2026-07-08", time: "14:20", weather: [0.25, 0, 0.1, { wind: 5 }] },
+  "isles october sunset": { ...STOCKHOLM, date: "2026-10-25", time: "15:50", weather: [0.1, 0.1, 0.3, { wind: 2 }] },
+  "isles october morning": { ...STOCKHOLM, date: "2026-10-25", time: "08:00", weather: CLEAR },
+  "isles october noon": { ...STOCKHOLM, date: "2026-10-12", time: "11:30", weather: CLEAR },
+  "isles fog": { ...STOCKHOLM, date: "2026-10-12", time: "11:00", weather: [0.3, 0, 0.1, { wind: 1, visibility: 1500 }] },
+  "isles rain": { ...STOCKHOLM, date: "2026-08-10", time: "13:00", weather: [0.9, 0.6, 0.3, { rain: 2, wind: 8, code: 63 }] },
+  "isles snow day": { ...STOCKHOLM, date: "2026-12-22", time: "12:40", weather: [0.05, 0, 0.05, { wind: 1, snow: 0.3 }] },
+  "isles snow march": { ...STOCKHOLM, date: "2026-02-25", time: "13:00", weather: [0.05, 0, 0.05, { wind: 1, snow: 0.3 }] },
+  "isles snow sunset": { ...STOCKHOLM, date: "2026-12-22", time: "14:35", weather: [0.05, 0, 0.2, { wind: 1, snow: 0.3 }] },
+  "isles moon": { ...STOCKHOLM, date: "2026-10-25", time: "23:20", kp: 0, weather: [0.05, 0, 0.05, { wind: 1 }] },
+  "isles moon snow": { ...STOCKHOLM, date: "2026-12-24", time: "00:10", kp: 0, weather: [0.05, 0, 0.05, { wind: 1, snow: 0.3 }] },
+  "isles kiruna november": { ...KIRUNA, date: "2026-11-28", time: "11:15", weather: [0.05, 0, 0.05, { wind: 1, snow: 0.3 }] },
+  "isles kiruna january": { ...KIRUNA, date: "2027-01-14", time: "12:20", weather: [0.05, 0, 0.05, { wind: 1, snow: 0.4 }] },
   // The insects in the air of a summer evening, against a low sun.
   "midges evening": { ...STOCKHOLM, date: "2026-07-05", time: "20:30", weather: [0, 0.3, 0.2, { wind: 1 }] },
   "midges morning": { ...STOCKHOLM, date: "2026-07-05", time: "04:50", weather: CLEAR },
@@ -234,6 +253,7 @@ async function main() {
   if (CHROME) {
     for (const domain of ["Page", "Runtime", "Log"]) await send(`${domain}.enable`);
     await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+    if (STILL) await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await send("Page.navigate", { url: page });
     // A script that is run before the new page is there would run in the old one.
     for (let i = 0; i < 60 && (await send("Runtime.evaluate", { expression: "location.href + document.readyState" })).result?.result?.value !== `${page}complete`; i++) await sleep(250);
@@ -304,8 +324,9 @@ async function main() {
     // small file. Later ones reuse the programs.
     const take = () => (CHROME ? send("Page.captureScreenshot", { format: "png" }) : send("browsingContext.captureScreenshot", { context, origin: "viewport" }));
     for (let i = 0; first && i < 45 && ((await take()).result?.data?.length ?? 0) < 60000; i++) await sleep(1000);
+    // What the first picture does not wait for, such as the camp and the islets, is built after it.
+    await sleep(STILL ? (first ? 6000 : 1200) : 3500);
     first = false;
-    await sleep(3500);
     const shot = await take();
     const data = shot.result?.data;
     if (!data) throw new Error(`no picture of ${name}: ${JSON.stringify(shot).slice(0, 200)}`);
