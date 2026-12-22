@@ -19,7 +19,7 @@ export interface Islet { turn: number; deep: number; half: number; tall: number;
 export const ISLETS: Islet[] = [
   { turn: 0.4595, deep: 0.0345, half: 0.05, tall: 0.0165, seed: 15.4, side: 1, haze: 0.28 },
   { turn: 0.5445, deep: 0.036, half: 0.034, tall: 0.0088, seed: 8.9, side: -1, haze: 0.24 },
-  { turn: 0.6125, deep: 0.041, half: 0.066, tall: 0.0225, seed: 21.2, side: 1, haze: 0.16 },
+  { turn: 0.6125, deep: 0.041, half: 0.066, tall: 0.0225, seed: 21.2, side: 1, haze: 0.23 },
   { turn: 0.4485, deep: 0.0475, half: 0.021, tall: 0.0062, seed: 27.8, side: -1, haze: 0.05 },
   { turn: 0.5745, deep: 0.0515, half: 0.128, tall: 0.0425, seed: 44.9, side: -1, haze: 0.02 },
   { turn: 0.6005, deep: 0.0605, half: 0.022, tall: 0.0068, seed: 51.3, side: 1, haze: 0.01 },
@@ -47,12 +47,13 @@ export const HUMPS: Hump[][] = ISLETS.map(({ seed, side }) => [0, 1, 2].map((n) 
   const g = fract(seed * 0.618 + n * 0.37), h = fract(seed * 0.277 + n * 0.61), reach = n ? 0.34 + 0.26 * g : 0.68 + 0.22 * g;
   return [(n === 0 ? 0.6 * side : n === 1 ? -side : side * (0.5 + 0.5 * h)) * (1 - reach), reach, n ? 0.3 + 0.36 * h : 1, h < 0.3 ? -side : side];
 }));
+const step = (from: number, to: number, v: number) => { const k = Math.min(1, Math.max(0, (v - from) / (to - from))); return k * k * (3 - 2 * k); };
 /** How high a hump is at a place, as `hump` in the program has it. */
 export function humpAt(u: number, [middle, reach, tall, side]: Hump): number {
   const x = (u - middle) / reach;
   if (Math.abs(x) >= 1) return 0;
   const lee = x * side >= 0;
-  return tall * (0.92 - 0.05 * Math.sin(u * 11 + middle * 40) - 0.03 * Math.sin(u * 27 + reach * 60)) * (1 - Math.abs(x) ** (lee ? 3.4 : 1.9)) ** (lee ? 0.42 : 0.68);
+  return tall * (0.92 - 0.05 * Math.sin(u * 11 + middle * 40) - 0.03 * Math.sin(u * 27 + reach * 60)) * (1 - (lee ? 0.2 * step(0.36, 0.42, Math.abs(x)) + 0.24 * step(0.66, 0.71, Math.abs(x)) : 0)) * (1 - Math.abs(x) ** (lee ? 3 : 1.9)) ** (lee ? 0.5 : 0.68);
 }
 /** How high the rock is there, in picture heights. */
 export const rockAt = (on: number, u: number) => Math.max(...HUMPS[on]!.map((h) => humpAt(u, h))) * ISLETS[on]!.tall;
@@ -70,15 +71,16 @@ export const ISLES = `precision highp sampler2DArray;
 uniform sampler2DArray uTrees;
 ${TABLES}const float HAZE[${ISLETS.length}] = float[${ISLETS.length}](${ISLETS.map((o) => f(o.haze)).join(", ")});
 // How high a hump of rock is at u across its islet, as a part of the islet's height: never more than 1. The ice came over
-// it from one side, where it rises slowly, and broke the rock off on the other, where it falls steeply.
+// it from one side, where it rises slowly, and broke the rock off on the other, where it falls steeply
+// and in steps.
 float hump(float u, vec4 m) {
   float x = (u - m.x) / m.y, lee = step(0.0, x * m.w);
   if (abs(x) >= 1.0) return 0.0;
-  return m.z * (0.92 - 0.05 * sin(u * 11.0 + m.x * 40.0) - 0.03 * sin(u * 27.0 + m.y * 60.0)) * pow(1.0 - pow(abs(x), mix(1.9, 3.4, lee)), mix(0.68, 0.42, lee));
+  return m.z * (0.92 - 0.05 * sin(u * 11.0 + m.x * 40.0) - 0.03 * sin(u * 27.0 + m.y * 60.0)) * (1.0 - lee * (0.2 * smoothstep(0.36, 0.42, abs(x)) + 0.24 * smoothstep(0.66, 0.71, abs(x)))) * pow(1.0 - pow(abs(x), mix(1.9, 3.0, lee)), mix(0.68, 0.5, lee));
 }
 vec4 isles(vec2 at) {
   vec4 c = vec4(0.0);
-  float t = turnAt(at.x), px = uPixel, still_ = (1.0 - uLand.x) * (1.0 - uLand.x) * mix(0.9, 0.5, smoothstep(0.02, 0.6, uFall.z)) * (1.0 - 0.5 * uFall.x);
+  float t = turnAt(at.x), px = uPixel, still_ = (1.0 - uLand.x) * (1.0 - uLand.x) * mix(0.9, 0.62, smoothstep(0.02, 0.6, uFall.z)) * (1.0 - 0.25 * uFall.x);
   // The light comes from the sun, or by night from the moon. The way to it is across, up and toward the eye.
   bool bySun = a > -4.0;
   vec2 lamp = bySun ? sun : uLuna.xy;
@@ -93,7 +95,10 @@ vec4 isles(vec2 at) {
     vec4 o = ISLET[i];
     float X = (fract(t - o.x + 0.5) - 0.5) * ROUND + asideOf(o.y), v = at.y - SHORE + o.y * (1.0 + uHead.y * HEAD_UP), reach = o.w + 0.09;
     if (abs(X) > o.z + 0.03 || abs(v) > reach) continue;
-    float metre = o.y / 1.7, down = max(-v, 0.0), show = 1.0, deep_ = step(v, 0.0), edge = v;
+    // Its foot comes nearer in the middle than at the ends, and in and out a little.
+    float metre = o.y / 1.7, near_ = min(1.0, X * X / (o.z * o.z));
+    v += (1.0 - near_) * (0.13 * o.w + metre * (0.035 * sin(X * 83.0 + o.x * 60.0) + 0.02 * sin(X * 197.0)));
+    float down = max(-v, 0.0), show = 1.0, deep_ = step(v, 0.0), edge = v;
     // The same rock and trees serve for the mirror image: under the waterline the place is folded up over it, and the ripples
     // move it. It is never quite solid, which is how the lake's picture tells it from the rock.
     if (v < 0.0) {
@@ -143,14 +148,16 @@ vec4 isles(vec2 at) {
       float direct = max(dot(N, way), 0.0) * (1.0 - 0.7 * veil);
       vec3 ink = stone * (mix(amb, vec3(dot(amb, vec3(0.33))) * vec3(0.8, 0.88, 1.15), 0.55 * lowSun) * (0.6 + 0.5 * k) * (1.0 - 0.6 * lowSun) + beam * 1.15 * direct);
       // Snow lies in the cracks and where the rock is level, and the wind keeps the crest and the steep sides bare.
-      float snowy = uYear.x * smoothstep(0.4, 0.62, N.y * 0.75 + 0.5 * (rough - 0.5) + 0.3 * (grain - 0.5) + 0.25 * crack - 0.35 * smoothstep(0.9, 1.0, k) * smoothstep(0.4, 0.6, grain));
+      float snowy = uYear.x * smoothstep(0.4, 0.62, N.y * 0.75 + 0.5 * (rough - 0.5) + 0.3 * (grain - 0.5) + 0.1 * crack - 0.35 * smoothstep(0.9, 1.0, k) * smoothstep(0.4, 0.6, grain));
       ink = mix(ink, mix(shade * (0.72 + 0.28 * k), white, clamp(1.4 * direct, 0.0, 1.0)) + silver * 0.22 * direct, snowy);
       // By moonlight there is hardly any colour to see.
       ink = mix(vec3(dot(ink, vec3(0.33))) * vec3(0.84, 0.95, 1.24), ink, 0.3 + 0.7 * day);
       // Only an edge with nothing of the islet behind it stands against the light.
-      ink += rim_ * exp(-max(h - v, 0.0) / min(1.2 * px + 0.0009, 0.8 * px + 0.05 * h)) * (1.0 - 0.5 * deep_) * (1.0 - 0.85 * c.a) * (0.6 + 0.4 * rough) * (0.35 + 0.9 * smoothstep(-0.5, 0.7, x * sign(aside)));
+      ink += rim_ * exp(-max(h - v, 0.0) / min(1.2 * px + 0.0009, 0.8 * px + 0.05 * h)) * (1.0 - 0.5 * deep_) * (1.0 - 0.85 * c.a) * (0.6 + 0.4 * rough) * (0.12 + 1.2 * smoothstep(-0.6, 0.8, 0.5 * (x + u) * sign(aside)));
       lay(c, mix(ink * (1.0 - 0.3 * deep_), haze, air_), (1.0 - smoothstep(-0.8 * px, 0.8 * px, v - h)) * show);
     }
+    // It shades the snow at its foot.
+    lay(c, amb * 0.45, 0.5 * uLand.x * deep_ * (1.0 - smoothstep(0.75, 1.0, abs(u))) * exp(-down / (0.3 * o.w)) * step(0.0, 0.9 - c.a));
     // In winter the ice has broken up against the foot of it and snow has blown in there. In summer the water has a thin line of light.
     if (most > 0.0) {
       float heap = metre * (0.2 + 0.11 * sin(X * 61.0) + 0.05 * sin(X * 143.0)) * smoothstep(0.0, 0.5, most / metre) * mix(1.0, 0.4, deep_);
@@ -162,7 +169,7 @@ vec4 isles(vec2 at) {
       vec4 r = REST[j];
       float own = hash(vec2(float(j), uSeed)), ep = px / metre;
       // In metres from its feet, and turned the way it looks.
-      vec2 q = vec2((X - r.y) * (own < 0.6 ? -1.0 : 1.0), v - r.z) / metre * 1.3;
+      vec2 q = vec2((X - r.y) * (own < 0.6 ? -1.0 : 1.0), v - r.z) / metre * 1.6;
       if (int(r.x) != i || own < 0.25 || abs(q.x) > 0.5 || q.y > 0.6 || q.y < -0.05) continue;
       float body = length((q - vec2(-0.02, 0.22)) * mat2(0.97, -0.22, 0.22, 0.97) * vec2(1.0, 2.2)) - 0.26, head = min(length(q - vec2(0.17, 0.335)) - 0.062, length((q - vec2(0.25, 0.325)) * vec2(1.0, 3.0)) - 0.05);
       // White, with a grey back and black tips to its wings.

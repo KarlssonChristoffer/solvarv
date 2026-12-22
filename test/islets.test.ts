@@ -24,7 +24,7 @@ const WIDE = 0.034, HIGH = 0.034 / 1.22;
 
 test("the program draws the rock that is worked out here", () => {
   const text = /^float hump\(float u, vec4 m\) \{([\s\S]*?)\n\}/m.exec(SKERRIES)![1]!.replace(/\bfloat (?=\w)/g, "let ").replace(/\bm\.([xyzw])/g, (_, c: string) => `m[${"xyzw".indexOf(c)}]`);
-  const drawn = new Function("u", "m", `const { abs, pow, sin } = Math, step = (e, x) => x < e ? 0 : 1, mix = (a, b, t) => a + (b - a) * t; ${text}`) as (u: number, m: number[]) => number;
+  const drawn = new Function("u", "m", `const { abs, pow, sin } = Math, step = (e, x) => x < e ? 0 : 1, mix = (a, b, t) => a + (b - a) * t, smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; ${text}`) as (u: number, m: number[]) => number;
   for (const m of HUMPS.flat()) for (const u of LINE) expect(drawn(u, m)).toBeCloseTo(humpAt(u, m), 6);
   // The same humps, in the same order.
   const row = /HUMP\[18\] = vec4\[18\]\((.*)\);/.exec(SKERRIES)![1]!.match(/-?\d+\.\d+/g)!.map(Number);
