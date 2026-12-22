@@ -189,7 +189,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     moved = true;
     $("sun-hold").classList.add("held");
     lake.classList.add("sun-used");
-  });
+    // Before the picture hears of it: what runs by itself stops first, and then the hand has hold.
+  }, true);
   addEventListener("pointerup", () => {
     if (!touched) return;
     touched = false;
@@ -245,6 +246,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   function goTo(d: number) {
     stopAll();
     moved = true;
+    el.look();
     if (d === day) return say();
     glideYear(d);
   }
@@ -483,7 +485,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       e.preventDefault();
       closePick();
       stopAll();
-      el.hold();
+      el.hold(undefined, true);
       moved = true;
       sunAt = el.minute;
       sunPace = steady;
@@ -528,7 +530,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     const step = (now: number) => {
       const t = long ? Math.min(1, (now - start) / long) : 1;
       if (t < 1) {
-        el.hold(from + (m - from) * t * t * (3 - 2 * t), true);
+        el.hold(from + (m - from) * t * t * (3 - 2 * t), "led");
         sweep = requestAnimationFrame(step);
       } else {
         sweep = 0;
@@ -547,19 +549,27 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     const hold = $("sun-hold");
     hold.classList.add("led");
     const arrived = () => {
+      leading = false;
       ledOff = window.setTimeout(() => hold.classList.remove("led"), 1800);
       say();
       done?.();
     };
     const hours = () => (stay ? arrived() : sweepTo(m, arrived));
-    if (d === day) hours();
-    else {
+    leading = true;
+    if (d === day) {
+      el.look(stay ? undefined : m);
+      hours();
+    } else {
       // The sun keeps its place in the day while the date runs, also where the clocks are changed on
       // the way: else it would go an hour one way with the date and then back with the hours.
       if (!stay) el.hold();
+      // The camera turns at once to what will be there.
+      el.look(stay ? undefined : m);
       glideYear(d, hours);
     }
   }
+  /** If a trip is leading the time to where it goes. */
+  let leading = false;
   /** Whatever runs by itself stops where it is. */
   function stopAll() {
     cancelAnimationFrame(yearRoll);
@@ -572,6 +582,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     }
     cancelAnimationFrame(sweep);
     sweep = 0;
+    if (leading) el.hold();
+    leading = false;
     clearTimeout(ledOff);
     $("sun-hold").classList.remove("led");
     if (el.playing) el.pause();
@@ -711,7 +723,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       cleared = true;
       el.weather = w ? { cloud: 0.05, rain: 0, snowfall: 0, wind: Math.min(w.wind, 3), temperature: w.temperature, snow: w.snow } : { cloud: 0.05, rain: 0, snowfall: 0, wind: 2 };
       if (cloud > 0.25) said.push(`The clouds were cleared away so the ${lightsName()} show.`);
-    } else if (sight.seen) return;
+    } else if (sight.seen) return el.look();
     let raised = "";
     // A storm just strong enough puts them low at the horizon. One step more is a show.
     if (sight.kp < sight.needs + 1.5) {
@@ -720,7 +732,10 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       else setStorm(raised);
     }
     if (!el.sight.dark) said.push(toDark());
-    else stopAll();
+    else {
+      stopAll();
+      el.look();
+    }
     if (raised) said.push(`${Lights()} ${said.length ? "also " : ""}need an active sun, so solar activity was set to ${STORMS[raised]}.`);
     note.textContent = said.join(" ");
   }
@@ -728,6 +743,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   function chooseStorm(kp: string) {
     stopAll();
     setStorm(kp);
+    el.look();
     // Asking for a storm is asking to see the lights: if the sky is too light for them, it goes dark.
     const sight = el.sight;
     if (kp !== "live" && Number(kp) >= sight.needs && !sight.dark) $("lights-note").textContent = toDark();
@@ -786,6 +802,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     /** The date was picked somewhere else on the page, and the picture already has it. */
     picked(d: DayNumber) {
       stopAll();
+      el.look();
       day = shown = d;
       if (d !== today().day) moved = true;
       say();
@@ -797,6 +814,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       at = now;
       closePick();
       stopAll();
+      el.look();
       $("w-place").textContent = o.name();
       $("go-lights").textContent = Lights();
       if (!moved) setDay(today().day);
