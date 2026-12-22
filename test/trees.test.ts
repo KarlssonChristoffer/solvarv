@@ -41,6 +41,19 @@ describe("the grown trees", () => {
     }
   });
 
+  it("let the sky through the crowns of the old pines, between one bunch of needles and the next", () => {
+    const cell = 0.008;
+    const sky = trees.slice(0, COUNTS[0]).map(({ corners }) => {
+      const rows = new Map<number, Set<number>>();
+      for (const c of corners) if (c.what === LEAF) { const y = Math.floor(c.y / cell); rows.set(y, (rows.get(y) ?? new Set()).add(Math.floor(c.x / cell))); }
+      let all = 0, leafy = 0;
+      for (const row of rows.values()) { all += Math.max(...row) - Math.min(...row) + 1; leafy += row.size; }
+      return 1 - leafy / all;
+    });
+    expect(Math.min(...sky)).toBeGreaterThan(0.12);
+    expect(sky.reduce((a, b) => a + b) / sky.length).toBeGreaterThan(0.18);
+  });
+
   it("have places to sit on a limb, clear of the stem and with no needles on them", () => {
     expect(SEATS.length).toBe(COUNTS[0]);
     SEATS.forEach((seats, i) => {
