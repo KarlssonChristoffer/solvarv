@@ -1,0 +1,33 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the run for the one before it. Runs on main all finish.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest # GitHub's own machine: the repo is public, so never a self-hosted one
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22 # the server that publishes the site runs Node 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      # Some tests work through a whole year in small steps and can pass Vitest's 5 s limit on this machine.
+      - run: npm test -- --testTimeout=20000
+      - run: npm run build:demo
