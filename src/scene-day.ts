@@ -4,6 +4,7 @@ import { CAMP as CAMPED, GROVE as GROWN } from "./scene-camp.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL, FLAKES } from "./scene-fall.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
+import { SUNLIGHT } from "./scene-sun.js";
 import { WILD as WILDLIFE } from "./scene-wild.js";
 import { GROWN_TREES } from "./trees.js";
 
@@ -833,48 +834,7 @@ const LIGHT = `void light() {
   leaf = mix(mix(mix(vec3(0.15, 0.27, 0.09), vec3(0.34, 0.46, 0.12), uYear.w), vec3(0.86, 0.4, 0.07), uYear.y), vec3(0.22, 0.17, 0.15), uYear.z);
 }
 `;
-/** The sun's light in the air, where there is something in the air to show it. */
-const RAYS = `// How much there is in the air for the light to show in, 0 to 1: fog, the mist of a still morning,
-// falling snow or rain, and a little always. Only a low sun that is not behind the hills or a cover
-// of cloud draws rays.
-float murk() {
-  float mist = smoothstep(-9.0, 0.0, a) * (1.0 - smoothstep(6.0, 18.0, a)) * (1.0 - smoothstep(uNoon - 150.0, uNoon + 30.0, uMinute)) * (1.0 - uYear.x);
-  float low_ = smoothstep(-1.5, 1.5, a) * (1.0 - smoothstep(14.0, 30.0, a));
-  return clamp(0.14 + 0.8 * uKind.w + 0.55 * mist + 0.5 * uFall.y + 0.3 * uFall.x, 0.0, 1.0) * low_ * (1.0 - 0.8 * veil);
-}
-// The air between the eye and the near point glows round a low sun, less where the point's trees
-// stand between it and the sun: open_ is how much of the way to the sun is clear, m how much there
-// is in the air.
-vec3 shafts(vec3 c, float open_, float m) {
-  float r = length((vAt - sun) * vec2(uWide, 1.0)), halo = exp(-r * 3.0);
-  vec3 gold = mix(uDusk * vec3(1.15, 0.8, 0.55), vec3(1.0, 0.95, 0.84), smoothstep(0.0, 14.0, a));
-  c *= 1.0 - 0.28 * m * halo * (1.0 - open_);
-  return c + gold * m * halo * 0.32 * open_ * open_;
-}
-`;
-const ALL = `// How much of the way from a place in the picture to the sun is clear of the near point. Light goes
-// straight in the picture too, so the air in front of the point is in its shadow wherever the point
-// lies between that place and the sun there. Only the part of the way that is as high as the point
-// is looked at, a little differently for each pixel so that few readings do.
-float openTo(vec2 p, float m) {
-  // Toward the north it is the trees of the headland that stand in the way: all that is over the
-  // horizon there, from where one looks to the sun.
-  bool north = min(abs(fract(turnAt(p.x) + 0.5) - 0.5), abs(fract(turnAt(sun.x) + 0.5) - 0.5)) < 0.29;
-  float lo = max(min(p.y, sun.y), north ? SHORE + 0.012 : BASE), hi = min(max(p.y, sun.y), north ? 1.0 : BASE + 0.31 * K), dy = sun.y - p.y;
-  if (m < 0.01 || hi <= lo || abs(dy) < 1e-4) return 1.0;
-  float t0 = (lo - p.y) / dy, t1 = (hi - p.y) / dy;
-  float x0 = (mix(p.x, sun.x, t0) * uWide - cape) / K, x1 = (mix(p.x, sun.x, t1) * uWide - cape) / K;
-  if (!north && (min(x0, x1) > 0.5 || max(x0, x1) < -0.65)) return 1.0;
-  // Where each pixel starts differs evenly from its neighbours, which shows less than at random.
-  float got = 0.0, jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  for (int i = 0; i < 18; i++) {
-    vec2 at = mix(p, sun, mix(t0, t1, (float(i) + jit) / 18.0));
-    got += north ? max(textureLod(uHome, at, 0.0).a, textureLod(uFront, at, 0.0).a) : textureLod(uNear, at, 0.0).a;
-  }
-  // Far from the point only a little of the way is behind it.
-  return 1.0 - got / 18.0 * sqrt(abs(t1 - t0));
-}
-// How much of a lamp in the sky, the sun or the moon, the near point hides from a place on the lake
+const ALL = `// How much of a lamp in the sky, the sun or the moon, the near point hides from a place on the lake
 // in front of it. Light goes straight in the picture too: what stands between the place and the lamp
 // there shades it, where the line between them is as far off as the point is. A shadow's edge is
 // softer the further it has fallen: four readings round the place, further apart far from the point.
@@ -889,6 +849,8 @@ float castBy(vec2 lamp, vec2 p) {
   float along = (tx * uWide - cape) / K;
   return cover * 0.25 * smoothstep(0.002, 0.02, over_) * step(-0.65, along) * step(along, 0.5);
 }
+// How open a place is, past what stands on the headland.
+float openAt(vec2 p) { return (1.0 - textureLod(uHome, p, 0.0).a) * (1.0 - textureLod(uFront, p, 0.0).a); }
 void main() {
   hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
   light();
@@ -1120,10 +1082,6 @@ void main() {
     vec4 isle = textureLod(uSky, p, 0.0);
     c = mix(c, isle.rgb, isle.a);
   }
-  // A low sun behind trees burns through between them, and its glare lies in the air in front of them.
-  float near_ = length((vAt - sun) * vec2(uWide, 1.0));
-  vec3 burn = mix(uDusk * vec3(1.15, 0.8, 0.55), vec3(1.0, 0.94, 0.8), smoothstep(0.0, 14.0, a))
-    * (0.75 * exp(-near_ * 26.0) + 0.1 * exp(-near_ * 5.0)) * smoothstep(-1.5, 1.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
   // The light of a low sun, or of the moon, comes round the edges of what stands in front of it: the
   // side of a trunk or a crown that faces the lamp in the picture is lit, more the nearer the lamp it
   // stands. As the head moves and a tree goes past the sun, the light goes from its one side to its other.
@@ -1134,9 +1092,13 @@ void main() {
     : 0.5 * min(1.0, uLuna.z * 1.6) * (1.0 - smoothstep(-6.0, -1.5, a)) * smoothstep(SHORE, SHORE + 0.03, uLuna.y)) * (1.0 - veil) * exp(-from_ * 4.5) - 0.06) * 1.2 * smoothstep(SHORE - 0.008, SHORE + 0.02, vAt.y);
   vec3 rim_ = (bySun ? mix(uDusk * vec3(1.15, 0.8, 0.55), vec3(1.0, 0.94, 0.8), smoothstep(0.0, 14.0, a)) : uNight * 0.5 + 0.5) * rimmed;
   // A few pixels toward the lamp from here, and a few more: the light is strongest at the very edge.
-  // Right in front of the lamp it comes round both sides, so there the second place is the other way.
-  vec2 sunward = (lamp_ - vAt) / max(from_, 1e-3) * uPixel * 3.0;
-  float more_ = from_ < 0.04 ? -1.0 : 2.7;
+  // Right in front of the lamp it comes round both sides, so toward it more and more of the light is from a place the
+  // other way. It goes over little by little: where it changed at once, one saw a circle round the sun on the trunks.
+  // In the middle of the lamp there is no way toward it, so there it is to the side.
+  vec2 toward_ = (lamp_ - vAt) / max(from_, 1e-3), sunward = mix(vec2(toward_.x < 0.0 ? -1.0 : 1.0, 0.0) / uWide, toward_, smoothstep(0.0, 0.05, from_)) * uPixel * 3.0;
+  float round_ = 1.0 - smoothstep(0.0, 0.16, from_);
+  // How much of this pixel is hidden by something that stands up between the eye and the sky, for the sun's light to go round.
+  float stands = 0.0;
   float up = (p.y - BASE) / K;
   vec2 s = vec2((p.x * uWide - cape) / K, 0.0);
   // Water lies level, but snow drifts up against a shore, higher in some places than in others.
@@ -1155,8 +1117,9 @@ void main() {
     land *= mix(1.0, mirror * 0.85 * (1.0 - 0.5 * broken - 0.35 * uFall.x * open), wet);
     // Against the flash the trees are black.
     land.rgb *= 1.0 - 0.6 * bolt.x;
-    land.rgb += land.a * (1.0 - wet) * burn;
-    if (rimmed > 0.0 && wet < 0.5) land.rgb += rim_ * land.a * (1.0 - 0.6 * textureLod(uNear, at_ + sunward, 0.0).a - 0.4 * textureLod(uNear, at_ + sunward * more_, 0.0).a);
+    stands = land.a * (1.0 - wet) * smoothstep(0.0, 0.012, s.y);
+    if (rimmed > 0.0 && wet < 0.5) land.rgb += rim_ * land.a * (1.0 - (0.6 - 0.1 * round_) * textureLod(uNear, at_ + sunward, 0.0).a
+      - 0.4 * (1.0 - round_) * textureLod(uNear, at_ + sunward * 2.7, 0.0).a - 0.5 * round_ * textureLod(uNear, at_ - sunward, 0.0).a);
     c = c * (1.0 - land.a) + land.rgb * mix(1.0, 0.82, wet);
   }
   // The headland one stands on, to the north, is in front of all of it.
@@ -1185,15 +1148,16 @@ void main() {
       c += fire_ * (0.25 + 0.75 * calm) * 1.9 * glint * bell((Xh - HEARTH_X) / (0.3 + 0.1 * uFall.z)) * smoothstep(0.0, 0.012, nearer) * exp(-nearer / 0.07) * step(p.y, SHORE);
     }
     home_ = home_ * (1.0 - fore_.a) + fore_;
-    if (rimmed > 0.0) home_.rgb += rim_ * home_.a * (0.6 * (1.0 - textureLod(uHome, p + sunward, 0.0).a) * (1.0 - textureLod(uFront, p + sunward, 0.0).a)
-      + 0.4 * (1.0 - textureLod(uHome, p + sunward * more_, 0.0).a) * (1.0 - textureLod(uFront, p + sunward * more_, 0.0).a));
-    c = c * (1.0 - home_.a) + (home_.rgb + home_.a * burn * 0.45 * smoothstep(SHORE - 0.07, SHORE + 0.02, p.y)) * (1.0 - 0.6 * bolt.x);
+    if (rimmed > 0.0) home_.rgb += rim_ * home_.a * ((0.6 - 0.1 * round_) * openAt(p + sunward) + 0.4 * (1.0 - round_) * openAt(p + sunward * 2.7) + (round_ > 0.0 ? 0.5 * round_ * openAt(p - sunward) : 0.0));
+    c = c * (1.0 - home_.a) + home_.rgb * (1.0 - 0.6 * bolt.x);
     // The camp stands nearer than the birches and spruces at the forest's edge, so it is in front
     // of them. Only the grass at one's feet, low in the picture, is nearer still.
     // And so are the pines further out to both sides, which stand dark against the light.
     float aside_ = abs((fract(turnAt(p.x) + 0.5) - 0.5) * ROUND - 0.3);
     camp_ *= 1.0 - fore_.a * max(1.0 - smoothstep(0.225, 0.24, p.y), smoothstep(0.53, 0.57, aside_));
     c = c * (1.0 - camp_.a) + camp_.rgb * (1.0 - 0.6 * bolt.x);
+    // Under the horizon the ground is not in the way of anything, but what stands on it is.
+    stands = max(stands, max(mix(max(fore_.a, camp_.a) * smoothstep(0.215, 0.25, p.y), home_.a, smoothstep(SHORE + 0.004, SHORE + 0.02, p.y)), 0.0));
   }
   // The animals sit in front of the trees they are in, and behind the reeds.
   vec4 wild_ = textureLod(uWild, p, 0.0);
@@ -1201,48 +1165,7 @@ void main() {
   vec4 front = reeds(p);
   front.rgb *= 1.0 - 0.6 * bolt.x;
   c = mix(c, front.rgb, front.a);
-  float m = murk() * (1.0 - hidden), open_ = openTo(p, m);
-  // With fog, rain or snow to come over the picture, the rays are laid on after that.
-  if (uOver < 0.5) c = shafts(c, open_, m);
-  // What is in the air of a still summer's evening or morning lights up against a low sun, the more
-  // the nearer to it one looks: down from seeds that drifts by, and swarms of midges over the shore.
-  float glint = smoothstep(-1.0, 2.0, a) * (1.0 - smoothstep(9.0, 20.0, a)) * (1.0 - hidden) * (1.0 - veil) * (1.0 - uYear.x) * (1.0 - uLand.x) * (1.0 - uKind.w) * open_
-    * exp(-length((p - sun) * vec2(uWide, 1.0)) * 2.4);
-  if (glint > 0.01) {
-    vec2 w = vec2(p.x * uWide + uLook, p.y);
-    float lit = 0.0;
-    for (int i = 0; i < 2; i++) {
-      // A tuft of down is a few fine hairs. It goes with the wind and turns over as it goes, so it is a
-      // wisp one moment and a thread the next, and flashes when it lies right to the sun.
-      float n = float(i), cells = 15.0 - 8.0 * n;
-      vec2 f = w * cells - vec2(uGusts.x, 0.0);
-      f += 0.4 * vec2(sin(inTime(0.31) + f.y * 1.3), sin(inTime(0.23) + f.x * 0.9 + n));
-      vec2 id = vec2(mod(floor(f.x), 256.0), floor(f.y) + 40.0 * n);
-      float h = hash(id), k = fract(h * 57.3), l = fract(h * 311.7);
-      if (h < 0.8) continue;
-      float spin = inTime(0.17) * floor(1.0 + 3.0 * k) + l * TAU, over = abs(sin(inTime(0.29) * floor(1.0 + 2.0 * l) + k * TAU));
-      vec2 at = fract(f) - 0.5 - (vec2(k, l) - 0.5) * 0.5;
-      at = vec2(dot(at, vec2(cos(spin), sin(spin))), dot(at, vec2(-sin(spin), cos(spin))));
-      float long_ = 0.05 + 0.05 * l, thin = max(long_ * (0.1 + 0.5 * over), 0.7 * uPixel * cells);
-      at.y += at.x * at.x * 5.0 * (k - 0.5);
-      lit += exp(-dot(at / vec2(long_, thin), at / vec2(long_, thin)) * 1.6) * (0.12 + 0.88 * pow(over, 6.0)) * (0.75 - 0.4 * n);
-    }
-    // The midges dance up and down in the same place, each a short bright stroke along the way it goes.
-    // They are out while the leaves are, and not in a wind.
-    float nest = floor(w.x / 0.6), s = hash(vec2(nest, 71.0)), still_ = (1.0 - smoothstep(0.35, 0.6, uFall.z)) * (1.0 - uYear.z);
-    vec2 o = w - vec2((nest + 0.35 + 0.3 * s) * 0.6 + 0.012 * sin(inTime(0.21) + s * TAU), SHORE - 0.075 + 0.06 * fract(s * 7.0) + 0.01 * sin(inTime(0.34) + s * 40.0));
-    float within = exp(-dot(o / vec2(0.055, 0.06), o / vec2(0.055, 0.06))) * step(0.3, s) * still_;
-    if (within > 0.03) for (int i = 0; i < 2; i++) {
-      float n = float(i), cells = 58.0 + 31.0 * n;
-      vec2 f = o * cells + 0.5 * n, id = floor(f);
-      float h = hash(id + nest * 3.0 + 19.0 * n), k = fract(h * 91.7), go = inTime(0.85) * floor(1.0 + 3.0 * k) + h * TAU;
-      vec2 at = fract(f) - 0.5 - 0.3 * vec2(sin(go + k * 9.0), sin(2.0 * go)), way_ = 0.09 * vec2(0.4 * cos(go + k * 9.0), cos(2.0 * go));
-      at -= way_ * clamp(dot(at, way_) / max(dot(way_, way_), 1e-4), -1.0, 1.0);
-      float r = max(0.055, 0.8 * uPixel * cells);
-      lit += (1.0 - smoothstep(r * 0.2, r, length(at))) * smoothstep(1.0 - within, 1.15 - within, k * 0.5 + fract(h * 13.0) * 0.5) * (0.55 - 0.2 * n);
-    }
-    c += mix(uDusk * vec3(1.25, 0.9, 0.55), vec3(1.0, 0.93, 0.74), smoothstep(0.0, 12.0, a)) * glint * lit;
-  }
+  stands = max(stands, max(wild_.a, front.a));
   // The sun's path, by the way one looks: the minute the sun stands that way, worked out backward
   // from its bearing. In the tropics it can stand the same way twice in a day, so both answers are tried.
   float al = (turnAt(vAt.x) - 0.5) * TAU, sa = sin(al), ca = cos(al), slant = uDec.x / uDec.y * uLat.y;
@@ -1265,9 +1188,9 @@ void main() {
   float clear = smoothstep(0.036, 0.06, length((vAt - sun) * vec2(uWide, 1.0)));
   c = mix(c, mix(vec3(1.0), uDay + 0.1, 0.35 * trail), line * clear * uPath);
 
-  // On a day with fog, rain or snow that is laid over the picture after this, and finishes it.
-  // It is told how clear the way to the sun is, in 32 steps, and how much of the sun the hills hide, in 8.
-  if (uOver > 0.5) { oColour = vec4(c, (floor(open_ * 31.0 + 0.5) * 8.0 + floor((1.0 - hidden) * 7.0 + 0.5)) / 255.0); return; }
+  // By day, and with fog, rain or snow, something is laid over the picture after this and finishes it.
+  // It is told what stands between the eye and the sky.
+  if (uOver > 0.5) { oColour = vec4(c, stands); return; }
 ${LAST}}`;
 
 /** The same shore every day of the year, seen by a camera that turns to follow the sun. Across is
@@ -1278,7 +1201,7 @@ ${LAST}}`;
  *  The picture is drawn as a few small programs, each to a picture of its own that the next one
  *  reads, and not as one large program. The graphics card takes far longer to build one large
  *  program than the same work in parts, and a browser can draw nothing else meanwhile. */
-export const LANDSCAPE = WORLD + LIGHT + GUSTS + REEDS + RAYS + ALL;
+export const LANDSCAPE = WORLD + LIGHT + GUSTS + REEDS + ALL;
 /** The near point and the headland one stands on, light and cover, as the picture reads them from
  *  `uNear`: the point for itself, for its mirror image, and for the shadow it throws over the lake,
  *  the headland only for itself. Clear where neither is.
@@ -1352,14 +1275,18 @@ export const FLOCK = WORLD + LIGHT + BIRDS + `void main() {
 `;
 /** The animals in the trees alone, as the picture reads them from `uWild`, while any are in sight. */
 export const WILD = WORLD + LIGHT + GUSTS + FLOOR + WILDLIFE;
+/** The sun's light in the air and in the eye, laid over the finished picture that it reads from `uScene`, by day. */
+export const SUNNY = WORLD + LIGHT + SUNLIGHT + `void main() {
+  light();
+  vec3 c = sunlight(textureLod(uScene, vAt, 0.0).rgb);
+${LAST}}
+`;
 /** Fog, rain, snow and lightning, laid over the finished picture that it reads from `uScene`, on
  *  the days that have them. */
-export const FALLING = WORLD + LIGHT + RAYS + FALL + `void main() {
+export const FALLING = WORLD + LIGHT + FALL + `void main() {
   light();
-  vec4 scene = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);
+  vec4 scene = textureLod(uScene, vAt, 0.0);
   vec3 c = falling(scene.rgb);
-  // The rays are in the fog and the snowfall, not behind them.
-  float told = floor(scene.a * 255.0 + 0.5);
-  c = shafts(c, floor(told / 8.0) / 31.0, murk() * mod(told, 8.0) / 7.0);
+  if (uOver > 0.5) { oColour = vec4(c, scene.a); return; }
 ${LAST}}
 `;

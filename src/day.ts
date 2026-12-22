@@ -8,7 +8,8 @@ import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airAt, airOf, between, dice, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
-import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR, WILD } from "./scene-day.js";
+import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR, SUNNY, WILD } from "./scene-day.js";
+import { HIGH, sunlit } from "./scene-sun.js";
 import { insectsAt } from "./insects.js";
 import { WILDS } from "./scene-wild.js";
 import { POINT_DEEP, wildlifeAt } from "./wildlife.js";
@@ -132,12 +133,16 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uWild", scene: this.#wilds ? WILD : null },
     ];
   }
-  /** Fog, rain, snow and lightning are laid over the picture on the days that have them. */
+  /** Fog, rain, snow and lightning are laid over the picture on the days that have them, and the sun's light in the air by day. */
   protected override over() {
     const { air } = this.#around(this.weather, this.#now, 0);
     const now = (i: number, of: number[], goal: number[]) => Math.max(of[i]!, goal[i]!) > 0.003;
     const falls = now(1, this.#kind, air.kind) || now(0, this.#fall, air.fall) || now(1, this.#fall, air.fall) || now(3, this.#kind, air.kind);
-    return falls ? { as: "uScene", scene: FALLING } : null;
+    const sunny = sunlit(this.#altitude, this.#deck[0]!);
+    // The rays are in the fog and the snowfall, not behind them.
+    // The sun's light is made ready with the first picture also when it is not drawn, so that nothing stands still
+    // when a clear day follows a grey one.
+    return [...(falls ? [{ as: "uScene", scene: FALLING }] : []), { as: "uScene", scene: SUNNY, need: true, idle: !sunny, mips: !(this.#altitude >= HIGH) }];
   }
   protected readonly sharpest: number = 1.5;
   /** How much of the sun's path is drawn, 0 to 1. */
