@@ -1,4 +1,5 @@
 import { css, still } from "./element.js";
+import { linger } from "./linger.js";
 import { Feed, stormNow, type Weather } from "./live.js";
 import { size, turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
@@ -116,7 +117,8 @@ export class SolvarvDay extends SolvarvPicture {
     const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
     const away = Math.abs(this.#across(0) - 0.5) > 0.55 + (HOME_REACH * ROUND) / this.#aspect();
     return [
-      { as: "uGlow", scene: night && needs <= 9 && kp > needs - 1.2 ? LIGHTS : null },
+      // Made ready by day already, or the picture would stand still for it in the middle of the sunset.
+      { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night },
       { as: "uBack", scene: BACK, need: true },
       { as: "uClear", scene: HEAVENS, need: true },
       { as: "uSky", scene: FAR, need: true, mips: true },
@@ -419,7 +421,8 @@ export class SolvarvDay extends SolvarvPicture {
     this.wake();
   }
 
-  /** Runs through the day from the time on show, once around in `seconds`, `rounds` times. It ends at
+  /** Runs through the day from the time on show, once around in `seconds`, `rounds` times, slowest
+   *  while the sun comes up and goes down. It ends at
    *  the time it began and stays there. `Infinity` rounds go on until `pause`, or until it is touched. */
   play(seconds = 9, rounds = 1) {
     if (still()) return;
@@ -687,7 +690,7 @@ export class SolvarvDay extends SolvarvPicture {
     const ground = this.#brush && grounds.get(this.#brush);
     if (ground && !ground.advance()) moving = true;
     if (this.#playing) {
-      const by = Math.min(this.#left, this.#playing * passed);
+      const by = Math.min(this.#left, this.#playing * linger(curve, heightAt(curve, ((this.#minute % 1440) + 1440) % 1440)) * passed);
       this.#minute += by;
       this.#left -= by;
       moving = true;

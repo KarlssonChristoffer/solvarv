@@ -45,10 +45,21 @@ const AIR = `  float e = clamp((p.y - SHORE) / (1.0 - SHORE), 0.0, 1.0);
   vec3 blue = mix(vec3(0.17, 0.27, 0.60), vec3(0.30, 0.46, 0.80), smoothstep(-6.0, 4.0, a));
   blue *= grey(c) / grey(blue);
   c = mix(c, blue, dusk * mix(0.8, 0.12 + 0.68 * smoothstep(0.08, 0.6, e), sunside));
-  float glowing = smoothstep(-10.0, -3.0, a) * (1.0 - smoothstep(2.0, 10.0, a)) * thin;
+  float glowing = smoothstep(-12.0, -2.0, a) * (1.0 - smoothstep(2.0, 10.0, a)) * thin;
   c = screen_(c, vec3(1.0, 0.50, 0.38) * exp(-e * 4.2) * (0.25 + 0.75 * sunside) * 0.34 * glowing);
   c = screen_(c, vec3(1.0, 0.62, 0.20) * exp(-e * 9.0) * (0.2 + 0.8 * sunside) * 0.56 * glowing);
   c = screen_(c, vec3(1.0, 0.86, 0.42) * exp(-e * 22.0) * sunside * sunside * 0.45 * glowing);
+  // The afterglow. When the sun is gone an arch of light stands where it went down, wide and yellow
+  // at first, then lower and redder, and over it the high air has a rose light for a while. The
+  // last of it lies along the horizon until the sun is 15 degrees under.
+  float after = smoothstep(-15.0, -5.0, a) * (1.0 - smoothstep(-3.0, 1.0, a)) * thin;
+  if (after > 0.0) {
+    float sink = 1.0 - smoothstep(-13.0, -1.0, a), arch = length(vec2(d.x * mix(0.55, 0.42, sink), e * mix(1.7, 3.6, sink)));
+    // Laid over the sky and not added to it: added, it would only turn the pale horizon white.
+    c = mix(c, mix(vec3(1.0, 0.56, 0.24), vec3(0.50, 0.17, 0.13), sink), exp(-arch * arch * 7.0) * 0.72 * after);
+    c = mix(c, mix(vec3(1.0, 0.74, 0.36), vec3(0.72, 0.30, 0.14), sink), exp(-e * 15.0 - d.x * d.x * 0.6) * 0.75 * after);
+    c = screen_(c, vec3(0.86, 0.34, 0.50) * bell((arch - 0.62) / 0.34) * exp(-d.x * d.x * 0.5) * 0.34 * after * smoothstep(-10.0, -5.0, a));
+  }
   // Away from the sun the shadow of the earth rises dark blue from the horizon as the sun goes
   // down, with a pink belt over it where the last red light still reaches the air.
   float edge_ = clamp((0.6 - a) / uTop * 2.2, 0.0, 0.3), belt = smoothstep(-7.5, -4.0, a) * (1.0 - smoothstep(0.0, 3.0, a)) * away;
@@ -69,7 +80,7 @@ const AIR = `  float e = clamp((p.y - SHORE) / (1.0 - SHORE), 0.0, 1.0);
   // Light comes through the gaps of a broken cover in beams that fan out from the sun, with the
   // shadows of the clouds between them. They show when the sun is low.
   float broken = max(smoothstep(0.12, 0.35, uDeck.x) * (1.0 - smoothstep(0.75, 0.95, uDeck.x)), uKind.x * 0.7);
-  float beams = 0.6 * broken * smoothstep(-5.0, 0.0, a) * (1.0 - smoothstep(6.0, 15.0, a)) * thin * exp(-r0 * 1.5) * smoothstep(0.03, 0.16, r0);
+  float beams = 0.6 * broken * smoothstep(-8.0, -1.0, a) * (1.0 - smoothstep(6.0, 15.0, a)) * thin * exp(-r0 * 1.5) * smoothstep(0.03, 0.16, r0);
   if (beams > 0.003) {
     vec2 way = d / max(r0, 1e-4);
     float fan = noise(way * 3.4 + vec2(uDeck.w * 0.004, uAir.z)) * 0.65 + noise(way * 7.5 + vec2(7.0 - uDeck.w * 0.006, 3.0)) * 0.35;

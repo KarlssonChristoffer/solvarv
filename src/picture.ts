@@ -253,7 +253,9 @@ export abstract class SolvarvPicture extends SolvarvElement {
 
   /** The scenes under the picture, each with its program once that can be drawn with. */
   #under() {
-    return this.under().map((layer) => ({ ...layer, program: layer.scene && this.has(layer.scene, true) ? this.#brush(layer.scene, true)!.program : null }));
+    // What rests and is not needed yet is not asked for until the first picture is up, which it would hold up.
+    const later = (layer: { need?: boolean; idle?: boolean }) => !this.#opened && !layer.need && layer.idle;
+    return this.under().map((layer) => ({ ...layer, program: layer.scene && !later(layer) && this.has(layer.scene, true) ? this.#brush(layer.scene, true)!.program : null }));
   }
 
   /** While its programs are being prepared there is nothing to show, but the page can be used. */
