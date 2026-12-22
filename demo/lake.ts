@@ -581,7 +581,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     pressed();
   }
   function pressed() {
-    $("b-day").setAttribute("aria-pressed", String(el.playing));
+    // Its words say what a press does, so it is not also a pressed button. It keeps the lit look while it plays.
+    $("b-day").classList.toggle("strong", el.playing);
     $("b-day").querySelector("span")!.firstChild!.textContent = el.playing ? "Stop" : "Play";
     $("b-day").querySelector("path")!.setAttribute("d", el.playing ? "M3.5 3.5h9v9h-9z" : "M4.5 2.6v10.8L13.4 8z");
   }
@@ -663,6 +664,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       : `No ${lightsName()} now: they need more solar activity.`;
     // The storm is only spoken of once it has been set to something: until then it is as measured.
     $("storm-say").hidden = sight.needs > 9 || storm === "live";
+    // A phone folds this line away with the longer notes, unless it has something to report.
+    $("lights-say").parentElement!.classList.toggle("news", sight.seen || storm !== "live");
     mark();
   }
   function setStorm(kp: string) {

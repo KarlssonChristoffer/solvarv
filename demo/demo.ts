@@ -349,7 +349,10 @@ const flight = fly(aroundStage, () => {
 });
 $("find-moon").addEventListener("click", () => {
   // On a phone the button waits behind More, which shuts again so the Earth has its size for the search.
-  if (phone.matches) document.querySelector<HTMLElement>('.scene[data-scene="0"].unfolded .fold-toggle')?.click();
+  const more = phone.matches ? document.querySelector<HTMLElement>('.scene[data-scene="0"].unfolded .fold-toggle') : null;
+  more?.click();
+  // The button that was pressed is folded away with the rest, so More takes the focus.
+  more?.focus({ preventScroll: true });
   flight.find();
 });
 /** Each scene has a screen's worth of scrolling. The screen stays put while it goes by. */

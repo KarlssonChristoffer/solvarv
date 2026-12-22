@@ -86,7 +86,7 @@ const CHECK = `(phone) => {
 }`;
 
 /** What a phone does when it is used. Each line is run in a freshly loaded page and says what is wrong, or nothing. */
-const USE = {
+const USE_MAIN = {
   "the line saying what this is, is not on the first screen": `
     const r = document.querySelector(".lead p, .hero p").getBoundingClientRect();
     return r.top < 0 || r.bottom > innerHeight - bar();`,
@@ -144,6 +144,22 @@ const USE = {
     $("earth-part").scrollIntoView({ behavior: "instant" }); await wait(2000);
     document.querySelector('.scene[data-scene="0"] .fold-toggle').click(); await wait(300);
     return Math.abs(await size() - before) > 2;`,
+  "the page holds on to each part instead of snapping gently": `
+    return /mandatory/.test(getComputedStyle(document.documentElement).scrollSnapType);`,
+  "a sighting of the lights is not shown": `
+    $("day-part").scrollIntoView({ behavior: "instant" }); await wait(1500);
+    $("day").dispatchEvent(new CustomEvent("solvarv-aurora", { detail: { seen: true, above: true, facing: "north", needs: 3, dark: true }, bubbles: true })); await wait(100);
+    return !$("lights-say").checkVisibility();`,
+  "finding the moon drops the focus": `
+    $("earth-part").scrollIntoView({ behavior: "instant" }); await wait(2000);
+    const scene = document.querySelector('.scene[data-scene="0"]');
+    scene.querySelector(".fold-toggle").click(); await wait(300);
+    $("find-moon").focus(); $("find-moon").click(); await wait(400);
+    return document.activeElement !== scene.querySelector(".fold-toggle");`,
+  "the play button is said as pressed Stop": `
+    $("day-part").scrollIntoView({ behavior: "instant" }); await wait(1500);
+    $("b-day").click(); await wait(400);
+    return $("b-day").hasAttribute("aria-pressed");`,
   "finding the moon leaves the Earth small": `
     $("earth-part").scrollIntoView({ behavior: "instant" }); await wait(2000);
     const scene = document.querySelector('.scene[data-scene="0"]');
@@ -151,8 +167,23 @@ const USE = {
     $("find-moon").click(); await wait(400);
     return scene.classList.contains("unfolded");`,
 };
-async function behaviour(run, fail, reload) {
-  for (const [what, body] of Object.entries(USE)) {
+const USE = {
+  main: USE_MAIN,
+  lines: {
+    "the bar stays dark under a light set of colours": `
+      document.querySelector('#looks [data-tint="paper"]').click(); await wait(400);
+      return getComputedStyle(document.querySelector(".tabbar a:not([aria-current])")).color !== "rgb(85, 88, 107)";`,
+  },
+  clock: {
+    "More does not show what the parts of the clock are": `
+      const key = document.querySelector(".clock-text .key");
+      const before = key.checkVisibility();
+      $("more").click(); await wait(200);
+      return before || !key.checkVisibility() || $("more").ariaExpanded !== "true";`,
+  },
+};
+async function behaviour(checks, run, fail, reload) {
+  for (const [what, body] of Object.entries(checks)) {
     await reload();
     const bad = await run(`
       const $ = (id) => document.getElementById(id), wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -250,7 +281,15 @@ async function main() {
         await check(part);
         await shoot(`${width}-${page}-${part}`);
       }
-      if (page !== "main") continue;
+      const use = () => behaviour(USE[page], run, (what) => failures.add(`${width} ${page}: ${what}`), async () => {
+        await send("browsingContext.navigate", { context, url: "about:blank", wait: "complete" });
+        await send("browsingContext.navigate", { context, url: `http://127.0.0.1:${at}${PAGES[page]}`, wait: "complete" });
+        await sleep(2500);
+      });
+      if (page !== "main") {
+        if (phone) await use();
+        continue;
+      }
       const table = await run(`
         document.getElementById("open-table").click();
         await new Promise((r) => setTimeout(r, 400));
@@ -268,11 +307,7 @@ async function main() {
           return { apart: Math.abs(a.top - b.top), low: a.top / innerHeight, under: a.bottom - (innerHeight - document.querySelector(".tabbar").offsetHeight) };`);
         if (steps.apart > 4 || steps.low < .6 || steps.under > 1) note("day-part", ["the day steps are not one row within reach: " + JSON.stringify(steps)]);
       }
-      if (phone) await behaviour(run, (what) => failures.add(`${width} main: ${what}`), async () => {
-        await send("browsingContext.navigate", { context, url: "about:blank", wait: "complete" });
-        await send("browsingContext.navigate", { context, url: `http://127.0.0.1:${at}/`, wait: "complete" });
-        await sleep(2500);
-      });
+      if (phone) await use();
     }
   }
   for (const f of failures) console.log(f);
