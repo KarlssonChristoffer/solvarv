@@ -219,10 +219,10 @@ void main() {
       // Down among the plants, those that stand nearer than it are in front of it.
       float e_ = 1.0 + uHead.y * HEAD_UP, inl = (SHORE - vAt.y) / e_, nearest = rowOf(-D.y), cover = 0.0;
       float Xg = (fract(turnAt(vAt.x) + 0.5) - 0.5) * ROUND + asideOf(inl);
-      if (uYear.x < 0.5 && inl > 0.0) for (int k = 1; k < 5; k++) {
+      if (uYear.x < 0.5 && inl > 0.0) for (int k = 1; k < 3; k++) {
         vec4 g_;
         float row_ = rowOf(inl) + float(k);
-        if (row_ > nearest) cover = max(cover, smoothstep(-1.0, 1.0, growth(Xg, inl, row_, g_) / (uPixel * 0.8)));
+        if (row_ > nearest) cover = max(cover, smoothstep(-1.0, 1.0, growth(Xg, inl, row_, g_) / uPixel));
       }
       // Of the ferns and the bushes by the camp, those are in front of it that go on below its feet.
       cover = max(cover, smoothstep(0.75, 1.0, textureLod(uGrove, vAt, 0.0).a) * smoothstep(0.75, 1.0, textureLod(uGrove, vec2(vAt.x, SHORE + D.y * (e_ + 0.1)), 0.0).a));

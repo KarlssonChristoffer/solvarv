@@ -500,25 +500,28 @@ void trunk(inout vec4 c, vec2 p, vec2 a_, vec2 b_, vec2 r_, vec3 bark, float wet
   vec3 stuff = bark * (0.4 + 0.5 * crisp(v + 0.45) + 0.45 * crisp(v)) * (0.8 + 0.4 * crisp(noise(vec2(t * length(d) / r * 0.7, v * 2.0 + r_.x * 2000.0))));
   lay(c, both(mix(stuff, vec3(0.88, 0.9, 0.94), uYear.x * crisp(v + 0.3)), 0.35), on);
 }
-// The one trunk or stick that is to be drawn at a place: from where to where, how thick at its ends, its bark, and
-// what is looked at. There is one call for all of them, as each would make this longer to build.
-struct Lying { vec2 p, from, to, thick; vec4 bark; bool any; };
-void shoreside(inout vec4 c, inout Lying one_, float X0, vec3 flame, float gust, float toSun, float lowSun) {
+void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, float lowSun) {
   float inl = (SHORE - vAt.y) / (1.0 + uHead.y * HEAD_UP);
   if (inl < 0.002) return;
   float X = X0 + asideOf(inl), u = abs(X) / ROUND, side = step(0.0, X);
-  if (u > 0.09) {
+  // The trunk or stick nearest this pixel: from where to where, how thick, its colour, and how far off it is.
+  // It is drawn in one place, further down, for all of the shores: drawing a trunk in two places took much longer to build.
+  vec2 p = vec2(X, -inl), thick = vec2(0.0012, 0.0006);
+  vec4 lies, bark = vec4(0.36, 0.33, 0.29, 0.0);
+  float least = 9.0, dry = max(max(uYear.y, uYear.z), uYear.x);
+  bool inlet_ = u <= 0.09;
+  if (!inlet_) {
     // Out along the lake a pine lies in the water on either side, from the shore and outward.
     float at = 0.93 - 0.17 * side, d_ = SHORE - groundAt(at / ROUND, at * (side * 2.0 - 1.0)), m_ = d_ / 1.7;
-    one_ = Lying(vec2(abs(X), -inl), vec2(at - 0.5 * m_, -d_ - 0.25 * m_), vec2(at + 2.0 * m_, -d_ + 0.18 * m_), vec2(0.11, 0.045) * m_, vec4(0.3, 0.21, 0.14, 1.0), true);
-    return;
-  }
-  if (inl > 0.135) return;
+    lies = vec4(at - 0.5 * m_, -d_ - 0.25 * m_, at + 2.0 * m_, -d_ + 0.18 * m_);
+    p.x = abs(X); thick = vec2(0.11, 0.045) * m_; bark = vec4(0.3, 0.21, 0.14, 1.0);
+    glow_ = vec3(0.0); least = 0.0;
+  } else if (inl <= 0.135) {
   // m is a metre there, in the picture.
-  float wIn = shoreAt(X, inl), m = (inl + 0.012) / 1.7, open_ = 1.0 - uLand.x, dry = max(max(uYear.y, uYear.z), uYear.x);
+  float wIn = shoreAt(X, inl), m = (inl + 0.012) / 1.7, open_ = 1.0 - uLand.x;
   vec3 shade_ = mix(white, top * 1.15, 0.55);
   glow_ = flame * reach(length(vec2(X * 1.7, 1.73) / (inl + 0.004) - FIRE.xz)) * 0.55;
-  vec2 g = vec2(X, inl) / m, p = vec2(X, -inl);
+  vec2 g = vec2(X, inl) / m;
   // How high over the water one sees the bank, in metres, and how high it is.
   float over_ = (u - wIn) / 0.42 / m, foot_ = log2(max(inl + over_ * m, 0.0) + 0.012) * 2.7 + side * 5.0, far_side = 1.0 - smoothstep(0.075, 0.095, inl);
   float rag = noise(g * vec2(3.0, 5.0)), rise = (1.35 - 0.7 * side) * smoothstep(0.25, 0.7, one(foot_ + 1.0)), lip = rise * (0.8 + 0.5 * rag);
@@ -572,9 +575,8 @@ void shoreside(inout vec4 c, inout Lying one_, float X0, vec3 flame, float gust,
   float i_ = floor(X / 0.07), h_ = hash(vec2(i_, 251.0)), k_ = fract(h_ * 19.0);
   // Only the nearest of them is drawn: that is one trunk to work out, and not eleven.
   vec2 at_ = vec2((i_ + 0.5) * 0.07, -0.113 - 0.008 * h_), way_ = vec2(0.012 + 0.012 * k_, 0.007 * (k_ - 0.5));
-  vec4 lies = vec4(at_ - way_, at_ + way_), bark = vec4(0.36, 0.33, 0.29, 0.0);
-  vec2 thick = vec2(0.0012, 0.0006);
-  float least = h_ > 0.3 && uYear.x < 0.5 ? length(p - at_) - 0.02 : 9.0;
+  lies = vec4(at_ - way_, at_ + way_);
+  least = h_ > 0.3 && uYear.x < 0.5 ? length(p - at_) - 0.02 : 9.0;
   for (int i = 0; i < 10; i++) {
     vec4 l = LIES[i];
     vec2 d = l.zw - l.xy, o = p - l.xy;
@@ -583,7 +585,22 @@ void shoreside(inout vec4 c, inout Lying one_, float X0, vec3 flame, float gust,
     float off = length(o) - mix(THICK[i].x, THICK[i].y, t);
     if (off < least) { least = off; lies = l; thick = THICK[i]; bark = BARK[i]; }
   }
-  if (least < 0.02) one_ = Lying(p, lies.xy, lies.zw, thick, bark, true);
+  }
+  if (least < 0.02) trunk(c, p, lies.xy, lies.zw, thick, bark.rgb, bark.a);
+  // Reeds stand out in the water in two places, green in summer and pale straw all winter.
+  if (inlet_ && inl <= 0.135) {
+    int k = X < 0.0 ? 0 : 1;
+    float base = k == 0 ? 0.049 : 0.06, mid = k == 0 ? -0.165 : 0.225, x = X0 + asideOf(base) - mid, t = (base - inl) / 0.05;
+    x -= (0.007 * gust + 0.004) * t * t;
+    if (abs(x) < 0.06 && t > -0.3 && t < 1.0) for (int j = 0; j < 2; j++) {
+      float cell = x / 0.0034 + 0.5 * float(j), i = floor(cell), h = hash(vec2(i, 261.0 + float(k * 2 + j))), l = (i + 0.5) * 0.0034 / 0.05, low_ = -0.3 * fract(h * 23.0) * (1.0 - l * l);
+      float tall = (0.35 + 0.65 * h) * (1.0 - l * l), head_ = smoothstep(0.78, 0.84, t / max(tall, 0.05));
+      if (tall < 0.15 || t < low_) continue;
+      float d = abs(cell - i - 0.5 - 0.5 * (h - 0.5) - (h - 0.5) * 1.6 * t) * 0.0034 - mix(0.00065 * (1.0 - 0.6 * t), 0.0011, head_ * step(0.4, h));
+      vec3 stuff = mix(mix(vec3(0.12, 0.2, 0.06), vec3(0.27, 0.36, 0.12), t), vec3(0.5, 0.4, 0.22) * (0.6 + 0.5 * t), dry);
+      lay(c, both(mix(stuff, vec3(0.22, 0.13, 0.09), head_ * 0.8 * step(0.4, h)), 0.4), under(d) * step(t, tall));
+    }
+  }
 }
 void main() {
   vec4 camp_ = textureLod(uCamp, vAt, 0.0);
@@ -603,24 +620,7 @@ void main() {
   float gust = bent(X0 - uLook, 0.4);
   vec4 c = vec4(0.0);
   edge = uPixel * 0.9;
-  Lying one_ = Lying(vec2(0.0), vec2(0.0), vec2(1.0), vec2(0.0), vec4(0.0), false);
-  shoreside(c, one_, X0, flame, gust, toSun, lowSun);
-  if (one_.any) trunk(c, one_.p, one_.from, one_.to, one_.thick, one_.bark.rgb, one_.bark.a);
-  float inl = (SHORE - vAt.y) / (1.0 + uHead.y * HEAD_UP), Xi = X0 + asideOf(inl), dry_ = max(max(uYear.y, uYear.z), uYear.x);
-  // Reeds stand out in the water in two places, green in summer and pale straw all winter.
-  if (inl > 0.002 && abs(Xi) < 0.09 * ROUND) {
-    int k = Xi < 0.0 ? 0 : 1;
-    float base = k == 0 ? 0.049 : 0.06, mid = k == 0 ? -0.165 : 0.225, x = X0 + asideOf(base) - mid, t = (base - inl) / 0.05;
-    x -= (0.007 * gust + 0.004) * t * t;
-    if (abs(x) < 0.06 && t > -0.3 && t < 1.0) for (int j = 0; j < 2; j++) {
-      float cell = x / 0.0034 + 0.5 * float(j), i = floor(cell), h = hash(vec2(i, 261.0 + float(k * 2 + j))), l = (i + 0.5) * 0.0034 / 0.05, low_ = -0.3 * fract(h * 23.0) * (1.0 - l * l);
-      float tall = (0.35 + 0.65 * h) * (1.0 - l * l), head_ = smoothstep(0.78, 0.84, t / max(tall, 0.05));
-      if (tall < 0.15 || t < low_) continue;
-      float d = abs(cell - i - 0.5 - 0.5 * (h - 0.5) - (h - 0.5) * 1.6 * t) * 0.0034 - mix(0.00065 * (1.0 - 0.6 * t), 0.0011, head_ * step(0.4, h));
-      vec3 stuff = mix(mix(vec3(0.12, 0.2, 0.06), vec3(0.27, 0.36, 0.12), t), vec3(0.5, 0.4, 0.22) * (0.6 + 0.5 * t), dry_);
-      lay(c, both(mix(stuff, vec3(0.22, 0.13, 0.09), head_ * 0.8 * step(0.4, h)), 0.4), under(d) * step(t, tall));
-    }
-  }
+  shoreside(c, X0, flame, gust, toSun, lowSun);
   bool laid = false;
   if (vAt.y < SHORE + 0.05) for (int j = 0; j < 8; j++) {
     // Each row is nearer than the one before.

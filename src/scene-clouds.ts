@@ -52,7 +52,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   beam = mix(beam, vec3(1.0, 0.98, 0.95), smoothstep(7.0, 28.0, a)) * mix(vec3(1.0, 0.86, 0.93), vec3(1.0), side);
   // The shadow of the Earth comes up from behind and goes over the sky toward the sun: overhead
   // the light leaves the clouds first, and low down where the sun went under it stays the longest.
-  // So a sunset goes out from one end to the other, and never all at once. \`late\` is the height of
+  // So a sunset goes out from one end to the other, and never all at once. late is the height of
   // the sun as the clouds just here have it.
   float ahead = side * (1.0 - smoothstep(0.0, 0.85, e)), late = a + 4.2 * ahead;
   // On its way out the light goes from orange through red to violet.

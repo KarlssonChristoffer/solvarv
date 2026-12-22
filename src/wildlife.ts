@@ -50,16 +50,16 @@ export function noise(x: number, y: number): number {
 const HEARTH_X = 0.5, HEARTH_DEEP = 0.125;
 /** How high the plants of one row stand at a place, in picture heights, as `growth` in the scene has them. */
 function rowAt(x: number, r: number): number {
-  const near = 2 ** (r / 9), tall = 0.17 * near, wide = 1.3 * tall, cell = x / wide + 7.3 * hash(r, 201), i = Math.floor(cell), h = hash(i, r + 211);
+  const near = 2 ** (r / 6), tall = 0.2 * near, wide = 1.6 * tall, cell = x / wide + 7.3 * hash(r, 201), i = Math.floor(cell), h = hash(i, r + 211);
   const fx = ((i + 0.5 - cell) * wide + x) * 1.7 / near, fy = 1.73 / near;
-  if (noise(fx * 0.45 + 3, fy * 0.45 + 3) < 0.16 + 0.34 * h || Math.hypot(fx - (HEARTH_X * 1.7) / HEARTH_DEEP, fy - 1.73 / HEARTH_DEEP) < 2.7) return 0;
-  return tall * Math.max(0, 1 - 2.2 * (cell - i - 0.5) ** 2);
+  if (noise(fx * 0.45 + 3, fy * 0.45 + 3) < 0.3 + 0.12 * h || Math.hypot(fx - (HEARTH_X * 1.7) / HEARTH_DEEP, fy - 1.73 / HEARTH_DEEP) < 2.7) return 0;
+  return tall * Math.max(0, (0.55 + 0.3 * h) * (1 - 2.4 * (cell - i - 0.5) ** 2) + 0.25 * ((h * 31) % 1));
 }
 /** How high what lives on the ground goes over it there, in picture heights: it follows the plants up and
  *  down, on their lower twigs, so that their tops hide its feet. On open ground and on snow that is 0. */
 export function footing(x: number, deep: number, frost: number): number {
   if (frost > 0.5) return 0;
-  const r = Math.log2(deep + 0.02) * 9, n = Math.floor(r), m = metre(deep);
+  const r = Math.log2(deep + 0.02) * 6, n = Math.floor(r), m = metre(deep);
   // It takes no notice of each leaf, only of how high they are round about.
   const round = (row: number) => [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].reduce((sum, off) => sum + rowAt(x + off * m, row), 0) / 7;
   return 0.55 * mix(round(n + 1), round(n + 2), r - n);

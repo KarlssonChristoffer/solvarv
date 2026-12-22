@@ -157,34 +157,22 @@ float bent(float x, float h) {
   return across * push * (1.0 + 0.55 * wave) + push * push * 0.1 * sin(inTime(7.0 + 4.0 * h) + h * 90.0);
 }`;
 
-const FLOOR = `// Plants stand in rows, one in front of the other: sedge, ferns, and sprigs of blueberry and lingonberry.
-// This is row r at a place X along the horizon and inl under it. Returns how far inside a leaf that is, in
-// picture heights, and in g how far out toward the tip, which half of the leaf, what it is, and its own number.
-float rowOf(float inl) { return floor(log2(inl + 0.02) * 9.0); }
+const FLOOR = `// Lingonberry and blueberry cover the ground, knee high, in low mounds, row in front of row. This is row r
+// at a place X along the horizon and inl under it. Returns how far inside a mound that is, in picture heights,
+// and in g how far up it is, its leaves there, if it is blueberry, and how tall the row is.
+float rowOf(float inl) { return floor(log2(inl + 0.02) * 6.0); }
 float growth(float X, float inl, float r, out vec4 g) {
-  float near_ = exp2(r / 9.0), tall = 0.17 * near_, wide_ = 1.3 * tall;
-  float cell = X / wide_ + 7.3 * hash(vec2(r, 201.0)), i = floor(cell), h = hash(vec2(i, r + 211.0)), h2 = fract(h * 31.0);
+  float near_ = exp2(r / 6.0), tall = 0.2 * near_, wide_ = 1.6 * tall;
+  float cell = X / wide_ + 7.3 * hash(vec2(r, 201.0)), i = floor(cell), h = hash(vec2(i, r + 211.0)), aside = cell - i - 0.5;
   vec2 foot = vec2((i + 0.5 - cell) * wide_ + X, 1.0) * vec2(1.7, 1.73) / near_;
   g = vec4(0.0);
   // Not where rock lies bare, and not where one walks by the fire.
-  if (noise(foot * 0.45 + 3.0) < 0.16 + 0.34 * h || length(foot - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP) < 2.7) return -1.0;
-  // Each kind keeps to its own patches: 0 sedge, 1 fern, 2 blueberry, 3 lingonberry.
-  float sort = noise(foot * 0.33 + 20.0) + 0.3 * (h2 - 0.5), kind = sort < 0.33 ? 0.0 : sort < 0.5 ? 1.0 : sort < 0.68 ? 2.0 : 3.0;
-  vec2 q = vec2(cell - i - 0.5 - 0.3 * (h - 0.5), 0.0) * 1.3;
-  q.y = (near_ - 0.02 - inl) / tall + 0.04;
-  if (q.y < -0.15 || q.y > 1.3) return -1.0;
-  // Blades, fronds or twigs go out from one foot and bend over. With the bend taken out they are straight.
-  float many = kind < 0.5 ? 6.5 : kind < 1.5 ? 3.1 : 3.8;
-  vec2 k = vec2(q.x - q.y * (h2 - 0.5) * 0.4, q.y + (kind < 0.5 ? 0.35 : 0.6) * q.x * q.x);
-  float r_ = length(k), s = atan(k.x, k.y) * many + h * 7.0, n = floor(s + 0.5), b = hash(vec2(n, h * 91.0));
-  float side = (s - n - (b - 0.5) * 0.4) / many * r_, t = max(r_ / (0.62 + 0.55 * b), abs(q.x) / 0.64);
-  if (t > 1.0 || k.y < -0.25 * abs(k.x)) return -1.0;
-  float leaf_ = abs(fract(r_ * (kind < 1.5 ? 11.0 : 5.0) - abs(side) * 5.0 + (kind > 1.5 ? 0.5 * step(0.0, side) : 0.0)) - 0.5) * 2.0;
-  float wide = kind < 0.5 ? 0.034 * (1.0 - t * t)
-    : kind < 1.5 ? 0.008 + 0.4 * (1.0 - t) * sqrt(t) * smoothstep(0.08, 0.3, t) * (1.0 - leaf_)
-    : 0.008 + 0.125 * sqrt(max(0.0, 1.0 - leaf_ * leaf_ * 1.5)) * smoothstep(0.12, 0.3, t) * sqrt(1.0 - t);
-  g = vec4(t, side / wide, kind, b);
-  return (wide - abs(side)) * tall * (kind < 0.5 ? 1.0 : 0.6);
+  if (noise(foot * 0.45 + 3.0) < 0.3 + 0.12 * h || length(foot - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP) < 2.7) return -1.0;
+  float leaf_ = noise(vec2(X / tall * 11.0, inl / tall * 13.0) + h * 20.0), v = (near_ - 0.02 - inl) / tall - 0.25 * fract(h * 31.0);
+  // Each is ragged with leaves above, and rounded in under itself at the foot.
+  float dome = (0.55 + 0.3 * h) * (1.0 - 2.4 * aside * aside) + (leaf_ - 0.5) * 0.35;
+  g = vec4(v / max(dome, 0.2), leaf_, step(0.5, noise(foot * 0.2 + 20.0)), tall);
+  return min(dome - v, v + 0.25 - 1.3 * aside * aside + (leaf_ - 0.5) * 0.3) * tall;
 }
 `;
 
@@ -550,20 +538,23 @@ vec4 home(vec2 p) {
     // Lichen makes the rock pale in patches.
     vec3 stone = mix(vec3(0.3, 0.27, 0.26), vec3(0.47, 0.47, 0.42), smoothstep(0.5, 0.75, noise(g * 9.0 + 11.0))) * (0.75 + 0.35 * fine_) * (0.85 + 0.3 * grain);
     vec3 soil = mix(green, stone, rock) * (1.0 - 0.5 * smoothstep(0.8, 1.0, brink) * (1.0 - uYear.x));
-    // The forest floor is covered by low plants, row in front of row. Down between them it is dark.
-    soil = mix(soil, vec3(0.045, 0.07, 0.03), 0.8 * crisp((noise(vec2(X * 1.7, 1.73) / (inl + 0.02) * 0.45 + 3.0) - 0.36) * 4.0 + 0.5) * smoothstep(2.6, 3.0, length(vec2(X * 1.7, 1.73) / (inl + 0.02) - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP)));
+    // The forest floor is covered by lingonberry and blueberry, knee high, in low mounds: row in front
+    // of row, each of them light on top and dark in at the foot. Each kind keeps to its own patches.
+    // Down between them it is dark.
+    soil = mix(soil, vec3(0.03, 0.05, 0.025), 0.85 * crisp((noise(vec2(X * 1.7, 1.73) / (inl + 0.02) * 0.45 + 3.0) - 0.36) * 4.0 + 0.5) * smoothstep(2.6, 3.0, length(vec2(X * 1.7, 1.73) / (inl + 0.02) - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP)));
     float tips = 0.0, line_ = rowOf(inl);
-    for (int k = 1; k < 5; k++) {
+    for (int k = 1; k < 3; k++) {
       vec4 g_;
-      float r = line_ + float(k), on = smoothstep(-1.0, 1.0, growth(X, inl, r, g_) / (uPixel * 0.8));
+      float r = line_ + float(k), on = smoothstep(-1.0, 1.0, growth(X, inl, r, g_) / uPixel);
       if (on < 0.01) continue;
-      // Light out at the tips and on the one half of a leaf, and dark in at the foot.
-      float light_ = clamp(0.75 * g_.x + 0.25 * step(0.0, g_.y) + 0.3 * (g_.w - 0.5), 0.0, 1.0), dry = clamp(max(uYear.y, uYear.z) * 1.3 - 0.3 * g_.w, 0.0, 1.0);
-      vec3 bush = g_.z < 0.5 ? mix(mix(vec3(0.05, 0.1, 0.035), vec3(0.2, 0.3, 0.1), light_), mix(vec3(0.2, 0.15, 0.07), vec3(0.5, 0.4, 0.2), light_), dry)
-        : g_.z < 1.5 ? mix(mix(vec3(0.03, 0.09, 0.025), vec3(0.15, 0.31, 0.075), light_), mix(vec3(0.18, 0.1, 0.03), vec3(0.6, 0.36, 0.08), light_), dry)
-        // Blueberry turns red, and lingonberry is green all the year.
-        : g_.z < 2.5 ? mix(mix(vec3(0.04, 0.1, 0.03), vec3(0.17, 0.31, 0.085), light_), mix(vec3(0.14, 0.03, 0.02), vec3(0.46, 0.11, 0.045), light_), dry)
-        : mix(vec3(0.03, 0.08, 0.035), vec3(0.12, 0.24, 0.085), light_);
+      float light_ = 0.4 * crisp(g_.x + (g_.y - 0.5) * 0.5 + 0.1) + 0.6 * crisp(g_.x + (g_.y - 0.5) * 0.9 - 0.2), blue = g_.z;
+      // Lingonberry is green all the year. Blueberry turns red, and then only its green twigs are left.
+      vec3 bush = mix(mix(vec3(0.035, 0.085, 0.035), vec3(0.12, 0.23, 0.08), light_),
+        mix(mix(mix(vec3(0.05, 0.11, 0.03), vec3(0.19, 0.34, 0.09), light_), mix(vec3(0.16, 0.035, 0.025), vec3(0.45, 0.11, 0.045), light_), uYear.y), mix(vec3(0.07, 0.065, 0.03), vec3(0.23, 0.21, 0.09), light_), uYear.z), blue);
+      // The berries, red on the one and blue on the other, from late in the summer.
+      vec2 b = vec2(X, inl) / g_.w * 6.0, ib = floor(b);
+      float ripe = max(smoothstep(0.02, 0.2, uYear.y), uYear.z * (1.0 - blue)), few = hash(ib + r);
+      bush = mix(bush, mix(vec3(0.7, 0.04, 0.03), vec3(0.09, 0.11, 0.3), blue), ripe * step(0.8, few) * (1.0 - smoothstep(0.2, 0.32, length(fract(b) - 0.5 - 0.3 * (few * 5.0 - 4.5)))));
       soil = mix(soil, bush, on); tips = mix(tips, light_, on);
     }
     // Under the trees the light comes down between the crowns in patches, which move a little.
@@ -657,6 +648,14 @@ vec4 home(vec2 p) {
   // The old pines on the open ground, which are far taller in the picture than all the others: the nearer one stands, the lower its foot is in the picture and the
   // larger it is. They stand apart, fewer of them the further out along the shore, and none in the gap.
   // A crown is wider than the place its pine has, so the five nearest of the near ones are looked at.
+  //<front
+  bool casts = false;
+  //front>
+  //<back
+  // Here the pines only cast their shadows, on the ground and while the sun is low. Otherwise none of them is looked at.
+  bool casts = lowSun > 0.0 && up <= 0.0;
+  if (casts)
+  //back>
   for (int i = 0; i < 5; i++) {
     float cw = 0.27, salt = 61.0;
     float nn = floor(Xs / cw) + float(i - 2), h = hash(vec2(nn, salt));
@@ -667,7 +666,7 @@ vec4 home(vec2 p) {
     // A near one is no taller than its place allows, so most are known at once to be out of reach.
     // Only its shadow, when the sun is low, goes further over the ground.
     float out_ = smoothstep(0.095, 0.21, ua), most = (SHORE - 0.5 * max(0.0, SHORE * (1.0 - pow(out_, 1.5)) - 0.5 * out_ * (1.0 - out_))) * 6.5;
-    if (abs(Xs - at) > 0.39 * most + 0.13 && (lowSun < 0.01 || up > 0.0)) continue;
+    if (abs(Xs - at) > 0.39 * most + 0.13 && !casts) continue;
     float g2 = camp_ ? 0.47 + 0.06 * (nn - 1.0) : hash(vec2(nn, salt + 1.0)), g3 = hash(vec2(nn, salt + 2.0));
     float there = smoothstep(0.03, 0.05, ua) * (1.0 - smoothstep(0.12, 0.2, ua)) * trees;
     if (camp_ ? trees < 0.5 : there < 0.2 + 0.6 * g3) continue;
@@ -708,7 +707,10 @@ vec4 home(vec2 p) {
       float seed = fine_ && fract(h * 13.0) > 0.66 ? 1.0 : 0.0;
       float tall = (fine_ ? 0.06 + 0.08 * h : 0.1 + 0.12 * h) * thin * (1.0 + 0.3 * seed), s = (yf + 0.01) / tall;
       if (s > 1.0) continue;
-      float at = (nn + 0.5 + (g2 - 0.5) * 0.7) * cw, lean = cw * (fine_ ? -1.0 : 1.0) * (0.1 + 1.45 * fract(h * 7.0) * (1.0 - 0.6 * seed) + 0.35 * bent(at * 3.0 - uLook, h));
+      float at = (nn + 0.5 + (g2 - 0.5) * 0.7) * cw;
+      // Near its foot a blade has not leaned far, so most are known to be out of reach before the wind is asked.
+      if (abs(Xf - at) > cw * (1.6 + 1.2 * uFall.z) * s * s + 0.0065 + edge || abs(at) > 0.19 * ROUND) continue;
+      float lean = cw * (fine_ ? -1.0 : 1.0) * (0.1 + 1.45 * fract(h * 7.0) * (1.0 - 0.6 * seed) + 0.35 * bent(at * 3.0 - uLook, h));
       // A blade is narrow where it comes out of the ground, widest a little way up and ends in a point.
       float off = Xf - at - lean * s * s, halfw = (0.0026 + 0.003 * g2) * (0.45 + 0.55 * smoothstep(0.0, 0.3, s)) * (1.0 - s * s) + 0.0004;
       // The head is a soft spike at the top of the straw.
