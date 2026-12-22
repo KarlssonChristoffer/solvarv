@@ -37,7 +37,7 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   ground = mix(ground, mix(vec3(0.27, 0.265, 0.28), vec3(0.42, 0.4, 0.4), 0.5 * grain + 0.5 * noise(vec2(X * 60.0, h * 300.0 + X * 90.0))), smoothstep(0.075, 0.105, up_ + 0.05 * (grain - 0.5) + 0.05 * (0.7 - n.y)) * (1.0 - warm_));
   // Snow lies all summer in the gullies high up. In autumn it comes down from the tops, in winter it lies on all that is not too steep.
   float cold = max(uYear.x, max(0.42 * uYear.y, max(0.62 * uYear.z, 0.55 * uYear.w)));
-  float snows = smoothstep(-0.1, 0.45, 2.1 * deep_ + 1.3 * n.y + 0.16 * (grain - 0.5) + 3.0 * min(up_, 0.24 + 0.1 * uYear.x) - mix(1.36, 0.82, cold)) * (1.0 - warm_) * smoothstep(0.02, 0.05, up_ + 0.05 * uYear.x);
+  float snows = smoothstep(-0.1, 0.45, 2.1 * deep_ + 1.3 * n.y + 0.16 * (grain - 0.5) + 3.0 * min(up_, 0.24 + 0.1 * uYear.x) + 2.1 * uYear.x * (1.0 - smoothstep(0.02, 0.045, abs(X - ${f(FALLS.x)}))) * noise(vec2(X * 420.0, h * 90.0)) - mix(1.36, 0.82, cold)) * (1.0 - warm_) * smoothstep(0.02, 0.05, up_ + 0.05 * uYear.x);
   // The snow lies under the trees, so where the forest is it is darker, more in some places than in others.
   snows *= 1.0 - (1.0 - warm_) * (1.0 - smoothstep(0.035, 0.075, up_ + 0.04 * (noise(vec2(X * 70.0, h * 160.0)) - 0.5))) * (0.62 + 0.22 * noise(vec2(X * 150.0, h * 330.0)));
   // The ways to the sun and to the moon: across, up and toward the eye.
@@ -64,7 +64,8 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
     // Strong lights do not make it brighter than they are themselves, and snow far off has less of their colour.
     green_ = mix(green_, vec3(dot(green_, vec3(0.33))), 0.5);
     green_ /= 1.0 + 2.0 * max(green_.g, green_.r);
-    ink += stuff * (0.4 + 0.6 * snows) * green_ * (1.0 - 0.6 * deep_) * 1.6;
+    // New snow in winter gives back more of it where it is open to the sky, and the gullies stay dark.
+    ink += stuff * (0.4 + 0.6 * snows) * green_ * (1.0 - 0.6 * deep_) * (1.6 + 0.9 * uYear.x * snows * smoothstep(0.35, 0.8, n.y));
   }
   // The waterfall leaves its valley over the edge and falls slowly, as what is far off does. In winter it is blue ice.
   float v = (h - ${f(FALLS.foot)}) / ${f(FALLS.top - FALLS.foot)}, x = X - ${f(FALLS.x)} - 0.0014 * sin(h * 90.0) - 0.0016 * (noise(vec2(h * 75.0, 3.0)) - 0.5), still_ = uLand.x, px = uPixel;
@@ -72,7 +73,7 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   if (abs(x) < 0.035 && v > -0.6 && v < 1.03 && warm_ < 0.5) {
     float wide = (0.0008 + 0.001 * (1.0 - v)) * (1.0 + 1.6 * still_) * (0.6 + 0.8 * noise(vec2(h * 110.0, 9.0))), run = noise(vec2(x * 1500.0 + 40.0, h * 230.0 + (1.0 - still_) * steadily(150.0)));
     float sheet = (1.0 - smoothstep(wide * 0.5, wide * 1.3 + px, abs(x + 0.0007 * (run - 0.5)))) * smoothstep(-0.03, 0.02, v) * smoothstep(1.03, 0.98, v);
-    ink = mix(ink, mix(water * (0.6 + 0.55 * run), water * vec3(0.42, 0.66, 0.86) * (0.5 + 0.5 * noise(vec2(x * 1900.0, h * 60.0))), still_), sheet * (0.45 + 0.5 * run));
+    ink = mix(ink, mix(water * (0.6 + 0.55 * run), water * vec3(0.66, 0.84, 0.95) * (0.5 + 0.5 * noise(vec2(x * 1900.0, h * 60.0))), still_), sheet * (0.45 + 0.5 * run));
     // Mist stands at its foot and drifts.
     float drift_ = noise(vec2(X * 130.0 - steadily(9.0), h * 170.0 - steadily(14.0)));
     ink = mix(ink, water * 0.8, (1.0 - still_) * 0.75 * exp(-x * x * 9000.0 / (1.0 + 1.5 * max(v, 0.0)) - max(v, 0.0) * 5.5 - max(-v, 0.0) * 6.0) * (0.35 + 0.9 * drift_));
