@@ -4,6 +4,7 @@
 // taken hold of, it goes with the hand, and the time runs that way for as long as it is held. A row
 // of places to go takes the picture there in plain sight and says in a sentence what it did.
 
+import { legs } from "./trip";
 import {
   altitudes, clockTime, duration, isoDay, moonName, summerTime, sunDay, wallClock, weatherWord,
   type AuroraSight, type DayNumber, type Place, type SolvarvDay, type SolvarvMonth,
@@ -189,7 +190,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     moved = true;
     $("sun-hold").classList.add("held");
     lake.classList.add("sun-used");
-  });
+    // Before the picture hears of it: what runs by itself stops first, and then the hand has hold.
+  }, true);
   addEventListener("pointerup", () => {
     if (!touched) return;
     touched = false;
@@ -245,6 +247,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   function goTo(d: number) {
     stopAll();
     moved = true;
+    el.look();
     if (d === day) return say();
     glideYear(d);
   }
@@ -483,7 +486,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       e.preventDefault();
       closePick();
       stopAll();
-      el.hold();
+      el.hold(undefined, true);
       moved = true;
       sunAt = el.minute;
       sunPace = steady;
@@ -522,13 +525,18 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   /** The time is taken to a minute of the day on show at a pace the eye can follow. */
   let sweep = 0;
   let ledOff = 0;
-  function sweepTo(m: number, done: () => void) {
+  /** The date it is on its way to, which may be a day off the one the date runs to. */
+  let bound: number | null = null;
+  /** `by` is how far the time runs to get there, back if below 0. Where it passes midnight, so does the date, to `d`. */
+  function sweepTo(d: number, m: number, by: number, done: () => void) {
     cancelAnimationFrame(sweep);
-    const from = el.minute ?? m, start = performance.now(), long = still() ? 0 : clamp(Math.abs(m - from) * 4, 700, 2400);
+    const from = m - by, start = performance.now(), long = still() ? 0 : clamp(Math.abs(by) * 4, 700, 2400);
     const step = (now: number) => {
       const t = long ? Math.min(1, (now - start) / long) : 1;
+      const at = from + by * t * t * (3 - 2 * t);
+      if (day !== d && (t >= 1 || (by > 0 ? at >= 0 : at < 1440))) setDay(d);
       if (t < 1) {
-        el.hold(from + (m - from) * t * t * (3 - 2 * t), true);
+        el.hold(wrap(at), "led");
         sweep = requestAnimationFrame(step);
       } else {
         sweep = 0;
@@ -539,7 +547,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     sweep = requestAnimationFrame(step);
   }
   /** Goes to a date and a time in plain sight, one after the other: first the date runs, and the sun's
-   *  path rises or sinks day by day, then the hours run. All the while the date stands by the sun.
+   *  path rises or sinks day by day, then the hours run, on past midnight if that is the nearer way. All the
+   *  while the date stands by the sun, and the camera makes one turn to what there is to see at the end.
    *  With `stay` the hour is left as it is. */
   function travel(d: number, m: number, done?: () => void, stay = false) {
     stopAll();
@@ -547,19 +556,28 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     const hold = $("sun-hold");
     hold.classList.add("led");
     const arrived = () => {
+      leading = false;
+      bound = null;
       ledOff = window.setTimeout(() => hold.classList.remove("led"), 1800);
       say();
       done?.();
     };
-    const hours = () => (stay ? arrived() : sweepTo(m, arrived));
-    if (d === day) hours();
-    else {
-      // The sun keeps its place in the day while the date runs, also where the clocks are changed on
-      // the way: else it would go an hour one way with the date and then back with the hours.
-      if (!stay) el.hold();
-      glideYear(d, hours);
-    }
+    // The sun keeps its place in the day while the date runs, also where the clocks are changed on
+    // the way: else it would go an hour one way with the date and then back with the hours.
+    const from = wrap((el.minute ?? m) - info(day).ahead + info(d).ahead);
+    const { start, by } = stay ? { start: d, by: 0 } : legs(day, d, from, m);
+    const hours = () => (stay ? arrived() : sweepTo(d, m, by, arrived));
+    leading = true;
+    bound = d;
+    if (start !== day && !stay) el.hold();
+    // The camera turns at once to what will be there.
+    if (stay) el.look();
+    else el.look(m, d, by);
+    if (start === day) hours();
+    else glideYear(start, hours);
   }
+  /** If a trip is leading the time to where it goes. */
+  let leading = false;
   /** Whatever runs by itself stops where it is. */
   function stopAll() {
     cancelAnimationFrame(yearRoll);
@@ -572,6 +590,9 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     }
     cancelAnimationFrame(sweep);
     sweep = 0;
+    if (leading) el.hold();
+    leading = false;
+    bound = null;
     clearTimeout(ledOff);
     $("sun-hold").classList.remove("led");
     if (el.playing) el.pause();
@@ -603,8 +624,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   /** The pressed one of the row is what the picture shows: now, the northern lights, or the date of the
    *  longest or the shortest day. */
   function mark() {
-    const { long, short } = turnsOf(parts(day).y);
-    const on: Record<string, boolean> = { now: !moved, lights: el.sight.seen, long: moved && day === long, short: moved && day === short };
+    const at = bound ?? day, { long, short } = turnsOf(parts(at).y);
+    const on: Record<string, boolean> = { now: !moved, lights: el.sight.seen, long: moved && at === long, short: moved && at === short };
     for (const b of row.querySelectorAll<HTMLElement>("[data-to]")) {
       const is = String(!!on[b.dataset.to!]);
       if (b.getAttribute("aria-pressed") !== is) b.setAttribute("aria-pressed", is);
@@ -711,7 +732,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       cleared = true;
       el.weather = w ? { cloud: 0.05, rain: 0, snowfall: 0, wind: Math.min(w.wind, 3), temperature: w.temperature, snow: w.snow } : { cloud: 0.05, rain: 0, snowfall: 0, wind: 2 };
       if (cloud > 0.25) said.push(`The clouds were cleared away so the ${lightsName()} show.`);
-    } else if (sight.seen) return;
+    } else if (sight.seen) return el.look();
     let raised = "";
     // A storm just strong enough puts them low at the horizon. One step more is a show.
     if (sight.kp < sight.needs + 1.5) {
@@ -720,7 +741,10 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       else setStorm(raised);
     }
     if (!el.sight.dark) said.push(toDark());
-    else stopAll();
+    else {
+      stopAll();
+      el.look();
+    }
     if (raised) said.push(`${Lights()} ${said.length ? "also " : ""}need an active sun, so solar activity was set to ${STORMS[raised]}.`);
     note.textContent = said.join(" ");
   }
@@ -728,6 +752,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   function chooseStorm(kp: string) {
     stopAll();
     setStorm(kp);
+    el.look();
     // Asking for a storm is asking to see the lights: if the sky is too light for them, it goes dark.
     const sight = el.sight;
     if (kp !== "live" && Number(kp) >= sight.needs && !sight.dark) $("lights-note").textContent = toDark();
@@ -786,6 +811,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     /** The date was picked somewhere else on the page, and the picture already has it. */
     picked(d: DayNumber) {
       stopAll();
+      el.look();
       day = shown = d;
       if (d !== today().day) moved = true;
       say();
@@ -797,6 +823,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       at = now;
       closePick();
       stopAll();
+      el.look();
       $("w-place").textContent = o.name();
       $("go-lights").textContent = Lights();
       if (!moved) setDay(today().day);
