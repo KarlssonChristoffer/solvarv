@@ -114,9 +114,9 @@ vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, f
   vec4 land = vec4(0.0);
   // The ground is either the point's, which is low at its end so that the bay is seen behind it, or the bay's.
   float to_ = 0.001 - wet_ + (0.0065 + 1.6 * top_) * near_ * (1.6 - 0.6 * near_) * (1.0 - 0.5 * uYear.x);
-  bool front = near_ > 0.0 && y < to_;
+  bool front = near_ > 0.0 && y < to_ + 0.5 * edge;
   float foot = front ? wet_ : bay_;
-  vec4 soil = vec4(mix(bank(t, y + foot, behind, shade_), haze, (front ? 0.03 : 0.46) + 0.42 * thick), 1.0) * under(-foot - y) * (front ? 1.0 : under(y - top_));
+  vec4 soil = vec4(mix(bank(t, y + foot, behind, shade_), haze, (front ? 0.03 : 0.46) + 0.42 * thick), 1.0) * under(-foot - y) * under(y - (front ? to_ : top_));
   // The row behind, the land round the bay, a row on it, the points before it, and the row nearest to us.
   for (int i = 0; i < 9; i++) {
     if (i == (front ? 6 : 3)) land = land * (1.0 - soil.a) + soil;
