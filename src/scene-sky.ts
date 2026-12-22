@@ -169,16 +169,25 @@ export const AHEAD = `vec3 sky(vec2 p, float soft) {
 ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   vec3 back = c;
   c = clouds(c, p, q, e, near, golden, side, thin);
-  // The moon is far brighter than the cloud in front of it, so a thin one hardly dims it. Behind a thicker one
-  // it loses its edge, and behind a thick one it is only a light in the cloud: the cloud's own drops spread
-  // what gets through, strongest where the cloud thins out. Whitest close in, with a copper rim round that.
+  // The moon behind the clouds. They are lit by it already: wool is what they give of their own light here, and
+  // bare is how much of the sky behind them shows. The eye sees less of a cloud's light close to a lamp as bright as
+  // the moon, so there it is held back, and the moon's face stands out from it.
   if (moony > 0.003) {
-    float hide = mix(shut, 0.55 + 0.45 * shut, veil), straight = 1.0 - smoothstep(0.15, 1.0, hide);
-    c = max(c + back * on * max(straight - 1.0 + shut, -0.55 * veil), 0.0);
-    float spread = smoothstep(0.02, 0.5, hide) * (1.0 - 0.7 * exp(-off_ * 7.0) * smoothstep(0.35, 1.0, hide)) * (1.0 + 0.7 * veil), t = off_ / face;
-    vec3 drops = tint * mix(vec3(0.90, 0.95, 1.0), vec3(1.0, 0.80, 0.62), 0.55 * bell((t - 2.0) / 0.8) * thin);
-    float smear = 1.0 - smoothstep(0.5, 1.7, length(s));
-    c = screen_(c, moony * drops * spread * (smear * 0.34 * share + exp(-off_ * 20.0) * 0.38 + exp(-off_ * 7.0) * 0.26 + exp(-off_ * 2.4) * 0.12));
+    float bare = 1.0 - shut, near_ = moony * exp(-off_ * 9.0);
+    vec3 wool = max(c - back * bare, 0.0);
+    wool *= mix(vec3(1.0), tint, 0.7 * near_) / (1.0 + 0.7 * near_ * grey(wool));
+    // The moon is far brighter than a cloud, so a thin one hardly dims it, and little is seen of that cloud against
+    // it. As the cloud gets thicker its own light takes over, so the disc is never darker than what is round it.
+    float straight = 1.0 - smoothstep(0.15, 1.0, shut);
+    // bright is where its lit face is: the part in shadow is sky, and has all of the cloud over it.
+    float bright = on * smoothstep(0.45, 0.7, grey(back));
+    c = max(wool * (1.0 - 0.8 * bright * straight) + back * (bare + bright * max(straight - bare, 0.0)), wool + back * bare * (1.0 - 0.15 * bright));
+    // Behind more cloud it loses its edge and is a soft, pale disc, still with its phase and a hint of its seas. It
+    // shows where the cloud lets most light through, and the thick middle of a heap hides it.
+    float lets = smoothstep(0.16, 0.62, grey(wool) / max(shut, 0.05)), rim_ = length(s);
+    vec3 n = vec3(s, sqrt(max(0.0, 1.0 - min(rim_ * rim_, 1.0))));
+    float ghost = (1.0 - smoothstep(0.4, 1.45, rim_)) * smoothstep(-0.35, 0.35, dot(n, uLunar.xyz)) * mix(1.0, 0.3 + 0.85 * grey(back), 1.0 - smoothstep(0.55, 0.95, rim_));
+    c = screen_(c, moony * mix(vec3(0.90, 0.94, 1.0), vec3(1.0), ghost) * tint * smoothstep(0.35, 0.95, shut) * lets * (ghost * 0.62 + exp(-off_ * 22.0) * 0.24 + exp(-off_ * 7.0) * 0.14));
   }
   float r = length(d), size = mix(0.034, 0.014, smoothstep(3.0, 26.0, a));
   // Ice crystals in thin high cloud bend the light into a ring 22 degrees from the sun or the moon:
@@ -213,9 +222,9 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   c = mix(c, mix(low, top, 0.35) * 1.12, veil * (1.0 - shut) * 0.8 * exp(-r * 1.6));
   // The glow close round it is as flat as the disc, so that behind a hill no ring of it stands over
   // the ridge where the disc is not.
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, flat_ - 1.0) * size * 17.0) * mix(0.4, 0.46, smoothstep(0.0, 14.0, a)) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a) * (1.0 - 0.6 * veil) * (1.0 - 0.6 * hide));
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, flat_ - 1.0) * size * 17.0) * mix(mix(0.4, 0.46, smoothstep(0.0, 14.0, a)), 0.14, high) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a) * (1.0 - 0.6 * veil) * (1.0 - 0.6 * hide));
   float out_ = max(0.0, r - size * 0.8);
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - vec3(1.0, 0.99, 0.96) * (exp(-out_ * 42.0) * 0.70 * open_ + exp(-out_ * 13.0) * 0.34 * (1.0 - 0.8 * hide) + exp(-out_ * 4.0) * 0.10) * high);
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - vec3(1.0, 0.99, 0.96) * (exp(-out_ * 48.0) * 0.62 * open_ + exp(-out_ * 15.0) * 0.27 * (1.0 - 0.8 * hide) + exp(-out_ * 4.0) * 0.12) * high);
   c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(hot, vec3(1.0, 0.98, 0.94), 0.5) * (exp(-r * 22.0) * mix(0.46, 0.66, veil) + exp(-r * 7.0) * 0.27 + exp(-r * 2.6) * 0.30 * veil) * hide * (1.0 - open_ * 0.5) * (1.0 - 0.15 * shut * veil) * smoothstep(-2.0, 2.0, a));
   c = min(mix(c, mix(hot, vec3(1.0, 0.985, 0.96), max(veil * 0.7, high)), disc), 1.0);
   return c;

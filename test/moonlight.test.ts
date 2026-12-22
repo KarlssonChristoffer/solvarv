@@ -21,7 +21,7 @@ function sum(from: string, ...names: string[]) {
 }
 
 test("a cloud that goes in front of the moon dims it bit by bit", () => {
-  const straight = sum("straight = ", "hide");
+  const straight = sum("straight = ", "shut");
   expect(straight(0)).toBe(1);
   expect(straight(1)).toBe(0);
   for (let i = 1; i <= 50; i++) {
@@ -29,6 +29,28 @@ test("a cloud that goes in front of the moon dims it bit by bit", () => {
     expect(less).toBeGreaterThanOrEqual(0);
     expect(less).toBeLessThan(0.05);
   }
+});
+
+test("the moon is never darker than the lit cloud round it, and keeps its face behind a thin one", () => {
+  const straight = sum("straight = ", "shut");
+  const line = /\n +c = (max\(wool .*);/.exec(AHEAD)?.[1];
+  expect(line).toBeTruthy();
+  const seen = new Function("max", "wool", "back", "bare", "bright", "straight", `return ${line}`);
+  const at = (shut: number, cloud: number, back: number, bright: number): number => seen(Math.max, shut * cloud, back, 1 - shut, bright, straight(shut));
+  // Its glow in the sky next to it, and a sea and a bright land on its face, as `behind` paints them.
+  const glow = 0.58, sea = 0.7, land = 0.95;
+  for (let i = 0; i <= 50; i++) for (const cloud of [0.1, 0.3, 0.5, 0.7]) {
+    const round = at(i / 50, cloud, glow, 0);
+    expect(at(i / 50, cloud, sea, 1), `${i / 50} ${cloud}`).toBeGreaterThan(round - 0.01);
+    if (i <= 20) expect(at(i / 50, cloud, land, 1) - at(i / 50, cloud, sea, 1)).toBeGreaterThan(0.12);
+    if (i <= 20) expect(at(i / 50, cloud, land, 1)).toBeLessThan(1);
+  }
+});
+
+test("behind a thick cover the moon is a soft disc without an edge", () => {
+  const edge = /ghost = \(1\.0 - smoothstep\(([\d.]+), ([\d.]+), rim_\)\)/.exec(AHEAD);
+  expect(edge).toBeTruthy();
+  expect(Number(edge![2]) - Number(edge![1])).toBeGreaterThan(0.5);
 });
 
 test("the sun does not shine bare through a thin place in a whole cover of cloud", () => {
