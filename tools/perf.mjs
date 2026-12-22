@@ -371,7 +371,9 @@ const timer = (gl) => {
   return timers.get(gl);
 };
 if (!timer(document.createElement("canvas").getContext("webgl2"))) return { error: "Firefox gave no timer" };
-let frameNo = 0, passNo = 0, timing = false, draws = 0;
+let frameNo = 0, passNo = 0, timing = false, draws = 0, linked = 0;
+const link = P.linkProgram;
+P.linkProgram = function (p) { linked++; return link.call(this, p); };
 const open = [], sums = new Map();
 const raf = W.requestAnimationFrame.bind(W);
 W.requestAnimationFrame = (cb) => raf((t) => { frameNo++; passNo = 0; cb(t); });
@@ -407,15 +409,16 @@ const collect = () => {
 const result = {};
 for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "camp", "northern lights"].filter((n) => SCENES[n])) {
   const e = picture(SCENES[name]);
-  // Ready once it draws as many times a frame for two seconds: every program it uses is built.
+  // Ready once it has drawn a hundred frames and three seconds without a new program. The number of
+  // draws a frame never settles: birds and animals come and go.
   const start = performance.now();
-  let calls = -1, steady = performance.now();
+  let since = start, drawn = 0, links = linked;
   while (performance.now() - start < 60000) {
     const before = draws;
     await frame();
-    const now = draws - before;
-    if (now !== calls) { calls = now; steady = performance.now(); }
-    if (calls > 0 && performance.now() - steady > 2000) break;
+    if (linked !== links) { links = linked; since = performance.now(); drawn = 0; }
+    else if (draws > before) drawn++;
+    if (drawn > 100 && performance.now() - since > 3000) break;
   }
   sums.clear();
   passes.clear();
