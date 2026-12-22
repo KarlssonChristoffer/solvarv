@@ -21,27 +21,27 @@ float nearR(float t) {
 }
 // How far under the horizon the water meets the land in the bays, and how much further down on the points before them.
 float bayR(float t) { return 0.0082 + 0.0075 * smoothstep(0.25, 0.75, oneR(t, 6.0, 4.0)) + 0.001 * oneR(t, 47.0, 2.0); }
-float pointR(float t, float n) { return n > 0.0 ? 0.0045 + 0.0066 * smoothstep(0.2, 0.8, oneR(t, 3.0, 2.0)) + 0.002 * sqrt(n) : 0.0; }
+float pointR(float t) { return 0.0052 + 0.0068 * smoothstep(0.2, 0.8, oneR(t, 3.0, 2.0)); }
 // How high the ground is behind the water's edge with that wood on it. It is all of the shore that nothing shines through.
 float groundR(float t) { return (0.002 * oneR(t, 7.0, 3.0) + 0.0075 * oneR(t, 150.0, 1.0)) * (0.4 + 0.6 * uLand.y); }
-// How far under the horizon the foot of the tree asked for last is.
-float foot_ = 0.0;
+// Those two depths here, worked out once for all the trees, and how far under the horizon the foot of the tree asked for last is.
+float bay_ = 0.0, wet_ = 0.0, foot_ = 0.0;
 // The n:th place for a tree in one of the three rows, 0 the one farthest off: how far to the side of its middle the tree stands, in
 // places, how high over the horizon it reaches, 0 where none grows, which kind it is, and a number of its own.
 float rowOf_(float row) { return steps_(108.0 - 21.0 * row); }
 vec4 planted(float row, float n) {
   float many = rowOf_(row), w = mod(n, many), t = (w + 0.5) / many;
-  float h = hash(vec2(w, 21.0 + row)), g = hash(vec2(w, 27.0 + row)), k = hash(vec2(w, 33.0 + row));
+  float h = hash(vec2(w, 21.0 + row)), k = hash(vec2(w, 33.0 + row)), g = fract(h * 37.0 + k * 11.0);
   // They stand in groups with openings between them, one kind here and another there.
-  float group = smoothstep(0.15, 0.8, oneR(t, 8.0, 3.0 + 6.0 * step(1.5, row))), kind_ = 0.55 * k + 0.45 * oneR(t, 6.0, 17.0 + row);
+  float group = smoothstep(0.15, 0.8, oneR(t, 8.0, 3.0 + 6.0 * step(1.5, row))), kind_ = 0.55 * k + 0.45 * (0.5 + 0.5 * sin(TAU * steps_(3.0) * t + 2.0 * row));
   // In the north they are few and low, so that the mountains and the midnight sun are seen over them.
   float north_ = smoothstep(24.0, 42.0, abs(fract(t + 0.5) - 0.5) * 360.0);
   float grows = step(g, mix(row > 1.5 ? 0.7 : 0.3, 1.0, smoothstep(0.05, 0.22, group)) * mix(0.35, 1.0, north_));
   // All three rows leave openings with only young trees in them, closer together than the sun is wide, so that some of it
   // always comes through.
   float gap = (t + (k - 0.5) * 0.6 / many) * steps_(18.0), r_ = hash(vec2(floor(gap), 45.0)), way = abs(fract(gap) - 0.5 - (r_ - 0.5) * 0.35);
-  float open_ = 1.0 - step((kind_ > 0.66 || h > 0.84 ? 0.26 : 0.17) + 0.12 * smoothstep(0.55, 0.8, fract(r_ * 9.0)), way), n_ = nearR(t), bay = bayR(t);
-  foot_ = row > 1.5 && n_ > 0.1 ? (bay + pointR(t, n_)) * (0.8 + 0.14 * g) : bay * (0.3 + 0.3 * row + 0.1 * g);
+  float open_ = 1.0 - step((kind_ > 0.66 || h > 0.84 ? 0.26 : 0.17) + 0.12 * smoothstep(0.55, 0.8, fract(r_ * 9.0)), way), n_ = nearR(t);
+  foot_ = row > 1.5 && n_ > 0.1 ? wet_ * (0.8 + 0.14 * g) : bay_ * (0.3 + 0.3 * row + 0.1 * g);
   float tall = (0.0115 + 0.0095 * h + 0.0085 * h * h * h + 0.0125 * group) * (0.84 + 0.15 * n_) * mix(1.0, 0.4 + 0.18 * k, open_) * mix(0.38, 1.0, north_) * uLand.y;
   return vec4((k - 0.5) * 0.6, tall * grows, uLand.w > 0.5 ? 2.0 : kind_ < 0.5 ? 0.0 : kind_ > 0.66 ? 2.0 : h > 0.84 && open_ < 0.5 ? 1.0 : 3.0, fract(h * 17.0 + k));
 }
@@ -90,16 +90,19 @@ vec3 bank(float t, float up_, float behind, vec3 shade_) {
   return mix(c, shade_ * (0.4 + 0.5 * bright), uYear.x * mix(0.5, 0.95, max(low_, stones))) + key * vec3(0.9, 0.7, 0.3) * behind * 0.12 * bright;
 }
 vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, float lowSun) {
-  float near_ = nearR(t), bay_ = bayR(t), wet_ = bay_ + pointR(t, near_), got = 0.0, top_ = groundR(t), toSun = clamp((sun.x - p.x) * uWide * 9.0, -1.0, 1.0);
+  float near_ = nearR(t), got = 0.0, top_ = groundR(t), toSun = clamp((sun.x - p.x) * uWide * 9.0, -1.0, 1.0);
+  bay_ = bayR(t);
+  wet_ = bay_ + pointR(t);
+  float edge_ = near_ > 0.0 ? wet_ : bay_;
   line_ = mix(bay_, wet_, smoothstep(0.0, 0.25, near_));
   if (y > 0.046) return c;
   vec3 shade_ = mix(white, top * 1.15, 0.55);
   // Under the water's edge lies the bank's own shade, which the lake's blurred mirror image reads a little of.
-  c = mix(mix(lit(vec3(0.06, 0.08, 0.045), 0.3), shade_ * 0.8, uYear.x), c, under(-wet_ - y));
+  c = mix(mix(lit(vec3(0.06, 0.08, 0.045), 0.3), shade_ * 0.8, uYear.x), c, under(-edge_ - y));
   // Low down in the picture is written how much of the sun is hidden. There the same trees are asked how much they stand
   // in front of it. Each hides as much as there is of it before the disc, so it glides.
   bool asked = y < HIDDEN_AT + 0.007;
-  if (asked ? lowSun <= 0.0 : y < -wet_ - 0.004) return c;
+  if (asked ? lowSun <= 0.0 : y < -edge_ - 0.004) return c;
   float behind = exp(-abs((sun.x - p.x) * uWide) * 2.6) * (1.0 - smoothstep(6.0, 30.0, a)) * (1.0 - 0.8 * veil);
   vec4 land = vec4(0.0);
   // The ground is either the point's, which is low at its end so that the bay is seen behind it, or the bay's.

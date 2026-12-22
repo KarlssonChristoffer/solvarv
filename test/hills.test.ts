@@ -25,7 +25,7 @@ const MATHS = `
   const degrees = (x) => x * 180 / Math.PI, asin = Math.asin;
   const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const SPAN = ${ROUND} / 1.15, uCeil = ${CEILING}, SHORE = ${SHORE}, uYear = [0, 0, 0, 0], uLand = [0, ${TREES}, 0, 0], broad = 0.24;
-  let foot_ = 0; const V = (...v) => v, ISLE_A = 0.83, ISLE_B = 0.14;
+  let foot_ = 0, bay_ = 0, wet_ = 0; const TAU = 2 * Math.PI, sin = Math.sin; const V = (...v) => v, ISLE_A = 0.83, ISLE_B = 0.14;
   function hash(p) { let x = f32(fract(f32(p[0] * 123.34))), y = f32(fract(f32(p[1] * 456.21))); const d = f32(x * (x + 45.32) + y * (y + 45.32)); x = f32(x + d); y = f32(y + d); return fract(f32(x * y)); }
 `;
 // Every function but the ridges' own is left as it is. That one ends in a vector times a number, which is taken apart.
@@ -33,7 +33,7 @@ const ridges = () => body("ridges").replace(/return V\((.*)\) \* (.*);/, "return
 const parts = ["steps_", "oneR", "hillR", "fells", "fell", "beyond", "nearR", "bayR", "pointR", "groundR", "rowOf_", "planted"].map(body).join("\n");
 const tallest = new Function("t", `${MATHS}${parts}\n${ridges()}
   ${line("vec3 hills = ")} ${line("float h0 = ")} ${line("float h1 = ")}
-  return { hills: Math.max(h0, h1, h2), plain: Math.max(...hills), shore: groundR(t), water: bayR(t) + pointR(t, nearR(t)) };`) as (t: number) => { hills: number; plain: number; shore: number; water: number };
+  return { hills: Math.max(h0, h1, h2), plain: Math.max(...hills), shore: groundR(t), water: bayR(t) + (nearR(t) > 0 ? pointR(t) : 0) };`) as (t: number) => { hills: number; plain: number; shore: number; water: number };
 
 const STEPS = 6400;
 const round = Array.from({ length: STEPS }, (_, i) => tallest(i / STEPS));
