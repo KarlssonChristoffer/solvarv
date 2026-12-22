@@ -1,3 +1,4 @@
+import { SEATS } from "./trees.js";
 import { dice } from "./air.js";
 
 /** What lives in the trees of the day view: squirrels, small birds and a woodpecker by day, crows on the
@@ -41,6 +42,29 @@ export function groundAt(u: number, X: number): number {
     + 0.085 * (one(X * 11 + 3) - 0.5) + 0.03 * (one(X * 27) - 0.5) + 0.01 * (one(X * 71) - 0.5));
 }
 
+/** The scene's `noise`. */
+export function noise(x: number, y: number): number {
+  const i = Math.floor(x), j = Math.floor(y), f = ease(x - i), at = (a: number, b: number) => hash(a & 255, b & 255);
+  return mix(mix(at(i, j), at(i + 1, j), f), mix(at(i, j + 1), at(i + 1, j + 1), f), ease(y - j));
+}
+const HEARTH_X = 0.5, HEARTH_DEEP = 0.125;
+/** How high the plants of one row stand at a place, in picture heights, as `growth` in the scene has them. */
+function rowAt(x: number, r: number): number {
+  const near = 2 ** (r / 9), tall = 0.17 * near, wide = 1.3 * tall, cell = x / wide + 7.3 * hash(r, 201), i = Math.floor(cell), h = hash(i, r + 211);
+  const fx = ((i + 0.5 - cell) * wide + x) * 1.7 / near, fy = 1.73 / near;
+  if (noise(fx * 0.45 + 3, fy * 0.45 + 3) < 0.16 + 0.34 * h || Math.hypot(fx - (HEARTH_X * 1.7) / HEARTH_DEEP, fy - 1.73 / HEARTH_DEEP) < 2.7) return 0;
+  return tall * Math.max(0, 1 - 2.2 * (cell - i - 0.5) ** 2);
+}
+/** How high what lives on the ground goes over it there, in picture heights: it follows the plants up and
+ *  down, on their lower twigs, so that their tops hide its feet. On open ground and on snow that is 0. */
+export function footing(x: number, deep: number, frost: number): number {
+  if (frost > 0.5) return 0;
+  const r = Math.log2(deep + 0.02) * 9, n = Math.floor(r), m = metre(deep);
+  // It takes no notice of each leaf, only of how high they are round about.
+  const round = (row: number) => [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].reduce((sum, off) => sum + rowAt(x + off * m, row), 0) / 7;
+  return 0.55 * mix(round(n + 1), round(n + 2), r - n);
+}
+
 /** A near pine on the headland: where along the horizon from north it stands, in picture heights, how
  *  far under the horizon its foot is, how tall it is in the picture, and its own two numbers. */
 export interface Pine { at: number; deep: number; tall: number; h: number; g: number; camp: boolean }
@@ -67,14 +91,12 @@ const PERCHES: Perch[] = PINES.flatMap((p) => {
     const far = stemHalf(p, t) + 0.35 * p.tall * (0.018 + 0.022 * fract(p.g * 7 + m));
     out.push({ x: stemAt(p, t) + side * far, y: foot + t * p.tall + 0.45 * far + 0.002 * p.tall, deep: p.deep, sway: 0.034 * p.tall * t * t, gust: p.at, own: p.h, on: "stub" });
   }
-  // Under the crown of the camp's two pines, whose numbers are exact, the lowest limbs are free to sit on.
-  if (p.camp) for (const m of [4, 5]) {
-    const a = hash(Math.fround(p.h * 91 + m), 3), b = hash(Math.fround(p.g * 57 + m), 4), side = (m % 2) * 2 - 1, lift = (m - 4) / 4;
-    const reach = p.tall * (0.045 + 0.15 * a) * (1 - 0.85 * lift * lift), up = p.tall * (0.655 + 0.29 * lift + 0.035 * (b - 0.5));
-    const thick = p.tall * (0.046 + 0.022 * a) * (0.8 + 0.8 * lift * (1 - lift));
-    const along = 0.42, y = mix(up - reach * 0.6 - thick, up - thick * 0.4, along * (2 - along)) + p.tall * 0.03 * Math.sin(along * 7 + b * 30) * along * (1 - along);
-    if (reach < p.tall * 0.09) continue;
-    out.push({ x: stemAt(p, y / p.tall) + side * reach * along, y: foot + y + p.tall * 0.004, deep: p.deep, sway: 0.034 * p.tall * (y / p.tall) ** 2, gust: p.at, own: p.h, on: "limb" });
+  // In the crowns of the camp's two pines the lower limbs are bare near the stem, and free to sit on.
+  if (p.camp) for (const seat of SEATS[p.h < 0.5 ? 0 : 1]!) {
+    const x = seat.x * (p.g < 0.5 ? -1 : 1) * (0.9 + 0.24 * fract(p.h * 5)), y = foot + seat.y * p.tall, at = stemAt(p, seat.y) + x * p.tall;
+    // Not right by another place, or two birds would sit in each other.
+    if (out.some((other) => Math.hypot(other.x - at, other.y - y) < metre(p.deep) * 0.4)) continue;
+    out.push({ x: at, y, deep: p.deep, sway: 0.034 * p.tall * seat.y ** 2, gust: p.at, own: p.h, on: "limb" });
   }
   // And on the ground at its foot.
   for (const side of [-1, 1]) {
@@ -123,6 +145,8 @@ export interface Creature {
   sway: number; gust: number; own: number;
   /** While it goes round behind a stem: how far to the right of it the stem's middle is, and half how wide that is. */
   hidden: { aside: number; half: number } | null;
+  /** If it is down among the plants, and those nearer than it hide some of it. */
+  among: boolean;
   show: number;
 }
 
@@ -141,7 +165,7 @@ export interface Wilds {
 
 /** How long a squirrel's round is: down one tree, over the ground and up the next. */
 const ROUNDS = 52;
-const at0 = { sway: 0, gust: 0, own: 0, hidden: null, coat: 0, look: 0, limb: 0, mood: 0 };
+const at0 = { sway: 0, gust: 0, own: 0, hidden: null, among: false, coat: 0, look: 0, limb: 0, mood: 0 };
 
 /** Bursts and stops, as a squirrel climbs: how far it is through its climb, 0 to 1, which burst it is in, and how far through that. */
 function bursts(k: number, many: number) {
@@ -150,7 +174,7 @@ function bursts(k: number, many: number) {
 }
 
 /** A squirrel in a row of trees that it goes up and down along, one tree on each round. */
-function squirrel(seconds: number, own: number, row: Pine[], show: number, out: Creature[], halt = 0.5) {
+function squirrel(seconds: number, own: number, row: Pine[], sky: Wilds, show: number, out: Creature[], halt = 0.5) {
   if (row.length < 2 || show <= 0) return;
   const n = Math.floor(seconds / ROUNDS), t = seconds - n * ROUNDS;
   const lap = 2 * (row.length - 1), place = (k: number) => { const i = ((k % lap) + lap) % lap; return row[i < row.length ? i : lap - i]!; };
@@ -183,7 +207,8 @@ function squirrel(seconds: number, own: number, row: Pine[], show: number, out: 
   // It comes down onto the ground from the stem, and goes up from it.
   const off = 1 - ease(ramp(17, 17.6, t)), on = ease(ramp(32.4, 33, t)), tip = off - on;
   const height = mix(LOW * from.tall, LOW * to.tall, k > 0.5 ? 1 : 0) * Math.max(off, on);
-  out.push({ ...at0, kind: SQUIRREL, x: mix(start, end, k), y: SHORE - deep + height + (moving ? Math.abs(Math.sin(hops * Math.PI)) * 0.13 * metre(deep) : 0), deep, size: size(deep),
+  const x = mix(start, end, k), over = footing(x, deep, sky.frost) * (1 - Math.max(off, on));
+  out.push({ ...at0, among: true, kind: SQUIRREL, x, y: SHORE - deep + over + height + (moving ? Math.abs(Math.sin(hops * Math.PI)) * 0.13 * metre(deep) : 0), deep, size: size(deep),
     turn: way > 0 ? (-tip * Math.PI) / 2 : Math.PI + (tip * Math.PI) / 2, back: way, limb: moving ? Math.cos(hops * TAU) : 0, look: twitch,
     mood: Math.max(step(17.7, 18, t) * (1 - step(18.2, 18.5, t)), step(22.5, 22.9, t) * (1 - step(26.6, 27, t)), step(31.5, 31.8, t) * (1 - step(32, 32.3, t))), show });
 }
@@ -224,7 +249,8 @@ function songbird(seconds: number, i: number, sky: Wilds, show: number, out: Cre
   const flip = dice(Math.floor(seconds / 1.7) + i * 17, 73) < 0.5 ? -1 : 1;
   // On the ground it picks up seeds, and hops between.
   const peck = b.on === "ground" ? Math.max(0, Math.sin(seconds * 6.5 + i)) ** 4 : 0, hop = b.on === "ground" ? Math.max(0, Math.sin(seconds * 2.1 + i * 3)) ** 12 * 0.05 * metre(b.deep) : 0;
-  out.push({ ...at0, ...b, kind: SONGBIRD, y: b.y + hop, size: metre(b.deep) * 0.25, turn: (flip < 0 ? Math.PI : 0) - flip * peck * 0.75, back: flip, look: glance(seconds, 74 + i, 1.1), coat, show });
+  const ground = b.on === "ground";
+  out.push({ ...at0, ...b, among: ground, kind: SONGBIRD, y: b.y + hop + (ground ? footing(b.x, b.deep, sky.frost) : 0), size: metre(b.deep) * 0.25, turn: (flip < 0 ? Math.PI : 0) - flip * peck * 0.75, back: flip, look: glance(seconds, 74 + i, 1.1), coat, show });
 }
 
 /** A woodpecker, which goes up a stem in small jumps and stops to drum. */
@@ -320,10 +346,10 @@ export function wildlifeAt(seconds: number, sky: Wilds): Creature[] {
   }
   if (day > 0) {
     const west = PINES.filter((p) => p.at < 0), east = PINES.filter((p) => p.at > 0);
-    squirrel(seconds, 1, west, day, out);
-    squirrel(seconds + ROUNDS / 2, 2, east, day, out);
+    squirrel(seconds, 1, west, sky, day, out);
+    squirrel(seconds + ROUNDS / 2, 2, east, sky, day, out);
     // It stops short of the other when that stops.
-    if (dice(Math.floor((seconds - 2.4) / ROUNDS), 111) < 0.45) squirrel(seconds - 2.4, 1, west, day, out, 0.3);
+    if (dice(Math.floor((seconds - 2.4) / ROUNDS), 111) < 0.45) squirrel(seconds - 2.4, 1, west, sky, day, out, 0.3);
     pecker(seconds, day, out);
     for (let i = 0; i < SMALL; i++) songbird(seconds, i, sky, day, out);
     for (let i = 0; i < CROWS; i++) crow(seconds, i, sky, day, out);

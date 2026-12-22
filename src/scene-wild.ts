@@ -7,7 +7,8 @@ export const WILDS = 28;
  *  uWildA: across and up in the picture, both in picture heights, how long it is, and which way its nose points.
  *  uWildB: what it is, which side its back is, its limbs, and how much it flies or sits up.
  *  uWildC: how far the wind moves what it sits on, where that stands, that tree's own number, and how much of it shows.
- *  uWildD: the stem it is behind, from it to the stem's middle and half as wide as that, how it holds its head or tail, and its coat. */
+ *  uWildD: the stem it is behind, from it to the stem's middle and half as wide as that, or instead of the
+ *  latter, below 0, how far under the horizon the ground is where it goes among the plants, how it holds its head or tail, and its coat. */
 export const WILD = `uniform vec4 uWildA[${WILDS}], uWildB[${WILDS}], uWildC[${WILDS}], uWildD[${WILDS}];
 uniform float uWilds;
 float lap;  // a pixel, in the animal's own measure
@@ -214,6 +215,20 @@ void main() {
     if (one_.a < 0.004) continue;
     // Behind a stem it is seen only to the sides of it.
     float show = C.w * (D.y > 0.0 ? smoothstep(-0.7, 0.7, (abs(r.x - D.x) - D.y) / uPixel) : 1.0);
+    if (D.y < 0.0) {
+      // Down among the plants, those that stand nearer than it are in front of it.
+      float e_ = 1.0 + uHead.y * HEAD_UP, inl = (SHORE - vAt.y) / e_, nearest = rowOf(-D.y), cover = 0.0;
+      float Xg = (fract(turnAt(vAt.x) + 0.5) - 0.5) * ROUND + asideOf(inl);
+      if (uYear.x < 0.5 && inl > 0.0) for (int k = 1; k < 5; k++) {
+        vec4 g_;
+        float row_ = rowOf(inl) + float(k);
+        if (row_ > nearest) cover = max(cover, smoothstep(-1.0, 1.0, growth(Xg, inl, row_, g_) / (uPixel * 0.8)));
+      }
+      // Of the ferns and the bushes by the camp, those are in front of it that go on below its feet.
+      cover = max(cover, smoothstep(0.75, 1.0, textureLod(uGrove, vAt, 0.0).a) * smoothstep(0.75, 1.0, textureLod(uGrove, vec2(vAt.x, SHORE + D.y * (e_ + 0.1)), 0.0).a));
+      // They reach to its belly. Its head and its back are over them, or one would see only bits of it.
+      show *= 1.0 - cover * (1.0 - smoothstep(0.16, 0.26, q.y));
+    }
     // The sun, and at night the moon, is in front of the camera: what one sees is in shade, with a bright edge toward the light.
     vec2 toSun = (dark > 0.5 ? vec2(uLuna.x * uWide, uLuna.y) : vec2(sun.x * uWide, sun.y)) - A.xy;
     float far_ = length(toSun), facing = dot(r, toSun / max(far_, 0.001)) / A.z;

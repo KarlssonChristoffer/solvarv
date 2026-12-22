@@ -42,7 +42,7 @@ for (let n = 0; n < 200; n++) {
   if (SHORE - deep + 0.02 > groundAt(Math.abs(x) / ROUND, x) || Math.hypot((x - HEARTH_X) / 0.2, (deep - HEARTH_DEEP) / 0.05) < 1) continue;
   SPOTS.push({ x, deep, y: SHORE - deep + metre(deep) * (0.2 + 0.2 * dice(n, 203)) });
 }
-const at0 = { turn: 0, back: 1, limb: 0, mood: 0, look: 0, coat: 0, sway: 0, gust: 0, own: 0, hidden: null };
+const at0 = { turn: 0, back: 1, limb: 0, mood: 0, look: 0, coat: 0, sway: 0, gust: 0, own: 0, hidden: null, among: false };
 
 const BUTTERFLIES = 8, BEES = 2;
 /** Which spot it goes to next: it wanders over the ground and does not cross it at once. Each has

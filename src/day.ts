@@ -2,6 +2,7 @@ import { css, still } from "./element.js";
 import { Feed, stormNow, type Weather } from "./live.js";
 import { size, turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
+import { Trees } from "./trees.js";
 import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
@@ -34,6 +35,9 @@ const heightAt = (curve: Float32Array, minute: number) => {
 };
 
 const surveys = new WeakMap<GL, Survey>();
+/** The grown trees of each context, painted once, and where they are kept in it. */
+const groves = new WeakMap<GL, Trees>();
+const TREES_UNIT = 1;
 /** Picture heights once round the horizon, as `ROUND` in the scene: how wide the camera sees. */
 const ROUND = 6.4;
 /** How far round from north the headland and its trees reach, in turns, as in the scene. */
@@ -563,7 +567,10 @@ export class SolvarvDay extends SolvarvPicture {
       if (!surveys.has(gl)) surveys.set(gl, new Survey(gl, 512));
       grounds.set(p, surveys.get(gl)!);
     });
-    return true;
+    // The trees are grown one at each frame. A context that has been lost has lost them too.
+    let grove = groves.get(gl);
+    if (!grove || !gl.isTexture(grove.texture)) groves.set(gl, (grove = new Trees(gl, TREES_UNIT, screen.height * devicePixelRatio > 1000 ? 1536 : 1024)));
+    return grove.grow(TREES_UNIT);
   }
 
   protected draw() {
@@ -1255,7 +1262,7 @@ export class SolvarvDay extends SolvarvPicture {
       this.#wild[0]!.of.set([across, one.y - up * 0.065 * one.deep, one.size, one.turn], m * 4);
       this.#wild[1]!.of.set([one.kind, one.back, one.limb, one.mood], m * 4);
       this.#wild[2]!.of.set([one.sway, gust, one.own, show], m * 4);
-      this.#wild[3]!.of.set([one.hidden?.aside ?? 0, one.hidden?.half ?? 0, one.look, one.coat], m * 4);
+      this.#wild[3]!.of.set([one.hidden?.aside ?? 0, one.hidden?.half ?? (one.among ? -one.deep : 0), one.look, one.coat], m * 4);
       m++;
     }
     this.#wilds = m;
@@ -1373,6 +1380,9 @@ export class SolvarvDay extends SolvarvPicture {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, ground?.done ? ground.ground : null);
     gl.uniform1i(p.at("uGround"), 2);
+    gl.activeTexture(gl.TEXTURE0 + TREES_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, groves.get(gl)?.texture ?? null);
+    gl.uniform1i(p.at("uTrees"), TREES_UNIT);
     gl.activeTexture(gl.TEXTURE0);
   }
 

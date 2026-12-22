@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HOMELAND } from "../src/scene-day";
-import { CROW, OWL, PECKER, PINES, POINT_DEEP, SONGBIRD, SQUIRREL, groundAt, hash, wildlifeAt, type Creature, type Wilds } from "../src/wildlife";
+import { CROW, OWL, PECKER, PINES, POINT_DEEP, SONGBIRD, SQUIRREL, groundAt, hash, wildlifeAt, type Creature, type Wilds, footing } from "../src/wildlife";
 
 const sky = (more: Partial<Wilds> = {}): Wilds => ({ sun: 20, falling: 0, wind: 0.2, fog: 0, thunder: 0, frost: 0, trees: 1, point: 1, ...more });
 const night = sky({ sun: -20 });
@@ -77,8 +77,8 @@ describe("the animals in the trees", () => {
   it("have no two birds sit in one place", () => {
     for (const at of moments) {
       const sitting = wildlifeAt(at, sky()).filter((one) => one.kind === SONGBIRD && one.mood === 0);
-      const spots = new Set(sitting.map((one) => `${one.x.toFixed(3)},${one.y.toFixed(1)}`));
-      expect(spots.size).toBe(sitting.length);
+      // Further apart than half a bird is long.
+      sitting.forEach((one, i) => { for (const other of sitting.slice(i + 1)) expect(Math.hypot(one.x - other.x, one.y - other.y)).toBeGreaterThan(one.size * 0.5); });
     }
   });
 
@@ -95,6 +95,28 @@ describe("the animals in the trees", () => {
     }
     expect(PINES.filter((p) => p.camp).map((p) => +p.at.toFixed(6))).toEqual([0.3, 0.58]);
     expect(PINES.filter((p) => p.at < 0).length).toBeGreaterThan(1);
+  });
+});
+
+describe("the plants on the ground", () => {
+  const steps = Array.from({ length: 900 }, (_, i) => -1 + i * 0.0022);
+  it("are where the scene draws them", () => {
+    // The formula is written twice, once for the graphics card. What a plant's place and size go by must be the same.
+    for (const line of ["tall = 0.17 * near_, wide_ = 1.3 * tall", "exp2(r / 9.0)", "7.3 * hash(vec2(r, 201.0))", "hash(vec2(i, r + 211.0))", "noise(foot * 0.45 + 3.0) < 0.16 + 0.34 * h", "< 2.7) return -1.0"]) expect(HOMELAND).toContain(line);
+  });
+  it("lift what walks over them, more where they stand high and not at all on open ground or snow", () => {
+    const over = steps.map((x) => footing(x, 0.17, 0));
+    expect(Math.max(...over)).toBeGreaterThan(0.007);
+    expect(Math.min(...over)).toBeLessThan(0.002);
+    expect(steps.every((x) => footing(x, 0.17, 1) === 0)).toBe(true);
+    // It goes up and down with them, and does not jump.
+    for (let i = 1; i < over.length; i++) expect(Math.abs(over[i]! - over[i - 1]!)).toBeLessThan(0.0025);
+  });
+  it("hide the feet of what is down among them, and nothing up in the trees", () => {
+    const seen = Array.from({ length: 2000 }, (_, i) => wildlifeAt(1_800_000_000 + i * 0.7, { sun: 30, falling: 0, wind: 0.2, fog: 0, thunder: 0, frost: 0, trees: 1, point: 1 })).flat();
+    const low = seen.filter((one) => one.among);
+    expect(new Set(low.map((one) => one.kind))).toEqual(new Set([SQUIRREL, SONGBIRD]));
+    expect(low.every((one) => one.y - (0.36 - one.deep) > -0.006 && one.y - (0.36 - one.deep) < 0.05)).toBe(true);
   });
 });
 

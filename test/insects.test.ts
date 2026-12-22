@@ -29,7 +29,7 @@ describe("the insects", () => {
     for (const at of moments) for (const sun of [30, -20]) {
       const all = insectsAt(at, sky({ sun }));
       expect(all).toEqual(insectsAt(at, sky({ sun })));
-      for (const one of all) expect(Object.values(one).every((v) => v === null || Number.isFinite(v))).toBe(true);
+      for (const one of all) expect(Object.values(one).every((v) => v === null || typeof v === "boolean" || Number.isFinite(v))).toBe(true);
       // No one view holds all that is out: the picture is less than half the way round.
       const others = wildlifeAt(at, { ...sky({ sun }), point: 1 });
       for (const mid of [-1, 0, 1, 2.1, 3.2]) expect([...all, ...others].filter((one) => Math.abs(one.x - mid) < 1.25).length).toBeLessThanOrEqual(28);
