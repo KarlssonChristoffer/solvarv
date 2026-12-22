@@ -378,6 +378,13 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
   // What stands on the ground darkens it close by.
   if (t < 0.06) lay(c, vec3(0.0), 0.5 * exp(-(off * off / (base * base * 22.0) + (y - foot) * (y - foot) / (base * base * 2.5))));
   float high = smoothstep(8.0, 40.0, a), stemOn = 0.0;
+  // The dead stubs of boughs it has shed, grey and broken off, come out from behind its edge.
+  for (int j = 0; j < 2; j++) {
+    float m = float(j), sd = fract(h * 9.0 + m * 0.5) > 0.5 ? 1.0 : -1.0, long_ = tall * (0.018 + 0.022 * fract(g2 * 7.0 + m));
+    vec2 r = vec2(off * sd, y - foot - tall * (0.42 + 0.12 * m + 0.1 * fract(h * (5.0 + m))));
+    float along = clamp(r.x / long_, 0.0, 1.0);
+    lay(c, lit(vec3(0.36, 0.25, 0.19), 0.3), under(abs(r.y - r.x * 0.45) - tall * 0.0026 * (1.0 - 0.45 * along)) * step(0.0, r.x) * step(r.x, long_));
+  }
   if (abs(nx) < 1.3 && t < 0.95) {
     // Bark in long plates with dark furrows between them near the ground, and thin, red and flaking higher up.
     float yy = y / tall, plate = noise(vec2(nx * 2.6 + h * 7.0, yy * 16.0)), furrow = smoothstep(0.03, 0.07, abs(noise(vec2(nx * 3.4 + h * 3.0, yy * 11.0)) - 0.5));
@@ -400,12 +407,6 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
     lay(c, stem, stemOn * under(foot - toe - y));
   }
   if (t < 0.0) return;
-  for (int j = 0; j < 2; j++) {
-    float m = float(j), sd = fract(h * 9.0 + m * 0.5) > 0.5 ? 1.0 : -1.0, long_ = tall * (0.018 + 0.022 * fract(g2 * 7.0 + m));
-    vec2 r = vec2(off * sd, y - foot - tall * (0.42 + 0.12 * m + 0.1 * fract(h * (5.0 + m))));
-    float along = clamp(r.x / long_, 0.0, 1.0);
-    lay(c, lit(vec3(0.2, 0.17, 0.16), 0.2), under(abs(r.y - r.x * 0.45) - tall * 0.003 * (1.0 - 0.8 * along)) * step(0.0, r.x) * step(r.x, long_));
-  }
   if (t < 0.44) return;
   // The crown gives in the wind, its outer parts the most, and they nod as they go.
   vec2 q = vec2(off / tall, t);

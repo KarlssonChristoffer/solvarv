@@ -41,6 +41,8 @@ class Pile {
   /** A straight piece from a to b, that thick at its ends. */
   stroke(what: number, tone: number, own: number, ax: number, ay: number, bx: number, by: number, wa: number, wb: number) {
     const l = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / l / 2, ny = (bx - ax) / l / 2;
+    // The next piece goes off another way, and there must be no gap where they meet.
+    if (what === WOOD) { bx += ny * wb * 0.7; by -= nx * wb * 0.7; }
     this.tri(what, tone, own, ax + nx * wa, ay + ny * wa, ax - nx * wa, ay - ny * wa, bx + nx * wb, by + ny * wb);
     if (wb > 0) this.tri(what, tone, own, ax - nx * wa, ay - ny * wa, bx - nx * wb, by - ny * wb, bx + nx * wb, by + ny * wb);
   }
@@ -149,9 +151,9 @@ function pine(seed: number, out: Pile) {
     twigs.forEach((t, i) => brush(t.x * side, t.y, side > 0 ? t.way : Math.PI - t.way, shade * (0.42 + 0.72 * (i / twigs.length)), t.size));
   };
   const stem = () => {
-    const parts = 14;
+    const parts = 48;
     for (let i = 0; i < parts; i++) {
-      const a = mix(0.56, 0.975, i / parts), b = mix(0.56, 0.975, (i + 1) / parts), w = pineStem;
+      const a = mix(0.6, 0.975, i / parts), b = mix(0.6, 0.975, (i + 1) / parts), w = pineStem;
       out.stroke(WOOD, 0.52, 0, 0, a, 0, b, w(a), w(b));
       out.stroke(WOOD, 0.8, 0, -w(a) * 0.12, a, -w(b) * 0.12, b, w(a) * 0.4, w(b) * 0.4);
     }
