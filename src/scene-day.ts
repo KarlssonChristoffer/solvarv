@@ -1303,7 +1303,7 @@ export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
   if (vAt.y > SHORE + 0.14) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 0.0); return; }
   light();
   vec3 c = far(vAt, 0.06);
-  oColour = vec4(c, vAt.y < SHORE + HIDDEN_AT + 0.007 ? hidden : vAt.y < SHORE + WATER_AT + 0.006 ? waterline(turnAt(vAt.x)) / WATER_MOST : isle_);
+  oColour = vec4(c, vAt.y < SHORE + HIDDEN_AT + 0.007 ? hidden : vAt.y < SHORE + WATER_AT + 0.006 ? line_ / WATER_MOST : isle_);
 }
 `;
 /** The bare islets to the south with their mirror images, as the picture reads them from `uIsles`. */
