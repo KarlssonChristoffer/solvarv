@@ -38,6 +38,9 @@ Being made:
 - Clouds: the dark heap beside the moon, storm clouds like boulders, pale stains in the overcast, a day cloud shaped like a wedge.
 - The glitter in September that goes out a few minutes before the sun.
 
+Queued, not to be started until Christoffer says so:
+- The fog. It looks like one flat layer over the picture, hardly changes and has little depth (seen in Kiruna, 22 December, 11:38). It should lie between things: thick in the distance and thin close by, in banks that drift, thin out and close again, round the trees and over the water, and take the light of the sun, the moon and the camp fire. The horizon shows through it now as a straight line. Best after the closer shore, which gives it trees to lie among.
+
 Before any of it goes live:
 - Loading. In Firefox on Christoffer's PC the first picture takes 13.8 s, against about 10 s on the live site.
 - Speed in each kind of weather, Chrome and WebKit, and a real phone: not measured or tried yet.
