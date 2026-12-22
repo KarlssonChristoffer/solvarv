@@ -69,6 +69,33 @@ const SCENES = {
   "camp sunrise": { ...STOCKHOLM, date: "2026-06-21", time: "03:35", weather: CLEAR },
   "camp midnight sun": { ...KIRUNA, date: "2026-06-21", time: "02:20", weather: CLEAR },
   "camp rain": { ...STOCKHOLM, date: "2026-08-12", time: "02:30", kp: 0, weather: [0.9, 0.6, 0.3, { rain: 2, wind: 9, code: 63 }] },
+  // The mountains and the waterfall in the north, mirrored in the lake, in the lights that change them.
+  "grand aurora kiruna autumn": { ...KIRUNA, date: "2026-09-25", time: "23:30", kp: 6, weather: [0.03, 0, 0, { wind: 1 }] },
+  "grand aurora kiruna winter": { ...KIRUNA, date: "2026-12-10", time: "23:30", kp: 6, weather: [0.03, 0, 0, { wind: 1, snow: 0.5 }] },
+  "grand aurora stockholm autumn": { ...STOCKHOLM, date: "2026-10-08", time: "23:20", kp: 7, weather: [0.03, 0, 0, { wind: 1, snow: 0 }] },
+  "grand aurora stockholm winter": { ...STOCKHOLM, date: "2026-12-10", time: "23:20", kp: 8, weather: [0.03, 0, 0, { wind: 1, snow: 0.4 }] },
+  "grand moon": { ...KIRUNA, date: "2026-08-28", time: "00:40", kp: 0, weather: CLEAR },
+  "grand moon winter": { ...KIRUNA, date: "2026-12-24", time: "01:30", kp: 0, weather: [0.03, 0, 0, { wind: 1, snow: 0.5 }] },
+  "grand summer night": { ...STOCKHOLM, date: "2026-06-21", time: "00:50", kp: 0, weather: CLEAR },
+  "grand midnight sun": { ...KIRUNA, date: "2026-06-21", time: "00:40", weather: CLEAR },
+  "grand midnight sun later": { ...KIRUNA, date: "2026-06-21", time: "02:30", weather: CLEAR },
+  "grand august dusk": { ...KIRUNA, date: "2026-08-08", time: "23:20", kp: 0, weather: CLEAR },
+  "grand overcast night": { ...STOCKHOLM, date: "2026-10-12", time: "23:30", kp: 0, weather: [1, 0.6, 0.3, { wind: 3 }] },
+  "grand oslo june": { lat: 61, lon: 10, tz: "Europe/Oslo", date: "2026-06-21", time: "00:50", kp: 0, weather: CLEAR },
+  // The way out to the south: the gap in the wood, the ridges behind it and the one mountain.
+  "out summer noon": { ...STOCKHOLM, date: "2026-07-08", time: "13:00", weather: CLEAR },
+  "out summer hazy": { ...STOCKHOLM, date: "2026-07-08", time: "14:00", weather: [0.35, 0.1, 0.1, { wind: 3 }] },
+  "out december noon": { ...STOCKHOLM, date: "2026-12-22", time: "11:45", weather: [0.05, 0, 0.05, { wind: 1, snow: 0.3 }] },
+  "out december sunset": { ...STOCKHOLM, date: "2026-12-22", time: "14:35", weather: [0.1, 0, 0.2, { wind: 1, snow: 0 }] },
+  "out kiruna november": { ...KIRUNA, date: "2026-11-28", time: "11:30", weather: [0.05, 0, 0.05, { wind: 1, snow: 0.3 }] },
+  "out october": { ...STOCKHOLM, date: "2026-10-12", time: "12:40", weather: [0.15, 0, 0.1, { wind: 1 }] },
+  "out moon": { ...STOCKHOLM, date: "2026-10-25", time: "23:20", kp: 0, weather: [0.05, 0, 0.05, { wind: 1 }] },
+  // Other latitudes.
+  "world singapore night": { lat: 1.29, lon: 103.85, tz: "Asia/Singapore", date: "2026-06-21", time: "12:40", weather: CLEAR },
+  "world sydney noon": { lat: -33.87, lon: 151.21, tz: "Australia/Sydney", date: "2026-06-21", time: "12:00", weather: CLEAR },
+  "world cape june": { lat: -45, lon: 170.5, tz: "Pacific/Auckland", date: "2026-06-21", time: "12:20", weather: CLEAR },
+  "world ushuaia december": { lat: -54.8, lon: -68.3, tz: "America/Argentina/Ushuaia", date: "2026-12-21", time: "12:30", weather: CLEAR },
+  "world rome june": { lat: 41.9, lon: 12.5, tz: "Europe/Rome", date: "2026-06-21", time: "13:10", weather: CLEAR },
   // The bare islets out on the lake to the south.
   "isles summer noon": { ...STOCKHOLM, date: "2026-07-08", time: "12:00", weather: CLEAR },
   "isles summer morning": { ...STOCKHOLM, date: "2026-07-08", time: "10:00", weather: CLEAR },
@@ -200,10 +227,14 @@ for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => cleanUp().t
 
 async function main() {
   mkdirSync(OUT, { recursive: true });
-  const { createServer } = await import("vite");
-  const at = await port();
-  const server = await createServer({ root: ROOT, configFile: join(ROOT, "vite.config.ts"), logLevel: "error", clearScreen: false, server: { port: at, strictPort: true, host: "127.0.0.1", hmr: false, watch: null } });
-  await server.listen();
+  // The page is put together to one script first. As many small ones it takes long to load, and where containers come and go
+  // the network changes under it and some of them never arrive.
+  const { build, preview } = await import("vite");
+  const at = await port(), built = mkdtempSync(join(tmpdir(), "solvarv-shots-page-"));
+  cleanups.push(() => rmSync(built, { recursive: true, force: true }));
+  const common = { root: ROOT, configFile: join(ROOT, "vite.config.ts"), logLevel: "error" };
+  await build({ ...common, build: { outDir: built, emptyOutDir: true, minify: false, rollupOptions: { input: join(ROOT, "tools/perf.html") } } });
+  const server = await preview({ ...common, build: { outDir: built }, preview: { port: at, strictPort: true, host: "127.0.0.1" } });
   cleanups.push(() => server.close());
 
   const profile = mkdtempSync(join(tmpdir(), "solvarv-shots-ff-"));
@@ -254,9 +285,15 @@ async function main() {
     for (const domain of ["Page", "Runtime", "Log"]) await send(`${domain}.enable`);
     await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
     if (STILL) await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-    await send("Page.navigate", { url: page });
-    // A script that is run before the new page is there would run in the old one.
-    for (let i = 0; i < 60 && (await send("Runtime.evaluate", { expression: "location.href + document.readyState" })).result?.result?.value !== `${page}complete`; i++) await sleep(250);
+    // Where containers come and go the network changes under the page, and then its scripts may not load: it is asked for again.
+    for (let tries = 0, there = false; !there && tries < 5; tries++) {
+      await send("Page.navigate", { url: page });
+      for (let i = 0; i < 40 && !there; i++) {
+        await sleep(250);
+        // A script that is run before the new page is there would run in the old one.
+        there = (await send("Runtime.evaluate", { expression: "location.href + document.readyState + !!window.solvarvReady" })).result?.result?.value === `${page}completetrue`;
+      }
+    }
   } else {
     await send("session.new", { capabilities: {} });
     await send("session.subscribe", { events: ["log.entryAdded"] });

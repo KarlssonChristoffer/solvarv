@@ -1,5 +1,5 @@
 import { dice } from "./air.js";
-import { groundAt, type Creature } from "./wildlife.js";
+import { drowned, groundAt, type Creature } from "./wildlife.js";
 
 /** The insects of the day view: butterflies and bumblebees among the bushes on the headland, dragonflies
  *  over the shore and the reeds, moths round the camp fire, and glow-worms in the grass of a midsummer
@@ -39,7 +39,7 @@ const SPOTS: Spot[] = [];
 for (let n = 0; n < 200; n++) {
   const x = -1.5 + (3 * (n + dice(n, 201))) / 200, deep = 0.14 + 0.11 * dice(n, 202);
   // Not in the fire, nor where one walks round it.
-  if (SHORE - deep + 0.02 > groundAt(Math.abs(x) / ROUND, x) || Math.hypot((x - HEARTH_X) / 0.2, (deep - HEARTH_DEEP) / 0.05) < 1) continue;
+  if (SHORE - deep + 0.02 > groundAt(Math.abs(x) / ROUND, x) || drowned(x, deep) || Math.hypot((x - HEARTH_X) / 0.2, (deep - HEARTH_DEEP) / 0.05) < 1) continue;
   SPOTS.push({ x, deep, y: SHORE - deep + metre(deep) * (0.2 + 0.2 * dice(n, 203)) });
 }
 const at0 = { turn: 0, back: 1, limb: 0, mood: 0, look: 0, coat: 0, sway: 0, gust: 0, own: 0, hidden: null, among: false };

@@ -70,5 +70,6 @@ export default defineConfig(({ mode }) => ({
   test: { exclude: [...configDefaults.exclude, ".checkpoints/**", ".swarm/**"] },
   ...(mode === "demo"
     ? { base: "./", build: { outDir: "site", rollupOptions: { input: ["index.html", "clock/index.html", "lines/index.html"] } } }
-    : { build: { lib: { entry: { solvarv: "src/index.ts", sun: "src/sun.ts", card: "src/card.ts" }, formats: ["es"] } } }),
+    // A page that uses the package has its files in a folder of its own, so the workers are looked for beside the script.
+    : { base: "./", build: { lib: { entry: { solvarv: "src/index.ts", sun: "src/sun.ts", card: "src/card.ts" }, formats: ["es"] } } }),
 }));

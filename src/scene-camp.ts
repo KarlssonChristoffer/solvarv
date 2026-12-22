@@ -461,16 +461,16 @@ vec3 both(vec3 stuff, float direct) { return lit(stuff, direct) + soft(stuff * g
 // Trees that have fallen in, a pine from the west side, torn up with its roots, and far off a birch from the
 // east, and driftwood by the near shore: from where to where each piece lies, and how thick it is at its ends.
 const vec4 LIES[10] = vec4[10](
-  vec4(-0.352, -0.071, -0.341, -0.044),
-  vec4(-0.21, -0.0595, -0.19, -0.04),
-  vec4(-0.155, -0.067, -0.166, -0.05),
-  vec4(-0.12, -0.0725, -0.1, -0.061),
-  vec4(-0.34, -0.058, -0.065, -0.081),
-  vec4(0.15, -0.042, 0.138, -0.027),
-  vec4(0.225, -0.031, 0.085, -0.046),
-  vec4(0.035, -0.1, 0.15, -0.093),
-  vec4(0.075, -0.0965, 0.088, -0.0855),
-  vec4(-0.13, -0.101, -0.06, -0.104));
+  vec4(-0.362, -0.071, -0.351, -0.044),
+  vec4(-0.255, -0.0635, -0.24, -0.047),
+  vec4(-0.225, -0.067, -0.233, -0.053),
+  vec4(-0.2, -0.0705, -0.186, -0.061),
+  vec4(-0.35, -0.058, -0.165, -0.075),
+  vec4(0.2, -0.094, 0.19, -0.081),
+  vec4(0.255, -0.086, 0.135, -0.1),
+  vec4(0.03, -0.172, 0.14, -0.163),
+  vec4(0.07, -0.169, 0.083, -0.156),
+  vec4(-0.19, -0.155, -0.12, -0.163));
 const vec2 THICK[10] = vec2[10](vec2(0.0075, 0.0055), vec2(0.0017, 0.0007), vec2(0.0014, 0.0006), vec2(0.0012, 0.0005), vec2(0.0072, 0.0026), vec2(0.001, 0.0005), vec2(0.0031, 0.0013), vec2(0.0046, 0.003), vec2(0.0013, 0.0006), vec2(0.0022, 0.0012));
 // What colour each is, and whether it lies in the water.
 const vec4 BARK[10] = vec4[10](
@@ -509,14 +509,14 @@ void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, floa
   vec2 p = vec2(X, -inl), thick = vec2(0.0012, 0.0006);
   vec4 lies, bark = vec4(0.36, 0.33, 0.29, 0.0);
   float least = 9.0, dry = max(max(uYear.y, uYear.z), uYear.x);
-  bool inlet_ = u <= 0.09;
+  bool inlet_ = u <= 0.12;
   if (!inlet_) {
     // Out along the lake a pine lies in the water on either side, from the shore and outward.
     float at = 0.93 - 0.17 * side, d_ = SHORE - groundAt(at / ROUND, at * (side * 2.0 - 1.0)), m_ = d_ / 1.7;
     lies = vec4(at - 0.5 * m_, -d_ - 0.25 * m_, at + 2.0 * m_, -d_ + 0.18 * m_);
     p.x = abs(X); thick = vec2(0.11, 0.045) * m_; bark = vec4(0.3, 0.21, 0.14, 1.0);
     glow_ = vec3(0.0); least = 0.0;
-  } else if (inl <= 0.135) {
+  } else if (inl <= 0.21) {
   // m is a metre there, in the picture.
   float wIn = shoreAt(X, inl), m = (inl + 0.012) / 1.7, open_ = 1.0 - uLand.x;
   vec3 shade_ = mix(white, top * 1.15, 0.55);
@@ -541,7 +541,7 @@ void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, floa
   }
   float off_ = (wIn - u) * ROUND / m;
   // Water lilies float in the shallows in summer, in patches, a few of them in flower.
-  if (open_ > 0.5 && dry < 0.5 && inl > 0.03 && off_ > 0.2 && off_ < 4.5) {
+  if (open_ > 0.5 && dry < 0.5 && inl > 0.03 && off_ > 0.15 && off_ < 1.3 + 0.8 * smoothstep(0.08, 0.05, inl)) {
     vec2 w = vec2(X * 1.7, 1.73) / (inl + 0.012) * vec2(1.7, 1.1), id = floor(w);
     float h = hash(id + 3.0), there = noise(id * 0.23 + 5.0);
     vec2 o = fract(w) - 0.5 - 0.3 * (vec2(h, fract(h * 17.0)) - 0.5);
@@ -554,14 +554,16 @@ void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, floa
     float line_ = floor(log2(inl + 0.012) * 7.0);
     for (int k = -1; k < 3; k++) {
       float i = line_ + float(k), h = hash(vec2(i, 221.0 + side)), g2 = hash(vec2(i, 231.0 + side)), d_ = exp2((i + 0.2 + 0.6 * h) / 7.0) - 0.012;
-      if (d_ < 0.003 || d_ > 0.113) continue;
-      float size_ = (d_ + 0.012) * (0.09 + 0.16 * g2 * g2), at = (side * 2.0 - 1.0) * inletAt(d_, side) * ROUND;
+      if (d_ < 0.003 || d_ > 0.18) continue;
+      float size_ = (min(d_, 0.075) + 0.012) * (0.09 + 0.16 * g2 * g2), at = (side * 2.0 - 1.0) * inletAt(d_, side) * ROUND;
       vec2 k2 = vec2(X - at, d_ - inl) / size_;
       if (abs(k2.x) > 3.0 || k2.y < -1.0 || k2.y > 4.0) continue;
       if (fract(h * 17.0) < 0.5) {
         k2.x /= 0.95 + 0.6 * h; k2.y = (k2.y - 0.25) * (k2.y < 0.25 ? 1.8 : 1.0);
         float d = length(k2 + vec2(0.3 * (g2 - 0.5) * k2.y, 0.0)) - 1.0;
-        vec3 st = both(vec3(0.33, 0.3, 0.29), 0.2 + 0.55 * crisp(0.5 + 0.6 * k2.y) * smoothstep(4.0, 40.0, a) + 0.7 * lowSun * crisp(0.5 + 0.5 * k2.x * toSun)) * (0.55 + 0.45 * crisp(k2.y + 0.9));
+        vec3 st = both(vec3(0.33, 0.3, 0.29), 0.2 + 0.55 * crisp(0.5 + 0.6 * k2.y) * smoothstep(4.0, 40.0, a) + 0.7 * lowSun * crisp(0.5 + 0.5 * k2.x * toSun)) * (0.4 + 0.75 * crisp(k2.y * 0.8 + 0.55)) * (0.75 + 0.5 * noise(k2 * 2.3 + h * 40.0));
+        // Where it stands in the water it is wet and dark.
+        st *= 0.45 + 0.55 * crisp((k2.y + 0.45) * 5.0);
         lay(c, mix(st, mix(shade_, white, 0.5), max(uYear.x, 0.35 * uLand.x) * crisp(0.3 + 0.55 * uYear.x + k2.y - 0.25 * abs(k2.x))), under(d * size_));
       } else {
         // Its blades go out from one foot, each to its own height.
@@ -574,7 +576,7 @@ void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, floa
   // The fallen trees and the driftwood, and last a stick here and there that the water has left on the near shore.
   float i_ = floor(X / 0.07), h_ = hash(vec2(i_, 251.0)), k_ = fract(h_ * 19.0);
   // Only the nearest of them is drawn: that is one trunk to work out, and not eleven.
-  vec2 at_ = vec2((i_ + 0.5) * 0.07, -0.113 - 0.008 * h_), way_ = vec2(0.012 + 0.012 * k_, 0.007 * (k_ - 0.5));
+  vec2 at_ = vec2((i_ + 0.5) * 0.07, -0.158 - 0.01 * h_), way_ = vec2(0.012 + 0.012 * k_, 0.007 * (k_ - 0.5));
   lies = vec4(at_ - way_, at_ + way_);
   least = h_ > 0.3 && uYear.x < 0.5 ? length(p - at_) - 0.02 : 9.0;
   for (int i = 0; i < 10; i++) {
@@ -588,9 +590,9 @@ void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, floa
   }
   if (least < 0.02) trunk(c, p, lies.xy, lies.zw, thick, bark.rgb, bark.a);
   // Reeds stand out in the water in two places, green in summer and pale straw all winter.
-  if (inlet_ && inl <= 0.135) {
+  if (inlet_ && inl <= 0.21) {
     int k = X < 0.0 ? 0 : 1;
-    float base = k == 0 ? 0.049 : 0.06, mid = k == 0 ? -0.165 : 0.225, x = X0 + asideOf(base) - mid, t = (base - inl) / 0.05;
+    float base = k == 0 ? 0.066 : 0.078, mid = k == 0 ? -0.265 : 0.25, x = X0 + asideOf(base) - mid, t = (base - inl) / 0.05;
     x -= (0.007 * gust + 0.004) * t * t;
     if (abs(x) < 0.06 && t > -0.3 && t < 1.0) for (int j = 0; j < 2; j++) {
       float cell = x / 0.0034 + 0.5 * float(j), i = floor(cell), h = hash(vec2(i, 261.0 + float(k * 2 + j))), l = (i + 0.5) * 0.0034 / 0.05, low_ = -0.3 * fract(h * 23.0) * (1.0 - l * l);
@@ -640,7 +642,7 @@ void main() {
       if (abs(X - at) > 1.05 * m) continue;
       float g = hash(vec2(i, n + 47.0)), e = hash(vec2(i, n + 63.0)), deep = row_ + 0.009 * (e - 0.5), ua = abs(at) / ROUND;
       // They stand on dry land, and not where one sits, lies or walks.
-      if (ua > 0.2 || (deep < 0.128 && ua < 0.032 + 0.42 * deep)) continue;
+      if (ua > 0.2 || drowned(at, deep) || (deep < 0.185 && ua < 0.032)) continue;
       vec2 foot = vec2(at * 1.7, 1.73) / deep, off = foot - FIRE.xz;
       float clear_ = min(length(off) - 2.3, length(off - vec2(1.9, 0.4)) - 1.0);
       clear_ = min(clear_, max(abs(foot.x - 0.5 * (PINE_A.x + PINE_B.x)) - 2.1, abs(foot.y - PINE_A.z) - 0.75));
