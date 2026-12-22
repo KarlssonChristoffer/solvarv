@@ -3,6 +3,14 @@
 As of 22 December 2026. Preview with everything below: http://localhost:5186
 Live: https://solvarv.xyz (main, commit 83e012c)
 
+## How it goes to main (Christoffer, 22 December)
+
+- Branch claude/north-and-south holds PRs 16, 19, 23, 28 and 29, the sky, clouds, islets and the date fixes, and all of main. Checked against GitHub at c3dccfe.
+- When the mountains are done: tell him what to look at, in what order, and whether to merge as one PR or several.
+- Loading is measured in Firefox before anything goes live, beside the live version.
+- Nothing is merged to main without his yes. PR 26 is closed once 29 is on main.
+- None of the open PRs shows a run of the automatic checks on GitHub. What goes to main has to have one.
+
 ## Review and merge, in this order
 
 1. **PR 28, phones: a layout for every page.** Try on a real phone: does the gentle snap on the front page feel right? Is every control easy to reach?
