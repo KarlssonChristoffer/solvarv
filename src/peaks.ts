@@ -248,8 +248,8 @@ export function standing(lines: readonly Float32Array[], tall: ReturnType<typeof
   return 0;
 }
 /** What the mountains do to a lamp in the sky, the sun or the moon, that stands that way and so high, `wide` and `high` from its middle to
- *  its edges: how much of its disc they cover, 0 to 1, how far from its middle the middle of what is left of it is, and how much its light
- *  comes from behind something tall. Low land far off covers it too, but nothing is seen against the light there.
+ *  its edges: how much of its light they take, 0 to 1, which is as much as they cover of its disc, how far from its middle the middle of what is left of it is, and how much its light
+ *  comes from behind something tall. Low land far off is no mountain: nothing is seen against the light there.
  *  The horizon itself is not theirs. */
 export function cover(lines: readonly Float32Array[], tall: ReturnType<typeof peaksAt>, turn: number, up: number, wide: number, high: number): { part: number; x: number; y: number; behind: number } {
   let all = 0, left = 0, x = 0, y = 0, top = 0;
@@ -259,8 +259,10 @@ export function cover(lines: readonly Float32Array[], tall: ReturnType<typeof pe
     x += (half - foot) * u * wide; y += (half - foot) * (half + foot) / 2;
     top = Math.max(top, crest);
   }
-  const open = left / all, part = 1 - open;
+  const open = left / all;
   // With the last of it the place goes back to its middle, so that nothing jumps when it is gone.
-  const k = left > 0 ? step(0, 0.02, open) / left : 0;
-  return { part, x: x * k, y: y * k, behind: part * step(0.022, 0.045, top) };
+  const much = step(0.022, 0.045, top), k = left > 0 ? much * step(0, 0.02, open) / left : 0;
+  // Low land takes the light when the middle of the lamp goes down behind it, a little at a time, as the shore's own hills do.
+  const here = standing(lines, tall, turn), low = here > 0 ? step(0.06, 1, 0.5 + (here - up) / 0.0226) : 0;
+  return { part: mix(low, 1 - open, much), x: x * k, y: y * k, behind: (1 - open) * much };
 }

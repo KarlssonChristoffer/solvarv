@@ -209,13 +209,13 @@ let skyline: Float32Array[] | undefined;
 /** What the wall leaves of the midsummer sun so many minutes after it is lowest. */
 function passing(p: Place, after: number) {
   const { a, t } = sunAt("2026-06-20", p, 720 + after), up = upOf(a, p.lat) - 0.014 * (1 - Math.min(1, Math.max(0, (a + 0.833) / 1.833)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, (a + 0.833) / 1.833))));
-  return cover((skyline ??= crests(peaks.pixels)), peaksAt(p.lat), t, up, 0.034, HALF_SUN);
+  return { ...cover((skyline ??= crests(peaks.pixels)), peaksAt(p.lat), t, up, 0.034, HALF_SUN), a };
 }
 
 test("the sun goes in behind the wall as its disc does and comes out the same way: never early, and gone only with the last of it", () => {
   // At 65 and 63.8 north it rises behind the wall, and only comes out.
   for (const [latitude, goesIn] of [[KIRUNA.lat, true], [65, false], [63.8, false]] as const) {
-    const film = Array.from({ length: 1000 }, (_, i) => passing({ ...KIRUNA, lat: latitude }, i / 5));
+    const film = Array.from({ length: 1000 }, (_, i) => passing({ ...KIRUNA, lat: latitude }, i / 5)).filter((s) => s.a > HORIZON);
     const gone = film.findIndex((s) => s.part > 0.999), out = film.findIndex((s, i) => i > gone && s.part < 0.999), free = film.findIndex((s, i) => i > out && s.part < 0.001);
     const ways = [film.slice(out, free).reverse()];
     if (goesIn) ways.push(film.slice(film.findIndex((s) => s.part > 0.001), gone));

@@ -335,7 +335,7 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   c = shore(c, p, t, y, haze, thick, ts, lowSun);
   if (shines > 0.0) {
     // What the mountains leave of it is as bright as ever, and its glare goes out from there and sinks with how much that is.
-    float left_ = pow(1.0 - shut_, 0.6), e_ = length(d - uShut.yz), core = shut_ > 0.0 ? mix(left_ * exp(-e_ * e_ * 1500.0), exp(-r * r * 1500.0), open_) : exp(-r * r * 1500.0);
+    float left_ = pow(1.0 - shut_, 0.6), e_ = length(d - uShut.yz), core = mix(left_ * exp(-e_ * e_ * 1500.0), exp(-r * r * 1500.0), open_ * min(1.0, 20.0 * uAgainst));
     c = screen_(c, mix(glare, hot, exp(-e_ * 12.0) * (1.0 - low2)) * shines * (0.7 * core + left_ * (0.36 * exp(-e_ * 26.0) + (0.1 + 0.42 * ray_ * smoothstep(0.02, 0.05, e_) * smoothstep(-0.004, 0.012, y)) * exp(-e_ * 9.0))) * (1.0 - smoothstep(0.07, 0.14, y)));
   }
   return c;
