@@ -1,0 +1,40 @@
+/* On a phone: the colours, the paper and the install part. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  /* Each ring has half of what is over the bar, and its words are a heading with the button beside it and a line under. */
+  .sets { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; overflow: visible; }
+  .set { --ring: max(170px, (100svh - var(--tabbar)) / 2 - 190px); min-height: calc((100svh - var(--tabbar)) / 2); padding-bottom: 14px; }
+  .set .later { flex: 1; min-height: var(--ring); --solvarv-height: var(--ring); }
+  .set-text { width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
+  .set-text h2, .plain-row h2, .install h2 { font-size: 22px; line-height: 1.12; }
+  .set-text p { grid-area: 2 / 1 / auto / -1; margin: 0; font-size: 15.5px; line-height: 1.45; }
+  .set-text .buttons { grid-area: 1 / 2; margin: 0; }
+  /* On paper the heading comes first, then the example, then the words about it. */
+  .plain-row, .install { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .plain-row { min-height: 0; padding-block: 28px; }
+  .plain-row > div { display: contents; }
+  .plain-row h2 { order: -1; }
+  .plain-row > div > p { margin: 0; }
+  .plain-row > div > .tools { margin: 0; }
+  .plain { padding: 18px 16px; font-size: 16px; }
+  .plain h3 { font-size: 20px; }
+  /* The last part is a screen with the footer at its foot. A long text scrolls in its own box, so the footer stays near. */
+  .last { min-height: calc(100svh - var(--tabbar)); padding-top: 28px; }
+  .install h2 + p { margin-top: 8px; }
+  .install pre { max-height: max(180px, 100svh - var(--tabbar) - 320px); overflow-y: auto; }
+  footer { align-items: center; padding-block: 20px; }
+  footer .out { margin-left: 0; }
+  footer .out a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 359px) {
+  .code-head .copy { padding: 0 14px; }
+  .code-head .seg button { padding: 0 9px; }
+}
+@media (max-width: 480px) {
+  .plain-top { gap: 14px; align-items: flex-start; }
+  .plain-clock { order: 1; align-self: center; }
+  .plain-top p { font-size: 15px; }
+}
+@media (max-width: 379px) {
+  .plain-top { flex-direction: column; }
+  .plain-clock { order: 0; }
+}

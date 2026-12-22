@@ -172,11 +172,12 @@ function reset() {
   setPlace(home);
 }
 
-// The picture stays while the text goes by, and shows what the text is about.
+const phone = matchMedia("(max-width: 639px), (max-width: 959px) and (orientation: portrait)");
+// The picture stays while the text goes by, and shows what the text is about. A phone has the view's buttons right under the ring, so there it shows what was chosen.
 const steps = all(".step");
 function at(index: number) {
   step = index;
-  const view = (steps[index]!.dataset.view as typeof look | undefined) ?? look;
+  const view = (phone.matches ? undefined : (steps[index]!.dataset.view as typeof look | undefined)) ?? look;
   if (year.view !== view) year.view = view;
   part.dataset.at = String(index);
   part.dataset.view = view;
@@ -198,35 +199,73 @@ for (const b of all("[data-look]")) b.addEventListener("click", () => {
   at(step);
   show();
 });
-$("light").addEventListener("change", () => { setInks(); show(); });
+$("light").addEventListener("change", () => { setInks(); show(); requestAnimationFrame(whereAmI); });
 $("reset").addEventListener("click", () => { look = "orbit"; at(step); reset(); });
 $("play").addEventListener("click", () => year.play(9000));
 $("open-table").addEventListener("click", () => {
   $<HTMLDialogElement>("year-table").showModal();
   table();
 });
+// The button for the table is in the settings, which shut when it opens, so their button takes the place back.
+$("year-table").addEventListener("close", () => {
+  if (phone.matches) document.querySelector<HTMLElement>(".panel-open")!.focus();
+});
 
 // About, Customize and Your dates share one place beside the ring.
 const tabs = all('[role="tab"]');
-function openPane(name: string) {
+let pane = "read";
+function openPane(name: string, keep = true) {
+  if (keep) pane = name;
   for (const t of tabs) {
     const on = t.dataset.pane === name;
     t.ariaSelected = String(on);
     t.tabIndex = on ? 0 : -1;
   }
-  for (const p of all(".pane[data-pane]")) p.hidden = p.dataset.pane !== name;
+  // On a phone the words about the view stay on the page, and the other two are in the panel.
+  for (const p of all(".pane[data-pane]")) p.hidden = p.dataset.pane !== name && !(phone.matches && p.dataset.pane === "read");
 }
 for (const t of tabs) {
   t.addEventListener("click", () => openPane(t.dataset.pane!));
   t.addEventListener("keydown", (e) => {
     const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!by) return;
-    const next = tabs[(tabs.indexOf(t) + by + tabs.length) % tabs.length]!;
+    const shown = tabs.filter((x) => x.checkVisibility());
+    const next = shown[(shown.indexOf(t) + by + shown.length) % shown.length]!;
     openPane(next.dataset.pane!);
     next.focus();
   });
 }
 holdSun(year);
+
+// On a phone Play joins the view's buttons under the ring, and the settings slide up from the bottom.
+const panel = $<HTMLElement>("year-more");
+const playRow = $("play").parentElement!;
+const codeRow = $("open-table").parentElement!;
+const says = document.querySelector<HTMLElement>(".lead p")!;
+const lead = says.parentElement!;
+function arrange() {
+  if (phone.matches) {
+    $("view-row").append($("play"));
+    document.querySelector(".hero h1")!.after(says);
+    panel.before($("pane-read"));
+    panel.append($("open-table"));
+    panel.popover = "auto";
+    openPane(pane === "read" ? "style" : pane, false);
+  } else {
+    panel.removeAttribute("popover");
+    playRow.prepend($("play"));
+    lead.prepend(says);
+    $("pane-style").before($("pane-read"));
+    codeRow.append($("open-table"));
+    openPane(pane);
+  }
+}
+phone.addEventListener("change", () => { arrange(); at(step); show(); });
+arrange();
+// The ring goes to the top of the screen as the panel comes up, so what is changed can be seen.
+panel.addEventListener("toggle", (e) => {
+  if ((e as ToggleEvent).newState === "open") part.querySelector(".stage")!.scrollIntoView({ behavior: still.matches ? "instant" : "smooth" });
+});
 
 $("use").addEventListener("click", () => {
   const lines = $<HTMLTextAreaElement>("times").value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -308,7 +347,14 @@ const flight = fly(aroundStage, () => {
   moons = "moon";
   showMoon();
 });
-$("find-moon").addEventListener("click", flight.find);
+$("find-moon").addEventListener("click", () => {
+  // On a phone the button waits behind More, which shuts again so the Earth has its size for the search.
+  const more = phone.matches ? document.querySelector<HTMLElement>('.scene[data-scene="0"].unfolded .fold-toggle') : null;
+  more?.click();
+  // The button that was pressed is folded away with the rest, so More takes the focus.
+  more?.focus({ preventScroll: true });
+  flight.find();
+});
 /** Each scene has a screen's worth of scrolling. The screen stays put while it goes by. */
 function setScene(n: number) {
   if (n === scene) return;
@@ -468,6 +514,12 @@ function floorAt(y: number) {
 /** Lights the floor, like the display in a lift. */
 function mark(i: number) {
   floor = i;
+  // The bar at the bottom of a phone lights the place on show. The last floors have none of their own.
+  const tab = ["year", "year", "day", "space"][i];
+  for (const a of all(".tabbar a")) {
+    if (a.dataset.tab === tab) a.setAttribute("aria-current", "true");
+    else a.removeAttribute("aria-current");
+  }
   floors.forEach((li, n) => li.firstElementChild!.toggleAttribute("aria-current", n === floor));
   $("lift-at").textContent = String(floor + 1);
   $<HTMLButtonElement>("lift-top").disabled = $<HTMLButtonElement>("lift-up").disabled = floor === 0;
@@ -566,7 +618,7 @@ function scrollsItself(el: EventTarget | null, down: boolean): boolean {
   return false;
 }
 addEventListener("wheel", (e) => {
-  if (!paging.matches || e.ctrlKey || e.defaultPrevented || document.querySelector("dialog[open]")) return;
+  if (!paging.matches || phone.matches || e.ctrlKey || e.defaultPrevented || document.querySelector("dialog[open]")) return;
   if (Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
   if (scrollsItself(e.target, e.deltaY > 0)) return;
   e.preventDefault();
@@ -580,7 +632,7 @@ addEventListener("wheel", (e) => {
 const KEYS: Record<string, number> = { PageDown: 1, PageUp: -1, ArrowDown: 1, ArrowUp: -1, " ": 1, Home: -99, End: 99 };
 addEventListener("keydown", (e) => {
   const by = KEYS[e.key];
-  if (!by || !paging.matches || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (!by || !paging.matches || phone.matches || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   const t = e.target as HTMLElement;
   // Keys typed into a field, or meant for a picture, stay there.
   if (t.closest("input, select, textarea, [contenteditable], dialog, [role='slider'], .word, solvarv-month, solvarv-year, solvarv-day, solvarv-moon, solvarv-earth, solvarv-aurora")) return;

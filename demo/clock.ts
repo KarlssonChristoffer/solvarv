@@ -177,5 +177,13 @@ back.addEventListener("click", () => {
   clock.shadowRoot?.querySelector<HTMLElement>("[part=face]")?.focus();
 });
 
+// On a phone, what the parts of the clock are waits behind More.
+const more = $<HTMLButtonElement>("more");
+more.addEventListener("click", () => {
+  const open = more.parentElement!.classList.toggle("unfolded");
+  more.ariaExpanded = String(open);
+  more.textContent = open ? "Less" : "More";
+});
+
 told();
 show();

@@ -62,6 +62,8 @@ function recolour(key: string) {
   const root = document.documentElement;
   root.style.background = ground;
   root.style.colorScheme = LOOKS[key]!.dark ? "dark" : "light";
+  // The bar along the bottom of a phone stands outside the part that is tinted.
+  root.classList.toggle("on-paper", !LOOKS[key]!.dark);
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = ground;
   tintSite(LOOKS[key]!.inks);
   showCard();
