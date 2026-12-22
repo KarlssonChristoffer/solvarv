@@ -48,6 +48,8 @@ export function noise(x: number, y: number): number {
   return mix(mix(at(i, j), at(i + 1, j), f), mix(at(i, j + 1), at(i + 1, j + 1), f), ease(y - j));
 }
 const HEARTH_X = 0.5, HEARTH_DEEP = 0.125;
+/** If something that far under the horizon would stand out in the bay to the north, as in the scene. */
+export const drowned = (at: number, deep: number) => Math.abs(at) < ROUND * (at < 0 ? mix(0.052, 0.036, step(0.1, 0.14, deep)) : mix(0.106, 0.034, step(0.04, 0.092, deep))) && deep < 0.185;
 /** How high the plants of one row stand at a place, in picture heights, as `growth` in the scene has them. */
 function rowAt(x: number, r: number): number {
   const near = 2 ** (r / 6), tall = 0.2 * near, wide = 1.6 * tall, cell = x / wide + 7.3 * hash(r, 201), i = Math.floor(cell), h = hash(i, r + 211);
@@ -104,7 +106,7 @@ const PERCHES: Perch[] = PINES.flatMap((p) => {
     // Some stand so near the shore that there is water on the one side.
     // And between the camp's two the fire burns.
     if (Math.abs(x - HEARTH_X) < 0.09 && Math.abs(p.deep - HEARTH_DEEP) < 0.05) continue;
-    if (foot + 0.015 < groundAt(Math.abs(x) / ROUND, x)) out.push({ x, y: foot - 0.004, deep: p.deep + 0.004, sway: 0, gust: 0, own: 0, on: "ground" });
+    if (foot + 0.015 < groundAt(Math.abs(x) / ROUND, x) && !drowned(x, p.deep + 0.004)) out.push({ x, y: foot - 0.004, deep: p.deep + 0.004, sway: 0, gust: 0, own: 0, on: "ground" });
   }
   return out;
 });
@@ -113,6 +115,7 @@ for (let n = -5; n < 5; n++) {
   const h = hash(n, 55), g = hash(n, 56), at = (n + 0.5 + (h - 0.5) * 0.6) * 0.21, u = Math.abs(at) / ROUND;
   if (step(0.045, 0.07, u) * (1 - step(0.1, 0.16, u)) < 0.25 + 0.6 * hash(n, 57)) continue;
   const deep = 0.03 + 0.055 * h, tall = (0.42 + 0.4 * g) * (at < 0 ? 0.8 : 1);
+  if (drowned(at, deep)) continue;
   PERCHES.push({ x: at, y: SHORE - deep + tall * 0.985, deep, sway: 0.035 * tall * (0.6 + 0.8 * h), gust: at, own: fract(55 * 0.37), on: "top" });
 }
 /** The tops of the spruces on the near point that stand clear of the others: across and up from its foot, in its own size. */

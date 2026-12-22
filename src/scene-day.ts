@@ -333,11 +333,13 @@ float groundAt(float u, float X) {
 // east side (1). Each has bays and points of its own, that close up toward the horizon as they should.
 float inletAt(float d, float side) {
   float z = log2(d + 0.012) * 2.2 + side * 13.0;
-  return (0.015 + 0.4 * d) * sqrt(clamp((0.115 - d) / 0.03, 0.0, 1.0)) * (0.76 + 0.34 * one(z + 2.0) + 0.1 * one(z * 3.1 + 9.0));
+  return mix(mix(0.05, 0.034, smoothstep(0.1, 0.14, d)), mix(0.1, 0.03, smoothstep(0.04, 0.092, d)), side) * sqrt(clamp((0.185 - d) / 0.04, 0.0, 1.0)) * (0.76 + 0.24 * one(z + 2.0) + 0.1 * one(z * 3.1 + 9.0));
 }
+// If a tree whose foot is that far under the horizon would stand out in it.
+bool drowned(float at, float d) { return abs(at) < ROUND * (at < 0.0 ? mix(0.052, 0.036, smoothstep(0.1, 0.14, d)) : mix(0.106, 0.034, smoothstep(0.04, 0.092, d))) && d < 0.185; }
 // The same at a place across. The near end winds in and out too, and is ragged with what grows there.
 float shoreAt(float X, float d) {
-  return inletAt(d + (0.046 * (one(X * 9.0 + 5.0) - 0.5) + 0.014 * (one(X * 31.0 + 2.0) - 0.5) + 0.003 * (one(X * 150.0) - 0.5)) * smoothstep(0.055, 0.1, d), step(0.0, X));
+  return inletAt(d + (0.046 * (one(X * 9.0 + 5.0) - 0.5) + 0.014 * (one(X * 31.0 + 2.0) - 0.5) + 0.003 * (one(X * 150.0) - 0.5)) * smoothstep(0.11, 0.165, d), step(0.0, X));
 }
 `;
 /** The headland one stands on. Its tip points south, so the lake lies open that way, and the land
@@ -449,6 +451,7 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
     // Out on the open ground they are few.
     if (haze == 0.0 && there < 0.25 + 0.6 * hash(vec2(nn, salt + 2.0))) continue;
     float tall = (size.x + size.y * g2) * (haze == 0.0 ? (at < 0.0 && size.x > 0.1 ? 0.8 : 1.0) : there) * trees, /* the birds' perches in wildlife.ts are as high */ deep_t = drop.x + drop.y * h;
+    if (drowned(at, deep_t)) continue;
     // At the ends of the row the spruces dwindle to nothing, and one of no height is not drawn.
     if (tall < 0.004) continue;
     float t = (y - SHORE + deep_t * (1.0 + uHead.y * HEAD_UP)) / tall;
@@ -468,7 +471,7 @@ void birches(inout vec4 c, float X, float y, float trees, float toSun, vec3 shad
     float at = (nn + 0.5 + (h - 0.5) * 0.7) * cw, ua = abs(at) / ROUND;
     if (smoothstep(birch ? 0.04 : 0.03, birch ? 0.06 : 0.05, ua) * (1.0 - smoothstep(0.1, birch ? 0.15 : 0.16, ua)) * trees < (birch ? 0.35 + 0.6 * g2 : 0.45 + 0.5 * hash(vec2(nn, 83.0)))) continue;
     float deep_t = birch ? 0.022 + 0.02 * g2 : 0.018 + 0.03 * g2, tall = (birch ? 0.27 + 0.18 * h : deep_t * (3.4 + 4.6 * h * h)) * trees, t = (y - SHORE + deep_t * (1.0 + uHead.y * HEAD_UP)) / tall;
-    if (t < -0.03 || t > 1.05) continue;
+    if (t < -0.03 || t > 1.05 || drowned(at, deep_t)) continue;
     float off = (X - at + asideOf(deep_t)) / tall - (birch ? 0.06 : 0.03) * bent(at - uLook, h) * t * t, turned = g2 < 0.5 ? -1.0 : 1.0;
     // A birch's leaves are never still: they shiver in what wind there is.
     vec2 q = vec2(off * turned, t) + (birch ? 0.0016 : 0.0005) * min(1.0, uFall.z * 3.0) * sin(inTime(3.1) + vec2(t, off) * 110.0) * smoothstep(0.3, 0.45, t);
@@ -491,7 +494,7 @@ vec4 home(vec2 p) {
   edge = uPixel * 0.9;
   float trees = uLand.y * (1.0 - uLand.w);
   // The forest stands thick on both sides of the gap and thins out along the shores.
-  float dense = smoothstep(0.028, 0.045, u) * (1.0 - smoothstep(0.1, 0.15, u)) * trees;
+  float dense = (X < 0.0 ? smoothstep(0.05, 0.062, u) : smoothstep(0.098, 0.11, u)) * (1.0 - smoothstep(0.1, 0.15, u)) * trees;
   float toSun = clamp((sun.x - p.x) * uWide * 3.0, -1.0, 1.0);
   vec3 shade_ = mix(white, top * 1.15, 0.55), air_ = mix(low, top, 0.35);
   float rag = noise(vec2(X * 190.0, y * 300.0));
@@ -884,7 +887,8 @@ void main() {
   bool water = p.y < SHORE;
   vec2 eye = p;
   float soft = 0.06, far_ = 0.0, edge_ = 0.0, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x;
-  float blow = uFall.z, way = uFall.w < 0.0 ? -1.0 : 1.0, ruffle = 0.0, gusty = 0.0, rough = 0.0, broken = 0.0;
+  // The bay in the north lies in the lee of the headland and the mountains: there it is calm when the lake is not.
+  float blow = uFall.z * mix(0.4, 1.0, smoothstep(0.07, 0.16, abs(fract(turnAt(p.x) + 0.5) - 0.5))), way = uFall.w < 0.0 ? -1.0 : 1.0, ruffle = 0.0, gusty = 0.0, rough = 0.0, broken = 0.0;
   float fine = 1.0, lap = 0.0, gust = 0.5, row_ = 0.0, bump_ = 0.0, tilt = 0.0, unseen = 0.0, crest = 0.0;
   vec2 lake = vec2(0.0);
   vec3 bolt = strike();
@@ -1172,7 +1176,7 @@ void main() {
   if (abs(fract(turnAt(p.x) + 0.5) - 0.5) < 0.29) {
     vec4 home_ = textureLod(uHome, p, 0.0);
     // The trees by the inlet stand mirrored in it, upside down under the horizon and broken by the ripples.
-    if (p.y < SHORE && p.y > SHORE - 0.13 && home_.a < 0.97 && abs(fract(turnAt(p.x) + 0.5) - 0.5) < 0.075) {
+    if (p.y < SHORE && p.y > SHORE - 0.2 && home_.a < 0.97 && abs(fract(turnAt(p.x) + 0.5) - 0.5) < 0.12) {
       float down = SHORE - p.y, shake = (0.0005 + 0.003 * uFall.z) * sin(down * 420.0 - inTime(1.2 + 2.0 * uFall.z)) * smoothstep(0.0, 0.02, down);
       vec4 over_ = textureLod(uHome, vec2(p.x + shake, SHORE + down * 1.05 + 0.004), 0.0), fore2 = textureLod(uFront, vec2(p.x + shake, SHORE + down * 1.05 + 0.004), 0.0);
       over_ = over_ * (1.0 - fore2.a) + fore2;
@@ -1301,9 +1305,10 @@ export const HEAVENS = WORLD + CLOUDS + BEYOND + AHEAD + LIGHT + SKYLINE.replace
  *  the sky is only copied. */
 export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
   if (vAt.y < SHORE - 0.06) { oColour = vec4(0.0); return; }
-  if (vAt.y > SHORE + 0.14) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 0.0); return; }
+  vec4 rock = rocksAt(turnAt(vAt.x), vAt.y - SHORE, max(0.0, log2(uPixel * PEAK_FINE)));
+  if (vAt.y > SHORE + 0.14 && rock.a < 0.002) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 0.0); return; }
   light();
-  vec3 c = far(vAt, 0.06);
+  vec3 c = far(vAt, rock);
   oColour = vec4(c, vAt.y < SHORE + HIDDEN_AT + 0.007 ? hidden : vAt.y < SHORE + WATER_AT + 0.006 ? line_ / WATER_MOST : isle_);
 }
 `;

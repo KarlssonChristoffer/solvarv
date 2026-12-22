@@ -5,6 +5,7 @@ import { Feed, stormNow, type Weather } from "./live.js";
 import { size, turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
 import { Trees } from "./trees.js";
+import { COLUMNS, Peaks, peaksAt, ROWS } from "./peaks.js";
 import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
@@ -42,6 +43,28 @@ const surveys = new WeakMap<GL, Survey>();
 /** The grown trees of each context, painted once, and where they are kept in it. */
 const groves = new WeakMap<GL, Trees>();
 const TREES_UNIT = 1;
+/** The mountains' ground, worked out once for the page, and the contexts that have it. It lies on a texture unit of its own, over those the
+ *  pictures use, and stays there. */
+const PEAKS_UNIT = 30;
+let peaks: Peaks | null = null;
+const raised = new WeakMap<GL, WebGLTexture>();
+/** Goes on with it for a moment. True when it is there for this context. */
+function raise(gl: GL): boolean {
+  const had = raised.get(gl);
+  if (had && gl.isTexture(had)) return true;
+  if (!(peaks ??= new Peaks()).advance(5)) return false;
+  const texture = gl.createTexture()!;
+  gl.activeTexture(gl.TEXTURE0 + PEAKS_UNIT);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, COLUMNS, ROWS, 0, gl.RGBA, gl.UNSIGNED_BYTE, peaks.pixels);
+  for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.activeTexture(gl.TEXTURE0);
+  raised.set(gl, texture);
+  return true;
+}
 /** Picture heights once round the horizon, as `ROUND` in the scene: how wide the camera sees. */
 const ROUND = 6.4;
 /** How far round from north the headland and its trees reach, in turns, as in the scene. */
@@ -640,7 +663,9 @@ export class SolvarvDay extends SolvarvPicture {
     // The trees are grown one at each frame. A context that has been lost has lost them too.
     let grove = groves.get(gl);
     if (!grove || !gl.isTexture(grove.texture)) groves.set(gl, (grove = new Trees(gl, TREES_UNIT, screen.height * devicePixelRatio > 1200 ? 1536 : 1024)));
-    return grove.grow(TREES_UNIT);
+    // And meanwhile the mountains rise.
+    const grown = grove.grow(TREES_UNIT);
+    return raise(gl) && grown;
   }
 
   protected draw() {
@@ -1416,6 +1441,8 @@ export class SolvarvDay extends SolvarvPicture {
     gl.activeTexture(gl.TEXTURE0 + TREES_UNIT);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, groves.get(gl)?.texture ?? null);
     gl.uniform1i(p.at("uTrees"), TREES_UNIT);
+    gl.uniform1i(p.at("uPeaks"), PEAKS_UNIT);
+    gl.uniform4f(p.at("uPeak"), ...peaksAt(this.lat), 0);
     gl.activeTexture(gl.TEXTURE0);
   }
 

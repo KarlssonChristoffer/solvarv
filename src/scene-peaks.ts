@@ -1,0 +1,66 @@
+import { COLUMNS, FALLS, ROWS, STRIPS } from "./peaks.js";
+
+const f = (v: number) => { const s = String(+v.toFixed(5)); return /[.e]/.test(s) ? s : `${s}.0`; };
+const NORTH = STRIPS[0]!;
+
+/** The light on the mountains. Their ground is a picture that `peaks.ts` works out once, and `uPeaks` has it: which way each
+ *  slope leans, how deep its gullies are and how far off it stands. `uPeak` is how tall they are here: the wall in the north, what is to
+ *  the left of it, and what is in the south. */
+export const PEAKS = `uniform sampler2D uPeaks; uniform vec4 uPeak;
+const float PEAK_FINE = ${f(COLUMNS / (2 * NORTH.half))}; // how many of its points a picture height is
+// The ground of the mountains that way and that high, and how much of the pixel it covers, as it is stored.
+vec4 rocksAt(float t, float y, float blur) {
+  float X = (fract(t + 0.5) - 0.5) * ROUND, tall = X > 0.0 ? uPeak.x : uPeak.y, v = y / max(tall, 0.001) / ${f(NORTH.up)};
+  if (abs(X) > ${f(NORTH.half)} || v > 1.0 || tall < 0.02) return vec4(0.0);
+  return textureLod(uPeaks, vec2(X / ${f(2 * NORTH.half)} + 0.5, max(v, 0.0) * ${f(NORTH.rows / ROWS)}), blur);
+}
+// How much of a sun that stands there they hide.
+float shutBy(float t, float y) { return smoothstep(0.1, 0.45, rocksAt(t, y, 4.0).a); }
+vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
+  float on = min(1.0, m.a * 1.992), X = (fract(t + 0.5) - 0.5) * ROUND, tall = X > 0.0 ? uPeak.x : uPeak.y, h = y / tall;
+  vec3 n = vec3((m.rg * 255.0 - 128.0) / 127.0, 0.0);
+  n.z = sqrt(max(0.0, 1.0 - dot(n, n)));
+  float deep_ = (m.b * 255.0 - 128.0) / 127.0, off_ = 1.0 - clamp((m.a * 255.0 - 128.0) / 127.0, 0.0, 1.0), grain = noise(vec2(X, y) * 620.0);
+  // How high up it is on its mountain: what stands further off is higher than it looks.
+  float up_ = h * mix(0.6, 2.6, off_) , warm_ = uLand.w;
+  // Forest to the tree line, heath over it, then bare rock with darker bands across it.
+  vec3 ground = mix(mix(vec3(0.05, 0.085, 0.055), vec3(0.05, 0.13, 0.05), warm_), mix(vec3(0.17, 0.19, 0.09), vec3(0.33, 0.17, 0.08), uYear.y), smoothstep(0.04, 0.06, up_ + 0.03 * (grain - 0.5) - 0.05 * deep_) * (1.0 - warm_));
+  ground = mix(ground, mix(vec3(0.27, 0.265, 0.28), vec3(0.42, 0.4, 0.4), 0.5 * grain + 0.5 * noise(vec2(X * 60.0, h * 300.0 + X * 90.0))), smoothstep(0.075, 0.105, up_ + 0.05 * (grain - 0.5) + 0.05 * (0.7 - n.y)) * (1.0 - warm_));
+  // Snow lies all summer in the gullies high up. In autumn it comes down from the tops, in winter it lies on all that is not too steep.
+  float cold = max(uYear.x, max(0.42 * uYear.y, max(0.62 * uYear.z, 0.55 * uYear.w)));
+  float snows = smoothstep(0.0, 0.3, 2.1 * deep_ + 1.3 * n.y + 0.3 * (grain - 0.5) + 3.0 * min(up_, 0.24) - mix(1.36, 0.6, cold)) * (1.0 - warm_) * smoothstep(0.02, 0.05, up_ + 0.05 * uYear.x);
+  // The ways to the sun and to the moon: across, up and toward the eye.
+  float sunX = (sunTurn(uMinute) - t) * TAU, sunUp = radians(max(a, 0.0)), moonX = (uLuna.x - p.x) * uWide / ROUND * TAU, moonUp = radians(max((uLuna.y - SHORE) / (uCeil - SHORE) * uTop, 0.0));
+  float bySun = max(dot(n, vec3(sin(sunX) * cos(sunUp), sin(sunUp), -cos(sunX) * cos(sunUp))), 0.0), byMoon = max(dot(n, vec3(sin(moonX) * cos(moonUp), sin(moonUp), -cos(moonX) * cos(moonUp))), 0.0);
+  float open_ = (0.2 + 1.05 * n.y) * (1.0 - 0.6 * deep_);
+  vec3 stuff = mix(ground, vec3(0.86, 0.9, 0.96), snows), ink = stuff * (amb * open_ * 1.15 + key * bySun * 1.25);
+  // When the sun is down the light of the sky opposite to it is rose and violet, and the snow takes it.
+  float late_ = smoothstep(-13.0, -4.0, a) * (1.0 - smoothstep(-0.5, 6.0, a)) * (1.0 - veil);
+  ink += stuff * late_ * mix(vec3(0.17, 0.12, 0.34), vec3(0.56, 0.23, 0.36), smoothstep(-8.0, -1.0, a) * (0.35 + 0.65 * smoothstep(0.02, 0.2, h))) * open_ * 0.95;
+  // Moonlight has little colour, and lies on the slopes that lean toward it.
+  vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.8, 0.88, 1.0), 0.7) * uLuna.z * (1.0 - day) * (1.0 - 0.85 * veil);
+  ink += (0.35 + 0.65 * snows) * stuff * silver * (0.07 + 0.42 * byMoon);
+  // The northern lights: each slope takes the light of the curtains that hang over the side it leans to, so it moves as they do.
+  vec3 green_ = vec3(0.0);
+  if (lights > 0.0) {
+    for (int i = 0; i < 3; i++) { vec3 g = textureLod(uGlow, vec2(p.x + (float(i) - 1.0 + n.x) * 0.09, 0.62 + 0.12 * float(i & 1)), 0.0).rgb; green_ += g * g; }
+    green_ *= lights * (1.0 - veil) / 3.0;
+    green_ += vec3(0.02, 0.16, 0.09) * uOval.z * uOval.w * lights * (1.0 - veil);
+    ink += stuff * (0.45 + 0.55 * snows) * green_ * open_ * 1.7;
+  }
+  // The waterfall leaves its valley over the edge and falls slowly, as what is far off does. In winter it is blue ice.
+  float v = (h - ${f(FALLS.foot)}) / ${f(FALLS.top - FALLS.foot)}, x = X - ${f(FALLS.x)} - 0.0012 * sin(h * 90.0), still_ = uLand.x, px = uPixel;
+  vec3 water = vec3(0.9, 0.95, 1.0) * (amb * 1.1 + key * 0.5 + silver * 0.75 + green_ * 1.5 + late_ * vec3(0.3, 0.2, 0.32));
+  if (abs(x) < 0.035 && v > -0.6 && v < 1.03 && warm_ < 0.5) {
+    float wide = (0.0011 + 0.0011 * (1.0 - v)) * (1.0 + 0.7 * still_), run = noise(vec2(x * 1500.0 + 40.0, h * 230.0 + (1.0 - still_) * steadily(150.0)));
+    float sheet = (1.0 - smoothstep(wide * 0.5, wide * 1.3 + px, abs(x + 0.0007 * (run - 0.5)))) * smoothstep(-0.03, 0.02, v) * smoothstep(1.03, 0.98, v);
+    ink = mix(ink, mix(water * (0.6 + 0.55 * run), water * vec3(0.52, 0.78, 0.98) * (0.65 + 0.5 * noise(vec2(x * 1900.0, h * 60.0))), still_), sheet * (0.65 + 0.35 * max(run, still_)));
+    // Mist stands at its foot and drifts.
+    float drift_ = noise(vec2(X * 130.0 - steadily(9.0), h * 170.0 - steadily(14.0)));
+    ink = mix(ink, water * 0.8, (1.0 - still_) * 0.75 * exp(-x * x * 9000.0 / (1.0 + 1.5 * max(v, 0.0)) - max(v, 0.0) * 5.5 - max(-v, 0.0) * 6.0) * (0.35 + 0.9 * drift_));
+  }
+  // The air in front of them, thickest low down.
+  float air_ = mix(0.06 + 0.42 * off_ + (0.14 + 0.2 * off_) * exp(-h * 26.0), 0.96, thick);
+  return mix(c, mix(ink, haze, air_), on);
+}
+`;
