@@ -18,6 +18,14 @@ test("the sun's light has faded to nothing where it is left out", () => {
   expect(Number(cover)).toBe(OVERCAST);
 });
 
+test("the sun's rays are there until it sets, and gone a few minutes after", () => {
+  const [, gone, whole] = /up_ \*= smoothstep\((-?[\d.]+), (-?[\d.]+), a\);/.exec(SUNNY)!.map(Number);
+  // It sets at -0.833 degrees, and in Stockholm goes down 4 to 8 degrees an hour there.
+  expect(whole).toBeGreaterThanOrEqual(-0.833);
+  expect(whole).toBeLessThan(-0.7);
+  expect(((whole! - gone!) / 4.5) * 60).toBeLessThan(10);
+});
+
 test("the sun's light is drawn once, and after the rain", () => {
   for (const scene of [LANDSCAPE, FALLING]) expect(scene).not.toContain("vec3 sunlight(");
   expect(SUNNY).toContain("vec3 sunlight(");
