@@ -4,15 +4,16 @@ import { createServer } from "node:net";
 import type { Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 
-/** Takes comments and spaces out of the shaders, which the minifier sees as plain text. */
-const glsl = {
+/** Takes comments and spaces out of the shaders, which the minifier sees as plain text. The marks of the
+ *  headland's two halves, `//<back` and `//back>`, look like comments but stay: scene-day.ts splits by them. */
+export const glsl = {
   name: "glsl",
   apply: "build" as const,
   enforce: "pre" as const,
   transform(code: string, id: string) {
     if (!/src[\\/](scene-\w+|gl|ring)\.ts$/.test(id)) return;
     return code.replace(/`[^`]*`/g, (text) => !/\b(vec[234]|float)\b/.test(text) ? text : text
-      .replace(/\/\/.*$/gm, "")
+      .replace(/\/\/(?!<(?:back|front)\s*$|(?:back|front)>).*$/gm, "")
       .split("\n").map((l) => l.trim()).filter((l, i) => l || !i)
       .map((l) => (l.startsWith("#") || l.startsWith("`#") ? l : l.replace(/\s*([=+\-*/<>,;{}()?:&|])\s*/g, "$1")))
       .join("\n"));
