@@ -54,23 +54,22 @@ vec4 planted(float row, float n) {
 }
 // One small tree at q, which is 1 tall: the picture of a grown one in plain light. How much of the pixel it covers is the last.
 vec4 small(vec2 q, int kind, float own, float px, float behind, float toSun, vec3 shade_) {
+  // An old pine is a bare red stem with its crown at the top, and that is the picture of a young one drawn in that place:
+  // so small, the picture of an old one is only a square.
+  bool old = kind == 1;
+  vec2 s = old ? vec2(q.x * 1.25, (q.y - 0.4) / 0.6) : q;
+  if (old) kind = 3;
   float f = WIDE[kind];
-  vec2 at = vec2(0.5 + 0.5 * q.x * (kind == 0 ? 0.76 : 1.0) / f, (q.y - LOW[kind]) / HIGH[kind]);
+  vec2 at = vec2(0.5 + 0.5 * s.x * (kind == 0 ? 0.76 : 1.0) / f, (s.y - LOW[kind]) / HIGH[kind]);
   vec4 A = vec4(0.0), B = vec4(0.0);
-  if (kind != 1 && min(at.x, at.y) > 0.0 && max(at.x, at.y) < 1.0) {
+  if (min(at.x, at.y) > 0.0 && max(at.x, at.y) < 1.0) {
     float n = 2.0 * (FIRST[kind] + floor(own * MANY[kind])), lod = max(0.0, log2(px * float(textureSize(uTrees, 0).x) / sqrt(2.0 * f * HIGH[kind])) - 0.9);
     A = textureLod(uTrees, vec3(at, n), lod);
     B = textureLod(uTrees, vec3(at, n + 1.0), lod);
   }
   bool birchy = kind == 2;
   float l = A.b / max(A.a, 0.01), own_ = B.b / max(B.a, 0.01), on = A.a, stem = A.g;
-  // An old pine is a bare red stem with a few round tufts at the top. So small, its own picture is only a square, so it is drawn.
-  if (kind == 1) {
-    vec3 x_ = (q.x - vec3(-0.1, 0.09, 0.01) * (0.8 + 0.5 * own)) / vec3(0.18, 0.17, 0.14), y_ = (q.y - vec3(0.7, 0.79, 0.88)) / vec3(0.12, 0.12, 0.11), tuft = 1.0 - x_ * x_ - y_ * y_;
-    stem = (1.0 - smoothstep(0.006, 0.014 + px, abs(q.x))) * step(0.0, q.y) * step(q.y, 0.8);
-    on = smoothstep(0.0, 0.8, max(tuft.x, max(tuft.y, tuft.z)));
-    l = 0.2 + 0.35 * smoothstep(-0.7, 0.8, tuft.x > max(tuft.y, tuft.z) ? y_.x : tuft.y > tuft.z ? y_.y : y_.z);
-  }
+  if (old) stem = max(stem, (1.0 - smoothstep(0.006, 0.014 + px, abs(q.x))) * step(0.0, q.y) * step(q.y, 0.8));
   if (birchy) on *= smoothstep(0.0, 0.15, own_ + 0.15 - 1.2 * uYear.z) * (1.0 - uYear.x);
   vec3 bark = birchy ? vec3(0.62, 0.6, 0.56) : kind == 0 ? vec3(0.2, 0.15, 0.12) : mix(vec3(0.3, 0.2, 0.15), vec3(0.62, 0.33, 0.17), smoothstep(0.3, 0.7, q.y));
   vec3 green = birchy ? mix(mix(vec3(0.2, 0.32, 0.08), leaf, 0.45), vec3(0.86, 0.6, 0.1), smoothstep(0.0, 0.3, uYear.y * 1.3 - 0.3 * own_)) : kind == 0 ? vec3(0.065, 0.125, 0.07) : vec3(0.115, 0.18, 0.085);
@@ -81,8 +80,8 @@ vec4 small(vec2 q, int kind, float own, float px, float behind, float toSun, vec
   ink += key * (birchy ? mix(vec3(0.5, 0.5, 0.12), vec3(0.9, 0.62, 0.14), uYear.y) : vec3(0.8, 0.6, 0.26)) * behind * (thin_ * (0.7 + 1.1 * (1.0 - smoothstep(1.0, 5.0, a))) * (1.0 - 0.5 * uYear.x) + (birchy ? 0.55 * l : 0.12 * l));
   vec4 c = vec4(lit(bark * 0.8, 0.15 + 0.5 * side) * stem, stem);
   c = c * (1.0 - on) + vec4(ink * on, on);
-  float snow = (kind == 1 ? on * smoothstep(0.3, 0.7, l) * 0.7 : B.g) * uYear.x;
-  return c * (1.0 - snow) + vec4(mix(shade_ * 0.75, white, 0.2 + 0.6 * (kind == 1 ? 0.8 : B.r / max(B.g, 0.01)) * side) * snow, snow);
+  float snow = B.g * uYear.x;
+  return c * (1.0 - snow) + vec4(mix(shade_ * 0.75, white, 0.2 + 0.6 * B.r / max(B.g, 0.01) * side) * snow, snow);
 }
 // How much of this pixel the near shore covers, which the lake and the sun's light take from here, and how far down its
 // mirror image begins: that goes over from the bay's to the point's little by little where a point ends.
