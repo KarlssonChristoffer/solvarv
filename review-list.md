@@ -21,6 +21,18 @@ Live: https://solvarv.xyz (main, commit 83e012c)
 - **The picture went back to the ring's day** when the window changed size after a date was chosen in the day view, while the headline kept the chosen one. Same files.
 - **Now looked broken in Kiruna** (second recording, 22 December). The camera stood at northern lights that clouds hid, so the picture was black fog with the handle at the edge. Now it goes to the moon or the sun unless the lights can be seen. The page says "foggy", Now says so when it is already now, and Now and Northern lights are only lit when true. In src/day.ts, demo/lake.ts, demo/out.ts; tests in test/gaze.test.ts and test/out.test.ts. Belongs with PR 29, whose camera it builds on.
 
+## The new sky: what Christoffer has asked for
+
+Made by two sessions and combined on the preview (branches claude/sky-moon-sun-tincan and claude/sky-clouds-tincan).
+
+- Fixed: the whole sky went black under full cloud with a low sun.
+- Being made: the moon keeps its face in thin cloud, and can be made out through thick cloud.
+- Being made: low heap clouds that are soft and share the light of the sky, not hard, flat and brown.
+- Being made: overcast that looks like cloud, not like fluid.
+- Next: lower far hills, so that the sun sets at the horizon at the right time and Kiruna's midnight sun is seen all night. The light through the trees stays.
+- Keep as they are: the long high streaks.
+- Not measured yet: speed and shader build time in Firefox.
+
 ## Fix next
 
 1. The day view takes about 10 s to appear on a first visit in Firefox, live as well as on the preview.
