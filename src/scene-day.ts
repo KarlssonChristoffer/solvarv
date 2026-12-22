@@ -968,6 +968,8 @@ void main() {
     shimmer *= shimmer * lights * (1.0 - veil);
   }
   if (water) {
+    // The moon is so much brighter than the night that its mirror image is bright too.
+    c += max(c - 0.45, 0.0) * 1.1 * uLuna.z * (1.0 - day);
     c *= mix(0.86, 0.6, deep);
     // Far out the ripples that the wind leaves lie in long pale bands under the far shore.
     c = mix(c, mix(low, top, 0.3), 0.42 * open * (1.0 - smoothstep(0.02, 0.13, deep)) * smoothstep(0.42, 0.6, noise(vec2(w.x * 2.2 + uDeck.w * 0.1, deep * 95.0))));
@@ -1027,17 +1029,19 @@ void main() {
     float rag = max(0.5, 1.0 + bump_ * uLand.x * smoothstep(0.02, 0.2, deep));
     for (int i = 0; i < 2; i++) {
       vec2 lamp = i == 0 ? sun : uLuna.xy;
-      vec3 glow = i == 0 ? gold : silver;
+      vec3 glow = i == 0 ? gold : silver * 1.35;
+      // By night one sees the small ripples that a calm lake always has: they break the moon's road up.
+      float stir_ = i == 0 ? stir : max(stir, 0.6 * open * smoothstep(0.0, 0.05, deep));
       if (glow.r + glow.g + glow.b < 0.004) continue;
       // How far this is from the mirror image, toward the eye, as a part of the lake's height in the picture.
       float near = (SHORE - (lamp.y - SHORE) / 1.2 - p.y) / SHORE;
-      float along = mix(max((i == 0 ? 1.0 : 0.4) * exp(-abs(near) / 0.05), 0.32 * exp(-abs(near) * 0.5)), 0.5 + 0.5 * exp(-abs(near) * 1.3), stir);
-      float across = bell((p.x - lamp.x) * uWide * rag / (0.035 + 0.1 * deep + (0.02 + 0.1 * deep) * stir));
+      float along = mix(max(0.4 * exp(-abs(near) / 0.05), 0.32 * exp(-abs(near) * 0.5)), 0.5 + 0.5 * exp(-abs(near) * 1.3), stir_);
+      float across = bell((p.x - lamp.x) * uWide * rag / (0.035 + 0.1 * deep + (0.02 + 0.1 * deep) * stir_));
       float road = across * along, from = mix(0.36, -0.02, road);
       float many = mix(smoothstep(from - fuzz, from + fuzz, glint), 0.5, unseen * 0.6);
       // The brightest of them are the tops of the waves.
       float top_ = smoothstep(from + 0.14 - fuzz, from + 0.14 + fuzz, glint);
-      c += glow * road * mix(1.0, 0.15 + 1.0 * many + 1.0 * top_, stir) * (1.0 - 0.4 * deep) * (1.25 - 0.25 * into_);
+      c += glow * road * mix(1.0, 0.15 + 1.0 * many + 1.0 * top_, stir_) * (1.0 - 0.4 * deep) * (1.25 - 0.25 * into_);
     }
     // Under a high sun the ruffled water glitters all over, a glint on a wave here and there.
     c += key * day * open * smoothstep(0.34 - fuzz, 0.34 + fuzz, glint) * wind * 0.3 * smoothstep(8.0, 30.0, a) * (1.0 - smoothstep(0.4, 0.8, gusty)) * (1.0 - 0.6 * unseen) * (1.0 - sunless);

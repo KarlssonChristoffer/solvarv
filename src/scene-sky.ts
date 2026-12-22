@@ -132,7 +132,7 @@ ${AIR}  shimmer = vec3(0.0);
   }
   // Its light in the air: a bright rim close to it, and a wide faint one that the night takes its colour from.
   vec3 cool = mix(uNight * 0.6 + 0.4, vec3(0.74, 0.85, 1.0), 0.6) * mix(tint, vec3(1.0), 0.35);
-  c = screen_(c, moony * (mix(cool, tint, 0.6) * (exp(-off_ * 60.0) * 0.20 + exp(-off_ * 22.0) * 0.24) + cool * (exp(-off_ * 8.0) * 0.19 + exp(-off_ * 2.4) * 0.15)));
+  c = screen_(c, moony * (mix(cool, tint, 0.85) * (exp(-off_ * 60.0) * 0.20 + exp(-off_ * 22.0) * 0.24) + cool * (exp(-off_ * 8.0) * 0.19 + exp(-off_ * 2.4) * 0.15)));
   if (on > 0.0) {
     float r = min(length(s), 1.0);
     vec3 n = vec3(s, sqrt(max(0.0, 1.0 - r * r)));
@@ -153,7 +153,7 @@ ${AIR}  shimmer = vec3(0.0);
     }
     // By night the eye is open to the dark, so its bright ground is all but white.
     vec3 lamp = stone * light * tint * mix(0.72, 1.0, smoothstep(0.0, 14.0, moonUp));
-    lamp = 1.0 - exp(-lamp * 2.1);
+    lamp = 1.0 - exp(-lamp * 2.8);
     // Around new moon the Earth lights the rest.
     float shine = smoothstep(0.62, 0.05, share) * (1.0 - smoothstep(-0.12, 0.10, flat_));
     lamp += stone * vec3(0.55, 0.68, 0.92) * tint * 0.13 * shine * (0.45 + 0.55 * n.z) * (1.0 - day);
@@ -174,11 +174,11 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   // what gets through, strongest where the cloud thins out. Whitest close in, with a copper rim round that.
   if (moony > 0.003) {
     float hide = mix(shut, 0.35 + 0.65 * shut, veil), straight = 1.0 - smoothstep(0.15, 1.0, hide);
-    c = max(c + back * on * max(straight - 1.0 + shut, -0.85 * veil), 0.0);
+    c = max(c + back * on * max(straight - 1.0 + shut, -0.5 * veil), 0.0);
     float spread = smoothstep(0.02, 0.5, hide) * (1.0 - 0.7 * exp(-off_ * 7.0) * smoothstep(0.35, 1.0, hide)) * (1.0 + 0.9 * veil), t = off_ / face;
-    vec3 drops = tint * mix(vec3(0.90, 0.95, 1.0), vec3(1.0, 0.70, 0.46), 0.75 * bell((t - 1.5) / 0.9) * thin);
-    float smear = 1.0 - smoothstep(0.3, 1.7, length(s));
-    c = screen_(c, moony * drops * spread * (smear * 0.36 * share + exp(-off_ * 20.0) * 0.30 + exp(-off_ * 7.0) * 0.26 + exp(-off_ * 2.4) * 0.12));
+    vec3 drops = tint * mix(vec3(0.90, 0.95, 1.0), vec3(1.0, 0.80, 0.62), 0.55 * bell((t - 2.0) / 0.8) * thin);
+    float smear = 1.0 - smoothstep(0.5, 1.7, length(s));
+    c = screen_(c, moony * drops * spread * (smear * mix(0.36, 0.48, veil) * share + exp(-off_ * 20.0) * 0.38 + exp(-off_ * 7.0) * 0.26 + exp(-off_ * 2.4) * 0.12));
   }
   float r = length(d), size = mix(0.034, 0.014, smoothstep(3.0, 26.0, a));
   // Ice crystals in thin high cloud bend the light into a ring 22 degrees from the sun or the moon:
@@ -190,7 +190,7 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
     float sunny = smoothstep(2.0, 10.0, a) * 0.11;
     c = screen_(c, mix(vec3(1.0, 0.80, 0.66), vec3(0.90, 0.95, 1.0), smoothstep(-0.03, 0.06, off)) * (off < 0.0 ? bell(off / 0.035) : bell(off / 0.16)) * sunny * icy * patchy);
     c *= 1.0 - 0.03 * icy * sunny / 0.11 * (1.0 - smoothstep(-0.35, -0.02, off)) * smoothstep(-0.9, -0.4, off);
-    c = screen_(c, (uNight * 0.4 + 0.5) * (far_ < 0.0 ? bell(far_ / 0.05) : bell(far_ / 0.22)) * 0.07 * uLuna.z * (1.0 - day) * icy * patchy);
+    c = screen_(c, (uNight * 0.4 + 0.5) * (far_ < 0.0 ? bell(far_ / 0.03) : bell(far_ / 0.13)) * 0.07 * uLuna.z * (1.0 - day) * icy * patchy);
   }
   // Low down the air squeezes the sun flat, reddens it, and its edge is darker than its middle.
   float flat_ = length(d * vec2(1.0, mix(1.22, 1.0, smoothstep(0.0, 5.0, a)))) / size;
@@ -198,7 +198,7 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   // through lights the cloud round it in a soft spot.
   // A whole cover has no holes in it that the bare sun could shine through, only thinner places, so
   // there every place hides most of it.
-  float hide = mix(shut, 0.74 + 0.26 * shut, veil), open_ = 1.0 - smoothstep(0.08, 0.96, hide);
+  float hide = mix(shut, 0.74 + 0.26 * shut, veil), open_ = 1.0 - smoothstep(0.05, mix(0.85, 1.0, veil), hide);
   // Behind a low cover it is a pale spot with no edge.
   // High up it is too bright to have an edge: a white middle that goes over into its glare.
   float high = smoothstep(4.0, 26.0, a) * thin;
@@ -215,8 +215,8 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   // the ridge where the disc is not.
   c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, flat_ - 1.0) * size * 17.0) * mix(0.4, 0.46, smoothstep(0.0, 14.0, a)) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a) * (1.0 - 0.6 * veil) * (1.0 - 0.6 * hide));
   float out_ = max(0.0, r - size * 0.8);
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - vec3(1.0, 0.99, 0.96) * (exp(-out_ * 42.0) * 0.70 * open_ + exp(-out_ * 13.0) * 0.34 * (1.0 - 0.5 * hide) + exp(-out_ * 4.0) * 0.10) * high);
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(hot, vec3(1.0, 0.98, 0.94), 0.5) * (exp(-r * 22.0) * 0.55 + exp(-r * 7.0) * 0.24 + exp(-r * 2.6) * 0.20 * veil) * hide * (1.0 - open_ * 0.5) * (1.0 - 0.3 * shut * veil) * smoothstep(-2.0, 2.0, a));
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - vec3(1.0, 0.99, 0.96) * (exp(-out_ * 42.0) * 0.70 * open_ + exp(-out_ * 13.0) * 0.34 * (1.0 - 0.8 * hide) + exp(-out_ * 4.0) * 0.10) * high);
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(hot, vec3(1.0, 0.98, 0.94), 0.5) * (exp(-r * 22.0) * mix(0.46, 0.66, veil) + exp(-r * 7.0) * 0.27 + exp(-r * 2.6) * 0.30 * veil) * hide * (1.0 - open_ * 0.5) * (1.0 - 0.15 * shut * veil) * smoothstep(-2.0, 2.0, a));
   c = min(mix(c, mix(hot, vec3(1.0, 0.985, 0.96), max(veil * 0.7, high)), disc), 1.0);
   return c;
 }`;
