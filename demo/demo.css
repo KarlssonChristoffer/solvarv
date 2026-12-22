@@ -139,14 +139,16 @@ nav a.gh svg { width: 22px; height: 22px; fill: currentColor; }
 .places-list { position: absolute; z-index: 20; top: 100%; left: -16px; min-width: 150px; display: flex; flex-direction: column; padding: 6px; border-radius: 14px; background: var(--raised); box-shadow: 0 12px 32px rgb(0 0 0 / .28); }
 nav .places-list a { padding: 8px 10px; border-radius: 9px; }
 nav .places-list a:hover { background: var(--lift); text-decoration: none; }
-.narrow { display: none; }
 .steps { grid-row: 2; }
 .lead { height: 28svh; width: min(23em, 100%); display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: clamp(20px, 4.6svh, 48px); }
 .steps .step { width: var(--column); min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 6svh 0; }
 
 /* The three titles take the room of the longest, so the settings under them stay put from one view to the next. */
 .bench h2 { min-height: 3em; align-content: end; }
-.bench > .seg { align-self: start; margin-top: 22px; }
+.view-row > .seg { align-self: start; margin-top: 22px; }
+/* On a phone the year has a row of its own for the view, and a panel for its settings. Here they are not boxes. */
+.view-row, .year-panel { display: contents; }
+.panel-head, .panel-open, .touch { display: none; }
 .tabs { display: flex; gap: 22px; margin: 26px 0 16px; border-bottom: 1px solid var(--lift); }
 .tabs button { min-height: 40px; padding: 0 0 6px; border-radius: 0; background: none; color: var(--soft); box-shadow: inset 0 -2px transparent; }
 .tabs button:hover { background: none; color: var(--text); }
@@ -304,7 +306,7 @@ th { color: var(--soft); font-weight: 400; }
 /* The places to go, along the bottom. */
 .lake-acts { position: absolute; z-index: 2; left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; pointer-events: none; }
 .lake-acts .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.lake-acts .row span { margin-right: 6px; font-size: 14px; font-weight: 600; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+.lake-acts .row > span { margin-right: 6px; font-size: 14px; font-weight: 600; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
 .lake-acts button { display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 36px; padding: 0 14px; border-radius: 18px; font-size: 14px; color: #f3f2f8; background: rgb(16 17 29 / .72); pointer-events: auto; }
 .lake-acts button:hover { background: rgb(16 17 29 / .9); }
 .lake-acts button[aria-pressed="true"], .lake-acts .strong, .lake-acts .strong:hover { background: #f3f2f8; color: #07080f; }
@@ -422,7 +424,6 @@ th { color: var(--soft); font-weight: 400; }
 .set .later { flex: 1; min-height: 0; --solvarv-height: calc(100svh - 380px); overflow: hidden; }
 .set-text { width: 100%; padding: 0 var(--right) 0 var(--edge); max-width: 640px; margin: 0 auto; }
 
-
 /* ---- On paper ---- */
 .plain-row, .install { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: center; gap: 48px 6vw; max-width: 1680px; margin: 0 auto; padding: 0 var(--right) 0 var(--edge); }
 .plain-row { min-height: 100svh; padding-block: 40px; }
@@ -464,122 +465,16 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
 .lift ol button:hover .floor-name, .lift ol button:focus-visible .floor-name { opacity: 1; background: rgb(12 13 24 / .8); color: #f3f2f8; }
 .lift.on-light ol button:hover .floor-name { background: rgb(255 255 255 / .9); color: #171927; }
 
-
 @media (min-width: 960px), (min-width: 640px) and (orientation: landscape) {
   /* Both halves keep two lines for their words, so the headings stand level. */
   .set-text p:not(.buttons) { min-height: 3em; }
 }
 
-/* ---- One column: the picture keeps the top half of the screen, the text and the settings pass under it ---- */
-@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
-  :root { font-size: 17px; --column: 100%; --half: min(50svh, 100vw); }
-  /* Every part is built the same way here: what changes the picture is a row across the top, then the picture,
-     a heading with the code button beside it, a line of words, and the settings in rows of one height. */
-  button, select { min-height: 38px; padding: 0 14px; border-radius: 19px; font-size: 15px; }
-  .seg { padding: 3px; border-radius: 22px; }
-  .seg button { min-height: 32px; padding: 0 14px; }
-  .year { display: block; }
-  .stage { z-index: 2; height: auto; background: linear-gradient(var(--space) 94%, transparent); padding-bottom: 14px; }
-  .year { display: flex; flex-direction: column; }
-  .hero { order: -1; height: auto; padding-top: max(16px, env(safe-area-inset-top)); }
-  .hero h1 { width: auto; margin: 10px 0 12px; font-size: clamp(30px, 8.6vw, 44px); line-height: 1; }
-  /* The links keep to one row, and go on past the edge. */
-  /* The links fit on one row, now that the list holds most of them. */
-  .hero nav { position: relative; z-index: 3; gap: 0 16px; font-size: 16px; }
-  nav strong { font-size: 26px; }
-  .wide { display: none; }
-  .narrow { display: revert; }
-  nav .places-list a.narrow { display: block; }
-  .places-list { left: auto; right: -16px; }
-  .roomy { display: none; }
-  .ring, .year[data-view] .ring, .year[data-at="0"] .ring { position: static; --tall: calc(var(--half) - 70px); margin: 0 12px; transition: margin 1.3s cubic-bezier(.5, 0, .15, 1); }
-  /* The ring is wider than the screen's share of its canvas, so the canvas goes past the edges. */
-  .year[data-view="orbit"] .ring { margin: 0 -11vw; }
-  .lead { height: auto; width: auto; padding: 0 0 28px; }
-  .lead .buttons { margin-top: 10px; }
-  /* The settings do not catch the page as it goes by: so near the top they would pull it down from the headline.
-     They are as tall as the screen under the ring, so the page can rest with them level with it. */
-  .steps .step { scroll-snap-align: none; position: relative; min-height: calc(100svh - var(--half) - 30px); justify-content: flex-start; padding: 8px 0 40px; scroll-margin-top: calc(var(--half) + 30px); }
-  .bench > .seg { order: -1; display: flex; align-self: stretch; margin: 0 0 14px; }
-  .bench > .seg button, .scene-tabs button, .around .tools .seg button { flex: 1; }
-  .bench h2, .around h2 { min-height: 38px; padding-right: 104px; align-content: center; font-size: 22px; line-height: 1.12; }
-  .bench [data-get] { position: absolute; right: 0; top: 60px; }
-  :where(.bench) .tabs { margin: 8px 0 12px; }
-  :where(.bench) .tabs button { min-height: 36px; font-size: 16px; }
-  .bench .get { margin-top: 10px; }
-
-  /* The longer notes wait behind a link. */
-  .fold { display: none; }
-  .unfolded .fold { display: revert; }
-  .fold-toggle { display: inline-block; min-height: 0; padding: 6px 0; border-radius: 0; background: none; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
-  .fold-toggle:hover { background: none; color: var(--text); }
-  span.fold + .fold-toggle { margin-left: 6px; padding: 0; }
-  pre { padding: 18px; font-size: 14px; }
-  .sheet { padding: 20px 16px 24px; }
-  .pane { min-height: 0; }
-
-  .boxed { --gap: 10px; padding-inline: 10px; }
-  .boxed .lake { --edge: 16px; --right: 16px; }
-  /* The switch is a row across the top, the disc has the middle, and the text of the one on show is under it. */
-  .around-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-items: stretch; gap: 10px; padding: max(12px, env(safe-area-inset-top)) var(--right) max(18px, env(safe-area-inset-bottom)) var(--edge); }
-  .around-text { display: contents; }
-  .scene-tabs { order: -2; position: relative; z-index: 3; display: flex; justify-self: stretch; margin: 0; }
-  .around .scene { grid-area: 3 / 1; position: relative; z-index: 3; }
-  .around .scene [data-get] { position: absolute; right: 0; top: 0; }
-  /* The Earth has all of the room over the text. The moon's name and date hang under it, so the moon leaves them room. */
-  .orb { order: -1; --d: min(84cqw, 86cqh); --cy: 50cqh; }
-  .orb solvarv-moon { --d: min(84cqw, 88cqh - 112px); --cy: calc(50cqh - var(--d) * .0625 - 57px); }
-  .orb[data-view="year"] .layer { overflow-y: auto; }
-  .orb[data-view="year"] solvarv-moon { --w: 100cqw; top: 0; translate: -50% 0; }
-  .around .scene p { font-size: 15.5px; line-height: 1.45; }
-  .around h2 + p { margin-top: 6px; }
-  .around .roomy { display: none; }
-  .around .more { margin-top: 6px; }
-  .around .tools { display: flex; gap: 8px; margin-top: 10px; }
-  .around .tools > * { flex: 1; }
-  .around .tools .seg { display: flex; }
-  .around .tools:not(:has(> :not([data-get]))) { display: contents; }
-  /* A small moon keeps its text as wide as the words need, not as narrow as itself. */
-  .orb:not([data-view="year"]) solvarv-moon::part(text) { width: max(100%, 260px); margin-left: calc((100% - max(100%, 260px)) / 2); }
-  .around .turn { grid-template-columns: auto 1fr auto; grid-template-rows: 34px auto; gap: 0 10px; margin-top: 8px; min-height: 0; }
-  .around .turn output { grid-area: auto; color: var(--soft); }
-  .around .turn button { grid-area: auto; min-height: 32px; padding: 0 12px; }
-  .around .seg button { padding: 0 13px; }
-
-  html { scroll-snap-type: y proximity; }
-  /* A finger already moves the page, so the lift and the lane it keeps are for wider screens. */
-  :root { --right: var(--edge); --solvarv-clear-right: 0px; }
-  .lift { display: none; }
-  /* Each ring has half the screen, and its words are a heading with the button beside it and a line under. */
-  .sets { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; overflow: visible; }
-  .set { min-height: 50svh; padding-bottom: 22px; }
-  .set .later { flex: 1; min-height: 240px; --solvarv-height: max(190px, 50svh - 190px); }
-  .set-text { width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; padding-top: 10px; }
-  .set-text h2 { font-size: 25px; }
-  .set-text p { grid-area: 2 / 1 / auto / -1; margin: 0; font-size: 16px; }
-  .set-text .buttons { grid-area: 1 / 2; }
-  /* On paper the heading comes first, then the example, then the words about it. */
-  .plain-row, .install { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .plain-row { min-height: 0; padding-block: 44px 28px; }
-  .plain-row > div { display: contents; }
-  .plain-row h2 { order: -1; font-size: 28px; }
-  .plain-row > div > p { margin: 0; }
-  .plain { padding: 18px 16px; font-size: 16px; }
-  .plain h3 { font-size: 22px; }
-  .last { min-height: 0; padding-top: 48px; }
-  footer { padding-top: 40px; }
-  footer .out { margin-left: 0; }
-}
 @media (hover: none) { .keys { display: none; } }
-/* A short phone: the ring gives up some of its half, so its settings fit under it whole. */
-@media (max-width: 639px) and (max-height: 700px) {
-  :root { --half: min(45svh, 100vw); }
-  .steps .step { padding-bottom: 12px; }
-}
 /* Short screens: the workbench and the moon tighten so each still fits one screen. */
 @media (max-height: 820px) and (min-width: 640px) {
   .bench h2 { font-size: clamp(28px, 3vw, 42px); }
-  .bench > .seg { margin-top: 14px; }
+  .view-row > .seg { margin-top: 14px; }
   .tabs { margin: 14px 0 10px; }
   .pane { min-height: 19em; font-size: 16px; }
   .bench .get { margin-top: 10px; }
@@ -608,29 +503,6 @@ footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; w
   .lead { width: 18em; font-size: 14.5px; }
   .year[data-at="0"] .ring { left: 42vw; top: 50px; --tall: calc(100svh - 136px); }
 }
-@media (max-width: 359px) {
-  .seg button { padding: 0 11px; }
-  .code-head .copy { padding: 0 14px; }
-}
-@media (max-width: 480px) {
-  .plain-top { gap: 14px; align-items: flex-start; }
-  .plain-clock { order: 1; }
-  .plain-top p { font-size: 15px; }
-}
-@media (max-width: 379px) {
-  .plain-top { flex-direction: column; }
-  .plain-clock { order: 0; }
-}
 @media (prefers-reduced-motion: reduce) {
   .ring, .year, .year[data-view] .ring, .year[data-at="0"] .ring { transition: none; }
-}
-
-/* The lake on a phone: the words a little smaller, and the places to go without their label. */
-@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
-  .lake-head { top: 18px; }
-  .lake-head .where { font-size: 18px; }
-  .lake-head .lights, .lake-head .sun, .lake-head .note { font-size: 15px; }
-  .lake-acts { bottom: max(12px, env(safe-area-inset-bottom)); }
-  .lake-acts .row span { display: none; }
-  .lake-acts button { height: 34px; padding: 0 11px; font-size: 13px; }
 }

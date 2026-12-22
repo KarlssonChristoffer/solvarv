@@ -21,6 +21,7 @@ main { background: none; }
 .pieces-head h1 { font-size: clamp(32px, 3.5vw, 54px); line-height: 1; letter-spacing: -0.035em; }
 .pieces-head h1 + p { margin-top: 20px; }
 .pieces[data-tint="dusk"], .pieces[data-tint="kelp"], .pieces[data-tint="frost"], .pieces[data-tint="slate"] { color-scheme: dark; }
+.pieces[data-tint="paper"] { color-scheme: light; --space: #f7f8fa; --raised: #e4e6ee; --lift: #d6d9e5; --text: #171927; --soft: #55586e; --string: #9a4a1f; --ember: #bf5a2c; }
 .pieces[data-tint="dusk"] { --space: #0a0b15; --card: #12142080; --solvarv-surface: #0f111c; --raised: #1d2032; --lift: #2a2e46; --text: #f3f2f8; --soft: #a7a9c0; --string: #f5d391; --ember: #f0976c; }
 .pieces[data-tint="kelp"] { --space: #03110e; --card: #071c17; --raised: #0f2f27; --lift: #174338; --text: #f1f6ec; --soft: #9dbdb1; --string: #d8e04a; --ember: #d8e04a; --solvarv-night: #2fb89a; --solvarv-dusk: #d8e04a; --solvarv-day: #f6f7d8; }
 .pieces[data-tint="frost"] { --space: #08111b; --card: #0e1b29; --raised: #182a3d; --lift: #223a53; --text: #eaf4fb; --soft: #9db3c6; --string: #e58fb8; --ember: #e58fb8; --solvarv-night: #4f8fe0; --solvarv-dusk: #e58fb8; --solvarv-day: #d9f0ff; }
@@ -109,22 +110,38 @@ main { background: none; }
   .pieces .piece { grid-column: 1 / -1; grid-row: auto; }
   .s-card { gap: 20px; }
 }
-@media (max-width: 640px) {
-  .pieces { padding-block: 40px 48px; gap: 12px; }
+/* A phone says "tap" where there is a pointer to point with elsewhere. */
+.tap { display: none; }
+/* On a phone the parts are not boxed: each runs from edge to edge under a rule, spaced and set as on the main page. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  .tap { display: inline; }
+  .pieces { padding-block: 40px 48px; gap: 0; }
+  /* Without cards, what a component mixes with is the page's own ground. */
+  .pieces, .pieces[data-tint] { --solvarv-surface: var(--space); }
   .pieces-head { gap: 10px; margin-bottom: 4px; }
   .pieces-head h1 { font-size: 28px; }
   .pieces > nav { margin: -16px 0 20px; gap: 0 20px; font-size: 16px; overflow-x: auto; scrollbar-width: none; }
   .pieces > nav strong { font-size: 26px; }
-  .pieces > footer { padding-top: 28px; }
+  .pieces > footer { padding-top: 40px; }
+  footer .out { margin-left: 0; }
   .pieces-head h1 + p { margin-top: 8px; font-size: 16px; }
-  .group { margin-top: 26px; }
-  .group h2 { font-size: 24px; }
-  .group h2 + p { margin-top: 4px; font-size: 15px; }
-  .piece { padding: 16px 16px 18px; border-radius: 18px; }
-  .piece h3 { font-size: 21px; }
-  .piece header + p { margin: 4px 0 14px; font-size: 15px; }
-  .piece [data-get] { min-height: 32px; padding: 0 12px; font-size: 14px; }
-  .s-card { padding: 16px 16px 18px; }
+  .group { margin-top: 32px; }
+  .group h2 { font-size: 28px; }
+  .group h2 + p { margin-top: 6px; font-size: 16px; }
+  .piece { padding: 24px 0 28px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+  .group + .piece { border-top: 0; padding-top: 20px; }
+  /* Get code is at the top right of the heading, as everywhere. */
+  .piece header { align-items: flex-start; }
+  .piece h3 { align-self: center; font-size: 22px; line-height: 1.12; }
+  .piece header + p { margin: 8px 0 16px; font-size: 16px; }
+  .piece [data-get] { min-height: 44px; padding: 0 14px; background: var(--text); color: var(--space); }
+  .s-card { gap: 16px; }
+  .s-card > div:last-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+  .s-card > div:last-child > :is(p, .seg) { grid-column: 1 / -1; }
+  .s-card header { grid-area: 1 / 1; }
+  .s-card [data-get] { grid-area: 1 / 2; align-self: start; }
+  .s-card .seg { width: auto; margin: 0; }
+  .s-card .seg button { flex: 1; }
   /* The colours keep to one row, and go on past the edge. */
   .looks { flex-wrap: nowrap; gap: 0; width: 100vw; margin-inline: calc(var(--edge) * -1); padding: 4px calc(var(--edge) - 6px); overflow-x: auto; scrollbar-width: none; }
   .looks::-webkit-scrollbar { display: none; }
