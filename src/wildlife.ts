@@ -102,6 +102,8 @@ const PERCHES: Perch[] = PINES.flatMap((p) => {
   for (const side of [-1, 1]) {
     const x = p.at + side * metre(p.deep) * (0.9 + 0.5 * p.g);
     // Some stand so near the shore that there is water on the one side.
+    // And between the camp's two the fire burns.
+    if (Math.abs(x - HEARTH_X) < 0.09 && Math.abs(p.deep - HEARTH_DEEP) < 0.05) continue;
     if (foot + 0.015 < groundAt(Math.abs(x) / ROUND, x)) out.push({ x, y: foot - 0.004, deep: p.deep + 0.004, sway: 0, gust: 0, own: 0, on: "ground" });
   }
   return out;
@@ -202,7 +204,8 @@ function squirrel(seconds: number, own: number, row: Pine[], sky: Wilds, show: n
   // On the ground: a look round, over to the next tree in hops with a stop to eat on the way, and a look round there.
   const way = to.at < from.at ? -1 : 1, k = halt * ease(ramp(18.5, 22.5, t)) + (1 - halt) * ease(ramp(27, 31.5, t));
   const start = stemAt(from, LOW) + way * stemHalf(from, LOW) * 0.96, end = stemAt(to, LOW) - way * stemHalf(to, LOW) * 0.96;
-  const deep = mix(from.deep, to.deep, k), far = Math.abs(end - start) / metre((from.deep + to.deep) / 2);
+  // Between the camp's two it goes round in front of the fire.
+  const deep = mix(from.deep, to.deep, k) + (from.camp && to.camp ? 0.068 * Math.sqrt(Math.sin(k * Math.PI)) : 0), far = Math.abs(end - start) / metre((from.deep + to.deep) / 2);
   const hops = Math.max(4, Math.round(far / 0.5)) * k, moving = (t > 18.5 && t < 22.5) || (t > 27 && t < 31.5);
   // It comes down onto the ground from the stem, and goes up from it.
   const off = 1 - ease(ramp(17, 17.6, t)), on = ease(ramp(32.4, 33, t)), tip = off - on;

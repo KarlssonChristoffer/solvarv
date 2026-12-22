@@ -377,7 +377,7 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
   // One sees the foot from above, so its near side is lowest in the picture, and the roots at the sides end in points on the ground.
   float ridge = 0.5 + 0.5 * cos(nx * 7.0 + h * 6.0 + 1.8 * sin(nx * 2.0 + g2 * 5.0)), toe = base * 1.25 * sqrt(max(0.0, 1.0 - 0.8 * nx * nx)) * (0.1 + 0.9 * ridge * (0.6 + 0.4 * sin(nx * 3.0 + h * 9.0)));
   // Grass stands up in front of it.
-  float blades = base * 1.5 * (0.3 * noise(vec2(off / base * 2.0, h * 9.0)) + 0.7 * row(off / base * 4.5 + h * 50.0));
+  float blades = base * (0.9 * noise(vec2(off / base * 1.3, h * 9.0)) + 1.5 * row(off / base * 1.9 + h * 50.0) * noise(vec2(off / base * 1.1 + 7.0, h * 5.0)));
   // What stands on the ground darkens it close by.
   if (t < 0.06) lay(c, vec3(0.0), (0.5 - 0.32 * uYear.x) * exp(-(off * off / (base * base * 22.0) + (y - foot) * (y - foot) / (base * base * 2.5))));
   float high = smoothstep(8.0, 40.0, a), stemOn = 0.0;
@@ -390,12 +390,16 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
     lay(c, lit(vec3(0.36, 0.25, 0.19), 0.3), under(abs(mid) - tall * 0.0027 * (1.0 - 0.45 * along)) * step(0.0, r.x) * under(r.x + 1.6 * mid - long_ * (0.8 + 0.2 * step(0.0, mid))));
   }
   if (abs(nx) < 1.3 && t < 0.7) {
-    // Bark in long plates with dark furrows between them near the ground, and thin, red and flaking higher up.
-    float yy = y / tall, plate = noise(vec2(nx * 2.6 + h * 7.0, yy * 16.0)), wide_ = 0.05 + 3.0 * uPixel / halfw, furrow = smoothstep(0.35 * wide_, wide_, abs(noise(vec2(nx * 3.4 + h * 3.0, yy * 11.0)) - 0.5));
-    float flake = noise(vec2(nx * 2.0 + h * 3.0, yy * 60.0));
-    // The plates are grey brown, no two alike, and the furrows between them are deep.
-    float slab_ = noise(vec2(nx * 3.1 + h * 5.0, yy * 27.0));
-    vec3 old = mix(vec3(0.25, 0.19, 0.17), vec3(0.42, 0.34, 0.3), crisp(slab_)) * (0.34 + 0.66 * furrow) * (0.75 + 0.25 * smoothstep(0.04, 0.1, abs(fract(yy * 21.0 + 1.5 * plate) - 0.5)));
+    // Bark in thick plates near the ground, taller than wide and with dark cracks round each, and thin, red and flaking higher up.
+    // They lie in columns round the stem, so they are narrower toward its edges, and each column is shifted against the next.
+    float yy = y / tall, plate = noise(vec2(nx * 2.6 + h * 7.0, yy * 16.0)), round2 = asin(clamp(nx, -1.0, 1.0)) * 1.9 + 0.28 * sin(yy * 21.0 + h * 9.0) + 0.5 * plate;
+    float column = floor(round2), long2 = yy * 19.0 * (0.8 + 0.5 * hash(vec2(column, h * 40.0))) + 7.0 * hash(vec2(column, 3.0)) + 0.9 * plate;
+    vec2 in_ = abs(vec2(fract(round2), fract(long2)) - 0.5);
+    float wide_ = 0.06 + 1.6 * uPixel / halfw, flake = noise(vec2(nx * 2.0 + h * 3.0, yy * 60.0));
+    float furrow = smoothstep(0.5, 0.5 - 2.0 * wide_, in_.x) * smoothstep(0.5, 0.42, in_.y), slab_ = hash(vec2(column, floor(long2)));
+    // Each plate is lighter along the edge that is toward the light.
+    vec3 old = mix(vec3(0.24, 0.185, 0.165), vec3(0.45, 0.36, 0.31), slab_) * (0.22 + 0.78 * furrow) * (0.8 + 0.4 * noise(vec2(nx * 9.0, yy * 90.0)));
+    old *= 1.0 + 0.45 * smoothstep(0.2, 0.4, (fract(round2) - 0.5) * toSun) * furrow;
     // The thin bark comes off in papery flakes, and where one has gone it is pale.
     vec3 young = mix(vec3(0.6, 0.31, 0.15), vec3(0.8, 0.52, 0.29), 0.6 * smoothstep(0.58, 0.66, flake));
     // Grey scales of the old bark hold on here and there, fewer the higher up, each with its shadow under it.

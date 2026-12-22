@@ -87,7 +87,7 @@ const HABITS: Habit[] = [
   // One that is still growing, broad below and pointed.
   { seed: 61, many: 18, low: 0.585, top: 0.965, reach: 0.88, wide: (k) => 1 - 0.8 * k, aside: 0.12, fork: 0, bend: -0.022, dead: 2 },
   // One that the wind has thinned on one side.
-  { seed: 101, many: 13, low: 0.64, top: 0.94, reach: 0.82, wide: (k) => Math.sin(Math.PI * clamp(0.38 + 0.5 * k)) ** 0.8, aside: -0.4, fork: 0, bend: -0.045, dead: 4 },
+  { seed: 101, many: 13, low: 0.64, top: 0.94, reach: 0.78, wide: (k) => Math.sin(Math.PI * clamp(0.38 + 0.5 * k)) ** 0.8, aside: -0.4, fork: 0, bend: -0.045, dead: 4 },
   // One that grew up close among others: a small crown high up, dead boughs under it, and a dry top over it.
   { seed: 83, many: 12, low: 0.71, top: 0.93, reach: 0.72, wide: (k) => Math.sin(Math.PI * clamp(0.22 + 0.62 * k)) ** 0.9, aside: -0.15, fork: 0, bend: -0.03, dead: 7 },
 ];
@@ -133,10 +133,10 @@ const brushes = (die: () => number, out: Pile) => {
     for (let i = 0; i < count; i++) {
       const k = i / (count - 1), spread = (i % 2 ? 1 : -1) * (1 - k) * 1.75 + around(0.3);
       const a = way + spread, up = Math.sin(a);
-      out.needle(clamp(light + 0.24 * up + 0.16 * k + around(0.1)), own, x + around(0.002), y + around(0.002), a, size * (0.55 + 0.45 * die()), size * 0.056);
+      out.needle(clamp(light * (0.45 + 0.75 * k) + 0.2 * up + around(0.17)), own, x + around(0.002), y + around(0.002), a, size * (0.55 + 0.45 * die()), size * 0.056);
     }
     // Snow lies in the brush, and the needles stand up through it.
-    if (snowy && light > 0.2 && die() < 0.5) {
+    if (snowy && light > 0.3 && die() < 0.3) {
       out.cushion(0.55 + 0.4 * light + around(0.08), x + around(0.002), y + size * 0.2, size * (0.75 + 0.75 * die()), size * (0.36 + 0.24 * die()), around(0.25));
       for (let i = 0; i < 4; i++) out.needle(clamp(light * 0.7 + around(0.08)), own, x + around(size * 0.35), y + size * 0.1, way * 0.4 + 0.94 + around(0.9), size * (0.6 + 0.35 * die()), size * 0.075);
     }
@@ -160,10 +160,10 @@ const bunches = (die: () => number, out: Pile) => {
     const from = 0.4 * die() ** 2, to = 1 - 0.4 * die() ** 2, heavy = size * (0.14 + 0.6 * die()), lump = die() * 9;
     for (let i = 0; i <= n; i++) {
       const k = i / n; if (k < from || k > to) continue;
-      const load = Math.sin(Math.PI * clamp((k - from) / (to - from))) ** 0.6 * (0.8 + 0.3 * Math.sin(i * 1.1 + lump));
+      const load = Math.sin(Math.PI * clamp((k - from) / (to - from))) ** 0.6 * (0.75 + 0.35 * Math.sin(i * 1.1 + lump));
       let y = 0;
       for (let o = -3; o <= 3; o++) y += raw[Math.min(n, Math.max(0, i + o))]! / 7;
-      if (load > 0.12) out.cushion(clamp(0.5 + 0.45 * light + around(0.05)), mix(left, right, k), y + size * 0.16, 0.0068 + 0.0032 * load, Math.min(heavy * load, 0.0095) + 0.001, 0);
+      if (load > 0.12) out.cushion(clamp(0.5 + 0.45 * light + around(0.05)), mix(left, right, k), y + size * 0.3, 0.0068 + 0.0032 * load, Math.min(heavy * load, 0.0095) + 0.001, 0);
     }
     for (const s of shoots) if (die() < 0.8) for (let i = 0; i < 6; i++) out.needle(clamp(light * 0.7 + around(0.1)), die(), s.x + around(size * 0.3), s.y - size * 0.05, -Math.PI / 2 + around(1.5), size * (0.4 + 0.4 * die()), size * 0.055);
   };
@@ -307,7 +307,7 @@ function spruce(seed: number, slim: number, out: Pile) {
   for (let i = 0; i < many; i++) {
     const k = i / (many - 1), at = 0.05 + 0.885 * k + around(0.008), a = i * 2.39996 + around(0.45), x = Math.cos(a);
     // None points right at the eye: they would all lie in one line up the middle.
-    boughs.push({ at, x: (x < 0 ? -1 : 1) * (0.24 + 0.76 * Math.abs(x)), deep: Math.sin(a), reach: Math.min(0.27, (0.23 * (1 - at) ** 0.86 + 0.004) * slim * (0.7 + 0.42 * die())) });
+    boughs.push({ at, x: (x < 0 ? -1 : 1) * (0.24 + 0.76 * Math.abs(x)), deep: Math.sin(a), reach: Math.min(0.27, (0.23 * (1 - at) ** 0.86 + 0.004) * slim * (0.58 + 0.56 * die()) * (at < 0.2 ? 0.86 : 1) * (1 + 0.16 * Math.sin(i * 0.21 + seed) * (x < 0 ? -1 : 1))) });
   }
   const stem = () => {
     for (let i = 0; i < 20; i++) { const a = 0.002 + 0.968 * (i / 20), b = 0.002 + 0.968 * ((i + 1) / 20), w = (y: number) => 0.021 * (1 - y) + 0.0012 + 0.016 * Math.exp(-Math.max(0, y) * 50); out.stroke(WOOD, 0.4, 0, 0, a, 0, b, w(a), w(b)); out.stroke(WOOD, 0.62, 0, -0.1 * w(a), a, -0.1 * w(b), b, w(a) * 0.35, w(b) * 0.35); }
@@ -360,7 +360,7 @@ function spruce(seed: number, slim: number, out: Pile) {
     const at = 0.05 + 0.86 * die() ** 1.15, r = 0.1 * slim * (1 - at) ** 0.95;
     out.needle(0.04 + 0.08 * die(), 0.5, around(r), at, -Math.PI / 2 + around(1), Math.min(0.03 * (1.15 - at), at), 0.0042);
   }
-  const order = boughs.sort((a, b) => a.deep + a.at * 0.9 - (b.deep + b.at * 0.9));
+  const order = boughs.filter(() => die() > 0.09).sort((a, b) => a.deep + a.at * 0.9 - (b.deep + b.at * 0.9));
   let stood = false;
   for (const b of order) {
     if (!stood && b.deep + b.at * 0.9 > 0.1) { stem(); stood = true; }
@@ -393,11 +393,11 @@ function birch(seed: number, out: Pile) {
   /** A branch from a place, that way, which gives off smaller ones and then the hanging twigs. */
   const branch = (x: number, y: number, way: number, long: number, thick: number, deep: number, level: number) => {
     // Each branch has its own bunch of leaves, lighter or darker than the next, and there is sky between them.
-    const shade = around(0.17), steps = level ? 7 : 11, points: Line = [[x, y]], side = Math.cos(way) < 0 ? -1 : 1;
+    const shade = around(0.26), steps = level ? 7 : 11, points: Line = [[x, y]], side = Math.cos(way) < 0 ? -1 : 1;
     let w = side > 0 ? way : Math.PI - way;
     for (let s = 1; s <= steps; s++) {
       const k = s / steps;
-      w -= (level ? 0.16 : 0.03 + 0.15 * k * k) + around(0.12);
+      w -= (level ? 0.16 : (0.03 + 0.15 * k * k) * (y > 0.75 ? 0.45 : 1)) + around(0.14);
       x += (side * Math.cos(w) * long) / steps;
       y += (Math.sin(w) * long) / steps;
       points.push([x, y]);
@@ -406,7 +406,7 @@ function birch(seed: number, out: Pile) {
         const a = side > 0 ? off : Math.PI - off;
         branch(x, y, a, long * (0.5 - 0.26 * k) * (0.7 + 0.6 * die()), thick * 0.42, deep + around(0.4), 1);
       }
-      if (level ? s > 2 : k > 0.4) for (let h = 0; h < (s === steps ? 5 : 2); h++) twig(x, y, deep, (0.012 + 0.12 * die() ** 2.8) * (s === steps ? 1.2 : 1), (side > 0 ? w : Math.PI - w) + around(1), shade + 0.1 * (k - 0.5) + around(0.13));
+      if (level ? s > 2 : k > 0.4) for (let h = 0; h < (s === steps ? 4 : die() < 0.7 ? 1 : 2); h++) twig(x, y, deep, (0.012 + 0.12 * die() ** 2.8) * (s === steps ? 1.2 : 1), (side > 0 ? w : Math.PI - w) + around(1), shade + 0.1 * (k - 0.5) + around(0.13));
     }
     parts.push({ points, thick, deep, tone: level ? 0.36 : 0.6, leaves: false, shade });
   };
@@ -414,11 +414,11 @@ function birch(seed: number, out: Pile) {
   for (let i = 0; i < many; i++) {
     const k = i / (many - 1), at = mix(0.3, 0.9, k ** 0.95) + around(0.012), deep = around(1);
     // Here and there one is missing, and the sky shows there.
-    if (i % 5 === 3 && k > 0.2) continue;
+    if (i % 4 === 3 && k > 0.15) continue;
     // How far it goes to a side is how much of it is seen from the side.
     const aside = Math.sin(i * 2.39996 + seed), full = Math.sin(Math.PI * clamp(0.3 + 0.62 * k));
     const lean = (0.18 + 0.5 * (1 - k)) * aside + around(0.08);
-    branch(stem(at), at, Math.PI / 2 - lean, Math.min(0.29, (0.1 + 0.2 * full) * (0.4 + 1.05 * die()) * (1 - 0.15 * k)), 0.0078 * (1.1 - 0.75 * k), deep, 0);
+    branch(stem(at), at, Math.PI / 2 - lean, Math.min(0.29, (0.1 + 0.2 * full) * (0.4 + 1.05 * die()) * (1 - 0.32 * k * k)), 0.0078 * (1.1 - 0.75 * k), deep, 0);
   }
   const line = ({ points, thick, tone, leaves }: Part) => {
     for (let i = 1; i < points.length; i++) {
@@ -440,7 +440,6 @@ function birch(seed: number, out: Pile) {
       out.tri(LEAF, clamp(tone - 0.07), own, x, y, mx + (d * wide) / 2, my - (c * wide) / 2, x + c * long, y + d * long);
     }
   };
-  drift(out, die, 0.05);
   parts.sort((a, b) => a.deep - b.deep);
   let stood = false;
   for (const p of parts) {
@@ -451,7 +450,7 @@ function birch(seed: number, out: Pile) {
     line(p);
     if (p.leaves) leaves(p);
   }
-  collar(out, die, 0.02);
+  collar(out, die, 0.026);
 }
 
 /** Every tree, in the order of the texture's layers, each of which has two: its wood and its leaves in the
@@ -499,11 +498,11 @@ void grown(inout vec4 c, vec2 q, int kind, float which, float px, float toSun, f
   // Its wood: the thin red bark of a pine, the grey brown of a spruce, and of a birch white on the stem and brown on the twigs.
   // A birch has thin dark marks across it, each pointed at its ends, and at the foot its bark is black and cracked.
   float row_ = q.y * 78.0 + warm * 9.0, wide_ = noise(vec2(q.x * 120.0, floor(row_) * 7.3));
-  float mark = smoothstep(-0.05, 0.05, 0.75 * (wide_ - 0.52) - abs(fract(row_) - 0.5)) + smoothstep(0.75, 0.95, noise(vec2(q.x * 260.0, q.y * 24.0 + 5.0)) + 0.6 * (1.0 - smoothstep(0.0, 0.13, q.y)));
+  float mark = smoothstep(-0.05, 0.05, 0.75 * (wide_ - 0.52) - abs(fract(row_) - 0.5)) + smoothstep(0.62, 0.72, 0.55 * noise(vec2(q.x * 330.0 + warm * 7.0, q.y * 95.0)) + 0.35 * noise(vec2(q.x * 150.0, q.y * 40.0 + 5.0)) + 0.42 * (1.0 - smoothstep(0.0, 0.17, q.y)));
   vec3 bark = kind == YOUNG ? mix(vec3(0.3, 0.23, 0.18), vec3(0.55, 0.32, 0.18), smoothstep(0.3, 0.8, q.y)) : kind == PINE ? vec3(0.62, 0.33, 0.17) : kind == SPRUCE ? vec3(0.27, 0.2, 0.16) : mix(vec3(0.3, 0.2, 0.19), mix(vec3(0.84, 0.83, 0.79), vec3(0.1, 0.09, 0.08), min(mark, 1.0)), smoothstep(0.5, 0.85, w));
   // Under its lowest boughs a spruce's stem is in the dark, and grass and needles hide where it ends.
   if (kind == SPRUCE) bark *= (0.3 + 0.7 * smoothstep(0.02, 0.16, q.y)) * (1.0 - 0.6 * smoothstep(0.008, 0.02, abs(q.x)));
-  float foot_ = kind == PINE ? 1.0 : mix(smoothstep(0.002, 0.014, q.y - 0.016 * noise(vec2(q.x * 420.0, 3.0))), 1.0, kind == SPRUCE ? 0.0 : uYear.x);
+  float foot_ = kind == PINE ? 1.0 : kind == SPRUCE ? smoothstep(0.03, 0.055, q.y) : mix(smoothstep(0.002, 0.014, q.y - 0.016 * noise(vec2(q.x * 420.0, 3.0))), smoothstep(0.004, 0.008, q.y), uYear.x);
   if (kind == PINE) bark *= 0.72 + 0.5 * smoothstep(0.3, 0.65, noise(q * vec2(130.0, 90.0) + warm * 9.0));
   bark = lit(bark * (0.35 + 0.8 * w), 0.08 + (0.75 * facing * abs(toSun) + 0.35 * high) * open_ * (1.0 - 0.5 * behind * lowSun));
   // The scene draws the lower stem of a pine itself, and this one comes out of it.

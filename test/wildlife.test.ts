@@ -74,6 +74,13 @@ describe("the animals in the trees", () => {
     }
   });
 
+  it("keep out of the camp fire", () => {
+    // Its flames stand at 0.5 along the horizon, and from 0.225 to 0.32 up in the picture.
+    for (const at of moments) for (const one of wildlifeAt(at, sky()).filter((one) => one.kind === SQUIRREL || (one.kind === SONGBIRD && one.mood === 0))) {
+      expect(Math.abs(one.x - 0.5) < 0.045 && one.y > 0.225 && one.y < 0.32, `${one.kind} at ${one.x}, ${one.y}`).toBe(false);
+    }
+  });
+
   it("have no bird stand on the lake", () => {
     for (const at of moments) for (const one of wildlifeAt(at, sky()).filter((one) => one.kind === SONGBIRD && one.mood === 0 && one.deep !== POINT_DEEP)) {
       if (one.sway === 0) expect(one.y - 0.01).toBeLessThan(groundAt(Math.abs(one.x) / 6.4, one.x));
