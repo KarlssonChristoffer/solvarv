@@ -41,15 +41,15 @@ export const GOES_ON = [0.5, 0.56] as const;
 /** So high up in the south the low land reaches. What stands over it is the one mountain there. */
 export const LOW = 0.016;
 // Where the lake goes on: a tongue of land from the left, one from the right, and so on, each further off than the one before it.
-const SOUTH: Strip = { turn: 0.519, half: 0.36, up: 0.066, rows: 96, near: 4, far: 24, rough: 0.8, ridges: [
-  { steep: 0.5, line: [[-0.36, 0.014, 5.6], [-0.27, 0.0165, 5.8], [-0.2, 0.011, 5.7], [-0.155, 0.003, 5.5]] },
-  { steep: 0.5, line: [[0.36, 0.013, 7.6], [0.16, 0.0145, 7.8], [0.06, 0.018, 8], [-0.02, 0.012, 7.8], [-0.085, 0.003, 7.5]] },
-  { steep: 0.5, line: [[-0.36, 0.018, 11], [-0.25, 0.02, 11], [-0.17, 0.0175, 11], [-0.1, 0.004, 10.5]] },
-  { steep: 0.45, line: [[0.3, 0.016, 15], [0.05, 0.018, 15], [-0.06, 0.0195, 15.2], [-0.15, 0.015, 15], [-0.36, 0.019, 15]] },
+const SOUTH: Strip = { turn: 0.519, half: 0.36, up: 0.108, rows: 152, near: 4, far: 24, rough: 0.45, ridges: [
+  { steep: 0.5, line: [[-0.36, 0.013, 4.7], [-0.27, 0.0135, 4.8], [-0.2, 0.011, 4.8], [-0.15, 0.008, 4.7], [-0.115, 0.003, 4.6]] },
+  { steep: 0.5, line: [[0.36, 0.013, 7.4], [0.16, 0.0145, 7.6], [0.06, 0.014, 7.6], [-0.02, 0.0125, 7.5], [-0.08, 0.0095, 7.4], [-0.125, 0.003, 7.2]] },
+  { steep: 0.5, line: [[-0.36, 0.017, 11.5], [-0.25, 0.018, 11.5], [-0.17, 0.0165, 11.5], [-0.1, 0.0145, 11.4], [-0.035, 0.0105, 11.2], [0.01, 0.004, 11]] },
+  { steep: 0.45, line: [[0.3, 0.016, 16], [0.05, 0.0175, 16], [-0.03, 0.017, 16], [-0.09, 0.0163, 16], [-0.15, 0.018, 16.2], [-0.23, 0.0165, 16], [-0.36, 0.0185, 16]] },
   // It leans: a face toward the open water, and a long back away from it.
-  { steep: 1.9, line: [[-0.05, 0.012, 19], [-0.005, 0.02, 19.2], [0.024, 0.036, 19.4], [0.052, 0.06, 19.5], [0.082, 0.0615, 19.5], [0.112, 0.045, 19.5], [0.128, 0.0385, 19.5], [0.15, 0.047, 19.5], [0.172, 0.036, 19.4], [0.23, 0.024, 19.2], [0.31, 0.012, 19]] },
-  { steep: 1.5, line: [[0.052, 0.068, 19.5], [0.056, 0.038, 18.6], [0.05, 0.02, 17.4]] },
-  { steep: 1.5, line: [[0.15, 0.047, 19.5], [0.145, 0.03, 18.5], [0.13, 0.016, 17.2]] },
+  { steep: 2.4, line: [[-0.027, 0.011, 19.6], [-0.012, 0.024, 19.8], [0.009, 0.054, 20], [0.025, 0.092, 20], [0.033, 0.099, 20], [0.053, 0.089, 20], [0.075, 0.082, 20], [0.105, 0.058, 20], [0.127, 0.071, 20], [0.153, 0.05, 20], [0.183, 0.032, 19.8], [0.283, 0.018, 19.6], [0.333, 0.012, 19.4]] },
+  { steep: 1.5, line: [[0.033, 0.099, 20], [0.043, 0.06, 19], [0.033, 0.025, 17.8]] },
+  { steep: 1.5, line: [[0.127, 0.071, 20], [0.121, 0.045, 19], [0.103, 0.02, 17.8]] },
 ] };
 export const STRIPS = [NORTH, SOUTH];
 /** How many columns every strip has. */
@@ -182,7 +182,7 @@ export class Peaks {
       const k = ((this.#from + row) * COLUMNS + c) * 4;
       this.pixels[k] = v[0]!; this.pixels[k + 1] = v[1]!; this.pixels[k + 2] = v[2]!; this.pixels[k + 3] = v[3]! * on;
     };
-    let top = 0, z = s.near, last = [128, 200, 128, 255], row = 0;
+    let top = 0, z = s.near, last = [128, 200, 128, 255], row = 0, seen = s.near, base = -99;
     for (let i = 1; i < n - 1; i++) {
       z *= grow;
       const up = (line[i]! / z) * FLAT / s.up * s.rows;
@@ -190,7 +190,10 @@ export class Peaks {
       // Which way the ground leans, and how it lies to what is round it.
       const across = (r[i]! - l[i]!) / (2 * wide * z), out = (line[i + 1]! - line[i - 1]!) / (z * (grow - 1 / grow)), long = 1 / Math.sqrt(1 + across * across + out * out);
       const round = (l5[i]! + r5[i]! + line[Math.max(0, i - 6)]! + line[Math.min(n - 1, i + 6)]!) / 4 - line[i]!;
-      const now = [clamp(128 - 127 * across * long, 0, 255), clamp(128 + 127 * long, 0, 255), clamp(128 + (900 * round) / z * 5, 0, 255), 128 + 127 * (1 - Math.log(z / s.near) / Math.log(s.far / s.near))];
+      // In the south mist lies in the valley behind each ridge, so its crest stands out against the pale foot of the next.
+      if (s === SOUTH) { if (z > seen * 1.1) base = top; seen = z; }
+      const mist = s === SOUTH ? 0.4 * Math.exp(-(top - base) / 5) : 0;
+      const now = [clamp(128 - 127 * across * long, 0, 255), clamp(128 + 127 * long, 0, 255), clamp(128 + (900 * round) / z * 5 + (s === SOUTH ? 92 * step(0.036, 0.08, (line[i]! / z) * FLAT) : 0), 0, 255), 128 + 127 * Math.max(0, 1 - Math.log(z / s.near) / Math.log(s.far / s.near) - mist)];
       const from = top;
       for (; row < s.rows && row + 0.5 <= up; row++) { const k = clamp((row + 0.5 - from) / Math.max(up - from, 0.5)); put(row, [0, 1, 2, 3].map((j) => mix(last[j]!, now[j]!, up - from > 3 && z > s.near * 1.02 && from > 0 && k < 1 ? 0.5 + 0.5 * k : 1)), 1); }
       last = now; top = up;
@@ -217,6 +220,6 @@ export function peaksAt(lat: number): [wall: number, left: number, south: number
   // Where it is warm all year they are hills with a forest on them.
   const warm = 1 - 0.6 * (1 - step(35, 37, Math.abs(lat))), left = lat > 0 ? 1 - step(61, 61.8, lat) : 1;
   // What is in the south stands right under the path of the lowest noon sun.
-  const south = lat > -60 ? clamp((upOf(lowestSun(lat, 169), lat) - 0.031 - LOW) / 0.042, 0.05, 1.25) : 0.05;
+  const south = lat > -60 ? clamp((upOf(lowestSun(lat, 170), lat) - 0.0288 - LOW) / 0.082, 0.03, 1) : 0.03;
   return [Math.min(north, warm), Math.min(north, warm) * left, lat < 0 ? Math.min(1, south) : south, Math.min(north, warm) * (lat > 0 ? 1 - step(59.8, 60.8, lat) : 1)];
 }

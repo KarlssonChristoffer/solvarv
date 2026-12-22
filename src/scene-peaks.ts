@@ -39,7 +39,7 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   float cold = max(uYear.x, max(0.42 * uYear.y, max(0.62 * uYear.z, 0.55 * uYear.w)));
   float snows = smoothstep(-0.1, 0.45, 2.1 * deep_ + 1.3 * n.y + 0.16 * (grain - 0.5) + 3.0 * min(up_, 0.24 + 0.1 * uYear.x) + 2.1 * uYear.x * (1.0 - smoothstep(0.02, 0.045, abs(X - ${f(FALLS.x)}))) * noise(vec2(X * 420.0, h * 90.0)) - mix(1.36, 0.82, cold)) * (1.0 - warm_) * smoothstep(0.02, 0.05, up_ + 0.05 * uYear.x);
   // The snow lies under the trees, so where the forest is it is darker, more in some places than in others.
-  snows *= 1.0 - (1.0 - warm_) * (1.0 - smoothstep(0.035, 0.075, up_ + 0.04 * (noise(vec2(X * 70.0, h * 160.0)) - 0.5))) * (0.62 + 0.22 * noise(vec2(X * 150.0, h * 330.0)));
+  snows *= 1.0 - (1.0 - warm_) * (1.0 - smoothstep(0.035, 0.075, up_ + 0.04 * (noise(vec2(X * 70.0, h * 160.0)) - 0.5))) * (0.62 + 0.22 * grain);
   // The ways to the sun and to the moon: across, up and toward the eye.
   float sunX = (sunTurn(uMinute) - t) * TAU, sunUp = radians(max(a, 0.0)), moonX = (uLuna.x - p.x) * uWide / ROUND * TAU, moonUp = radians(max((uLuna.y - SHORE) / (uCeil - SHORE) * uTop, 0.0));
   float bySun = max(dot(n, vec3(sin(sunX) * cos(sunUp), sin(sunUp), -cos(sunX) * cos(sunUp))), 0.0), byMoon = max(dot(n, vec3(sin(moonX) * cos(moonUp), sin(moonUp), -cos(moonX) * cos(moonUp))), 0.0);
@@ -80,6 +80,6 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   }
   // The air in front of them, thickest low down.
   float air_ = mix(0.06 + mix(0.42, 0.74, south_) * off_ + (0.4 * (1.0 - south_) + 0.2 * off_) * exp(-h * 30.0), 0.96, thick);
-  return mix(c, mix(ink, haze, air_), on);
+  return mix(c, mix(ink, haze + silver * 0.11 * south_, air_), on);
 }
 `;

@@ -15,7 +15,7 @@ const vec4 FIRST = ${vec(ORDER.map(from))}, MANY = ${vec(ORDER.map((k) => COUNTS
 const vec4 WIDE = ${vec(frames.map((f) => f.wide))}, LOW = ${vec(frames.map((f) => f.low))}, HIGH = ${vec(frames.map((f) => f.high))};
 // How near the far shore is that way: 1 all round, but in the south the lake goes on, and there the shore runs away on both sides
 // and is lost in the distance, 0. The way to the middle of that opening a little east of south.
-float outR(float t) { float w = t * 360.0 - 180.5; return w < 0.0 ? -w - 1.5 : w + 0.5; }
+float outR(float t) { float w = t * 360.0 - 180.5; return w < 0.0 ? -w - 1.5 : w - 1.5; }
 float awayR(float t) { return smoothstep(6.6, 9.4, outR(t) + 1.8 * (oneR(t, 40.0, 5.0) - 0.5)); }
 // How far out on a point that way is: 0 in the bays, and 1 a little way in from its end. Two of the points are long, in
 // the north-west and the north-east.
@@ -48,7 +48,7 @@ vec4 planted(float row, float n) {
   float gap = (t + (k - 0.5) * 0.6 / many) * steps_(18.0), r_ = hash(vec2(floor(gap), 49.0)), way = abs(fract(gap) - 0.5 - (r_ - 0.5) * 0.35);
   float open_ = 1.0 - step((kind_ > 0.66 || h > 0.72 ? 0.26 : 0.17) + 0.12 * smoothstep(0.55, 0.8, fract(r_ * 9.0)), way), n_ = nearR(t);
   foot_ = row > 1.5 && n_ > 0.2 ? wet_ * (0.8 + 0.14 * g) : bay_ * (0.3 + 0.3 * row + 0.1 * g);
-  float away_ = awayR(t), tall = (0.0115 + 0.0095 * h + 0.0085 * h * h * h + 0.0125 * group) * (0.84 + 0.15 * n_) * mix(1.0, 0.4 + 0.18 * k, open_) * mix(0.38, 1.0, north_) * sqrt(away_) * mix(0.6, 1.0, smoothstep(18.0, 30.0, abs(t * 360.0 - 186.0))) * uLand.y;
+  float away_ = awayR(t), tall = (0.0115 + 0.0095 * h + 0.0085 * h * h * h + 0.0125 * group) * (0.84 + 0.15 * n_) * mix(1.0, 0.4 + 0.18 * k, open_) * mix(0.38, 1.0, north_) * sqrt(away_) * mix(mix(0.5, 1.4, step(0.74, k)), 1.0, smoothstep(9.0, 26.0, abs(t * 360.0 - 182.5))) * uLand.y;
   return vec4((k - 0.5) * 0.6, tall * grows, uLand.w > 0.5 ? 2.0 : kind_ < 0.5 ? 0.0 : kind_ > 0.66 ? 2.0 : h > 0.72 && open_ < 0.5 ? 1.0 : 3.0, fract(h * 17.0 + k));
 }
 // One small tree at q, which is 1 tall: the picture of a grown one in plain light. How much of the pixel it covers is the last.

@@ -161,10 +161,26 @@ test("the south is low enough for the winter sun at every latitude, and has one 
     if (h > 0.0185) expect(upOf(lowestSun(latitude, 360 - d > 180 ? d : 360 - d), latitude) - HALF_SUN - h, `${latitude} north, ${d} from north`).toBeGreaterThan(0);
   }
   const at = (d: number) => mountains(d, STOCKHOLM.lat), all = Array.from({ length: 200 }, (_, i) => 165 + i / 5), peak = all.reduce((a, b) => (at(b) > at(a) ? b : a));
-  expect(at(peak)).toBeGreaterThan(0.04);
+  expect(at(peak)).toBeGreaterThan(0.048);
+  // Where the winter sun stands higher it is nearly twice that, and it is there in one size all year.
+  expect(mountains(peak, 55)).toBeGreaterThan(0.08);
   expect(peak).toBeGreaterThan(186);
   expect(peak).toBeLessThan(196);
-  for (let d = 168; d <= 184; d += 0.5) expect(at(d)).toBeLessThan(0.0185);
+  for (let d = 168; d <= 183; d += 0.5) expect(at(d)).toBeLessThan(0.0185);
+});
+
+test("in the opening to the south there are ridges behind each other that can be counted, each further off, over the whole of it", () => {
+  const from = STRIPS[0]!.rows, s = STRIPS[1]!;
+  const counts = Array.from({ length: 13 }, (_, i) => {
+    const x = (((175 + i) / 360 - s.turn) * ROUND / s.half + 1) / 2, column = Math.floor(x * COLUMNS);
+    // A new ridge is where, going up, what was fading into the mist is clear again and then fades: count the crests against it.
+    const near = Array.from({ length: s.rows }, (_, row) => peaks.pixels[((from + row) * COLUMNS + column) * 4 + 3]!).filter((a) => a >= 128);
+    let ridges = 1;
+    for (let k = 1; k < near.length; k++) if (near[k]! < near[k - 1]! - 6) ridges++;
+    return ridges;
+  });
+  expect(Math.min(...counts), counts.join(" ")).toBeGreaterThanOrEqual(2);
+  expect(counts.filter((n) => n >= 3).length, counts.join(" ")).toBeGreaterThanOrEqual(8);
 });
 
 test("the wall in the north is tall, stands to the right, and leaves the valley due north open", () => {
