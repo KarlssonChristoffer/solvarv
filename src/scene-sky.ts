@@ -1,4 +1,5 @@
 import { REACH } from "./scene-moon.js";
+import { GROWN_TREES } from "./trees.js";
 
 /** The sky, the sun and the moon, and the far shores. Drawn as a picture of its
  *  own in two halves, which the lake reads for its mirror. Light is laid on as a screen, so it never burns out to a flat white patch. Thin clouds
@@ -188,7 +189,7 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
  *  each hazier than the one in front, and along the water a forest edge of spruce spires with
  *  round crowns of birch among them, clearings, and rocks at the water. A pass of its own, so the
  *  clouds' program stays small. */
-export const SHORES = `// The far shores go once round the lake and meet where they began. Each of these is the plain kind
+export const SHORES = `${GROWN_TREES}// The far shores go once round the lake and meet where they began. Each of these is the plain kind
 // at t * n + o, where t goes 0 to 1 round the horizon and n is how many steps there are on the way
 // round, made a whole number so that the two ends meet.
 const float SPAN = ROUND / 1.15;
@@ -249,6 +250,8 @@ float isle_ = 0.0;
  *  nearer than the far shore, so its foot is a little below it. Only the one nearer the way one looks
  *  at this pixel is drawn, so two cost what one does. t is the way one looks, y the height over the
  *  far shore's waterline. */
+// Where each spruce stands on it, how tall it is, and its own number.
+const vec3 ISLED[6] = vec3[6](vec3(0.022, 0.1, 0.1), vec3(-0.058, 0.165, 0.9), vec3(-0.012, 0.135, 0.4), vec3(0.09, 0.13, 0.6), vec3(-0.1, 0.11, 0.2), vec3(0.004, 0.21, 0.75));
 vec3 islet(vec3 c, vec2 p, float t, float y, vec3 haze, float thick) {
   float b = step(abs(fract(t - ISLE_B + 0.5) - 0.5), abs(fract(t - ISLE_A + 0.5) - 0.5));
   float Ki = K * mix(0.42, 0.3, b);
@@ -261,35 +264,29 @@ vec3 islet(vec3 c, vec2 p, float t, float y, vec3 haze, float thick) {
   float u = x / 0.24 - 0.12 * (b - 0.5);
   float rock = max(0.0, 1.0 - u * u) * (0.026 + 0.012 * u * (b - 0.5)) * (0.85 + 0.3 * one(x * 30.0 + seed)) - 0.0015;
   float rag = noise(vec2(x * 240.0, v * 380.0) + seed);
-  // A few spruces, tallest in the middle. Only the three nearest can reach this pixel.
-  float cell = floor(x / 0.036 + 0.5), best = -1.0, facing = 0.0, tier = 0.0, kind = 0.0;
-  for (int k = -1; k < 2; k++) {
-    float n = cell + float(k), h = hash(vec2(n, 31.0 + seed));
-    float at = n * 0.036 + 0.014 * (h - 0.5);
-    float tall = (0.2 - 0.06 * abs(n) + 0.04 * h) * step(abs(n), 2.0 + b) * uLand.y;
-    float foot = max(0.0, 1.0 - at * at * 17.4) * 0.022, s = (v - foot) / max(tall, 1e-3);
-    if (s < 0.0 || s > 1.0) continue;
+  // A few spruces, the tallest to one side, two close together and one by itself.
+  // Only the one that is seen here is worked out: the one this place is furthest inside the outline of.
+  vec4 isle = vec4(0.0), it = vec4(0.0);
+  float most = 0.0;
+  for (int i = 0; i < 6; i++) {
+    vec3 one_ = ISLED[i];
+    float at = one_.x * (1.0 - 2.0 * b), tall = one_.y * uLand.y + 1e-4, s = (v + 0.002 - max(0.0, 1.0 - at * at * 17.4) * 0.022) / tall;
     // Too far off to see it sway, but a strong wind leans it over.
-    float off = x - at - tall * 0.03 * uFall.w * uFall.z * s * s;
-    float layer = fract(s * sqrt(s) * (8.0 + 4.0 * h) + abs(off) * 30.0 + rag * 0.3);
-    float wide = tall * (0.15 + 0.06 * h) * (1.0 - s) * (1.0 - 0.38 * layer) * (0.75 + 0.45 * rag) * mix(0.35, 1.0, smoothstep(0.02, 0.1, s)) + 0.001;
-    // The stem shows under the lowest boughs.
-    float inside = max(wide - abs(off), s < 0.3 ? tall * 0.012 - abs(off) : -1.0);
-    if (inside > best) { best = inside; facing = smoothstep(-0.6, 1.0, off / wide * toSun); tier = layer; kind = h; }
+    float off = (x - at) / tall - 0.03 * uFall.w * uFall.z * s * s;
+    float within = (0.02 + 0.25 * (1.0 - s) - abs(off)) * tall;
+    if (s > -0.04 && within > most) { most = within; it = vec4(off, s, tall, one_.z); }
   }
-  vec3 bough = lit(vec3(0.07, 0.14, 0.11) * (0.8 + 0.4 * kind) * (1.2 - 0.6 * tier), 0.65 * facing);
-  bough = mix(bough, white * (0.6 + 0.35 * facing), uYear.x * smoothstep(0.35, 0.65, rag * 0.6 + 0.5 - 0.5 * tier) * 0.8);
-  float trees = under(-best);
+  if (it.z > 1e-3) grown(isle, vec2(it.w < 0.5 ? -it.x : it.x, it.y), SPRUCE, floor(it.w * 3.0), edge / it.z, it.w < 0.5 ? -toSun : toSun, exp(-1.2 * abs((sun.x - p.x) * uWide)), mix(white, top * 1.15, 0.55), haze, 0.1 * it.w, it.w);
   // Granite, grey and a little pink. The camera looks toward the sun, so the side one sees is in
   // shade: only its top takes the light, and its edge on the sun's side.
   float face = clamp((v / max(rock, 0.002)) * 0.7 + 0.25 * smoothstep(0.3, 1.0, u * toSun), 0.0, 1.0);
   vec3 stone = lit(vec3(0.42, 0.38, 0.37) * (0.75 + 0.4 * rag) * (0.55 + 0.45 * face), 0.04 + 0.4 * face * face);
   stone = mix(stone * mix(0.5, 1.0, smoothstep(0.0, 0.004, v)), white * 0.95, uYear.x * smoothstep(0.003, 0.008, v));
   float on = under(v - rock);
-  vec3 isle = mix(bough, stone, on);
-  isle_ = max(trees, on);
+  lay(isle, stone, on);
+  isle_ = isle.a;
   // It is a long way off: the air lies between, more of it when the air is wet.
-  return mix(c, mix(isle, haze, 0.14 + 0.08 * b + 0.45 * thick), isle_);
+  return c * (1.0 - isle_) + mix(isle.rgb, haze * isle_, 0.14 + 0.08 * b + 0.45 * thick);
 }
 vec3 far(vec2 p, float soft) {
 ${AIR}  c = textureLod(uClear, p, 0.0).rgb;

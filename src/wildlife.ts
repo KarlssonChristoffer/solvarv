@@ -74,7 +74,7 @@ export const PINES: Pine[] = Array.from({ length: 10 }, (_, i) => i - 5).flatMap
   const at = camp ? CAMP_X + CAMP_SPAN * (n - 1) : (n + 0.5 + (h - 0.5) * 0.7) * 0.27, u = Math.abs(at) / ROUND;
   if (!camp && step(0.03, 0.05, u) * (1 - step(0.12, 0.2, u)) < 0.2 + 0.6 * hash(n, 63)) return [];
   const deep = camp ? CAMP_DEEP : SHORE - Math.min(groundAt(u, at) * (0.5 + 0.4 * g), SHORE - 0.045);
-  return [{ which: ((n % 4) + 4) % 4, at, deep, tall: deep * (3.9 + 2.6 * h), h, g, camp }];
+  return [{ which: n < 0 ? n + 4 : n + 2, at, deep, tall: deep * (3.9 + 2.6 * h), h, g, camp }];
 });
 /** Where the middle of a pine's stem is when no wind blows, and half how wide it is, `t` of its way up. */
 const stemAt = (p: Pine, t: number) => p.at + p.tall * (p.g - 0.5) * (0.1 * Math.sin(t * 2.6 + p.h * 6) + 0.12 * t);

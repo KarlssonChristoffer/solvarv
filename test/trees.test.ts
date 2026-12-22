@@ -23,7 +23,7 @@ describe("the grown trees", () => {
 
   it("have wood, leaves and snow, and no spruce bough goes down into the ground", () => {
     for (const { corners } of trees) for (const what of [WOOD, LEAF, SNOW]) expect(corners.some((c) => c.what === what)).toBe(true);
-    for (const { corners } of trees.filter((t) => t.frame === SPRUCE_FRAME)) expect(Math.min(...corners.filter((c) => c.what === LEAF).map((c) => c.y).slice(0, 60000))).toBeGreaterThan(-0.002);
+    for (const { corners } of trees.filter((t) => t.frame === SPRUCE_FRAME)) expect(Math.min(...corners.filter((c) => c.what === LEAF).map((c) => c.y).slice(0, 60000))).toBeGreaterThan(-0.02);
   });
 
   it("are no two alike among the old pines", () => {

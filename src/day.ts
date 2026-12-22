@@ -569,7 +569,7 @@ export class SolvarvDay extends SolvarvPicture {
     });
     // The trees are grown one at each frame. A context that has been lost has lost them too.
     let grove = groves.get(gl);
-    if (!grove || !gl.isTexture(grove.texture)) groves.set(gl, (grove = new Trees(gl, TREES_UNIT, screen.height * devicePixelRatio > 1000 ? 1536 : 1024)));
+    if (!grove || !gl.isTexture(grove.texture)) groves.set(gl, (grove = new Trees(gl, TREES_UNIT, screen.height * devicePixelRatio > 1200 ? 1536 : 1024)));
     return grove.grow(TREES_UNIT);
   }
 
