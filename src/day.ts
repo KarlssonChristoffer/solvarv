@@ -46,25 +46,44 @@ const TREES_UNIT = 1;
 /** The mountains' ground, worked out once for the page, and the contexts that have it. It lies on a texture unit of its own, over those the
  *  pictures use, and stays there. */
 const PEAKS_UNIT = 30;
-let peaks: Peaks | null = null;
+let ground: Uint8Array | null = null, rising = false;
 const raised = new WeakMap<GL, WebGLTexture>();
-/** Begins on it at once, a few milliseconds at a time, while the graphics card is busy with the programs and the page has nothing to do. */
+/** Begins on it at once, in a worker, as the page itself stands still while the graphics card's programs are built. Where a worker is not
+ *  allowed the page does it, a few milliseconds at a time. */
 function begin() {
-  if (peaks) return;
-  const all = (peaks = new Peaks()), go = () => { if (!all.advance(5)) setTimeout(go, 3); };
-  setTimeout(go);
+  if (rising) return;
+  rising = true;
+  const here = () => {
+    const all = new Peaks(), go = () => { if (all.advance(5)) ground = all.pixels; else setTimeout(go, 3); };
+    setTimeout(go);
+  };
+  let worker: Worker;
+  try {
+    worker = new Worker(new URL("./peaks-worker.ts", import.meta.url), { type: "module" });
+  } catch {
+    return here();
+  }
+  worker.addEventListener("message", (e: MessageEvent<Uint8Array>) => {
+    worker.terminate();
+    ground = e.data;
+  });
+  worker.addEventListener("error", () => {
+    worker.terminate();
+    here();
+  });
 }
-/** Goes on with it for a moment. True when it is there for this context. */
+/** True when it is there for this context. */
 function raise(gl: GL): boolean {
   const had = raised.get(gl);
   if (had && gl.isTexture(had)) return true;
-  if (!(peaks ??= new Peaks()).advance(5)) return false;
+  begin();
+  if (!ground) return false;
   const texture = gl.createTexture()!;
   gl.activeTexture(gl.TEXTURE0 + PEAKS_UNIT);
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, COLUMNS, ROWS, 0, gl.RGBA, gl.UNSIGNED_BYTE, peaks.pixels);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, COLUMNS, ROWS, 0, gl.RGBA, gl.UNSIGNED_BYTE, ground);
   for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.activeTexture(gl.TEXTURE0);

@@ -234,7 +234,7 @@ The components work on a page with a strict policy, such as `default-src 'self'`
 
 - `live` needs `connect-src https://api.open-meteo.com https://services.swpc.noaa.gov`, or the address of your own source.
 - `<solvarv-favicon>` needs `img-src data:`, as the icon is a picture written into the page.
-- `<solvarv-earth>` draws its map in a worker from the same place as the script, which `worker-src 'self'` allows. Loaded from another site, such as a CDN, the worker is not allowed by the browser, and the map is drawn on the page instead.
+- `<solvarv-earth>` draws its map, and `<solvarv-day>` works out its mountains, in a worker from the same place as the script, which `worker-src 'self'` allows. Loaded from another site, such as a CDN, the worker is not allowed by the browser, and it is done on the page instead.
 
 ## Weather
 
