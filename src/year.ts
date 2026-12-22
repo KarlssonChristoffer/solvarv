@@ -527,7 +527,10 @@ export class SolvarvYear extends SolvarvElement {
     this.#picked = day;
     if (face) this.#face(day);
     this.#show(day);
+    this.#given = null;
+    this.#tell();
   }
+  /** A mouse over a day only reads it. It may just rest where the ring comes in, so nothing else is told. */
   #hover(day: DayNumber | null) {
     if (day === this.#hovered) return;
     this.#hovered = day;
@@ -535,7 +538,7 @@ export class SolvarvYear extends SolvarvElement {
   }
 
   #day = 0;
-  /** Puts the marker and its label on a day, and tells the linked day and the page. */
+  /** Puts the marker and its label on a day. */
   #show(day: DayNumber) {
     const [from, to] = this.range;
     const n = to - from + 1;
@@ -570,11 +573,21 @@ export class SolvarvYear extends SolvarvElement {
 
     const aria = { label: this.getAttribute("aria-label") ?? "Day", valuemin: 0, valuemax: n - 1, valuenow: start - from, valuetext: text ?? `${head}, ${rest}` };
     for (const [name, value] of Object.entries(aria)) this.#plot.setAttribute(`aria-${name}`, String(value));
+  }
 
+  /** The linked day and the date it was last given. */
+  #given: { to: SolvarvDay; date: string } | null = null;
+  /** Tells the linked day and the page which day is picked. The linked day can be sent to another date
+   *  on its own, so drawing again does not give it the same one twice. */
+  #tell() {
+    const s = this.selection;
     const id = this.getAttribute("for");
     const linked = id ? (this.getRootNode() as Document | ShadowRoot).getElementById(id) : null;
-    const date = isoDay(start + (s.days === 7 ? 3 : 0));
-    if (linked instanceof SolvarvDay && linked.getAttribute("date") !== date) linked.date = date;
+    const date = isoDay(parseDay(s.date) + (s.days === 7 ? 3 : 0));
+    if (linked instanceof SolvarvDay && (this.#given?.to !== linked || this.#given.date !== date)) {
+      this.#given = { to: linked, date };
+      if (linked.getAttribute("date") !== date) linked.date = date;
+    }
 
     const sent = JSON.stringify(s);
     if (sent === this.#sent) return;
@@ -613,6 +626,7 @@ export class SolvarvYear extends SolvarvElement {
     if (this.#ring) this.#fill();
     else if (!this.#building) this.#drawFlat(w, h, from, to);
     this.#show(this.#hovered ?? parseDay(this.selected));
+    this.#tell();
   }
 
   /** Reads where the plot is and how far the picture reaches past the screen. Runs when the size changes. */
