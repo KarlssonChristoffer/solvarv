@@ -40,6 +40,7 @@ const SCENES = {
   // The camp by the inlet, which one sees looking to the north-north-east.
   "camp aurora snow": { ...STOCKHOLM, date: "2026-12-10", time: "22:30", kp: 8, weather: [0.03, 0, 0, { wind: 1, snow: 0.4 }] },
   "camp aurora autumn": { ...STOCKHOLM, date: "2026-10-08", time: "23:00", kp: 7, weather: [0.03, 0, 0, { wind: 2, snow: 0 }] },
+  "camp bare december": { ...STOCKHOLM, date: "2026-12-21", time: "22:30", kp: 7, weather: [0.03, 0, 3, { wind: 2, snow: 0 }] },
   "camp aurora low": { ...STOCKHOLM, date: "2026-09-08", time: "23:30", kp: 8, weather: [0.03, 0, 0, { wind: 2, snow: 0 }] },
   "camp summer night": { ...STOCKHOLM, date: "2026-06-21", time: "02:10", kp: 0, weather: CLEAR },
   "camp august night": { ...STOCKHOLM, date: "2026-08-12", time: "02:30", kp: 0, weather: CLEAR },

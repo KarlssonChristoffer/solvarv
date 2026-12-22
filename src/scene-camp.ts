@@ -62,6 +62,8 @@ vec2 camp(vec3 p) {
   // The ring: nine stones, no two alike.
   if (by > 0.2) r.x = by;
   else {
+    // Of each thing it is first asked whether it can be nearer than what has been found: most cannot.
+    if (length(f - vec3(0.0, 0.2, 0.0)) - 0.9 < r.x) {
     float t = atan(f.z, f.x) / 6.28319 * 9.0, i = floor(t), h = hash(vec2(i, 3.0)), g = hash(vec2(i, 8.0)), b = (i + 0.5 + 0.1 * (h - 0.5)) / 9.0 * 6.28319;
     q = f - vec3(cos(b), 0.0, sin(b)) * (0.55 + 0.06 * g) - vec3(0.0, 0.07, 0.0);
     q.xz = turned(-b) * q.xz;
@@ -75,8 +77,10 @@ vec2 camp(vec3 p) {
     d = min(d, seg(f, vec3(0.32, 0.05, -0.16), vec3(-0.08, 0.46, 0.02)));
     d = min(d, seg(f, vec3(0.12, 0.05, 0.34), vec3(-0.02, 0.44, -0.06))) - 0.045;
     if (d < r.x) r = vec2(d, 2.0);
+    }
     // A kettle that keeps warm on a flat stone by it.
     q = f - vec3(0.78, 0.0, -0.42);
+    if (length(q - vec3(0.0, 0.12, 0.0)) - 0.36 < r.x) {
     d = (length((q - vec3(0.0, 0.03, 0.0)) / vec3(0.2, 0.06, 0.17)) - 1.0) * 0.06;
     if (d < r.x) r = vec2(d, 1.0);
     // Squat, with a lid and its knob, a spout, and a bail over the top.
@@ -87,17 +91,24 @@ vec2 camp(vec3 p) {
     d = min(d, length(q - vec3(0.0, 0.135, 0.0)) - 0.025);
     d = min(d, max(length(vec2(length(q.xy - vec2(0.0, 0.07)) - 0.14, q.z)) - max(0.009, fine), 0.06 - q.y));
     if (d < r.x) r = vec2(d, 6.0);
+    }
     // Split wood, ready to burn.
-    d = woodpile(f - vec3(-0.95, 0.0, -0.85)).x;
+    q = f - vec3(-0.95, 0.0, -0.85);
+    if (length(q - vec3(0.0, 0.12, 0.0)) - 0.65 < r.x) {
+    d = woodpile(q).x;
     if (d < r.x) r = vec2(d, 11.0);
+    }
     // A log to sit on, sawn off square.
     q = onLog(p);
+    if (length(q) - 0.95 < r.x) {
     vec2 e = vec2(length(q.yz) - 0.2 - 0.012 * sin(q.x * 9.0 + 2.0), abs(q.x) - 0.82);
     d = min(max(e.x, e.y), 0.0) + length(max(e, 0.0)) - 0.01;
     if (d < r.x) r = vec2(d, 3.0);
+    }
     // A low chair of canvas on a wooden frame, turned to the fire.
     q = f - vec3(1.85, 0.0, 0.35);
     q.xz = CHAIR_TURN * q.xz;
+    if (length(q - vec3(0.1, 0.5, 0.0)) - 0.8 < r.x) {
     vec3 m = vec3(q.xy, abs(q.z));
     d = min(seg(m, vec3(-0.3, 0.0, 0.29), vec3(0.3, 0.5, 0.29)), seg(m, vec3(0.34, 0.0, 0.29), vec3(-0.28, 0.5, 0.29)));
     d = min(d, seg(m, vec3(0.12, 0.3, 0.27), vec3(0.42, 1.0, 0.27)) );
@@ -110,6 +121,7 @@ vec2 camp(vec3 p) {
     d = min(length(c1 - c2 * t1 + vec2(0.0, 0.28 * t1 * (1.0 - t1) * slack)), length(c3 - c4 * t2 - vec2(0.2 * t2 * (1.0 - t2) * slack, 0.0)));
     d = max(d - 0.018, abs(q.z) - 0.26) * 0.85;
     if (d < r.x) r = vec2(d, 5.0);
+    }
   }
   // The hammock, gathered at both ends, with its webbing, its ropes and its fly.
   q = inHammock(p);
@@ -145,6 +157,7 @@ vec2 camp(vec3 p) {
   }
   // A boulder that the ice left.
   q = p - FIRE - vec3(-3.35, 0.12, -0.35);
+  if (length(q) - 1.05 > r.x) return r;
   d = (length(q / vec3(0.8, 0.62, 0.6)) - 1.0) * 0.55 + 0.07 * sin(q.x * 5.0 + 1.0) * sin(q.y * 6.0 + q.z * 4.0);
   // Split by the frost along a few flat faces.
   float cut = max(max(dot(q, vec3(0.62, 0.3, -0.72)) - 0.63, dot(q, vec3(-0.25, 0.93, -0.27)) - 0.5), dot(q, vec3(-0.7, 0.2, -0.685)) - 0.65), soft_ = max(0.1 - abs(d - cut), 0.0);
@@ -159,6 +172,10 @@ void main() {
   if (uLand.y * (1.0 - uLand.w) < 0.5) return;
   float X = (fract(turnAt(vAt.x) + 0.5) - 0.5) * ROUND;
   if (X < -0.35 || X > 1.25) return;
+  // Open sky with nothing of the camp in front of it is known at once, before any light is worked out.
+  bool near_camp = X > 0.18 && X < 0.72 && vAt.y > 0.2 && vAt.y < SHORE + 0.018;
+  vec4 home_ = textureLod(uHome, vAt, 0.0), fore_ = textureLod(uFront, vAt, 0.0);
+  if (!near_camp && fore_.a < 0.02 && (vAt.y >= SHORE - 0.004 || home_.a < 0.02)) return;
   hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
   light();
   vec3 flame = hearth();
@@ -172,7 +189,7 @@ void main() {
   float s = 11.6 / way.z, end = 18.9 / way.z, near_ = 9.0, sNear = 0.0, kind = 0.0;
   if (way.y < 0.0) end = min(end, eye.y / -way.y);
   bool found = false;
-  if (X > 0.18 && X < 0.72 && vAt.y > 0.2 && vAt.y < SHORE + 0.018) for (int i = 0; i < 76; i++) {
+  if (near_camp) for (int i = 0; i < 76; i++) {
     fine = 0.55 * px * s;
     vec2 r = camp(eye + way * s);
     float far_ = r.x / (px * s);
@@ -186,7 +203,6 @@ void main() {
   bool thing = cover > 0.02;
 
   // What the fire's light falls on: something of the camp, the ground, or the trees round it.
-  vec4 home_ = textureLod(uHome, vAt, 0.0), fore_ = textureLod(uFront, vAt, 0.0);
   // What each is in itself, from how it looks in the light of the hour, whatever colour that has.
   vec3 hues = amb + key * 0.3; hues = mix(vec3(dot(hues, vec3(0.33))), hues, 0.85) + 0.012;
   vec3 at, n = vec3(0.0, 1.0, 0.0), stuff = vec3(0.0), glow = vec3(0.0);
@@ -213,7 +229,7 @@ void main() {
   float far_ = length(toLamp);
   toLamp /= far_;
   // Where next to none of its light comes there is no more to find out, and that is most of the picture.
-  float strong = flame.r * reach(far_), seen = thing ? 1.0 : smoothstep(0.035, 0.09, strong) * smoothstep(-0.35, 0.1, X) * smoothstep(1.25, 0.95, X);
+  float strong = flame.r * reach(far_), seen = thing ? 1.0 : smoothstep(0.06, 0.13, strong) * smoothstep(-0.35, 0.1, X) * smoothstep(1.25, 0.95, X);
   if (seen < 0.004) return;
   float rough = noise(at.xz * 9.0), rougher = noise(at.xz * 26.0 + 5.0);
   if (thing) {
@@ -334,7 +350,7 @@ void main() {
   float open_ = 1.0, close_ = 1.0, t = 0.03;
   gone = 9.0;
   // It is only looked for where the light is strong enough for one to be seen, and not up in the trees.
-  if (strong > (onTree > 0.5 ? 9.0 : 0.09)) for (int i = 0; i < 34; i++) {
+  if (strong > (onTree > 0.5 ? 9.0 : 0.2)) for (int i = 0; i < 18; i++) {
     vec3 q = at + n * 0.03 + toLamp * t;
     fine = 0.012;
     float d = camp(q).x;
@@ -342,13 +358,13 @@ void main() {
     d = min(d, min(length(q.xz - PINE_A.xz), length(q.xz - PINE_B.xz)) - 0.15);
     open_ = min(open_, 0.5 + 0.5 * d / (0.17 * t / far_ + 0.012));
     if (open_ < 0.02) break;
-    t += clamp(d * 0.9, 0.08, 1.0);
+    t += clamp(d, 0.14, 1.5);
     // The ring and the wood are too near the flames to be in their way.
     if (t > far_ - 0.62) break;
   }
   open_ = smoothstep(0.0, 1.0, max(open_, 0.0));
   if (far_ < 0.66) open_ = 1.0;
-  open_ = mix(1.0, open_, smoothstep(0.09, 0.2, strong));
+  open_ = mix(1.0, open_, smoothstep(0.2, 0.4, strong));
 
   float facing = clamp((dot(n, toLamp) + wrap) / (1.0 + wrap), 0.0, 1.0);
   if (thing) facing = 0.12 + 0.88 * band(facing, 3.0);
@@ -369,7 +385,8 @@ void main() {
     // Only its light, to lay on the ground that is drawn there, and the dark close by what stands on it.
     float shade_ = 0.55 * (1.0 - close_) * smoothstep(2.4, 1.9, length(vec2(at.x - clamp(at.x, FIRE.x - 3.4, FIRE.x + 2.5), (at.z - FIRE.z - 1.0) * 0.6)));
     float pool = reach(far_) * 0.55; pool = band(sqrt(clamp(pool + 0.10 * (noise(at.xz * vec2(1.6, 2.6)) - 0.5), 0.0, 1.0)), 5.0);
-    stuff = mix(vec3(0.33, 0.22, 0.13), vec3(0.88, 0.9, 0.94), uYear.x);
+    // Out from the trodden ground it falls on what grows there, in that one's own colours.
+    stuff = mix(mix(vec3(0.33, 0.22, 0.13), min(home_.rgb / max(home_.a, 0.05) / hues, vec3(0.6)) * 1.25, smoothstep(2.0, 3.0, length(at.xz - FIRE.xz))), vec3(0.88, 0.9, 0.94), uYear.x);
     vec3 more = stuff * flame * pool * pool / 0.55 * mix(facing, 1.0, 0.12) * (0.06 + 0.94 * open_) * (2.7 - 1.6 * uYear.x);
     c = vec4(soft(more + glow), shade_) * home_.a * (1.0 - fore_.a);
   } else {
@@ -455,18 +472,173 @@ vec4 plant(vec2 q, float kind, float h) {
   wide += 0.03 * (noise(q * vec2(50.0, 34.0) + h * 9.0) - 0.5) * (1.0 - up_);
   return vec4(q.y < 0.0 || q.y > 1.0 ? -1.0 : wide - x, 1.0 - l, fract(floor(whorl) * 0.37 + h), clamp(q.x / wide, -1.0, 1.0));
 }
+// The shore of the inlet: banks that rise and dip, with the turf hanging over their edge, beaches in
+// between, stones and sedge, trees that have fallen in, driftwood, reeds and water lilies.
+vec3 glow_ = vec3(0.0);
+vec3 both(vec3 stuff, float direct) { return lit(stuff, direct) + soft(stuff * glow_); }
+// Trees that have fallen in, a pine from the west side, torn up with its roots, and far off a birch from the
+// east, and driftwood by the near shore: from where to where each piece lies, and how thick it is at its ends.
+const vec4 LIES[10] = vec4[10](
+  vec4(-0.352, -0.071, -0.341, -0.044),
+  vec4(-0.21, -0.0595, -0.19, -0.04),
+  vec4(-0.155, -0.067, -0.166, -0.05),
+  vec4(-0.12, -0.0725, -0.1, -0.061),
+  vec4(-0.34, -0.058, -0.065, -0.081),
+  vec4(0.15, -0.042, 0.138, -0.027),
+  vec4(0.225, -0.031, 0.085, -0.046),
+  vec4(0.035, -0.1, 0.15, -0.093),
+  vec4(0.075, -0.0965, 0.088, -0.0855),
+  vec4(-0.13, -0.101, -0.06, -0.104));
+const vec2 THICK[10] = vec2[10](vec2(0.0075, 0.0055), vec2(0.0017, 0.0007), vec2(0.0014, 0.0006), vec2(0.0012, 0.0005), vec2(0.0072, 0.0026), vec2(0.001, 0.0005), vec2(0.0031, 0.0013), vec2(0.0046, 0.003), vec2(0.0013, 0.0006), vec2(0.0022, 0.0012));
+// What colour each is, and whether it lies in the water.
+const vec4 BARK[10] = vec4[10](
+  vec4(0.13, 0.09, 0.06, 0.0),
+  vec4(0.36, 0.33, 0.29, 0.0),
+  vec4(0.36, 0.33, 0.29, 0.0),
+  vec4(0.36, 0.33, 0.29, 0.0),
+  vec4(0.3, 0.2, 0.13, 1.0),
+  vec4(0.36, 0.33, 0.29, 0.0),
+  vec4(0.62, 0.6, 0.55, 1.0),
+  vec4(0.36, 0.33, 0.29, 1.0),
+  vec4(0.36, 0.33, 0.29, 0.0),
+  vec4(0.288, 0.264, 0.232, 1.0));
+// None grew quite straight: how far it is bent up there, for its length. Only sticks are straight.
+float bend(float t, float r) { return (0.035 * sin(t * 3.1 + r * 900.0) + 0.012 * sin(t * 9.0)) * step(0.002, r); }
+// A trunk or a stick from a to b, that thick at its ends, lying in the water with its mirror image dark under it.
+void trunk(inout vec4 c, vec2 p, vec2 a_, vec2 b_, vec2 r_, vec3 bark, float wet) {
+  vec2 d = b_ - a_, o = p - a_;
+  float t = clamp(dot(o, d) / dot(d, d), 0.0, 1.0), r = mix(r_.x, r_.y, t);
+  o -= d * t;
+  o.y -= bend(t, r_.x) * length(d);
+  if (abs(o.x) > 3.0 * r + 0.004 || abs(o.y) > 5.0 * r + 0.002) return;
+  r *= 0.72 + 0.5 * one(t * 13.0 + r_.x * 3000.0);
+  lay(c, both(vec3(0.03, 0.035, 0.03), 0.1), 0.6 * wet * (1.0 - 0.75 * uLand.x) * under(length(vec2(o.x, (o.y + 1.7 * r) * 0.6)) - r));
+  // What is under the water is not seen.
+  float v = o.y / r, on = under(length(o) - r) * mix(1.0, under(-o.y - 0.45 * r), wet);
+  vec3 stuff = bark * (0.4 + 0.5 * crisp(v + 0.45) + 0.45 * crisp(v)) * (0.8 + 0.4 * crisp(noise(vec2(t * length(d) / r * 0.7, v * 2.0 + r_.x * 2000.0))));
+  lay(c, both(mix(stuff, vec3(0.88, 0.9, 0.94), uYear.x * crisp(v + 0.3)), 0.35), on);
+}
+void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, float lowSun) {
+  float inl = (SHORE - vAt.y) / (1.0 + uHead.y * HEAD_UP);
+  if (inl < 0.002) return;
+  float X = X0 + asideOf(inl), u = abs(X) / ROUND, side = step(0.0, X);
+  // The trunk or stick nearest this pixel: from where to where, how thick, its colour, and how far off it is.
+  // It is drawn in one place, further down, for all of the shores: drawing a trunk in two places took much longer to build.
+  vec2 p = vec2(X, -inl), thick = vec2(0.0012, 0.0006);
+  vec4 lies, bark = vec4(0.36, 0.33, 0.29, 0.0);
+  float least = 9.0, dry = max(max(uYear.y, uYear.z), uYear.x);
+  bool inlet_ = u <= 0.09;
+  if (!inlet_) {
+    // Out along the lake a pine lies in the water on either side, from the shore and outward.
+    float at = 0.93 - 0.17 * side, d_ = SHORE - groundAt(at / ROUND, at * (side * 2.0 - 1.0)), m_ = d_ / 1.7;
+    lies = vec4(at - 0.5 * m_, -d_ - 0.25 * m_, at + 2.0 * m_, -d_ + 0.18 * m_);
+    p.x = abs(X); thick = vec2(0.11, 0.045) * m_; bark = vec4(0.3, 0.21, 0.14, 1.0);
+    glow_ = vec3(0.0); least = 0.0;
+  } else if (inl <= 0.135) {
+  // m is a metre there, in the picture.
+  float wIn = shoreAt(X, inl), m = (inl + 0.012) / 1.7, open_ = 1.0 - uLand.x;
+  vec3 shade_ = mix(white, top * 1.15, 0.55);
+  glow_ = flame * reach(length(vec2(X * 1.7, 1.73) / (inl + 0.004) - FIRE.xz)) * 0.55;
+  vec2 g = vec2(X, inl) / m;
+  // How high over the water one sees the bank, in metres, and how high it is.
+  float over_ = (u - wIn) / 0.42 / m, foot_ = log2(max(inl + over_ * m, 0.0) + 0.012) * 2.7 + side * 5.0, far_side = 1.0 - smoothstep(0.075, 0.095, inl);
+  float rag = noise(g * vec2(3.0, 5.0)), rise = (1.35 - 0.7 * side) * smoothstep(0.25, 0.7, one(foot_ + 1.0)), lip = rise * (0.8 + 0.5 * rag);
+  if (over_ > -0.3 && over_ < 1.9 && wIn > 1e-4) {
+    float on = under(-over_ * m) * far_side;
+    // A low place is a beach of gravel and sand, wet at the water.
+    float gravel = crisp(noise(g * 7.0));
+    lay(c, both(mix(vec3(0.3, 0.25, 0.18), vec3(0.46, 0.4, 0.31), gravel) * (0.55 + 0.45 * crisp(over_ * 6.0)), 0.35), on * under((over_ - 0.4 + 0.5 * rag) * m) * (1.0 - uYear.x) * (1.0 - smoothstep(0.1, 0.3, rise)));
+    // A high one is cut away under: dark earth with roots and stones in it, and the turf hangs over.
+    if (rise > 0.1) {
+      float roots = crisp(1.25 - 4.0 * abs(noise(vec2(g.x * 2.2 + over_ * 1.5, over_ * 2.0)) - 0.5) - 0.4 * over_);
+      vec3 earth = mix(vec3(0.09, 0.065, 0.045), vec3(0.3, 0.2, 0.12), 0.7 * crisp(rag + 0.05)) + vec3(0.1, 0.075, 0.05) * roots * 0.5;
+      float turf = crisp((over_ - lip + 0.2 + 0.25 * noise(g * vec2(9.0, 1.5))) * 5.0);
+      earth = mix(earth * (0.45 + 0.55 * crisp(over_ * 4.0)), mix(mix(vec3(0.15, 0.26, 0.07), vec3(0.36, 0.29, 0.13), dry), vec3(0.88, 0.9, 0.94), uYear.x), turf);
+      lay(c, both(earth, 0.25 + 0.4 * turf), on * under((over_ - lip) * m) * (1.0 - 0.55 * uYear.x));
+    }
+  }
+  float off_ = (wIn - u) * ROUND / m;
+  // Water lilies float in the shallows in summer, in patches, a few of them in flower.
+  if (open_ > 0.5 && dry < 0.5 && inl > 0.03 && off_ > 0.2 && off_ < 4.5) {
+    vec2 w = vec2(X * 1.7, 1.73) / (inl + 0.012) * vec2(1.7, 1.1), id = floor(w);
+    float h = hash(id + 3.0), there = noise(id * 0.23 + 5.0);
+    vec2 o = fract(w) - 0.5 - 0.3 * (vec2(h, fract(h * 17.0)) - 0.5);
+    float r = length(o), pad = 0.24 + 0.14 * fract(h * 7.0), notch = step(0.25, abs(atan(o.y, o.x) - 6.0 * h + 3.0));
+    if (there > 0.5) {
+      lay(c, both(mix(vec3(0.09, 0.19, 0.06), vec3(0.19, 0.31, 0.1), crisp(0.5 + o.x * 2.0)), 0.45), (1.0 - smoothstep(pad - 0.05, pad, r)) * notch * step(0.35, h));
+      if (h > 0.86) lay(c, both(vec3(0.85, 0.83, 0.75), 0.6), 1.0 - smoothstep(0.1, 0.14, length(o * vec2(1.0, 0.7))));
+    }
+  }
+    float line_ = floor(log2(inl + 0.012) * 7.0);
+    for (int k = -1; k < 3; k++) {
+      float i = line_ + float(k), h = hash(vec2(i, 221.0 + side)), g2 = hash(vec2(i, 231.0 + side)), d_ = exp2((i + 0.2 + 0.6 * h) / 7.0) - 0.012;
+      if (d_ < 0.003 || d_ > 0.113) continue;
+      float size_ = (d_ + 0.012) * (0.09 + 0.16 * g2 * g2), at = (side * 2.0 - 1.0) * inletAt(d_, side) * ROUND;
+      vec2 k2 = vec2(X - at, d_ - inl) / size_;
+      if (abs(k2.x) > 3.0 || k2.y < -1.0 || k2.y > 4.0) continue;
+      if (fract(h * 17.0) < 0.5) {
+        k2.x /= 0.95 + 0.6 * h; k2.y = (k2.y - 0.25) * (k2.y < 0.25 ? 1.8 : 1.0);
+        float d = length(k2 + vec2(0.3 * (g2 - 0.5) * k2.y, 0.0)) - 1.0;
+        vec3 st = both(vec3(0.33, 0.3, 0.29), 0.2 + 0.55 * crisp(0.5 + 0.6 * k2.y) * smoothstep(4.0, 40.0, a) + 0.7 * lowSun * crisp(0.5 + 0.5 * k2.x * toSun)) * (0.55 + 0.45 * crisp(k2.y + 0.9));
+        lay(c, mix(st, mix(shade_, white, 0.5), max(uYear.x, 0.35 * uLand.x) * crisp(0.3 + 0.55 * uYear.x + k2.y - 0.25 * abs(k2.x))), under(d * size_));
+      } else {
+        // Its blades go out from one foot, each to its own height.
+        vec2 q = vec2(k2.x, k2.y + 0.2) / 3.2; q.x -= 0.12 * q.y * sin(h * 40.0);
+        float way = atan(q.x, max(q.y, 1e-3)) * 4.5, b = floor(way + 0.5), long_ = 0.55 + 0.45 * hash(vec2(b, i + 241.0)), r = length(q);
+        float blade = 0.026 * (1.0 - r / long_) - abs(way - b) / 4.5 * r;
+        if (abs(b) < 4.0 && r < long_ && q.y > 0.0) lay(c, both(mix(vec3(0.2, 0.3, 0.09), vec3(0.5, 0.4, 0.2), max(max(uYear.y, uYear.z), uYear.x)) * (0.5 + 0.7 * r), 0.35), under(-blade * size_ * 3.2));
+      }
+    }
+  // The fallen trees and the driftwood, and last a stick here and there that the water has left on the near shore.
+  float i_ = floor(X / 0.07), h_ = hash(vec2(i_, 251.0)), k_ = fract(h_ * 19.0);
+  // Only the nearest of them is drawn: that is one trunk to work out, and not eleven.
+  vec2 at_ = vec2((i_ + 0.5) * 0.07, -0.113 - 0.008 * h_), way_ = vec2(0.012 + 0.012 * k_, 0.007 * (k_ - 0.5));
+  lies = vec4(at_ - way_, at_ + way_);
+  least = h_ > 0.3 && uYear.x < 0.5 ? length(p - at_) - 0.02 : 9.0;
+  for (int i = 0; i < 10; i++) {
+    vec4 l = LIES[i];
+    vec2 d = l.zw - l.xy, o = p - l.xy;
+    float t = clamp(dot(o, d) / dot(d, d), 0.0, 1.0);
+    o -= d * t; o.y -= bend(t, THICK[i].x) * length(d);
+    float off = length(o) - mix(THICK[i].x, THICK[i].y, t);
+    if (off < least) { least = off; lies = l; thick = THICK[i]; bark = BARK[i]; }
+  }
+  }
+  if (least < 0.02) trunk(c, p, lies.xy, lies.zw, thick, bark.rgb, bark.a);
+  // Reeds stand out in the water in two places, green in summer and pale straw all winter.
+  if (inlet_ && inl <= 0.135) {
+    int k = X < 0.0 ? 0 : 1;
+    float base = k == 0 ? 0.049 : 0.06, mid = k == 0 ? -0.165 : 0.225, x = X0 + asideOf(base) - mid, t = (base - inl) / 0.05;
+    x -= (0.007 * gust + 0.004) * t * t;
+    if (abs(x) < 0.06 && t > -0.3 && t < 1.0) for (int j = 0; j < 2; j++) {
+      float cell = x / 0.0034 + 0.5 * float(j), i = floor(cell), h = hash(vec2(i, 261.0 + float(k * 2 + j))), l = (i + 0.5) * 0.0034 / 0.05, low_ = -0.3 * fract(h * 23.0) * (1.0 - l * l);
+      float tall = (0.35 + 0.65 * h) * (1.0 - l * l), head_ = smoothstep(0.78, 0.84, t / max(tall, 0.05));
+      if (tall < 0.15 || t < low_) continue;
+      float d = abs(cell - i - 0.5 - 0.5 * (h - 0.5) - (h - 0.5) * 1.6 * t) * 0.0034 - mix(0.00065 * (1.0 - 0.6 * t), 0.0011, head_ * step(0.4, h));
+      vec3 stuff = mix(mix(vec3(0.12, 0.2, 0.06), vec3(0.27, 0.36, 0.12), t), vec3(0.5, 0.4, 0.22) * (0.6 + 0.5 * t), dry);
+      lay(c, both(mix(stuff, vec3(0.22, 0.13, 0.09), head_ * 0.8 * step(0.4, h)), 0.4), under(d) * step(t, tall));
+    }
+  }
+}
 void main() {
   vec4 camp_ = textureLod(uCamp, vAt, 0.0);
   oColour = camp_;
   if (uLand.y * (1.0 - uLand.w) < 0.5) return;
   float X0 = (fract(turnAt(vAt.x) + 0.5) - 0.5) * ROUND;
   if (abs(X0) > 1.35 || vAt.y < 0.07) return;
+  // The fire, by the place in metres from the middle of it. Above the plants and away from it there is nothing to add.
+  float metre = HEARTH_DEEP / 1.7;
+  vec2 f = vec2(X0 + asideOf(HEARTH_DEEP) - HEARTH_X, vAt.y - SHORE + HEARTH_DEEP * (1.0 + uHead.y * HEAD_UP)) / metre;
+  bool by_fire = abs(f.x) < 4.5 && f.y > -1.5 && f.y < 6.5;
+  if (vAt.y >= SHORE + 0.05 && !by_fire) return;
   hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
   light();
   vec3 flame = hearth();
   float toSun = clamp((sun.x - vAt.x) * uWide * 3.0, -1.0, 1.0), lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
   float gust = bent(X0 - uLook, 0.4);
   vec4 c = vec4(0.0);
+  edge = uPixel * 0.9;
+  shoreside(c, X0, flame, gust, toSun, lowSun);
   bool laid = false;
   if (vAt.y < SHORE + 0.05) for (int j = 0; j < 8; j++) {
     // Each row is nearer than the one before.
@@ -547,10 +719,7 @@ void main() {
   }
   if (!laid) c = vec4(c.rgb * (1.0 - camp_.a) + camp_.rgb, 1.0 - (1.0 - c.a) * (1.0 - camp_.a));
 
-  // The fire, by the place in metres from the middle of it.
-  float metre = HEARTH_DEEP / 1.7;
-  vec2 f = vec2(X0 + asideOf(HEARTH_DEEP) - HEARTH_X, vAt.y - SHORE + HEARTH_DEEP * (1.0 + uHead.y * HEAD_UP)) / metre;
-  if (abs(f.x) < 4.5 && f.y > -1.5 && f.y < 6.5) {
+  if (by_fire) {
     float burn = 1.0 - 0.45 * uFall.x, blow = uFall.w * gustAt(HEARTH_X - uLook);
     // Smoke: it rolls up, widens and goes with the wind, lit from under by the flames.
     float rise = max(f.y - 0.5, 0.0) / 5.0;
