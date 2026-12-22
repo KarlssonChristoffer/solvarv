@@ -24,7 +24,7 @@ const MATHS = `
   const mod = (a, b) => a - b * Math.floor(a / b), mix = (a, b, t) => a + (b - a) * t, step = (e, x) => x < e ? 0 : 1, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const degrees = (x) => x * 180 / Math.PI, asin = Math.asin;
   const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const SPAN = ${ROUND} / 1.15, uCeil = ${CEILING}, SHORE = ${SHORE}, uLand = [0, ${TREES}, 0, 0], broad = 0.24;
+  const SPAN = ${ROUND} / 1.15, uCeil = ${CEILING}, SHORE = ${SHORE}, uYear = [0, 0, 0, 0], uLand = [0, ${TREES}, 0, 0], broad = 0.24;
   let foot_ = 0; const V = (...v) => v, ISLE_A = 0.83, ISLE_B = 0.14;
   function hash(p) { let x = f32(fract(f32(p[0] * 123.34))), y = f32(fract(f32(p[1] * 456.21))); const d = f32(x * (x + 45.32) + y * (y + 45.32)); x = f32(x + d); y = f32(y + d); return fract(f32(x * y)); }
 `;

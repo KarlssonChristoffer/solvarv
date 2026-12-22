@@ -1138,7 +1138,7 @@ void main() {
   float round_ = 1.0 - smoothstep(0.0, 0.16, from_);
   // How much of this pixel is hidden by something that stands up between the eye and the sky, for the sun's light to go round.
   // The far trees too are in the way of the sun's light, which comes between them in rays.
-  float stands = far_ * smoothstep(SHORE + 0.002, SHORE + 0.008, p.y);
+  float stands = 0.75 * far_;
   float up = (p.y - BASE) / K;
   vec2 s = vec2((p.x * uWide - cape) / K, 0.0);
   // Water lies level, but snow drifts up against a shore, higher in some places than in others.

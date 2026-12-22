@@ -27,7 +27,7 @@ float pointR(float t, float n) { return n > 0.0 ? 0.0045 + 0.0066 * smoothstep(0
 vec2 crownR(float t, float tier) {
   float many = steps_(104.0 - 16.0 * tier), x = t * many + 0.5 * (oneR(t, 290.0, tier) - 0.5), h = hash(vec2(mod(floor(x), many), 71.0 + tier));
   float off = 2.0 * abs(fract(x) - 0.5 - 0.3 * (h - 0.5));
-  return vec2((0.35 + 0.65 * h) * (0.55 + 0.6 * oneR(t, 21.0, tier)) * (fract(h * 7.0) < 0.6 ? pow(max(0.0, 1.0 - off), 1.4) : sqrt(max(0.0, 1.0 - off * off)) * 0.8), h);
+  return vec2((0.35 + 0.65 * h) * (0.55 + 0.6 * oneR(t, 21.0, tier)) * (fract(h * 7.0) < 0.6 + 0.3 * uYear.x ? pow(max(0.0, 1.0 - off), 1.4) : sqrt(max(0.0, 1.0 - off * off)) * 0.8), h);
 }
 // How high the ground is behind the water's edge with that wood on it. It is all of the shore that nothing shines through.
 float groundR(float t) { return (0.002 * oneR(t, 7.0, 3.0) + 0.0085 * crownR(t, 0.0).x) * (0.4 + 0.6 * uLand.y); }
@@ -66,9 +66,9 @@ vec4 small(vec2 q, int kind, float own, float px, float behind, float toSun, vec
   float l = A.b / max(A.a, 0.01), own_ = B.b / max(B.a, 0.01), on = A.a, stem = A.g;
   // An old pine is a bare red stem with a few round tufts at the top. So small, its own picture is only a square, so it is drawn.
   if (kind == 1) {
-    vec3 x_ = (q.x - vec3(-0.1, 0.09, 0.01) * (0.8 + 0.5 * own)) / vec3(0.15, 0.13, 0.12), y_ = (q.y - vec3(0.68, 0.79, 0.91)) / vec3(0.085, 0.09, 0.09), tuft = 1.0 - x_ * x_ - y_ * y_;
+    vec3 x_ = (q.x - vec3(-0.1, 0.09, 0.01) * (0.8 + 0.5 * own)) / vec3(0.18, 0.17, 0.14), y_ = (q.y - vec3(0.7, 0.79, 0.88)) / vec3(0.12, 0.12, 0.11), tuft = 1.0 - x_ * x_ - y_ * y_;
     stem = (1.0 - smoothstep(0.006, 0.014 + px, abs(q.x))) * step(0.0, q.y) * step(q.y, 0.8);
-    on = smoothstep(-0.1, 0.5, max(tuft.x, max(tuft.y, tuft.z)));
+    on = smoothstep(0.0, 0.8, max(tuft.x, max(tuft.y, tuft.z)));
     l = 0.2 + 0.35 * smoothstep(-0.7, 0.8, tuft.x > max(tuft.y, tuft.z) ? y_.x : tuft.y > tuft.z ? y_.y : y_.z);
   }
   if (birchy) on *= smoothstep(0.0, 0.15, own_ + 0.15 - 1.2 * uYear.z) * (1.0 - uYear.x);
@@ -98,7 +98,7 @@ vec4 bank(float t, float y, float wet_, float top_, float tall, float behind, ve
     float tier = float(i);
     vec2 it = crownR(t, tier);
     float tip = i == 0 ? top_ : mix(top_ - 0.004, 0.0015 - wet_, tier / 3.0) + tall * (it.x + 0.22 * (rough_ - 0.5)) * (0.55 + 0.45 * smoothstep(0.0, 0.02, top_ + wet_)), under_ = clamp((tip - y) / 0.009, 0.0, 1.0);
-    bool birchy = fract(it.y * 7.0) >= 0.6;
+    bool birchy = fract(it.y * 7.0) >= 0.6 + 0.3 * uYear.x;
     vec3 green = birchy ? mix(mix(vec3(0.17, 0.27, 0.07), leaf, 0.3), vec3(0.7, 0.47, 0.09), uYear.y) : mix(vec3(0.07, 0.13, 0.07), vec3(0.12, 0.18, 0.08), fract(it.y * 13.0));
     if (birchy) green = mix(green, vec3(0.24, 0.19, 0.16), max(uYear.x, uYear.z));
     // Light falls on the tops, and it is dark in under them, where the next ones stand.
@@ -107,7 +107,7 @@ vec4 bank(float t, float y, float wet_, float top_, float tall, float behind, ve
     ink = mix(ink, shade_ * (0.72 - 0.3 * under_), uYear.x * (birchy ? 0.34 : 0.46));
     ink = mix(ink, mix(shade_, white, 0.4), uYear.x * (1.0 - smoothstep(-0.3, 0.8, under_ + 0.7 * (fine_ - 0.5))) * (birchy ? 0.12 : 0.42));
     ink += key * vec3(0.9, 0.7, 0.3) * behind * (i == 0 ? 0.3 : 0.1) * (1.0 - smoothstep(0.0, 0.3, under_));
-    c = mix(c, ink, under(y - tip) * smoothstep(0.0012, 0.0032, up_));
+    c = mix(c, ink, under(y - tip) * smoothstep(0.0002, 0.0022, up_));
   }
   float solid = under(y - top_) * under(-up_);
   return vec4(c * mix(0.5, 1.0, smoothstep(0.0, 0.0014, up_)), 1.0) * solid;
