@@ -376,22 +376,16 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   float line_ = max(max(h0, m0), max(h1, h2)), open_ = 1.0 - under(y - line_);
   vec3 glare = mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5), hot = vec3(1.0, 0.9, 0.72);
   vec3 glow = (glare * mix(exp(-r * 9.0) * (0.05 + 0.22 * thick), exp(-r * 34.0) * 0.95 + exp(-r * 9.0) * 0.24, open_) + hot * exp(-r * 42.0) * 0.6 * open_) * behind * (1.0 - smoothstep(0.07, 0.14, y));
-  // Where the ridge crosses the sun or lies just over it, the treetops are lit from behind in a
-  // thin bright edge, and the light gets through the gaps between them in specks that change as the
-  // sun goes along behind. It starts as the ridge reaches the sun and is gone once it has sunk a
-  // little further. What still shows of the sun over the ridge is blinding, not a dim disc.
-  float crossing = smoothstep(-2.0, 0.3, a) * smoothstep(-0.034, -0.012, sunk) * (1.0 - smoothstep(0.016, 0.032, sunk)) * (1.0 - veil);
-  float across = length(vec2(d.x, SHORE + line_ - sun.y)) / 0.032;
-  float specks = 0.55 + 0.9 * smoothstep(0.35, 0.8, noise(vec2(t * steps_(290.0) * 0.7, ts * 900.0 + (sun.y - SHORE) * 300.0)));
-  float rim = exp(-abs(y - line_) / (edge * 1.2)) * exp(-max(0.0, across - 0.8) * 2.2) * specks;
+  // What still shows of the sun over the ridge is golden and bright to the last, not a dim disc.
+  float crossing = smoothstep(-2.0, 0.3, a) * smoothstep(-0.034, -0.012, sunk) * (1.0 - veil);
   float sliver = (1.0 - smoothstep(0.9, 1.08, length(d * vec2(1.0, mix(1.22, 1.0, smoothstep(0.0, 5.0, a)))) / mix(0.034, 0.027, smoothstep(0.0, 20.0, a)))) * open_ * smoothstep(-0.014, 0.004, sunk);
-  c = screen_(c, glow + hot * (rim * 1.3 + sliver * 0.6) * crossing);
-  // Where a low sun shines through the wood its glare lies over the trees, eats at their edges, and breaks into rays.
-  float shines = lowSun * (1.0 - hidden * hidden * hidden) * (1.0 - veil);
+  c = mix(screen_(c, glow), mix(vec3(1.0, 0.74, 0.4), vec3(1.0, 0.97, 0.74), crossing), sliver * crossing);
+  // Where a low sun shines through the wood its glare lies over the trees, eats at their edges, and breaks into rays. Some of it is left until the sun has set.
+  float shines = lowSun * (1.0 - 0.5 * hidden * hidden * hidden) * (1.0 - veil);
   c = shore(c, p, t, y, haze, thick, ts, lowSun);
   if (shines > 0.0) {
     float ray_ = smoothstep(0.42, 0.8, noise(d / max(r, 0.001) * 5.0 + vec2(ts * 240.0, 3.0)));
-    c = screen_(c, mix(glare, hot, exp(-r * 12.0)) * shines * (0.36 * exp(-r * 26.0) + (0.1 + 0.42 * ray_ * smoothstep(0.02, 0.05, r)) * exp(-r * 9.0)) * (1.0 - smoothstep(0.07, 0.14, y)));
+    c = screen_(c, mix(glare, hot, exp(-r * 12.0) * (1.0 - hidden)) * shines * (0.7 * exp(-r * r * 1500.0) + 0.36 * exp(-r * 26.0) + (0.1 + 0.42 * ray_ * smoothstep(0.02, 0.05, r) * smoothstep(-0.004, 0.012, y)) * exp(-r * 9.0)) * (1.0 - smoothstep(0.07, 0.14, y)));
   }
   return c;
 }`;

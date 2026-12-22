@@ -24,16 +24,16 @@ const MATHS = `
   const mod = (a, b) => a - b * Math.floor(a / b), mix = (a, b, t) => a + (b - a) * t, step = (e, x) => x < e ? 0 : 1, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const degrees = (x) => x * 180 / Math.PI, asin = Math.asin;
   const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const SPAN = ${ROUND} / 1.15, uCeil = ${CEILING}, SHORE = ${SHORE}, uLand = [0, ${TREES}, 0, 0], broad = 0.24;
-  let foot_ = 0; const V = (...v) => v, ISLE_A = 0.83, ISLE_B = 0.14;
+  const SPAN = ${ROUND} / 1.15, uCeil = ${CEILING}, SHORE = ${SHORE}, uYear = [0, 0, 0, 0], uLand = [0, ${TREES}, 0, 0], broad = 0.24;
+  let foot_ = 0, bay_ = 0, wet_ = 0; const TAU = 2 * Math.PI, sin = Math.sin; const V = (...v) => v, ISLE_A = 0.83, ISLE_B = 0.14;
   function hash(p) { let x = f32(fract(f32(p[0] * 123.34))), y = f32(fract(f32(p[1] * 456.21))); const d = f32(x * (x + 45.32) + y * (y + 45.32)); x = f32(x + d); y = f32(y + d); return fract(f32(x * y)); }
 `;
 // Every function but the ridges' own is left as it is. That one ends in a vector times a number, which is taken apart.
 const ridges = () => body("ridges").replace(/return V\((.*)\) \* (.*);/, "return [$1].map((h) => h * $2);");
-const parts = ["steps_", "oneR", "hillR", "fells", "fell", "beyond", "nearR", "bayR", "waterline", "crownR", "groundR", "rowOf_", "planted"].map(body).join("\n");
+const parts = ["steps_", "oneR", "hillR", "fells", "fell", "beyond", "nearR", "bayR", "pointR", "groundR", "rowOf_", "standR", "northR", "planted"].map(body).join("\n");
 const tallest = new Function("t", `${MATHS}${parts}\n${ridges()}
   ${line("vec3 hills = ")} ${line("float h0 = ")} ${line("float h1 = ")}
-  return { hills: Math.max(h0, h1, h2), plain: Math.max(...hills), shore: groundR(t), water: waterline(t, nearR(t)) };`) as (t: number) => { hills: number; plain: number; shore: number; water: number };
+  return { hills: Math.max(h0, h1, h2), plain: Math.max(...hills), shore: groundR(t), water: bayR(t) + (nearR(t) > 0 ? pointR(t) : 0) };`) as (t: number) => { hills: number; plain: number; shore: number; water: number };
 
 const STEPS = 6400;
 const round = Array.from({ length: STEPS }, (_, i) => tallest(i / STEPS));
@@ -92,7 +92,7 @@ test("the trees on the far shore are of uneven height, and none is taller than i
 
 test("some of the low sun is seen between the trees, whichever way it stands", () => {
   // The outline of each kind, in parts of its height: how wide half of it is so far up.
-  const half = (kind: number, s: number) => kind === 0 ? 0.2 * (1 - s) : kind === 1 ? (s > 0.6 ? 0.28 : 0.012) : kind === 2 ? 0.27 * Math.sqrt(Math.max(0, 1 - ((s - 0.6) / 0.42) ** 2)) : 0.22 * (1 - s) + 0.02;
+  const half = (kind: number, s: number, own: number) => kind === 0 ? (0.198 / (0.85 - 0.35 * own)) * (1 - s) : kind === 1 ? (s > 0.55 ? 0.22 : 0.012) : kind === 2 ? (0.27 / (1 - 0.25 * own)) * Math.sqrt(Math.max(0, 1 - ((s - 0.6) / 0.42) ** 2)) : (0.22 / (1 - 0.25 * own)) * (1 - s) + 0.02;
   const shut: number[] = [];
   for (let i = 0; i < 360; i++) for (const sun of [0.006, 0.014, 0.022]) {
     const x0 = (i / 360) * ROUND, near = wood.map((tree) => [((tree[0]! - x0 + 1.5 * ROUND) % ROUND) - ROUND / 2, ...tree.slice(1)]).filter((tree) => Math.abs(tree[0]!) < 0.06);
@@ -100,7 +100,7 @@ test("some of the low sun is seen between the trees, whichever way it stands", (
     for (let x = -0.034; x <= 0.034; x += 0.002) for (let y = -0.028; y <= 0.028; y += 0.002) {
       if ((x / 0.034) ** 2 + (y / 0.028) ** 2 > 1 || sun + y < 0.0125) continue;
       all++;
-      if (!near.some(([at, top, kind]) => sun + y < top! && Math.abs(x - at!) < half(kind!, (sun + y + 0.01) / (top! + 0.01)) * (top! + 0.01))) seen++;
+      if (!near.some(([at, top, kind, w]) => sun + y < top! && Math.abs(x - at!) < half(kind!, (sun + y + 0.01) / (top! + 0.01), (w! * 2) % 1) * (top! + 0.01))) seen++;
     }
     if (seen / all < 0.15) shut.push(i);
   }

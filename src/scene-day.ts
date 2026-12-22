@@ -1020,7 +1020,7 @@ void main() {
     // close and whole down its middle, fewer and apart at its edges. The road stays under the sun or
     // the moon as the head moves, as a mirror image does, while the water or the ice slides along
     // under it. There is none in the point's shadow.
-    vec3 gold = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden * hidden * hidden) * (1.0 - 0.35 * uAir.x) * (1.0 - 0.7 * veil) * (1.0 - sunless);
+    vec3 gold = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden * (0.4 + 0.6 * hidden)) * (1.0 - 0.35 * uAir.x) * (1.0 - 0.7 * veil) * (1.0 - sunless);
     // As much light lies on the lake as there is of the lamp in the sky: a cloud that goes in front of it
     // puts the road out with it, and a moon that is gold low down lays gold.
     float sunny = 1.0, moony = uLuna.z * (1.0 - day);
@@ -1143,7 +1143,7 @@ void main() {
   // How much of this pixel is hidden by something that stands up between the eye and the sky, for the sun's light to go round.
   // The far trees too are in the way of the sun's light, which comes between them in rays. So is the rock of the islets, also
   // under the horizon, or the sparkles on the water would lie on it: only their mirror image is never quite solid.
-  float stands = max(far_ * smoothstep(SHORE + 0.002, SHORE + 0.008, p.y), max(smoothstep(0.92, 0.99, rocks.a), rocks.a * smoothstep(SHORE, SHORE + 0.006, p.y)));
+  float stands = max(0.75 * far_, max(smoothstep(0.92, 0.99, rocks.a), rocks.a * smoothstep(SHORE, SHORE + 0.006, p.y)));
   float up = (p.y - BASE) / K;
   vec2 s = vec2((p.x * uWide - cape) / K, 0.0);
   // Water lies level, but snow drifts up against a shore, higher in some places than in others.

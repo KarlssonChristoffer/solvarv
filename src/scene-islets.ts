@@ -15,7 +15,7 @@ import { PINE_FRAME } from "./trees.js";
  *  the air on a clear day. */
 export interface Islet { turn: number; deep: number; half: number; tall: number; seed: number; side: number; haze: number }
 /** Where they stand and how large they are: these numbers are all there is to move. From the farthest to the nearest, as
- *  each is drawn over those behind it. The far shore's waterline is at most 0.027 deep, so theirs are at least 0.034. */
+ *  each is drawn over those behind it. The far shore's waterline is less than 0.03 deep, so theirs are at least 0.034. */
 export const ISLETS: Islet[] = [
   { turn: 0.4595, deep: 0.0345, half: 0.05, tall: 0.0165, seed: 15.4, side: 1, haze: 0.28 },
   { turn: 0.5445, deep: 0.036, half: 0.034, tall: 0.0088, seed: 8.9, side: -1, haze: 0.24 },
