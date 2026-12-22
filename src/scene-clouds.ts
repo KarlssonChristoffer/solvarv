@@ -157,7 +157,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       vec3 k = mix(dull * mix(0.7 - 0.3 * veil, 0.95 + 0.1 * veil, deep_), sunlit, clamp(mix(day_, eve, reach_), 0.0, 1.0) * mix(1.0, 0.5, veil));
       // Under a whole cover some of it comes through also where the cloud is thick, so the lightest
       // place is always where the lamp is.
-      k += through * mix(exp(-t * mix(9.0, 1.6, shut_)), 0.62, 0.6 * shut_) * (1.0 + face * (1.0 - 0.6 * veil)) * mix(mix(0.8, 1.5, max(dark, reach_)), 0.95, veil) * (1.0 - 0.8 * edgeOn);
+      k += through * mix(exp(-t * mix(9.0, 1.6, shut_)), 0.62, 0.6 * shut_) * (1.0 + face * (1.0 - 0.6 * veil)) * mix(mix(0.8, 1.5, max(dark, reach_)), 0.95, veil) * (1.0 - 0.8 * edgeOn * reach_);
       k = mix(k, haze, air_ * 0.6);
       heap = k * on; full = on;
     }
@@ -176,16 +176,16 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       float thin_ = exp(-max(Mk.x - base, 0.0) * 3.0), H = high_ * (1.0 - thin_);
       float swing = 0.45 * min(H * 5.0, 1.0), cap = max(h - 0.55, 0.0) * 2.5;
       if (H + 0.6 * swing < h + cap) continue;
-      vec3 n = lumps((Pk + out_ * h * 1.8) * 1.6 + 3.0, foot * 0.8, 0.045);
+      vec3 n = lumps((Pk + out_ * h * 1.2) * 1.8 + 3.0, foot * 0.85, 0.03);
       float D = H + n.x * swing - h - cap;
       if (D < 0.0) continue;
       // How deep in the cloud this is, straight in from its surface and not down from its top, and
       // the way the surface faces: so it is as soft all round, and its swells are round.
-      vec2 g = vec2(dot(Mk.yz, over_) * 3.0 * high_ * thin_ + dot(n.yz, over_) * 1.6 * swing, dot(n.yz, out_) * 2.9 * swing - 1.0);
+      vec2 g = vec2(dot(Mk.yz, over_) * 3.0 * high_ * thin_ + dot(n.yz, over_) * 1.8 * swing, dot(n.yz, out_) * 2.2 * swing - 1.0);
       float len = length(vec3(g, 0.5));
       D /= len;
       float on = smoothstep(0.0, 0.12, D) * smoothstep(0.0, max(0.02, 0.09 - n.x * 0.2), h) * smoothstep(0.0, 0.25, tall) * (1.0 - full);
-      float up_ = clamp(h / max(H, 0.05), 0.0, 1.0), face = -dot(g, l) / len * 0.42;
+      float up_ = clamp(h / max(H, 0.05), 0.0, 1.0), face = -dot(g, l) / len * 0.52;
       float shade = mix(0.02 + 0.5 * up_, mix(0.55, 0.1, side) + 0.25 * up_, reach_) + 0.45 * exp(-D * 7.0) + face;
       vec3 k = mix(dull * 0.85, sunlit, clamp(shade, 0.0, 1.0));
       // Near the lamp a heap stands dark, with a burning edge.
@@ -296,7 +296,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
         vec2 Pn = vec2(Xs, Y) * 9.0 + 3.0;
         // Its lumps, as on the heaps: great billows that boil up, with small ones on them.
         float sd = mod(uSeed, 31.0);
-        vec3 big = slope(Pn * 0.75 + sd), n3 = lumps(Pn * 1.2 + big.yz * 0.35 + sd, uPixel * 11.0, 0.045);
+        vec3 big = slope(Pn * 0.75 + sd), n3 = lumps(Pn * 1.2 + big.yz * 0.35 + sd, uPixel * 11.0, 0.03);
         float lump = (big.x - 0.5) * 0.7 + n3.x;
         // The tower stands on a broad foot, draws in toward its neck and leans with the wind, and a
         // younger one stands at its side that the wind comes from. in_ is how far inside its
@@ -311,7 +311,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
         float dim = mix(0.2, 1.0, smoothstep(0.0, 0.2, Y)), mass_ = max(tower, shelf);
         // Each billow is lit on the side toward the light, and there is less light in the creases and
         // deep in the shade of the whole.
-        float turned = -dot(big.yz * 0.35 + n3.yz * 0.6, l) * 0.34 + clamp(C / 0.3, -1.0, 1.0) * l.x * wd * 0.22;
+        float turned = -dot(big.yz * 0.35 + n3.yz * 0.6, l) * 0.42 + clamp(C / 0.3, -1.0, 1.0) * l.x * wd * 0.22;
         float form = clamp(0.5 + turned + lump * 0.55 + 0.3 * exp(-deep * 22.0), 0.0, 1.0) * dim;
         vec3 storm = mix(dull * 0.75, sunlit, form);
         storm += through * exp(-deep * 40.0) * 0.8;
