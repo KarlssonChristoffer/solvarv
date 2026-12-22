@@ -31,21 +31,24 @@ On the preview:
 - Low hills, so the sun sets at the horizon and Kiruna's midnight sun is never behind land.
 - Mountains due north, two peaks with a wide valley. In Kiruna they are mostly behind the trees.
 - Soft low clouds, overcast in lumps, and the first high streaks back. Keep the streaks as they are.
+- The far shore closer: points with trees and stones in front of hazy bays, and the low sun shining through the trees.
+- Six low granite islets to the south, with wind-bent pines and a gap due south. Nature only.
+- Clouds, third round: layers in the overcast, no dark heap beside the moon, a taller thunder tower, and rain that dims the sun.
 
-Being made:
-- The far shore closer, with trees one can see and the low sun shining through them. It looks like a giant lake now.
-- A few low granite islets to the south, with wind-bent pines and a gap due south. Nature only, nothing man-made.
-- Clouds: the dark heap beside the moon, storm clouds like boulders, pale stains in the overcast, a day cloud shaped like a wedge.
-- The glitter in September that goes out a few minutes before the sun.
+Seen on the way, small, for Christoffer to judge:
+
+- The shadow a spruce throws up through the morning mist is a bit hard and dark (October, about 08:40).
+- The thunder tower ends bluntly on one side, and its rain ends in a hard line at the water. A dark bar of cloud can cross the moon.
+- The biggest islet looks a little put together from slabs, and the islets are much the same size.
 
 Queued, not to be started until Christoffer says so:
 - The fog. It looks like one flat layer over the picture, hardly changes and has little depth (seen in Kiruna, 22 December, 11:38). It should lie between things: thick in the distance and thin close by, in banks that drift, thin out and close again, round the trees and over the water, and take the light of the sun, the moon and the camp fire. The horizon shows through it now as a straight line. Best after the closer shore, which gives it trees to lie among.
-
 - Snow and rain that follow the real weather, hour by hour, from real data and not only from this moment. Snow builds up while it falls, stays while it is cold, and thaws and slides off the trees when it is mild, gradually over the day. What fell the day before still lies there. Rain leaves things wet and dries up. Today the picture uses only the weather of this moment, for all of today and a day or so round it, and fades to made-up weather four days off. The clouds of the coming 24 hours are fetched, but the day view does not use them. Nothing is fetched of what has been. The first step is to fetch the days round today hour by hour, and to let the time one slides to decide which hour is shown.
 - After that, a sweep of the water: go through how the lake looks in all weathers, lights and seasons, and improve it.
 
 Before any of it goes live:
-- Loading. In Firefox on Christoffer's PC the first picture takes 13.8 s, against about 10 s on the live site.
+- Loading. In Firefox on Christoffer's PC the first picture takes about 12 s, against about 10 s on the live site. The next big job.
+- The measuring tool (tools/perf.mjs) can miss programs when one is very slow: it waits only 3 s for the next. 7 s finds them all.
 - Speed in each kind of weather, Chrome and WebKit, and a real phone: not measured or tried yet.
 
 ## Fix next
