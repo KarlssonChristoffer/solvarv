@@ -6,6 +6,9 @@
 //   node tools/shots.mjs --out <folder> --only a,b   the scenes whose names contain a or b
 //   node tools/shots.mjs --out <folder> --width 1600 --height 1200
 //
+// Where there is no Firefox, set CHROME to the path of Chrome and it is used instead. Chrome builds the
+// shaders another way than Firefox, so its pictures say how it looks, not how long it takes.
+//
 // It writes one PNG for each scene and `sheet.png` with all of them, and closes the browser and the
 // server it started.
 import { execFileSync, spawn } from "node:child_process";
@@ -31,6 +34,7 @@ const FIREFOX = process.env.FIREFOX ?? [
   "C:/Program Files (x86)/Mozilla Firefox/firefox.exe",
   "/Applications/Firefox.app/Contents/MacOS/firefox",
 ].find((p) => existsSync(p)) ?? "firefox";
+const CHROME = process.env.CHROME ?? "";
 
 const STOCKHOLM = { lat: 59.33, lon: 18.07, tz: "Europe/Stockholm" };
 const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
@@ -163,7 +167,7 @@ async function main() {
     'user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);',
   ].join("\n"));
   const debug = await port();
-  const child = spawn(FIREFOX, ["--headless", "--no-remote", "--profile", profile, "--remote-debugging-port", String(debug), "--width", String(WIDTH), "--height", String(HEIGHT)], { stdio: "ignore", detached: process.platform !== "win32" });
+  const child = CHROME ? spawn(CHROME, ["--headless=new", "--use-angle=gl-egl", "--ignore-gpu-blocklist", "--hide-scrollbars", "--no-first-run", `--user-data-dir=${profile}`, `--remote-debugging-port=${debug}`, `--window-size=${WIDTH},${HEIGHT}`, "about:blank"], { stdio: "ignore", detached: process.platform !== "win32" }) : spawn(FIREFOX, ["--headless", "--no-remote", "--profile", profile, "--remote-debugging-port", String(debug), "--width", String(WIDTH), "--height", String(HEIGHT)], { stdio: "ignore", detached: process.platform !== "win32" });
   cleanups.push(async () => {
     kill(child);
     await sleep(800);
@@ -173,14 +177,15 @@ async function main() {
   for (let i = 0; i < 60 && !ws; i++) {
     await sleep(500);
     try {
+      const where = CHROME ? (await (await fetch(`http://127.0.0.1:${debug}/json`)).json()).find((t) => t.type === "page").webSocketDebuggerUrl : `ws://127.0.0.1:${debug}/session`;
       ws = await new Promise((ok, no) => {
-        const w = new WebSocket(`ws://127.0.0.1:${debug}/session`);
+        const w = new WebSocket(where);
         w.onopen = () => ok(w);
         w.onerror = no;
       });
     } catch {}
   }
-  if (!ws) throw new Error(`Firefox did not start (${FIREFOX})`);
+  if (!ws) throw new Error(`the browser did not start (${CHROME || FIREFOX})`);
   cleanups.push(() => ws.close());
   let id = 0;
   const waits = new Map();
@@ -188,20 +193,33 @@ async function main() {
     const d = JSON.parse(m.data);
     // What the page warns of, such as a shader that does not build.
     if (d.method === "log.entryAdded" && /warn|error/.test(d.params.level)) console.log(`page ${d.params.level}: ${d.params.text}`);
+    if (d.method === "Log.entryAdded" && /warn|error/.test(d.params.entry.level)) console.log(`page ${d.params.entry.level}: ${d.params.entry.text}`);
+    if (d.method === "Runtime.consoleAPICalled" && /warn|error/.test(d.params.type)) console.log(`page ${d.params.type}: ${d.params.args.map((a) => a.value ?? a.description).join(" ")}`);
     waits.get(d.id)?.(d);
   };
   const send = (method, params = {}, limit = 60000) => Promise.race([
     new Promise((r) => { waits.set(++id, r); ws.send(JSON.stringify({ id, method, params })); }),
     sleep(limit).then(() => { throw new Error(`${method} took longer than ${limit / 1000} s`); }),
   ]);
-  await send("session.new", { capabilities: {} });
-  await send("session.subscribe", { events: ["log.entryAdded"] });
-  const context = (await send("browsingContext.getTree", {})).result.contexts[0].context;
-  await send("browsingContext.setViewport", { context, viewport: { width: WIDTH, height: HEIGHT } });
-  await send("browsingContext.navigate", { context, url: `http://127.0.0.1:${at}/tools/perf.html`, wait: "complete" });
+  const page = `http://127.0.0.1:${at}/tools/perf.html`;
+  let context;
+  if (CHROME) {
+    for (const domain of ["Page", "Runtime", "Log"]) await send(`${domain}.enable`);
+    await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+    await send("Page.navigate", { url: page });
+    // A script that is run before the new page is there would run in the old one.
+    for (let i = 0; i < 60 && (await send("Runtime.evaluate", { expression: "location.href + document.readyState" })).result?.result?.value !== `${page}complete`; i++) await sleep(250);
+  } else {
+    await send("session.new", { capabilities: {} });
+    await send("session.subscribe", { events: ["log.entryAdded"] });
+    context = (await send("browsingContext.getTree", {})).result.contexts[0].context;
+    await send("browsingContext.setViewport", { context, viewport: { width: WIDTH, height: HEIGHT } });
+    await send("browsingContext.navigate", { context, url: page, wait: "complete" });
+  }
   const run = async (body, limit = 90000) => {
-    const r = await send("script.evaluate", { expression: `(async () => { await new Promise((r) => { const t = () => window.solvarvReady ? r() : setTimeout(t, 50); t(); }); ${body} })().then(JSON.stringify)`, target: { context }, awaitPromise: true }, limit);
-    if (r.result?.type === "exception" || r.error) throw new Error(r.result?.exceptionDetails?.text ?? r.message ?? JSON.stringify(r));
+    const expression = `(async () => { await new Promise((r) => { const t = () => window.solvarvReady ? r() : setTimeout(t, 50); t(); }); ${body} })().then(JSON.stringify)`;
+    const r = await (CHROME ? send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, limit) : send("script.evaluate", { expression, target: { context }, awaitPromise: true }, limit));
+    if (r.result?.exceptionDetails || r.error) throw new Error(r.result?.exceptionDetails?.exception?.description ?? r.result?.exceptionDetails?.text ?? r.message ?? JSON.stringify(r));
     return JSON.parse(r.result.result.value ?? "null");
   };
 
@@ -256,7 +274,7 @@ async function main() {
       return true;`);
     // The first picture builds every program, and until that is done the page is white, which makes a
     // small file. Later ones reuse the programs.
-    const take = () => send("browsingContext.captureScreenshot", { context, origin: "viewport" });
+    const take = () => (CHROME ? send("Page.captureScreenshot", { format: "png" }) : send("browsingContext.captureScreenshot", { context, origin: "viewport" }));
     for (let i = 0; first && i < 45 && ((await take()).result?.data?.length ?? 0) < 60000; i++) await sleep(1000);
     first = false;
     await sleep(3500);
