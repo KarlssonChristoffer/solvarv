@@ -48,6 +48,8 @@ vec3 sunlight(vec3 c) {
   vec3 gold = mix(uDusk * vec3(1.25, 0.82, 0.5), vec3(1.0, 0.93, 0.78), smoothstep(-2.0, 13.0, a));
   vec3 hot = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.97, 0.9), smoothstep(-0.5, 7.0, a));
   vec3 past = seenSun(low_);
+  // Rain before the sun takes its glare.
+  past.x *= 1.0 - 0.85 * smoothstep(0.0, 0.5, uFall.x);
   float size = mix(0.034, 0.027, smoothstep(0.0, 20.0, a));
 
   // Light goes straight in the picture too, so a beam is the way from the sun to here with nothing on it, and a tree

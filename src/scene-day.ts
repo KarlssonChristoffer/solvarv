@@ -1024,7 +1024,8 @@ void main() {
       moony *= 0.35 + 0.65 * smoothstep(0.15, 0.7, most);
       pale *= mix(vec3(1.0), at_ / max(most, 0.05), smoothstep(0.3, 0.7, most)) * 1.1;
     }
-    gold *= sunny;
+    // Rain dims the sun, and its drops break up the waves that would show it.
+    gold *= sunny * (1.0 - 0.75 * smoothstep(0.0, 0.5, uFall.x));
     vec3 silver = pale * moony * 0.8 * (1.0 - moonless);
     float glint = crest;
     // Ice has no waves to break the road up. Its sides are broken by the swells of the ice, which is still.
@@ -1046,7 +1047,7 @@ void main() {
       c += glow * road * mix(1.0, 0.15 + (1.0 * many + 1.0 * top_) * (i == 0 ? 1.0 : clamp(0.75 + 1.6 * lap + 0.9 * (gust - 0.5), 0.25, 1.5)), stir_) * (1.0 - 0.4 * deep) * (1.25 - 0.25 * into_);
     }
     // Under a high sun the ruffled water glitters all over, a glint on a wave here and there.
-    c += key * day * open * smoothstep(0.34 - fuzz, 0.34 + fuzz, glint) * wind * 0.3 * smoothstep(8.0, 30.0, a) * (1.0 - smoothstep(0.4, 0.8, gusty)) * (1.0 - 0.6 * unseen) * (1.0 - sunless);
+    c += key * day * open * smoothstep(0.34 - fuzz, 0.34 + fuzz, glint) * wind * 0.3 * smoothstep(8.0, 30.0, a) * (1.0 - smoothstep(0.4, 0.8, gusty)) * (1.0 - 0.6 * unseen) * (1.0 - sunless) * (1.0 - uFall.x);
     // Lightning leaves a short streak of light on the water under where it strikes.
     if (bolt.x > 0.0) c += vec3(0.78, 0.84, 1.0) * bolt.x * bell(((vAt.x - 0.5) * uWide - bolt.y) / (0.025 + 0.09 * deep + 0.03 * min(rough, 2.0)))
       * (0.35 + 0.9 * smoothstep(0.0, 0.3, wave + swell * 0.5)) * (0.5 - 0.3 * deep);

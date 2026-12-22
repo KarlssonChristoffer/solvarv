@@ -59,7 +59,7 @@ vec3 heads(vec2 p) {
   vec4 s = vec4(0.0);
   for (int k = 0; k < 9; k++) {
     vec2 c = floor(p) + vec2(k % 3, k / 3) - 1.0; vec4 h = texelFetch(uHash, ivec2(c) & 255, 0);
-    vec2 o = p - c - h.xw; float z = 0.5 * h.z - dot(o, o);
+    vec2 o = p - c - h.xw; float z = h.z - 0.25 - dot(o, o);
     s += exp(z * 8.0) * vec4(z, o, 1.0);
   }
   return s.xyz / s.w;
