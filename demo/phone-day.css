@@ -1,0 +1,13 @@
+/* On a phone: the day over the lake. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  .boxed { --gap: 10px; padding-inline: 10px; }
+  .boxed .lake { --edge: 16px; --right: 16px; }
+}
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  .lake-head { top: 18px; }
+  .lake-head .where { font-size: 18px; }
+  .lake-head .lights, .lake-head .sun, .lake-head .note { font-size: 15px; }
+  .lake-acts { bottom: max(12px, env(safe-area-inset-bottom)); }
+  .lake-acts .row span { display: none; }
+  .lake-acts button { height: 34px; padding: 0 11px; font-size: 13px; }
+}

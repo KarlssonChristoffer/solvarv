@@ -468,6 +468,9 @@ function floorAt(y: number) {
 /** Lights the floor, like the display in a lift. */
 function mark(i: number) {
   floor = i;
+  // The bar at the bottom of a phone lights the place on show. The last floors have none of their own.
+  const tab = ["year", "year", "day", "space"][i];
+  for (const a of all(".tabbar a")) a.toggleAttribute("aria-current", a.dataset.tab === tab);
   floors.forEach((li, n) => li.firstElementChild!.toggleAttribute("aria-current", n === floor));
   $("lift-at").textContent = String(floor + 1);
   $<HTMLButtonElement>("lift-top").disabled = $<HTMLButtonElement>("lift-up").disabled = floor === 0;

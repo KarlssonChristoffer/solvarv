@@ -1,0 +1,31 @@
+/* On a phone: the year. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  .year { display: block; }
+  .stage { z-index: 2; height: auto; background: linear-gradient(var(--space) 94%, transparent); padding-bottom: 14px; }
+  .year { display: flex; flex-direction: column; }
+  .hero { order: -1; height: auto; padding-top: max(16px, env(safe-area-inset-top)); }
+  .hero h1 { width: auto; margin: 10px 0 12px; font-size: clamp(30px, 8.6vw, 44px); line-height: 1; }
+  .hero nav { position: relative; z-index: 3; gap: 0 16px; font-size: 16px; }
+  .ring, .year[data-view] .ring, .year[data-at="0"] .ring { position: static; --tall: calc(var(--half) - 70px); margin: 0 12px; transition: margin 1.3s cubic-bezier(.5, 0, .15, 1); }
+  /* The ring is wider than the screen's share of its canvas, so the canvas goes past the edges. */
+  .year[data-view="orbit"] .ring { margin: 0 -11vw; }
+  .lead { height: auto; width: auto; padding: 0 0 28px; }
+  .lead .buttons { margin-top: 10px; }
+  /* The settings do not catch the page as it goes by: so near the top they would pull it down from the headline.
+     They are as tall as the screen under the ring, so the page can rest with them level with it. */
+  .steps .step { scroll-snap-align: none; position: relative; min-height: calc(100svh - var(--half) - 30px); justify-content: flex-start; padding: 8px 0 40px; scroll-margin-top: calc(var(--half) + 30px); }
+  .bench > .seg { order: -1; display: flex; align-self: stretch; margin: 0 0 14px; }
+  .bench > .seg button, .scene-tabs button, .around .tools .seg button { flex: 1; }
+  .bench h2, .around h2 { min-height: 38px; padding-right: 104px; align-content: center; font-size: 22px; line-height: 1.12; }
+  .bench [data-get] { position: absolute; right: 0; top: 60px; }
+  :where(.bench) .tabs { margin: 8px 0 12px; }
+  :where(.bench) .tabs button { min-height: 36px; font-size: 16px; }
+  .bench .get { margin-top: 10px; }
+  .pane { min-height: 0; }
+}
+@media (max-width: 639px) and (max-height: 700px) {
+  .steps .step { padding-bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring, .year, .year[data-view] .ring, .year[data-at="0"] .ring { transition: none; }
+}

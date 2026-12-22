@@ -63,7 +63,6 @@
   /* A phone has no room for the long name beside Install and the GitHub mark, so the link is its first word. */
   @media (max-width: 479px) {
     .clock-page nav { gap: 0 12px; }
-    .clock-page nav .long { display: none; }
     .clock-page nav a.get { margin-left: 0; }
   }
   .clock-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }

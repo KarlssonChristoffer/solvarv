@@ -1,0 +1,28 @@
+/* On a phone: the Earth and the moon. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  /* The switch is a row across the top, the disc has the middle, and the text of the one on show is under it. */
+  .around-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-items: stretch; gap: 10px; padding: max(12px, env(safe-area-inset-top)) var(--right) max(18px, env(safe-area-inset-bottom)) var(--edge); }
+  .around-text { display: contents; }
+  .scene-tabs { order: -2; position: relative; z-index: 3; display: flex; justify-self: stretch; margin: 0; }
+  .around .scene { grid-area: 3 / 1; position: relative; z-index: 3; }
+  .around .scene [data-get] { position: absolute; right: 0; top: 0; }
+  /* The Earth has all of the room over the text. The moon's name and date hang under it, so the moon leaves them room. */
+  .orb { order: -1; --d: min(84cqw, 86cqh); --cy: 50cqh; }
+  .orb solvarv-moon { --d: min(84cqw, 88cqh - 112px); --cy: calc(50cqh - var(--d) * .0625 - 57px); }
+  .orb[data-view="year"] .layer { overflow-y: auto; }
+  .orb[data-view="year"] solvarv-moon { --w: 100cqw; top: 0; translate: -50% 0; }
+  .around .scene p { font-size: 15.5px; line-height: 1.45; }
+  .around h2 + p { margin-top: 6px; }
+  .around .roomy { display: none; }
+  .around .more { margin-top: 6px; }
+  .around .tools { display: flex; gap: 8px; margin-top: 10px; }
+  .around .tools > * { flex: 1; }
+  .around .tools .seg { display: flex; }
+  .around .tools:not(:has(> :not([data-get]))) { display: contents; }
+  /* A small moon keeps its text as wide as the words need, not as narrow as itself. */
+  .orb:not([data-view="year"]) solvarv-moon::part(text) { width: max(100%, 260px); margin-left: calc((100% - max(100%, 260px)) / 2); }
+  .around .turn { grid-template-columns: auto 1fr auto; grid-template-rows: 34px auto; gap: 0 10px; margin-top: 8px; min-height: 0; }
+  .around .turn output { grid-area: auto; color: var(--soft); }
+  .around .turn button { grid-area: auto; min-height: 32px; padding: 0 12px; }
+  .around .seg button { padding: 0 13px; }
+}

@@ -1,0 +1,32 @@
+/* On a phone: what every part shares. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  :root { font-size: 17px; --column: 100%; --half: min(50svh, 100vw); }
+  /* Every part is built the same way here: what changes the picture is a row across the top, then the picture,
+     a heading with the code button beside it, a line of words, and the settings in rows of one height. */
+  button, select { min-height: 44px; padding: 0 14px; border-radius: 19px; font-size: 15px; }
+  .seg { padding: 3px; border-radius: 22px; }
+  .seg button { min-height: 44px; padding: 0 14px; }
+  nav strong { font-size: 26px; }
+  nav a.get { min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; }
+  nav a.gh { min-width: 44px; min-height: 44px; justify-content: center; }
+  nav .wide, nav .places { display: none; }
+  .roomy { display: none; }
+  /* The longer notes wait behind a link. */
+  .fold { display: none; }
+  .unfolded .fold { display: revert; }
+  .fold-toggle { display: inline-block; min-height: 44px; padding: 6px 0; border-radius: 0; background: none; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+  .fold-toggle:hover { background: none; color: var(--text); }
+  span.fold + .fold-toggle { margin-left: 6px; padding: 0; }
+  pre { padding: 18px; font-size: 14px; }
+  .sheet { padding: 20px 16px 24px; }
+  html { scroll-snap-type: y proximity; }
+  /* A finger already moves the page, so the lift and the lane it keeps are for wider screens. */
+  :root { --right: var(--edge); --solvarv-clear-right: 0px; }
+  .lift { display: none; }
+}
+@media (max-width: 639px) and (max-height: 700px) {
+  :root { --half: min(45svh, 100vw); }
+}
+@media (max-width: 359px) {
+  .seg button { padding: 0 11px; }
+}
