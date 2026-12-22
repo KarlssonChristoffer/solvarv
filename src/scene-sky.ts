@@ -175,19 +175,22 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   if (moony > 0.003) {
     float bare = 1.0 - shut, near_ = moony * exp(-off_ * 9.0);
     vec3 wool = max(c - back * bare, 0.0);
-    wool *= mix(vec3(1.0), tint, 0.7 * near_) / (1.0 + 0.7 * near_ * grey(wool));
+    wool *= mix(vec3(1.0), tint, 0.7 * near_) / (1.0 + 2.2 * near_ * grey(wool) * (1.0 - 0.83 * shut));
     // The moon is far brighter than a cloud, so a thin one hardly dims it, and little is seen of that cloud against
     // it. As the cloud gets thicker its own light takes over, so the disc is never darker than what is round it.
-    float straight = 1.0 - smoothstep(0.15, 1.0, shut);
-    // bright is where its lit face is: the part in shadow is sky, and has all of the cloud over it.
-    float bright = on * smoothstep(0.45, 0.7, grey(back));
-    c = max(wool * (1.0 - 0.8 * bright * straight) + back * (bare + bright * max(straight - bare, 0.0)), wool + back * bare * (1.0 - 0.15 * bright));
-    // Behind more cloud it loses its edge and is a soft, pale disc, still with its phase and a hint of its seas. It
+    float straight = 1.0 - shut * shut;
+    // bright is where its lit face is: the part in shadow is sky, and has all of the cloud over it. Cloud that
+    // drifts across the face is lit right through, so it is white there and not blue as the rest. A thick one hides
+    // the face, edge and all.
+    float bright = on * smoothstep(0.45, 0.7, grey(back)) * (1.0 - smoothstep(0.5, 0.95, shut));
+    wool = mix(wool, tint * grey(wool) * 1.2, 0.75 * bright);
+    c = max(wool * (1.0 - 0.8 * bright * straight) + back * (bare + bright * max(straight - bare, 0.0)), wool + back * bare * (1.0 - 0.19 * bright));
+    // Behind more cloud it has no edge: a bright core that melts into the light round it, still with its phase. It
     // shows where the cloud lets most light through, and the thick middle of a heap hides it.
-    float lets = smoothstep(0.16, 0.62, grey(wool) / max(shut, 0.05)), rim_ = length(s);
+    float lets = smoothstep(0.12, 0.55, grey(wool) / max(shut, 0.05)), rim_ = length(s);
     vec3 n = vec3(s, sqrt(max(0.0, 1.0 - min(rim_ * rim_, 1.0))));
-    float ghost = (1.0 - smoothstep(0.4, 1.45, rim_)) * smoothstep(-0.35, 0.35, dot(n, uLunar.xyz)) * mix(1.0, 0.3 + 0.85 * grey(back), 1.0 - smoothstep(0.55, 0.95, rim_));
-    c = screen_(c, moony * mix(vec3(0.90, 0.94, 1.0), vec3(1.0), ghost) * tint * smoothstep(0.35, 0.95, shut) * lets * (ghost * 0.62 + exp(-off_ * 22.0) * 0.24 + exp(-off_ * 7.0) * 0.14));
+    float ghost = exp(-rim_ * rim_ * 1.5) * smoothstep(-0.5, 0.5, dot(n, uLunar.xyz));
+    c = screen_(c, moony * vec3(0.88, 0.93, 1.0) * tint * smoothstep(0.35, 0.95, shut) * lets * (ghost * 0.78 + exp(-off_ * 18.0) * 0.24 + exp(-off_ * 6.0) * 0.24));
   }
   float r = length(d), size = mix(0.034, 0.014, smoothstep(3.0, 26.0, a));
   // Ice crystals in thin high cloud bend the light into a ring 22 degrees from the sun or the moon:

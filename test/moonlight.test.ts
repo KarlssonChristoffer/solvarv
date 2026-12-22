@@ -47,10 +47,15 @@ test("the moon is never darker than the lit cloud round it, and keeps its face b
   }
 });
 
-test("behind a thick cover the moon is a soft disc without an edge", () => {
-  const edge = /ghost = \(1\.0 - smoothstep\(([\d.]+), ([\d.]+), rim_\)\)/.exec(AHEAD);
-  expect(edge).toBeTruthy();
-  expect(Number(edge![2]) - Number(edge![1])).toBeGreaterThan(0.5);
+test("behind a thick cover the moon is a bright core without an edge", () => {
+  const code = /ghost = (exp\(.*?\)) \*/.exec(AHEAD)?.[1];
+  expect(code).toBeTruthy();
+  const ghost = new Function("exp", "rim_", `return ${code}`).bind(null, Math.exp) as (rim: number) => number;
+  expect(ghost(0)).toBe(1);
+  // It fades evenly out past the edge of the disc, which is at 1.
+  for (let r = 0.1; r < 2; r += 0.1) expect(ghost(r - 0.1) - ghost(r)).toBeLessThan(0.12);
+  expect(ghost(1)).toBeGreaterThan(0.1);
+  expect(ghost(2)).toBeLessThan(0.01);
 });
 
 test("the sun does not shine bare through a thin place in a whole cover of cloud", () => {
