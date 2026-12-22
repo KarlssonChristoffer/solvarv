@@ -50,11 +50,23 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   vec3 hue_ = mix(uDusk / max(max(uDusk.r, uDusk.g), max(uDusk.b, 0.02)), vec3(1.0, 0.7, 0.6), 0.3);
   vec3 beam = mix(hue_ * vec3(1.0, 0.84, 0.82), mix(hue_, vec3(1.0, 0.9, 0.72), 0.55), smoothstep(-2.0, 7.0, a));
   beam = mix(beam, vec3(1.0, 0.98, 0.95), smoothstep(7.0, 28.0, a)) * mix(vec3(1.0, 0.86, 0.93), vec3(1.0), side);
+  // The shadow of the Earth comes up from behind and goes over the sky toward the sun: overhead
+  // the light leaves the clouds first, and low down where the sun went under it stays the longest.
+  // So a sunset goes out from one end to the other, and never all at once. late is the height of
+  // the sun as the clouds just here have it.
+  float ahead = side * (1.0 - smoothstep(0.0, 0.85, e)), late = a + 4.2 * ahead;
+  // On its way out the light goes from orange through red to violet.
+  beam = mix(beam, vec3(0.98, 0.40, 0.33), 0.8 * (1.0 - smoothstep(-3.5, 0.5, late)));
+  beam = mix(beam, vec3(0.60, 0.29, 0.46), 0.9 * (1.0 - smoothstep(-8.0, -3.0, late)));
   // What the light does not reach is the blue grey of the sky overhead, not the orange low down.
   vec3 slate = mix(top, low, 0.2);
   slate = mix(slate, vec3(dot(slate, vec3(0.3, 0.55, 0.15))), 0.35) * 0.85;
-  // High clouds keep the sun a while after it has set for the lake, low ones lose it at once.
-  float hi = smoothstep(-6.5, -0.5, a), dusk_ = golden * thin;
+  // In the twilight that sky is violet, and the clouds are only a little darker than it.
+  float twilit = smoothstep(-16.0, -9.0, a) * (1.0 - smoothstep(-2.0, 4.0, a)) * thin;
+  vec3 violet = mix(near, top, 0.45) * vec3(0.80, 0.72, 0.88);
+  slate = mix(slate, violet, 0.85 * twilit);
+  // High clouds keep the sun a good while after it has set for the lake, low ones a little while.
+  float hi = smoothstep(-9.5, 0.5, late), dusk_ = golden * thin;
 
   // High clouds are thin streaks, and the middle ones fill them out to a sheet.
   float sheet = max(uDeck.z, uDeck.y * 0.8);
@@ -133,7 +145,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   }
   if ((uDeck.x > 0.02 || uKind.y > 0.01) && uAir.w < 0.99) {
     vec3 sunny = mix(plain, beam * 0.88, dusk_);
-    vec3 dull = mix(under_, vec3(dot(under_, vec3(0.34))), 0.45) * mix(0.9, 1.0, veil);
+    vec3 dull = mix(under_, vec3(dot(under_, vec3(0.34))), 0.45 * (1.0 - twilit)) * mix(0.9, 1.0, veil);
     // The moon and the northern lights on a cloud by night.
     vec3 pale_ = (uNight * 0.5 + 0.28) * uLuna.z * 0.22, green = vec3(0.08, 0.5, 0.32) * lights * uOval.z * uOval.w * 0.3;
     // A thunderhead: a tower of many swells with younger towers on its flank, a dark flat base
@@ -236,8 +248,8 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       vec3 grey = dull * mix(1.0, 0.76, roll) * mix(1.12, 1.0, smoothstep(0.0, 0.3, e));
       // A low sun shines on their undersides, so then they are not dark there.
       // Low clouds stand a kilometre or two up, so the sun still reaches them for a little while after
-      // it has set for the lake. Then they are in the shadow of the Earth: grey, with no sunset on them.
-      float risen = smoothstep(-2.2, 0.3, a);
+      // it has set for the lake, from below and ever redder. Then they are in the shadow of the Earth.
+      float risen = smoothstep(-7.5, 1.0, late);
       vec3 sunlit = mix(dull * 1.1, sunny, mix(1.0, risen, golden));
       // A sun on the horizon shines in under them, so away from it their bases glow; toward it
       // they stand against the light, dark, and only their thin edges shine.

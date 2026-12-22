@@ -405,7 +405,7 @@ void main() {
     vec3 own = min(fore_.rgb / max(fore_.a, 0.05) / hues, vec3(0.75));
     // What is far off is drawn with the evening's air in front of it, which is not the colour of its needles.
     float grey = 1.0 - smoothstep(0.25, 0.5, own.r - own.b) - smoothstep(0.2, 0.32, own.g);
-    own = mix(own, dot(own, vec3(0.33)) * vec3(0.95, 1.35, 0.5), clamp(grey, 0.0, 1.0) * (1.0 - isStem) * step(own.r, own.g * 1.7));
+    own = mix(own, dot(own, vec3(0.33)) * vec3(0.95, 1.35, 0.5), clamp(grey, 0.0, 1.0) * (1.0 - isStem) * step(own.r, own.g * 1.12));
     // A crown is seen from below, where the light comes from. High up and further back there is less of it.
     float deepIn = mix(0.7 * fore_.a, 1.0, isStem);
     c.rgb = soft(own * flame * takes * deepIn * reach(max(far_ - 0.8 * (1.0 - isStem), 1.0)) * (0.25 + 0.75 * open_) * 3.4);
@@ -434,43 +434,25 @@ void main() {
 }
 `;
 
-/** What grows round the camp, and the fire. Ferns, bilberry, grass and young spruces stand in rows, the
+/** What grows round the camp, and the fire. Ferns, bilberry and grass stand in rows, the
  *  furthest first; the camp is laid in between those that are behind it and those that are in front.
  *  The last is the fire itself, the sparks and the smoke. */
 export const GROVE = (ground: string) => `${PLACES}${ground}
 // A plant at q, in its own heights from its foot. x: how far inside its outline that is, in the same,
 // y: how far out toward a tip it is, z: a number of the leaf's own, w: which side of the leaf, -1 to 1.
 vec4 plant(vec2 q, float kind, float h) {
-  if (kind < 1.5) {
-    // Fronds or blades that go out from the foot and bend over: with the bend taken out they are
-    // straight, each in its own direction. A fern's has leaflets along it, that get shorter outward.
-    bool fern = kind < 0.5;
-    float many = fern ? 4.0 : 6.0, fan = fern ? 1.5 : 0.8;
-    // No two lean or arch alike.
-    float leans = fract(h * 23.0) - 0.5;
-    vec2 k = vec2(q.x - q.y * leans * 0.55, q.y + (fern ? 0.75 + 0.8 * fract(h * 41.0) : 0.5) * q.x * q.x + 0.02);
-    float r = length(k), s = atan(k.x, k.y) / fan * many + h * 7.0, i = floor(s + 0.5), g = hash(vec2(i, h * 91.0)), g2 = fract(g * 37.0);
-    float side = sin((s - i - (g - 0.5) * 0.45) * fan / many) * r, len = fern ? 0.55 + 0.58 * g2 : 0.45 + 0.6 * g2, t = r / len;
-    if (t > 1.0 || abs(i - h * 7.0) > many) return vec4(-1.0);
-    float leaflet = abs(fract(r * 12.0 - abs(side) * 9.0) - 0.5) * 2.0;
-    float wide = fern ? 0.009 * (1.0 - t) + 0.42 * (1.0 - t) * sqrt(t) * smoothstep(0.1, 0.4, t) * smoothstep(0.1, 0.9, leaflet) : 0.03 * (1.0 - t * t) + 0.002;
-    return vec4(wide - abs(side), t, g, clamp(side / max(wide, 1e-3), -1.0, 1.0));
-  }
-  if (kind < 2.5) {
-    // A low bush, all small leaves.
-    q.y *= q.y < 0.0 ? 6.0 : 1.0;
-    float lump = noise(q * 4.2 + h * 17.0), d = 1.0 - length(q / vec2(1.15, 0.95)) + (lump - 0.5) * 0.7;
-    if (d < -0.05) return vec4(-1.0);
-    // Its rim is scalloped by the leaves, and one bunch of them stands out from the next.
-    float leaf_ = noise(q * vec2(12.0, 14.0) + h * 40.0);
-    d += (leaf_ - 0.5) * 0.4;
-    return vec4(d * 0.5, clamp(q.y + (lump - 0.5) * 0.7 + (leaf_ - 0.5) * 0.5, 0.0, 1.0), 0.5, clamp((leaf_ - 0.5) * 3.0, -1.0, 1.0));
-  }
-  // A young spruce, with its boughs in whorls and this year's shoot on top.
-  float up_ = clamp(q.y, 0.0, 1.0), x = abs(q.x), whorl = up_ * 8.0 + x * 5.5 + step(0.0, q.x) * 0.35 + h * 3.0, l = fract(whorl);
-  float wide = 0.3 * pow(1.0 - up_, 0.85) * (1.0 - 0.62 * l) * (0.75 + 0.5 * hash(vec2(floor(whorl), h * 50.0 + step(0.0, q.x)))) + 0.008;
-  wide += 0.03 * (noise(q * vec2(50.0, 34.0) + h * 9.0) - 0.5) * (1.0 - up_);
-  return vec4(q.y < 0.0 || q.y > 1.0 ? -1.0 : wide - x, 1.0 - l, fract(floor(whorl) * 0.37 + h), clamp(q.x / wide, -1.0, 1.0));
+  // Fronds, blades or leafy twigs that go out from the foot and bend over: with the bend taken out they
+  // are straight, each in its own direction. A fern's has leaflets along it, that get shorter outward.
+  float fern = step(kind, 0.5), twig = step(1.5, kind), many = twig > 0.5 ? 7.0 : fern > 0.5 ? 4.0 : 6.0, fan = twig > 0.5 ? 1.7 : fern > 0.5 ? 1.5 : 0.8;
+  // No two lean or arch alike.
+  vec2 k = vec2(q.x - q.y * (fract(h * 23.0) - 0.5) * 0.55, q.y + (0.5 + fern * (0.25 + 0.8 * fract(h * 41.0))) * q.x * q.x + 0.02);
+  float r = length(k), s = atan(k.x, k.y) / fan * many + h * 7.0, i = floor(s + 0.5), g = hash(vec2(i, h * 91.0)), g2 = fract(g * 37.0);
+  float side = sin((s - i - (g - 0.5) * 0.45) * fan / many) * r, t = r / (0.5 + 0.58 * g2);
+  if (t > 1.0 || abs(i - h * 7.0) > many) return vec4(-1.0);
+  float leaflet = abs(fract(r * mix(12.0, 5.5, twig) - abs(side) * 9.0 * (1.0 - 0.5 * twig) + 0.5 * twig * step(0.0, side)) - 0.5) * 2.0;
+  float wide = twig > 0.5 ? 0.008 + 0.095 * sqrt(max(0.0, 1.0 - leaflet * leaflet * 1.4)) * smoothstep(0.1, 0.25, t)
+    : fern > 0.5 ? 0.009 * (1.0 - t) + 0.42 * (1.0 - t) * sqrt(t) * smoothstep(0.1, 0.4, t) * smoothstep(0.1, 0.9, leaflet) : 0.03 * (1.0 - t * t) + 0.002;
+  return vec4(wide - abs(side), t, g, clamp(side / max(wide, 1e-3), -1.0, 1.0));
 }
 // The shore of the inlet: banks that rise and dip, with the turf hanging over their edge, beaches in
 // between, stones and sedge, trees that have fallen in, driftwood, reeds and water lilies.
@@ -649,8 +631,8 @@ void main() {
       laid = true;
     }
     float X = X0 + asideOf(row_), y = vAt.y - SHORE + row_ * (1.0 + uHead.y * HEAD_UP), m = row_ / 1.7;
-    // None is taller than this, in metres: only behind the camp are there young spruces.
-    if (y < -0.2 * m || y > (j < 4 ? 1.75 : 1.1) * m) continue;
+    // None is taller than this, in metres.
+    if (y < -0.2 * m || y > 1.1 * m) continue;
     float cw = (j < 4 ? 0.85 : 0.7) * m, cell = floor(X / cw);
     for (int k = -1; k < 2; k++) {
       float i = cell + float(k), h = hash(vec2(i, n + 31.0)), at = (i + 0.5 + (h - 0.5) * 0.7) * cw;
@@ -666,22 +648,22 @@ void main() {
       // They grow in thickets, with open ground in between, thickest round the edge of the camp.
       float thick = noise(foot * 0.55 + 7.0) + 0.28 * bell((clear_ - 0.6) / 1.4);
       if (thick < 0.26 + 0.42 * g) continue;
-      float sort = fract(h * 13.0 + noise(foot * 0.3) * 1.4), kind = sort < 0.42 ? 0.0 : sort < 0.62 ? 1.0 : sort < 0.9 ? 2.0 : 3.0;
+      float sort = fract(h * 13.0 + noise(foot * 0.3) * 1.4), kind = sort < 0.42 ? 0.0 : sort < 0.62 ? 1.0 : 2.0;
       // Nothing tall between the eye and the fire.
-      if (j > 3 && (kind > 2.5 || abs(at - HEARTH_X) < 0.13)) kind = 2.0;
+      if (j > 3 && abs(at - HEARTH_X) < 0.13) kind = 2.0;
       // Under snow the ferns and the bushes are gone, and a few straws stand up through it.
-      if (uYear.x > 0.5 && kind < 2.5) {
+      if (uYear.x > 0.5) {
         if (g > 0.34) continue;
         kind = 1.0;
       }
-      float tall = (kind < 0.5 ? 0.45 + 0.65 * e * e : kind < 1.5 ? 0.42 + 0.35 * e : kind < 2.5 ? 0.24 + 0.2 * e : 0.85 + 0.85 * e) * (kind < 2.5 ? 1.0 - 0.35 * uYear.x : 1.0) * deep / 1.7;
+      float tall = (kind < 0.5 ? 0.45 + 0.65 * e * e : kind < 1.5 ? 0.42 + 0.35 * e : 0.34 + 0.24 * e) * (1.0 - 0.35 * uYear.x) * deep / 1.7;
       vec2 q = vec2(X - at, vAt.y - SHORE + deep * (1.0 + uHead.y * HEAD_UP)) / tall;
       if (abs(q.x) > 1.4 || q.y > 1.12 || q.y < -0.2) continue;
       // Where the shore is takes long to find out, so it is asked last.
       if (deep < SHORE - groundAt(ua, at) + 0.012) continue;
       // It is dark on the ground under it.
       c = mix(c, vec4(0.0, 0.0, 0.0, 1.0), 0.4 * bell(length(vec2(q.x / 0.75, q.y / 0.13))) * (1.0 - 0.5 * uYear.x));
-      q.x -= (kind > 2.5 ? 0.06 : 0.2) * gust * q.y * q.y * (0.7 + 0.6 * h);
+      q.x -= 0.2 * gust * q.y * q.y * (0.7 + 0.6 * h);
       vec4 l = plant(q, kind, h);
       float on = smoothstep(-0.7, 0.7, l.x * tall / uPixel);
       if (on < 0.01) continue;
@@ -690,20 +672,19 @@ void main() {
       float dry = max(uYear.y, uYear.z), old = clamp(dry * 1.3 - 0.3 * fract(h * 9.0), 0.0, 1.0);
       if (kind < 0.5) stuff = mix(mix(vec3(0.1, 0.24, 0.05), vec3(0.2, 0.36, 0.08), l.z), mix(vec3(0.62, 0.36, 0.07), vec3(0.34, 0.17, 0.06), l.z), old);
       else if (kind < 1.5) stuff = mix(mix(vec3(0.12, 0.2, 0.06), vec3(0.3, 0.33, 0.13), l.z), mix(vec3(0.55, 0.43, 0.22), vec3(0.4, 0.35, 0.27), uYear.x) * (0.75 + 0.4 * l.z), max(old, uYear.x));
-      else if (kind < 2.5) stuff = mix(mix(vec3(0.05, 0.12, 0.04), vec3(0.14, 0.25, 0.07), l.z), mix(vec3(0.24, 0.05, 0.03), vec3(0.5, 0.13, 0.05), l.z), old);
-      else stuff = mix(vec3(0.045, 0.1, 0.06), vec3(0.12, 0.21, 0.09), l.y * 0.7 + 0.3 * l.z);
+      else stuff = mix(mix(vec3(0.05, 0.12, 0.04), vec3(0.14, 0.25, 0.07), l.z), mix(vec3(0.24, 0.05, 0.03), vec3(0.5, 0.13, 0.05), l.z), old);
       l.z = 0.5; l.y = band(clamp(l.y, 0.0, 1.0), 2.0);
       // Dark in at the foot, light out at the tips.
-      float out_ = kind > 2.5 ? 0.45 + 0.55 * l.y : 0.3 + 0.7 * l.y;
+      float out_ = 0.3 + 0.7 * l.y;
       if (kind > 1.5) {
-        float cap = kind > 2.5 ? smoothstep(0.35, 0.75, l.y) : smoothstep(0.1, 0.35, q.y);
+        float cap = smoothstep(0.35, 0.75, l.y);
         stuff = mix(stuff, vec3(0.9), uYear.x * cap * 0.93);
         out_ = mix(out_, 0.8, uYear.x * cap);
       }
       // The fire: from behind it shines through the leaves, and from the front it lights them.
       vec3 to = vec3(-off.x, 0.45 - q.y * tall / deep * 1.7, -off.y);
       float far_ = length(to), beyond = smoothstep(-1.0, 1.5, off.y), sideways = clamp(0.62 + 0.38 * sign(-off.x) * (kind > 1.5 ? clamp(q.x * 1.6 + 0.4 * l.w, -1.0, 1.0) : -l.w * 0.6), 0.0, 1.0);
-      if (kind > 1.5 && kind < 2.5 && uYear.x < 0.5) {
+      if (kind > 1.5 && uYear.x < 0.5) {
         // Red berries late in the summer, small white flowers early in it.
         vec2 b = q * vec2(9.0, 10.0) + h * 20.0, ib = floor(b);
         float dotted = (1.0 - smoothstep(0.1, 0.2, length(fract(b) - 0.5 - 0.4 * (vec2(hash(ib), hash(ib + 5.0)) - 0.5)))) * step(0.8, hash(ib + 9.0)) * step(0.02, l.x);
@@ -713,7 +694,7 @@ void main() {
       float takes = mix(kind < 1.5 ? 0.8 : 0.5, 1.0, beyond) * sideways * out_ * (0.75 + 0.5 * l.z);
       vec3 ink = stuff * out_ * (amb * (0.85 + 0.6 * l.y) + key * (0.12 + 0.5 * l.y * smoothstep(4.0, 35.0, a)))
         + stuff * key * lowSun * vec3(1.3, 1.0, 0.55) * out_ * (0.35 + 0.45 * l.z) * (0.6 + 0.4 * l.w * toSun)
-        + soft(through * flame * reach(far_) * (1.0 - 0.7 * smoothstep(4.0, 11.0, far_)) * (takes * 2.1 + (1.0 - beyond) * (2.6 - 1.8 * uYear.x) * (1.0 - smoothstep(0.0, kind < 1.5 ? 0.03 : 0.14, l.x)) * (0.3 + l.z) * smoothstep(0.3, 0.8, l.y)));
+        + soft(through * flame * reach(far_) * (1.0 - 0.7 * smoothstep(4.0, 11.0, far_)) * (takes * 2.1 + (1.0 - beyond) * (2.6 - 1.8 * uYear.x) * (1.0 - smoothstep(0.0, kind < 2.5 ? 0.03 : 0.14, l.x)) * (0.3 + l.z) * smoothstep(0.3, 0.8, l.y)));
       c = mix(c, vec4(ink, 1.0), on);
     }
   }

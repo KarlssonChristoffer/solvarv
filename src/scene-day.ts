@@ -4,6 +4,9 @@ import { CAMP as CAMPED, GROVE as GROWN } from "./scene-camp.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL, FLAKES } from "./scene-fall.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
+import { SUNLIGHT } from "./scene-sun.js";
+import { WILD as WILDLIFE } from "./scene-wild.js";
+import { GROWN_TREES } from "./trees.js";
 
 /** uYear: snow, autumn, bare trees, fresh leaves. uLand: ice, how tall trees grow, how much of the northern lights gets here,
  *  and 1 where it is warm all year, for broadleaves and palms.
@@ -20,7 +23,7 @@ ${SWING}
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
 uniform vec3 uGusts; uniform float uFlakes[${FLAKES.length}]; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
 uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, last, have run. The waves lie on the lake and follow uWave
-uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl; uniform mat3 uTurn;
+uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl, uWild; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;
 // The camp on the headland, to the north-north-east by the inlet: how far along the horizon from
@@ -154,17 +157,36 @@ float bent(float x, float h) {
   return across * push * (1.0 + 0.55 * wave) + push * push * 0.1 * sin(inTime(7.0 + 4.0 * h) + h * 90.0);
 }`;
 
+const FLOOR = `// Lingonberry and blueberry cover the ground, knee high, in low mounds, row in front of row. This is row r
+// at a place X along the horizon and inl under it. Returns how far inside a mound that is, in picture heights,
+// and in g how far up it is, its leaves there, if it is blueberry, and how tall the row is.
+float rowOf(float inl) { return floor(log2(inl + 0.02) * 6.0); }
+float growth(float X, float inl, float r, out vec4 g) {
+  float near_ = exp2(r / 6.0), tall = 0.2 * near_, wide_ = 1.6 * tall;
+  float cell = X / wide_ + 7.3 * hash(vec2(r, 201.0)), i = floor(cell), h = hash(vec2(i, r + 211.0)), aside = cell - i - 0.5;
+  vec2 foot = vec2((i + 0.5 - cell) * wide_ + X, 1.0) * vec2(1.7, 1.73) / near_;
+  g = vec4(0.0);
+  // Not where rock lies bare, and not where one walks by the fire.
+  if (noise(foot * 0.45 + 3.0) < 0.3 + 0.12 * h || length(foot - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP) < 2.7) return -1.0;
+  float leaf_ = noise(vec2(X / tall * 11.0, inl / tall * 13.0) + h * 20.0), v = (near_ - 0.02 - inl) / tall - 0.25 * fract(h * 31.0);
+  // Each is ragged with leaves above, and rounded in under itself at the foot.
+  float dome = (0.55 + 0.3 * h) * (1.0 - 2.4 * aside * aside) + (leaf_ - 0.5) * 0.35;
+  g = vec4(v / max(dome, 0.2), leaf_, step(0.5, noise(foot * 0.2 + 20.0)), tall);
+  return min(dome - v, v + 0.25 - 1.3 * aside * aside + (leaf_ - 0.5) * 0.3) * tall;
+}
+`;
+
 /** The near point: spruces in tiers that narrow upward, and two birches that show the
  *  season. Returns light and cover. At 0, 0 is the left edge
  *  and the water. */
-const POINT = `// The ground rises to a knoll where the big trees stand.
+const POINT = `${GROWN_TREES}// The ground rises to a knoll where the big trees stand.
 float knoll(float x) { return 0.012 * bell((x - 0.06) / 0.2); }
-// Low growth, one plant to a place and some places bare: a young spruce or a round juniper, no two
+// Low growth, one plant to a place and some places bare: a young spruce in tiers or a low ragged juniper, no two
 // as tall or as wide, and none quite in the middle of its place.
 float sprig(float x, float s) {
   float i = floor(x), h = hash(vec2(i, s)), g = hash(vec2(i, s + 1.0));
   float d = abs(fract(x) - 0.5 - (h - 0.5) * 0.36) / (0.13 + 0.18 * g);
-  return step(0.36, fract(h * 7.3)) * (0.25 + 0.75 * h * h) * (g > 0.6 ? 0.5 * sqrt(max(0.0, 1.0 - d * d)) : max(0.0, 1.0 - d));
+  return step(0.36, fract(h * 7.3)) * (0.25 + 0.75 * h * h) * (g > 0.6 ? 0.24 * sqrt(max(0.0, 1.0 - d * d)) * (0.6 + 0.4 * fract(d * 4.0 + h * 9.0)) : max(0.0, 1.0 - d + 0.2 * (fract(d * 6.0) - 0.7) * step(0.05, d)));
 }
 vec4 shore(vec2 p, float soft) {
   edge = uPixel / K * (0.8 + soft * 3.0);
@@ -193,13 +215,13 @@ vec4 shore(vec2 p, float soft) {
   // Low growth under the trees, young spruce and juniper, so the point is a wood and not a row of trees.
   // It grows in thickets with open ground between them, thickest under the big trees.
   float thicket = max(smoothstep(0.3, 0.65, one(x * 9.0 + 3.0)), bell((x - 0.1) / 0.14));
-  float brush = (0.006 + 0.011 * one(x * 37.0) + knoll(x) + 0.05 * max(sprig(x * 46.0, 41.0), 0.6 * sprig(x * 97.0 + 0.3, 47.0)) * (0.25 + 0.75 * thicket))
+  float brush = (0.006 + 0.011 * one(x * 37.0) + knoll(x) + 0.026 * max(sprig(x * 46.0, 41.0), 0.6 * sprig(x * 97.0 + 0.3, 47.0)) * (0.25 + 0.75 * thicket))
     * (1.0 - smoothstep(0.19, 0.31, x)) * smoothstep(0.02, 0.3, land) * uLand.y * (1.0 - uLand.w);
   for (int i = 0; i < 12; i++) {
     float n = float(i), h = hash(vec2(n, 5.0));
     float back = step(n, 4.5);
     float at = back > 0.0 ? n * 0.052 + 0.026 * h : (n - 5.0) * 0.04 - 0.012 + 0.016 * h;
-    float tall = (back > 0.0 ? 0.15 + 0.07 * h : (0.12 + 0.14 * hash(vec2(n, 9.0))) * (1.0 - 0.07 * (n - 5.0))) * uLand.y;
+    float tall = (back > 0.0 ? 0.13 + 0.09 * h : (0.09 + 0.18 * hash(vec2(n, 9.0))) * (1.0 - 0.07 * (n - 5.0))) * uLand.y;
     float t = (y - 0.006 - knoll(at)) / max(tall, 0.001);
     if (t < 0.0 || t > 1.0) continue;
     // A tree bends most at its top.
@@ -213,56 +235,17 @@ vec4 shore(vec2 p, float soft) {
       lay(c, lit(vec3(0.2, 0.15, 0.12), 0.3), under(abs(off) - tall * 0.018) * step(t, 0.5));
       continue;
     }
-    // No spruce is quite straight, no two of its boughs are as long, and those on one side are not level with those on the other.
+    // No spruce is quite straight. The trees at the back are seen through more air than those in front.
     off -= tall * 0.05 * (hash(vec2(n, 21.0)) - 0.5) * sin(t * 2.4 + h * 6.0);
-    float foot = max(tall, 0.001) * (0.17 + 0.07 * h);
-    if (abs(off) > foot * 1.25 + 0.004) continue;
-    // The boughs stand in whorls up the stem and droop outward, those toward the eye as much as those
-    // to the sides, so a whorl is a skirt and not a roof. Its hem is not even: it hangs in sprays, some
-    // longer than others.
-    float ax = off / foot, many = 13.0 + 5.0 * h, st = sqrt(t);
-    float level = t * st * many + 1.15 * sqrt(ax * ax + 0.08) + (0.35 + 0.5 * h) * smoothstep(-0.2, 0.2, ax);
-    float swell = 0.5 + 0.5 * sin(ax * 7.3 - level * 1.7 + h * 3.0);
-    float whorl = level + (0.2 + 0.5 * swell) * abs(sin(ax * 14.0 + level * 1.2 + h * 9.0)), tier = fract(whorl);
-    float long_ = 0.74 + 0.46 * hash(vec2(floor(whorl) + n * 13.0, 31.0 + step(0.0, off) * 3.0));
-    // How much of a whorl one pixel is: what is finer than that is evened out, and does not flicker.
-    float fine = clamp(edge * 2.5 * (1.5 * st * many / max(tall, 0.001) + 0.6 / foot), 0.04, 0.5);
-    // The lowest boughs have died off, so the stem shows at the foot.
-    float wide = foot * (1.0 - t) * (1.0 + 0.3 * t) * (1.0 - 0.42 * tier * (1.0 - smoothstep(1.0 - fine, 1.0, tier))) * long_ * mix(0.3, 1.0, smoothstep(0.02, 0.09 + 0.07 * h, t)) + 0.001;
-    float across = off / wide;
-    float sunward = mix(abs(across), across * toSun, round_);
-    float facing = smoothstep(0.82 - 1.5 * abs(side), 1.0, sunward);
-    // Each spruce has a green of its own, some bluer, some more yellow. The hem of a whorl is out in
-    // the light of the sky; up under the whorl above it is dark, and so it is in by the stem and low down.
-    vec3 needle = mix(vec3(0.065, 0.15, 0.12), vec3(0.1, 0.165, 0.07), hash(vec2(n, 13.0))) * (0.75 + 0.45 * h);
-    float tip = smoothstep(0.3, 0.95, abs(across));
-    float open = (1.0 - smoothstep(0.3, 0.95, tier)) * smoothstep(0.0, fine, tier);
-    float form = (0.4 + 0.85 * open) * (0.66 + 0.34 * smoothstep(0.05, 0.85, abs(across))) * (0.55 + 0.45 * smoothstep(0.0, 0.45, t)) * (0.88 + 0.24 * swell);
-    // The sun lights the edge it stands behind, the tops of the whorls when it is high, and when it is
-    // low the ends of the sprays on its side.
-    float ends = (1.0 - smoothstep(0.0, 0.35, tier)) * smoothstep(0.3, 0.9, sunward) * (1.0 - high);
-    // With the sun well round to one side, the whole of that side of the tree is in its light.
-    float flank = smoothstep(-0.3, 0.8, across * toSun) * aside;
-    float rim = max(0.85 * facing * (0.5 + 0.5 * tip), 0.7 * ends) * glow;
-    // Needles let a little light through, yellow green, where the sun is behind them.
-    vec3 bough = lit(needle * form, max(max(rim, 0.5 * flank * (0.3 + 0.7 * open)), 0.55 * high * open * (0.4 + 0.6 * t))) + key * vec3(0.07, 0.08, 0.02) * rim * behind;
-    // Snow lies on top of a bough: a pad along each whorl, thick on some sprays and slid off others,
-    // with the needles dark under its edge and the dark of the whorl above over it.
-    float heap = 0.58 + 0.32 * swell, lying = smoothstep(0.1, heap, tier);
-    float pad = smoothstep(0.03, 0.03 + fine, tier) * (1.0 - smoothstep(heap, heap + fine, tier));
-    vec3 snow_ = mix(shade_ * (1.0 - 0.24 * behind * (1.0 - high)) * (0.8 + 0.28 * lying), white * (1.0 + 0.25 * (glow - 1.0)), max(max(0.12 + 0.88 * facing * (0.4 + 0.6 * tip), 0.6 * high * lying), 0.6 * flank * (0.5 + 0.5 * lying)));
-    bough = mix(bough, snow_, uYear.x * pad * 0.92);
-    // The trees at the back are seen through more air than those in front.
-    float far_ = back * (0.14 + 0.1 * h) + (1.0 - back) * 0.07 * fract(h * 7.3);
-    lay(c, mix(lit(vec3(0.17, 0.12, 0.1), 0.2 + 0.4 * facing), air_, far_), under(abs(off) - tall * (0.008 + 0.008 * (1.0 - t))) * step(t, 0.35));
-    lay(c, mix(bough, air_, far_), under(abs(off) - wide));
+    float turned = fract(h * 13.0) < 0.5 ? -1.0 : 1.0;
+    grown(c, vec2(off * turned / (tall * (0.85 + 0.3 * fract(h * 7.0))), t), SPRUCE, floor(fract(h * 5.0) * 3.0), uPixel / (K * max(tall, 0.001)), toSun * aside * turned, behind, shade_, air_, back * (0.14 + 0.1 * h) + (1.0 - back) * 0.07 * fract(h * 7.3), h);
   }
   // The low growth stands in front of the stems. Each plant is lighter at its top, where the sky
   // reaches it, and snow lies on top of every one of them.
-  float grown = y / max(brush, 0.001);
-  float capped = uYear.x * smoothstep(0.35, 0.8, grown + (rag - 0.5) * 0.5);
-  vec3 scrub = mix(vec3(0.05, 0.11, 0.085), vec3(0.085, 0.14, 0.06), one(x * 61.0 + 9.0)) * (0.5 + 0.6 * smoothstep(0.1, 1.0, grown)) * (0.9 + 0.2 * rag);
-  lay(c, mix(lit(scrub, 0.2 + 0.45 * high * grown + 0.5 * behind * (1.0 - high) * smoothstep(0.7, 1.0, grown)), mix(shade_, white, 0.3) * 0.92, capped * 0.85), under(y - brush));
+  float grew = y / max(brush, 0.001);
+  float capped = uYear.x * smoothstep(0.35, 0.8, grew + (rag - 0.5) * 0.5);
+  vec3 scrub = mix(vec3(0.05, 0.11, 0.085), vec3(0.085, 0.14, 0.06), one(x * 61.0 + 9.0)) * (0.5 + 0.6 * smoothstep(0.1, 1.0, grew)) * (0.9 + 0.2 * rag);
+  lay(c, mix(lit(scrub, 0.2 + 0.45 * high * grew + 0.5 * behind * (1.0 - high) * smoothstep(0.7, 1.0, grew)), mix(shade_, white, 0.3) * 0.92, capped * 0.85), under(y - brush));
   for (int i = 0; i < 2; i++) {
     if (uLand.w <= 0.5) break;
     // Palms that lean out over the water, their fronds hanging from the top.
@@ -284,42 +267,11 @@ vec4 shore(vec2 p, float soft) {
     float n = float(i), at = 0.262 + 0.043 * n, tall = (0.125 - 0.03 * n) * uLand.y, tall_ = max(tall, 0.001);
     // A birch gives more than a spruce, and its leaves flutter.
     float up = clamp((y - 0.008) / tall_, 0.0, 1.3);
-    vec2 s = vec2(x - at - 0.004 * sin(y * 40.0 + n * 2.0) - tall * 0.1 * bent(cape + at * K, 0.3 + 0.4 * n) * up * up, y - 0.008);
-    if (abs(s.x) > 0.05 || s.y < 0.0 || s.y > tall * 1.3) continue;
-    float u = s.y / tall_, thick = 0.0022 * (1.3 - u);
-    // The crown is an egg, fuller below than above, made of masses of leaves that hang from the
-    // boughs with sky between them. Its hem hangs in strands.
-    vec2 crown = (s - vec2(0.0, tall * 0.72)) / vec2(0.03 - 0.005 * n, tall_ * 0.46);
-    crown.x *= 1.0 + 0.3 * crown.y;
-    float flutter = here * 0.5 * sin(inTime(2.6) + s.y * 60.0 + n);
-    float mass = noise(s * 95.0 + n * 7.0 + flutter * 0.4), lace = noise(s * 260.0 + flutter), strand = abs(sin(s.x * 520.0 + 2.0 * sin(s.x * 170.0 + n)));
-    float out_ = length(vec2(crown.x, crown.y / (1.0 + 0.16 * strand * step(crown.y, 0.0)))) + 0.45 * (mass - 0.5) + 0.22 * (lace - 0.5);
-    // Leaves let the light through: against the sun the whole crown glows, yellower than it is.
-    float through = behind * (1.0 - 0.6 * high) * smoothstep(0.0, 6.0, a);
-    // Bare, the crown is fine hanging twigs, brown with a hint of purple, thickest along the boughs
-    // and white with rime in the cold.
-    float hang = noise(vec2(s.x * 420.0 + flutter * 2.0, s.y * 70.0));
-    float twigs = (1.0 - smoothstep(0.4, 1.05, out_)) * (0.25 + 0.6 * smoothstep(0.25, 0.7, hang)) * (0.6 + 0.8 * mass);
-    lay(c, mix(lit(vec3(0.27, 0.18, 0.17), 0.3 + 0.5 * through), shade_, 0.4 * uYear.x * smoothstep(0.45, 0.8, hang)), twigs * uYear.z);
-    // Boughs go up from the stem at a steep angle, and arch over toward their ends.
-    float bough = 0.0;
-    for (int j = 0; j < 5; j++) {
-      float m = float(j), sd = mod(m + n, 2.0) * 2.0 - 1.0, long_ = tall_ * (0.24 - 0.028 * m);
-      vec2 r = vec2(s.x * sd, s.y - tall * (0.34 + 0.115 * m));
-      float along = clamp(r.x / long_, 0.0, 1.0);
-      bough = max(bough, under(abs(r.y - long_ * (2.0 * along - along * along)) - 0.002 * (1.0 - 0.7 * along)) * step(0.0, r.x) * step(r.x, long_) * (1.0 - 0.4 * along));
-    }
-    lay(c, lit(vec3(0.3, 0.24, 0.23), 0.35), bough * (0.5 + 0.5 * uYear.z));
-    // White bark with black marks across it, dark and rough at the foot, rounder in the light.
-    float mark = step(0.74, hash(vec2(floor(s.y * 460.0), n + 4.0))) * step(s.x * sign(hash(vec2(floor(s.y * 460.0), n + 7.0)) - 0.5), thick * 0.4);
-    vec3 bark = mix(vec3(0.84, 0.82, 0.78), vec3(0.08, 0.07, 0.07), max(mark * 0.85, 1.0 - smoothstep(0.03, 0.15, u)));
-    lay(c, lit(bark, 0.12 + 0.75 * smoothstep(0.3 - 1.3 * abs(side), 1.0, s.x / thick * toSun)), under(abs(s.x) - thick) * step(u, 1.0));
-    // There is more sky between the masses out toward the edge, and more and more of it as the leaves fall.
-    float gap = 0.1 + 0.25 * crown.x * crown.x + 0.06 * out_ * out_ + uYear.z;
-    float full = (1.0 - smoothstep(0.9, 0.98, out_)) * smoothstep(gap - 0.04, gap + 0.04, mass + 0.4 * (lace - 0.5));
-    // A mass of leaves is light on top and dark under, and so is the crown as a whole.
-    float body = 0.45 + 0.7 * mass + 0.2 * crown.y + 0.35 * (lace - 0.5);
-    lay(c, lit(mix(leaf, leaf * vec3(1.25, 1.15, 0.55), 0.6 * through) * body, max(0.15 + 0.8 * smoothstep(-0.8, 0.9, crown.x * toSun + crown.y * 0.5) * (1.0 - 0.5 * behind), through * (0.4 + 0.9 * mass))), full);
+    vec2 s = vec2(x - at - tall * 0.1 * bent(cape + at * K, 0.3 + 0.4 * n) * up * up, y - 0.008) / tall_;
+    if (s.y < 0.0 || s.y > 1.05 || tall < 0.002) continue;
+    s += 0.0016 * min(1.0, uFall.z * 3.0) * sin(inTime(3.1) + s.yx * 110.0) * smoothstep(0.3, 0.45, s.y);
+    float turned = n * 2.0 - 1.0;
+    grown(c, vec2(s.x * turned, s.y), BIRCH, n, uPixel / (K * tall_), toSun * aside * turned, behind, shade_, air_, 0.0, 0.3 + 0.4 * n);
   }
   // Snow on the ground is in shade at the foot of the bank and catches the light on its top.
   // The bank faces the eye and not the sun: its top catches the light, the rest only when the sun is high or well round to the side.
@@ -390,257 +342,133 @@ float shoreAt(float X, float d) {
  *  midnight sun and the low northern sky are seen through it. Returns light and cover. */
 const HOME = `// How far round from north a way is, in turns: -0.5 to 0.5, with east above 0.
 float northOf(float t) { return fract(t + 0.5) - 0.5; }
-// Foliage grows in tufts: a spray of needles, a bunch of leaves. The tuft nearest to a place, of two
-// sets that lie in between one another, each tuft a little off its spot: xy is the way from the
-// tuft's middle to the place, z how far out in the tuft that is, 1 at its edge and over between
-// tufts, and w a number of the tuft's own.
-vec4 tuftAt(vec2 q) {
-  vec2 i1 = floor(q), i2 = floor(q + 0.5);
-  vec4 r1 = texelFetch(uHash, ivec2(i1) & 255, 0), r2 = texelFetch(uHash, (ivec2(i2) + 97) & 255, 0);
-  vec2 v1 = q - i1 - 0.5 - (r1.xy - 0.5) * 0.5, v2 = q - i2 - (r2.xy - 0.5) * 0.5;
-  bool first = dot(v1, v1) < dot(v2, v2);
-  vec2 v = first ? v1 : v2;
-  return vec4(v, length(v) / 0.44, first ? r1.z : r2.z);
-}
-${GROUND_AT}//<front
+${GROWN_TREES}${GROUND_AT}//<back
+${FLOOR}//back>
+//<front
 // A pine that stands at a place along the horizon, with its foot at a height in the picture. The
 // stem is bare most of the way up: grey bark in plates at the foot, thin and red higher up, wider
 // where the roots go out, with a dead stub or two left of the boughs it has shed. The crown is open:
 // a few crooked red limbs that go out and up, each ending in a flat pad of needle sprays, some pads
 // behind the stem and some in front of it, with the sky seen between and through them.
-void pine(inout vec4 c, float X, float y, float at, float foot, float tall, float h, float g2, float toSun, float rag, vec3 shade_) {
+// Of those that are grown, which_ stands here.
+void pine(inout vec4 c, float X, float y, float at, float foot, float tall, float h, float g2, float which_, float toSun, vec3 shade_) {
   float t = (y - foot) / tall;
   if (t < -0.05 || t > 1.08) return;
   // No pine is quite straight, and its top sways.
   // The wind is asked once for the tree and once more for its boughs, which do not all go with the stem.
   float bend = bent(at - uLook, h), bough = bent(at - uLook + 0.37, g2);
-  float tt = max(t, 0.0), off = X - at - tall * (0.06 * (g2 - 0.5) * sin(tt * 2.6 + h * 6.0) + 0.034 * bend * tt * tt);
-  if (abs(off) > tall * 0.36) return;
+  float tt = max(t, 0.0), off = X - at - tall * ((g2 - 0.5) * (0.1 * sin(tt * 2.6 + h * 6.0) + 0.12 * tt) + 0.034 * bend * tt * tt);
+  if (abs(off) > tall * 0.39) return;
   // The stem widens where it goes into the ground, and its roots go out over the rock: a few
   // ridges that reach further down and out than the hollows between them. In the crown it gives
   // its wood to the limbs and is soon thin.
-  float base = tall * 0.017, rootward = exp(-tt * 42.0), halfw = base * (1.0 - 0.5 * tt) * (1.0 - 0.8 * smoothstep(0.64, 0.95, tt)) * (1.0 + 1.0 * rootward * rootward + 0.35 * rootward), nx = off / halfw;
+  float base = tall * 0.017, rootward = exp(-tt * 42.0) * (0.75 + 0.5 * sin(sign(off) * 1.9 + h * 17.0)) * (1.0 - 0.75 * uYear.x), halfw = base * (1.0 - 0.5 * tt) * (1.0 - 0.8 * smoothstep(0.64, 0.95, tt)) * (1.0 + 0.8 * rootward * rootward + 0.3 * rootward), nx = off / halfw;
   // One sees the foot from above, so its near side is lowest in the picture, and the roots at the sides end in points on the ground.
-  float ridge = 0.5 + 0.5 * cos(nx * 5.0 + h * 6.0 + 1.5 * sin(nx * 2.0 + g2 * 5.0)), toe = base * 1.1 * sqrt(max(0.0, 1.0 - nx * nx)) * (0.7 + 0.3 * ridge);
+  float ridge = 0.5 + 0.5 * cos(nx * 7.0 + h * 6.0 + 1.8 * sin(nx * 2.0 + g2 * 5.0)), toe = base * 1.25 * sqrt(max(0.0, 1.0 - 0.8 * nx * nx)) * (0.1 + 0.9 * ridge * (0.6 + 0.4 * sin(nx * 3.0 + h * 9.0)));
+  // Grass stands up in front of it.
+  float blades = base * (0.9 * noise(vec2(off / base * 1.3, h * 9.0)) + 1.5 * row(off / base * 1.9 + h * 50.0) * noise(vec2(off / base * 1.1 + 7.0, h * 5.0)));
   // What stands on the ground darkens it close by.
-  if (t < 0.06) lay(c, vec3(0.0), 0.5 * exp(-(off * off / (base * base * 22.0) + (y - foot) * (y - foot) / (base * base * 2.5))));
+  if (t < 0.06) lay(c, vec3(0.0), (0.5 - 0.32 * uYear.x) * exp(-(off * off / (base * base * 22.0) + (y - foot) * (y - foot) / (base * base * 2.5))));
   float high = smoothstep(8.0, 40.0, a), stemOn = 0.0;
-  if (abs(nx) < 1.3 && t < 0.95) {
-    // Bark in long plates with dark furrows between them near the ground, and thin, red and flaking higher up.
-    float yy = y / tall, plate = noise(vec2(nx * 2.6 + h * 7.0, yy * 16.0)), furrow = smoothstep(0.03, 0.07, abs(noise(vec2(nx * 3.4 + h * 3.0, yy * 11.0)) - 0.5));
-    float flake = noise(vec2(nx * 2.0 + h * 3.0, yy * 60.0));
-    vec3 old = vec3(0.3, 0.24, 0.22) * (0.6 + 0.4 * furrow);
+  // The dead stubs of boughs it has shed, grey and broken off, come out from behind its edge.
+  for (int j = 0; j < 2; j++) {
+    float m = float(j), sd = fract(h * 9.0 + m * 0.5) > 0.5 ? 1.0 : -1.0, long_ = tall * (0.018 + 0.022 * fract(g2 * 7.0 + m));
+    vec2 r = vec2(off * sd, y - foot - tall * (0.42 + 0.12 * m + 0.1 * fract(h * (5.0 + m))));
+    float along = clamp(r.x / long_, 0.0, 1.0);
+    float mid = r.y - r.x * 0.38;
+    lay(c, lit(vec3(0.36, 0.25, 0.19), 0.3), under(abs(mid) - tall * 0.0027 * (1.0 - 0.45 * along)) * step(0.0, r.x) * under(r.x + 1.6 * mid - long_ * (0.8 + 0.2 * step(0.0, mid))));
+  }
+  if (abs(nx) < 1.3 && t < 0.7) {
+    // Bark in thick plates near the ground, taller than wide and with dark cracks round each, and thin, red and flaking higher up.
+    // They lie in columns round the stem, so they are narrower toward its edges, and each column is shifted against the next.
+    float yy = y / tall, plate = noise(vec2(nx * 2.6 + h * 7.0, yy * 16.0)), round2 = asin(clamp(nx, -1.0, 1.0)) * 1.9 + 0.28 * sin(yy * 21.0 + h * 9.0) + 0.5 * plate;
+    float column = floor(round2), long2 = yy * 19.0 * (0.8 + 0.5 * hash(vec2(column, h * 40.0))) + 7.0 * hash(vec2(column, 3.0)) + 0.9 * plate;
+    vec2 in_ = abs(vec2(fract(round2), fract(long2)) - 0.5);
+    float wide_ = 0.06 + 1.6 * uPixel / halfw, flake = noise(vec2(nx * 2.0 + h * 3.0, yy * 60.0));
+    float furrow = smoothstep(0.5, 0.5 - 2.0 * wide_, in_.x) * smoothstep(0.5, 0.42, in_.y), slab_ = hash(vec2(column, floor(long2)));
+    // Each plate is lighter along the edge that is toward the light.
+    vec3 old = mix(vec3(0.24, 0.185, 0.165), vec3(0.45, 0.36, 0.31), slab_) * (0.22 + 0.78 * furrow) * (0.8 + 0.4 * noise(vec2(nx * 9.0, yy * 90.0)));
+    old *= 1.0 + 0.45 * smoothstep(0.2, 0.4, (fract(round2) - 0.5) * toSun) * furrow;
     // The thin bark comes off in papery flakes, and where one has gone it is pale.
-    vec3 young = mix(vec3(0.6, 0.31, 0.15), vec3(0.74, 0.47, 0.25), 0.4 * smoothstep(0.62, 0.7, flake));
-    vec3 bark = mix(young, old, 1.0 - smoothstep(0.2, 0.52, t + (plate - 0.5) * 0.12));
+    vec3 young = mix(vec3(0.6, 0.31, 0.15), vec3(0.8, 0.52, 0.29), 0.6 * smoothstep(0.58, 0.66, flake));
+    // Grey scales of the old bark hold on here and there, fewer the higher up, each with its shadow under it.
+    float scale_ = noise(vec2(nx * 4.2 + h * 11.0, yy * 66.0)), hold = 0.5 + 0.34 * smoothstep(0.3, 0.68, t);
+    young = mix(young * (1.0 - 0.4 * smoothstep(hold - 0.09, hold, scale_)), vec3(0.45, 0.28, 0.19), 0.6 * smoothstep(hold, hold + 0.05, scale_));
+    vec3 bark = mix(young, old, 1.0 - smoothstep(0.2, 0.52, t + (plate - 0.5) * 0.06 + (scale_ - 0.5) * 0.2));
     // Between the roots it is dark, and moss grows up the foot.
     bark *= 1.0 - 0.45 * (1.0 - ridge) * rootward;
     bark = mix(bark, vec3(0.1, 0.17, 0.06), (1.0 - uYear.x) * smoothstep(0.03, -0.01, t + (plate - 0.5) * 0.04) * 0.55);
     // Round: darker toward both edges, and lit on the side the sun is on. With a low sun behind it,
     // both its edges catch the light.
     float round_ = 0.45 + 0.5 * crisp(1.3 - abs(nx - 0.25 * toSun));
-    vec3 stem = lit(bark * (0.4 + 0.6 * round_), 0.06 + 1.1 * smoothstep(-0.1, 1.0, nx * toSun) * round_ + 0.55 * (1.0 - abs(toSun)) * (1.0 - high) * smoothstep(0.45, 1.0, abs(nx)));
-    // Driven snow sticks to one side of it, and lies heaped at its foot.
-    float snowy = max(smoothstep(0.35, 0.9, nx * (h > 0.5 ? 1.0 : -1.0)) * smoothstep(0.3, 0.55, plate) * 0.8, smoothstep(0.03, 0.0, t + (plate - 0.5) * 0.03));
-    stem = mix(stem, mix(shade_, white, 0.45), uYear.x * snowy);
-    stemOn = under(abs(off) - halfw) * step(t, 0.93);
-    lay(c, stem, stemOn * under(foot - toe - y));
+    // With a low sun behind it most of it is in shade, and only a narrow edge toward the sun is bright.
+    float back_ = exp(-1.2 * abs((sun.x - vAt.x) * uWide)) * (1.0 - high) * smoothstep(-2.0, 3.0, a), lit_ = mix(smoothstep(-0.1, 1.0, nx * toSun), 1.3 * smoothstep(0.5, 0.95, nx * toSun), back_);
+    bark *= 1.0 - 0.6 * back_ * (1.0 - min(lit_, 1.0));
+    vec3 stem = lit(bark * (0.4 + 0.6 * round_), 0.06 + 1.1 * lit_ * round_ + 0.55 * (1.0 - abs(toSun)) * (1.0 - high) * smoothstep(0.45, 1.0, abs(nx)));
+    // The camp fire lights the side toward it of those that stand further off. The two by it have their light from there.
+    if (abs(at - HEARTH_X) > 0.3 && t < 0.5) stem += bark * vec3(2.3, 1.06, 0.32) * (1.0 - 0.85 * day) * smoothstep(0.35, 0.95, nx * sign(HEARTH_X - at)) * exp(-1.6 * abs(at - HEARTH_X)) * (1.0 - smoothstep(0.1, 0.45, t));
+    // In snow it goes down behind the drift that is laid over it below, and close over that it is in blue shade.
+    stem = mix(stem, shade_ * 0.5, 0.5 * uYear.x * (1.0 - smoothstep(base * 0.4, base * 2.4, y - foot)));
+    lay(c, stem, under(abs(off) - halfw) * step(t, 0.7) * mix(under(foot - toe - y + blades), under(foot - y), uYear.x));
   }
-  if (t < 0.0) return;
-  for (int j = 0; j < 2; j++) {
-    float m = float(j), sd = fract(h * 9.0 + m * 0.5) > 0.5 ? 1.0 : -1.0, long_ = tall * (0.018 + 0.022 * fract(g2 * 7.0 + m));
-    vec2 r = vec2(off * sd, y - foot - tall * (0.42 + 0.12 * m + 0.1 * fract(h * (5.0 + m))));
-    float along = clamp(r.x / long_, 0.0, 1.0);
-    lay(c, lit(vec3(0.2, 0.17, 0.16), 0.2), under(abs(r.y - r.x * 0.45) - tall * 0.003 * (1.0 - 0.8 * along)) * step(0.0, r.x) * step(r.x, long_));
+  // Snow lies heaped against its foot, higher on one side, and runs out over the ground.
+  if (uYear.x > 0.01 && t < 0.06) {
+    float m = off / base, up_ = h > 0.5 ? 1.0 : -1.0, lump = noise(vec2(m * 1.7 + h * 20.0, 2.0));
+    float heap = base * ((1.0 + 0.3 * up_ * clamp(m, -1.5, 1.5) + 0.7 * lump) * exp(-m * m * 0.14) - 0.12), up = y - foot;
+    lay(c, mix(shade_ * 0.92, mix(shade_, white, 0.28), smoothstep(-0.7, 0.0, (up - heap) / base)), uYear.x * under(up - heap) * smoothstep(-1.4, -0.1, up / base) * smoothstep(4.2, 2.0, abs(m)));
   }
-  if (t < 0.5) return;
-  vec2 q = vec2(off, y - foot);
-  // Needles stand in sprays, so the edge of the crown is made of them, with sky between. A spray
-  // is lit on top and on the side the sun is on, and dark underneath. The pads behind the stem have
-  // sprays of their own, smaller as they are further off, and move less than the near ones with the head.
-  float lumpy = noise(q * (26.0 / tall) + h * 5.0), aside = uHead.x * tall * 0.012, rows = 0.5 + 0.5 * sin(q.x * (150.0 / tall) + 5.0 * sin(q.y * (40.0 / tall)) + h * 20.0);
-  float wisp = noise(q * (61.0 / tall) + h * 11.0);
-  // Against a low sun the needles at the edge of the crown catch its light.
-  vec3 glow = key * vec3(1.0, 0.86, 0.55) * 0.3 * (1.0 - high) * (0.25 + 0.75 * (1.0 - abs(toSun)));
-  for (int j = 0; j < 7; j++) {
-    float m = float(j), a1 = hash(vec2(h * 91.0 + m, 3.0)), a2 = hash(vec2(g2 * 57.0 + m, 4.0)), sd = mod(m, 2.0) * 2.0 - 1.0, back = step(m, 2.5);
-    // First the three pads behind the stem, close in to it, and then the four in front: of these
-    // the lowest reach furthest out, and the top is one small pad.
-    float lift = mix((m - 3.0) / 3.0, (m + 0.6) / 3.3, back), reach = tall * (0.03 + 0.17 * a1) * (1.0 - 0.8 * lift * lift) * (1.0 - 0.45 * back);
-    // A pad rides on the end of its limb: it nods and swings in the wind, the outer ones the most.
-    float out_ = reach / (tall * 0.2), nod = tall * 0.011 * mix(bend, bough, a1) * (0.35 + out_);
-    vec2 pc = vec2(sd * reach, tall * (0.66 + 0.3 * lift + 0.03 * (a2 - 0.5)) - sd * nod * 0.7);
-    vec2 rr = tall * vec2(0.085 + 0.065 * a2, 0.04 + 0.025 * a1) * (0.76 + 0.9 * lift * (1.0 - lift) + 0.12 * back) * vec2(1.0, 0.85 + 0.45 * lift);
-    // The limb goes out from the stem and bends up to its pad, and it is crooked. It is round, lit from above.
-    float xs = q.x * sd, along = clamp(xs / max(reach, 1e-4), 0.0, 1.0), th = tall * 0.0055 * (1.0 - 0.6 * along);
-    float dy = q.y - mix(pc.y - reach * 0.6 - rr.y, pc.y - rr.y * 0.4, along * (2.0 - along)) - tall * 0.03 * sin(along * 7.0 + a2 * 30.0) * along * (1.0 - along);
-    lay(c, lit(vec3(0.52, 0.29, 0.15) * (0.75 + 0.35 * clamp(dy / th, -1.0, 1.0)), 0.12 + 0.5 * smoothstep(0.0, 1.0, sd * toSun)), under(abs(dy) - th) * step(0.0, xs) * step(xs, reach));
-    vec2 k = (q - pc - vec2(back * aside + nod * 0.8, 0.0)) / rr;
-    // It tilts up toward its outer end, one more and one less.
-    k.y -= sd * k.x * (a1 - 0.25) * 0.45;
-    // Under a pad it is dark: on the stem, the limbs and the pads below it.
-    c.rgb *= 1.0 - 0.38 * (1.0 - smoothstep(0.5, 1.5, length(k + vec2(0.0, 0.9))));
-    // Flat underneath and heaped on top. A pad is made of whole sprays: where the middle of a
-    // spray is in it, the spray is there, smaller the nearer the rim it stands, so the rim is
-    // bristly and nothing floats free of it. Here and there the sky is seen through a pad.
-    k.y *= k.y < 0.0 ? 1.45 : 1.0;
-    // The outline is smooth and its own: heaps and hollows a few sprays wide, a hole to the sky here
-    // and there. Only at the very rim do the sprays show, as needles that stand out of it.
-    float d = length(k) - 1.0 + (lumpy - 0.5) * 0.5 + (wisp - 0.5) * 0.18 + 0.8 * smoothstep(0.64, 0.86, lumpy) * (1.0 - smoothstep(0.45, 0.8, length(k)));
-    d += 0.07 * rows * smoothstep(-0.45, 0.0, d);
-    // A pad is light on top and toward the sun, and dark underneath and in between its sprays.
-    float heap = k.y + (lumpy - 0.5) * 1.1 + (wisp - 0.5) * 0.5 + 0.1 * rows, topl = 0.55 * crisp(0.5 + 1.2 * (heap + 0.25)) + 0.45 * crisp(0.5 + 1.2 * (heap - 0.3)), rim = smoothstep(-0.3, 0.9, k.x * toSun);
-    vec3 needle = mix(vec3(0.035, 0.085, 0.07), vec3(0.16, 0.26, 0.12), topl) * (1.0 - 0.3 * back);
-    vec3 pad = lit(needle * (0.32 + 0.78 * topl), 0.07 + (0.5 * topl * high + 0.9 * rim * (0.4 + 0.6 * topl)) * 0.8);
-    pad += glow * smoothstep(-0.16, -0.1, d) * 0.75 * (0.35 + 0.65 * topl);
-    // Snow lies on top of a pad, deepest in the middle of each spray, and the needles at the rim stand out of it.
-    pad = mix(pad, mix(shade_, white, 0.25 + 0.5 * topl), uYear.x * smoothstep(0.0, 0.08, k.y + (lumpy - 0.5) * 0.7 + 0.12 * rows - 0.1) * smoothstep(-0.02, -0.14, d) * 0.94);
-    // The stem stands in front of the pads behind it.
-    lay(c, pad, under(d * min(rr.x, rr.y) * 1.3) * (1.0 - 0.92 * back * stemOn * (1.0 - smoothstep(0.8, 0.9, t))));
-  }
+  if (t < 0.44) return;
+  // The crown gives in the wind, its outer parts the most, and they nod as they go.
+  vec2 q = vec2(off / tall, t);
+  float give = 0.011 * mix(bend, bough, 0.5 + 0.5 * sin(q.y * 9.0 + h * 20.0)) * (0.35 + abs(q.x) * 5.0) * smoothstep(0.2, 0.6, t), turned = g2 < 0.5 ? -1.0 : 1.0;
+  q += give * vec2(-0.8, 0.7 * clamp(q.x * 20.0, -1.0, 1.0)) + 0.0007 * min(1.0, uFall.z * 3.0) * sin(inTime(2.3) + q.yx * 90.0) * smoothstep(0.1, 0.3, t);
+  grown(c, vec2(q.x * turned / mix(1.0, 0.92 + 0.2 * fract(h * 5.0), smoothstep(0.012, 0.06, abs(q.x))), q.y), PINE, which_, uPixel / tall, turned * toSun, exp(-1.2 * abs((sun.x - vAt.x) * uWide)), shade_, mix(low, top, 0.35), 0.0, fract(h * 11.0));
 }
 //front>
-//<back
-// A row of spruce tops, no two as tall: here and there one stands well over the rest, and here and
-// there one is missing, so the sky shows down to the lower wood behind. A spruce is slim at its top
-// and broad at its foot, and its boughs make steps in its outline. x: how tall it is here, y: a
-// number of the tree's own, z: which side of its top this is, -1 to 1.
-vec3 spires(float x, float s) {
-  float i = floor(x), h = hash(vec2(i, s)), g = hash(vec2(i, s + 1.0));
-  float dx = (fract(x) - 0.5 - (h - 0.5) * 0.3) / (0.3 + 0.2 * fract(g * 5.0)), r = max(0.0, 1.0 - abs(dx));
-  float saw = fract(r * (7.0 + 4.0 * h) + g * 3.0 + step(0.0, dx) * 0.4), step_ = min(saw / 0.8, (1.0 - saw) / 0.2);
-  float tall = (0.3 + 0.45 * h + 0.3 * step(0.8, g)) * step(0.1, fract(h * 7.0 + g * 3.0));
-  return vec3(tall * r * (0.6 + 0.4 * r * r) * (1.0 + 0.5 * (step_ - 0.6) * smoothstep(0.0, 0.25, r) * (1.25 - r)), g, clamp(dx, -1.0, 1.0));
-}
-//back>
 // A row of spruces, one to a place cw wide. Only the three nearest can reach this pixel. Their feet
 // are drop.x to drop.x + drop.y under the horizon, they are size.x to size.x + size.y tall, and they
-// stand where u, in turns from north, is within the window. The one whose foot is lowest in the
-// picture stands nearest and hides the others, and its shadow lies on the one behind it along its edge.
-void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, vec2 size, vec4 window, float trees, float toSun, float rag, vec3 shade_, vec3 air_, float haze) {
-  float cell = floor(X / cw), best = -1.0, mine = -1.0, front = -1.0, by = -1.0, byDeep = 0.0;
-  float facing = 0.0, tier = 0.0, kind = 0.0, stem_ = 0.0, deep_ = 0.0, tallB = 1.0, offB = 0.0, tB = 0.0, wideB = 0.001;
+// stand where u, in turns from north, is within the window. They are drawn from the furthest off to the nearest.
+void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, vec2 size, vec4 window, float trees, float toSun, vec3 shade_, vec3 air_, float haze) {
+  float cell = floor(X / cw), last = -1.0;
   // The wind is asked once for the row here, not once for each tree: that is far less to build.
   float bendS = bent(X - uLook, fract(salt * 0.37));
-  for (int k = -1; k < 2; k++) {
-    float nn = cell + float(k), h = hash(vec2(nn, salt)), g2 = hash(vec2(nn, salt + 1.0));
-    float at = (nn + 0.5 + (h - 0.5) * 0.6) * cw, ua = abs(at) / ROUND;
+  for (int j = 0; j < 3; j++) {
+    float nn = 0.0, h = 2.0;
+    for (int k = -1; k < 2; k++) {
+      float m = cell + float(k), h_ = hash(vec2(m, salt));
+      if (h_ > last && h_ < h) { h = h_; nn = m; }
+    }
+    last = h;
+    if (h > 1.5) break;
+    float g2 = hash(vec2(nn, salt + 1.0)), at = (nn + 0.5 + (h - 0.5) * 0.6) * cw, ua = abs(at) / ROUND;
     float there = smoothstep(window.x, window.y, ua) * (1.0 - smoothstep(window.z, window.w, ua));
     // Out on the open ground they are few.
     if (haze == 0.0 && there < 0.25 + 0.6 * hash(vec2(nn, salt + 2.0))) continue;
-    float tall = (size.x + size.y * g2) * (haze == 0.0 ? 1.0 : there) * trees, deep_t = drop.x + drop.y * h;
+    float tall = (size.x + size.y * g2) * (haze == 0.0 ? (at < 0.0 && size.x > 0.1 ? 0.8 : 1.0) : there) * trees, /* the birds' perches in wildlife.ts are as high */ deep_t = drop.x + drop.y * h;
     // At the ends of the row the spruces dwindle to nothing, and one of no height is not drawn.
     if (tall < 0.004) continue;
     float t = (y - SHORE + deep_t * (1.0 + uHead.y * HEAD_UP)) / tall;
-    if (t < 0.0 || t > 1.0) continue;
+    if (t < -0.04 || t > 1.02) continue;
     // A spruce bends from the foot in the wind, its top the most, and its boughs lift and sink at their ends.
-    float off = X - at + asideOf(deep_t) - tall * 0.035 * bendS * (0.6 + 0.8 * h) * t * t, right = step(0.0, off), reach = abs(off) / tall;
-    // No bough reaches further out than this, so past it there is nothing to work out.
-    if (reach > 0.27 * (1.0 - t) + 0.012 + 3.0 * edge / tall) continue;
-    // Boughs in whorls that hang down and out, wider and further apart toward the ground. No two
-    // boughs are as long, and those on one side are not level with those on the other. A bough
-    // hangs steepest near the stem and levels out toward its end, it is not straight, and the sprays
-    // that hang from it end in points, one beside another. Each bough is widest where its sprays
-    // hang lowest, and the one over it is cut in above it.
-    float whorl = t * sqrt(t) * (10.0 + 5.0 * h) + reach * (5.2 - 6.0 * reach) + right * (0.3 + 0.4 * h)
-      + 0.42 * (noise(vec2(reach * 44.0 + h * 70.0, t * 9.0 + right * 5.0)) - 0.3)
-      + 0.5 * reach * bendS * (right * 2.0 - 1.0) * (0.6 + 0.4 * sin(h * 30.0 + t * 9.0)), layer = fract(whorl);
-    float long_ = 0.62 + 0.56 * hash(vec2(floor(whorl) + nn * 7.0, salt + right * 3.0));
-    float wide = tall * (0.165 + 0.06 * h) * (1.0 - t) * (1.0 - 0.72 * smoothstep(0.05, 0.9, layer)) * long_ * mix(0.05, 1.0, smoothstep(-0.03, 0.05, t + 0.03 * (layer - 0.5))) + 0.001;
-    // The lowest boughs end above the ground, some lower than others, and only the stem goes down to it.
-    float bole = t < 0.2 ? tall * 0.012 - abs(off) : -1.0, inside = max(min(wide - abs(off), (t - 0.012 - 0.09 * abs(fract(reach * 11.0 + h * 5.0 + right * 0.4) - 0.5)) * tall), bole);
-    best = max(best, inside);
-    if (inside > -edge) {
-      if (deep_t > front) { front = deep_t; mine = inside; facing = smoothstep(-0.3, 0.9, off / wide * toSun); tier = layer; kind = h; stem_ = step(wide - abs(off), bole); deep_ = clamp(1.0 - abs(off) / wide, 0.0, 1.0); tallB = tall; offB = off; tB = t; wideB = wide; }
-    } else if (inside > by) { by = inside; byDeep = deep_t; }
+    float off = (X - at + asideOf(deep_t)) / tall - 0.035 * bendS * (0.6 + 0.8 * h) * t * t, turned = fract(g2 * 7.0) < 0.5 ? -1.0 : 1.0;
+    // A small one that has come up in the open is broad for its height.
+    grown(c, vec2(off * turned / ((0.9 + 0.25 * fract(h * 9.0)) * (size.x < 0.05 ? 1.35 + 0.5 * g2 : 1.0)), t + 0.05 * abs(off) * bendS), SPRUCE, floor(fract(h * 5.0 + g2) * 3.0), uPixel / tall, toSun * turned, exp(-1.2 * abs((sun.x - vAt.x) * uWide)), shade_, air_, haze + (haze == 0.0 ? 0.07 : 0.2) * (1.0 - h), h);
   }
-  if (front < 0.0) return;
-  // The needles hang in sprays from the boughs, longer than they are wide and in lines that go down
-  // and out as the boughs do: each is light on top, where the sky and the sun reach it, and dark
-  // underneath, and at the ends of the boughs the sprays stand out one by one.
-  // They are large enough to be seen one by one, and they droop as the boughs do.
-  vec4 tf = tuftAt(vec2(offB / tallB * 90.0, (tB + abs(offB) / tallB * 0.6) * 37.0) + kind * 9.0);
-  float ball = 0.5, gap = 0.0, tip = 1.0 - deep_;
-  tf.w = 0.5;
-  // A bough is in the shade of the one over it where it comes out from under it, and takes the light
-  // where it hangs out lowest.
-  float under_ = smoothstep(0.5, 0.58, tier + 0.12 * tf.y), out_ = 1.0 - smoothstep(0.2, 0.27, tier + 0.16 * tf.y);
-  float lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
-  // Dark in under the boughs and near the stem, lighter at the tips and on the side the sun is on.
-  vec3 needle = mix(vec3(0.03, 0.065, 0.058), vec3(0.135, 0.215, 0.1), ball * (0.35 + 0.65 * tip)) * (0.8 + 0.4 * kind) * (0.8 + 0.4 * tf.w) * (1.0 + 0.8 * tip * out_);
-  // A low sun is warm on the side it reaches.
-  needle = mix(needle, needle * vec3(1.55, 1.2, 0.7), lowSun * facing * (0.4 + 0.6 * ball));
-  vec3 bough = lit(needle * (1.0 - 0.75 * under_) * (0.5 + 0.35 * out_ + 0.25 * tip) * (1.0 - 0.45 * gap), 0.07 + (0.75 * facing * (0.35 + 0.65 * out_) + 0.3 * smoothstep(10.0, 40.0, a) * out_) * (0.35 + 0.9 * ball));
-  // Against a low sun the sprays at the edge catch its light.
-  bough += key * vec3(1.0, 0.84, 0.52) * 0.22 * lowSun * (1.0 - abs(toSun)) * smoothstep(0.7, 1.0, tip) * ball * (1.0 - gap);
-  bough = mix(bough, lit(vec3(0.2, 0.15, 0.12), 0.15), stem_);
-  // Snow lies along the top of every bough. The sprays hang dark under it, and it is dark in under the bough above.
-  float snowy = smoothstep(0.08, 0.16, tier + 0.08 * (tf.w - 0.5)) * (1.0 - smoothstep(0.34, 0.6, tier + 0.24 * (tf.w - 0.5))) * (0.55 + 0.45 * tip);
-  bough = mix(bough, mix(shade_, white, 0.25 + 0.5 * facing + 0.07 * ball), uYear.x * (1.0 - stem_) * snowy * (1.0 - 0.25 * gap) * 0.92);
-  // In behind the nearest one it is dark: there the one behind shows, in its shadow.
-  vec3 dim = mix(lit(vec3(0.03, 0.06, 0.05) * (0.8 + 0.4 * kind), 0.05), shade_ * 0.42, uYear.x * 0.5);
-  // The edge is made of sprays, not cut straight. They are bitten out of the outer half of a bough
-  // only, so nothing comes loose of the tree.
-  float bite = max(0.0, tf.z - 0.45) * min(tallB * 0.014, wideB * 0.35) * (1.0 - stem_) * smoothstep(0.0, 0.1, 1.0 - tB);
-  float on = under(bite - mine), all_ = max(on, under(bite - best));
-  vec3 ink = mix(dim, bough, on / max(all_, 1e-3));
-  if (byDeep > front) ink = mix(ink, dim, smoothstep(-tallB * 0.035, -edge, by));
-  // The further off one stands in its row, the more air there is in front of it.
-  lay(c, mix(ink, air_, haze + 0.08 * (1.0 - clamp((front - drop.x) / max(drop.y, 1e-4), 0.0, 1.0))), all_);
 }
-//<front
-// Birches at the forest's edge: thin white stems with dark marks, and a light crown that is green,
-// yellow in autumn and bare twigs in winter.
+// Birches at the forest's edge, green, yellow in autumn, and in winter bare, and in front of them young pines of all
+// heights. Both go through one loop, as every place that draws a tree is much to build.
 void birches(inout vec4 c, float X, float y, float trees, float toSun, vec3 shade_, vec3 air_) {
-  float cw = 0.16, cell = floor(X / cw);
-  for (int k = -1; k < 2; k++) {
-    float nn = cell + float(k), h = hash(vec2(nn, 91.0)), g2 = hash(vec2(nn, 92.0));
+  for (int k = 0; k < 6; k++) {
+    bool birch = k < 3;
+    float cw = birch ? 0.16 : 0.15, salt = birch ? 91.0 : 81.0, nn = floor(X / cw) + float(birch ? k - 1 : k - 4), h = hash(vec2(nn, salt)), g2 = hash(vec2(nn, salt + 1.0));
     float at = (nn + 0.5 + (h - 0.5) * 0.7) * cw, ua = abs(at) / ROUND;
-    if (smoothstep(0.04, 0.06, ua) * (1.0 - smoothstep(0.1, 0.15, ua)) * trees < 0.35 + 0.6 * g2) continue;
-    float tall = (0.24 + 0.16 * h) * trees, deep_t = 0.022 + 0.02 * g2, t = (y - SHORE + deep_t * (1.0 + uHead.y * HEAD_UP)) / tall;
-    if (t < 0.0 || t > 1.05 || abs(X - at + asideOf(deep_t)) > tall * (0.34 + 0.2 * uFall.z)) continue;
-    float off = X - at + asideOf(deep_t) - tall * 0.07 * (g2 - 0.5) * sin(t * 3.0 + h * 5.0) - tall * 0.06 * bent(at - uLook, h) * t * t;
-    if (abs(off) > tall * 0.3) continue;
-    // The leaves hang in small bunches, each longer than it is wide and narrower toward its end,
-    // and the bunches gather in clumps on the boughs, with sky between the clumps. A clump is there
-    // whole or not at all, and so is a bunch, by where its middle is: the edge of a clump is made of
-    // bunches, and none of them hangs loose in the air.
-    vec2 o = vec2(off / tall, t), q = o * vec2(62.0, 27.0) + h * 9.0, wC = vec2(0.13 + 0.05 * g2, 0.36);
-    vec4 big = tuftAt(o * vec2(13.0, 7.5) + vec2(h, g2) * 9.0);
-    // Birch leaves are never still: each clump's bunches shiver in what wind there is.
-    q.x += 0.3 * sin(inTime(2.2 + 2.0 * big.w) + big.w * 30.0) * min(1.0, uFall.z * 3.0);
-    vec4 tf = tuftAt(q);
-    // The crown is an oval that is widest low down. k2 is the place in it, and kc the place of the clump's middle.
-    vec2 k2 = vec2(o.x, t - 0.64) / wC, kc = k2 - big.xy / (vec2(13.0, 7.5) * wC);
-    k2.x /= 1.0 - 0.22 * k2.y;
-    // From the clump's middle to the bunch's. The clumps are large and close in the middle of the
-    // crown, and smaller and apart toward its edge.
-    vec2 v = big.xy - tf.xy * vec2(13.0 / 62.0, 7.5 / 27.0);
-    // A clump has a soft outline of its own, smaller toward the edge of the crown, and the bunches
-    // only notch its rim, so no leaf is cut square and none hangs loose.
-    float in_ = length(k2), far_ = max(big.z - mix(1.2, 0.7, smoothstep(0.25, 0.95, in_)) - 0.25 * fract(big.w * 11.0), (in_ - 0.95) * 1.5);
-    // Between the leaves one sees through it, more toward the edge of a clump.
-    float airy = noise(o * vec2(31.0, 22.0) + g2 * 20.0);
-    far_ += 0.55 * max(0.0, tf.z - 0.45) * smoothstep(-0.6, 0.0, far_) + max(airy - 0.45, -0.07) * 0.7;
-    float bunch = under(far_ * tall * 0.045);
-    float ball = clamp(0.5 + tf.y * 1.4 + tf.x * toSun, 0.0, 1.0), topl = crisp(0.5 + v.y * 1.7 + v.x * toSun * 0.9);
-    ball = 0.5;
-    // Leaves let the light through: with the sun behind it the crown glows, yellower than it is.
-    float through = (1.0 - abs(toSun)) * smoothstep(0.0, 6.0, a) * (1.0 - smoothstep(20.0, 45.0, a));
-    // A clump is light on top and on the sun's side and dark underneath, and so is each bunch in it.
-    vec3 green = mix(mix(leaf, vec3(0.34, 0.5, 0.16), uYear.w * 0.6), vec3(0.85, 0.62, 0.12), uYear.y) * (0.85 + 0.3 * big.w) * (0.5 + 0.42 * topl);
-    green = mix(green, green * vec3(1.3, 1.18, 0.55), 0.55 * through);
-    float lightly = 0.1 + (0.6 * smoothstep(-0.6, 0.8, k2.y) * smoothstep(4.0, 35.0, a) + 0.4 * smoothstep(0.0, 1.0, k2.x * toSun) * smoothstep(0.0, 12.0, a)) * (0.3 + 0.5 * ball + 0.6 * topl) + through * (0.35 + 0.5 * tf.w);
-    // The boughs show between the clumps. In winter only they are left, and the thin twigs that hang from them.
-    float limb = (1.0 - smoothstep(0.02, 0.05 + 0.04 * (1.0 - length(k2)), abs(fract((t - abs(o.x) * (1.6 + h)) * 7.0 + step(0.0, off) * 0.4 + h) - 0.5))) * (1.0 - smoothstep(0.5, 0.7, length(k2))) * step(0.3, t);
-    float twig = 0.45 * (1.0 - smoothstep(0.08, 0.3, abs(fract(q.x * 0.9 + tf.w * 5.0 + 0.2 * sin(q.y * 0.8 + tf.w * 9.0)) - 0.5))) * step(in_, 0.9) * step(far_, 0.06);
-    float leaves = bunch * (1.0 - uYear.z);
-    lay(c, mix(mix(lit(vec3(0.2, 0.15, 0.14), 0.2), lit(green, lightly), leaves), air_, 0.1), max(leaves, max(0.85 * limb, twig * uYear.z)));
-    // The stem goes up through the crown, white where no bunch hangs in front of it.
-    float halfw = tall * 0.011 * (1.0 - 0.75 * t) + 0.0008, nx = off / halfw;
-    float mark = step(0.72, noise(vec2(nx * 1.5 + h * 9.0, t * 55.0))) + (1.0 - smoothstep(0.0, 0.12, t));
-    vec3 stem = lit(mix(vec3(0.86, 0.85, 0.8), vec3(0.1, 0.09, 0.08), min(mark, 1.0)) * (0.55 + 0.45 * sqrt(max(0.0, 1.0 - nx * nx))), 0.15 + 0.8 * smoothstep(-0.2, 1.0, nx * toSun));
-    lay(c, mix(stem, air_, 0.1), under(abs(off) - halfw) * step(t, 0.9) * (1.0 - 0.92 * leaves * step(0.45, fract(big.w * 7.0))));
+    if (smoothstep(birch ? 0.04 : 0.03, birch ? 0.06 : 0.05, ua) * (1.0 - smoothstep(0.1, birch ? 0.15 : 0.16, ua)) * trees < (birch ? 0.35 + 0.6 * g2 : 0.45 + 0.5 * hash(vec2(nn, 83.0)))) continue;
+    float deep_t = birch ? 0.022 + 0.02 * g2 : 0.018 + 0.03 * g2, tall = (birch ? 0.27 + 0.18 * h : deep_t * (3.4 + 4.6 * h * h)) * trees, t = (y - SHORE + deep_t * (1.0 + uHead.y * HEAD_UP)) / tall;
+    if (t < -0.03 || t > 1.05) continue;
+    float off = (X - at + asideOf(deep_t)) / tall - (birch ? 0.06 : 0.03) * bent(at - uLook, h) * t * t, turned = g2 < 0.5 ? -1.0 : 1.0;
+    // A birch's leaves are never still: they shiver in what wind there is.
+    vec2 q = vec2(off * turned, t) + (birch ? 0.0016 : 0.0005) * min(1.0, uFall.z * 3.0) * sin(inTime(3.1) + vec2(t, off) * 110.0) * smoothstep(0.3, 0.45, t);
+    grown(c, q, birch ? BIRCH : YOUNG, step(0.5, h), uPixel / tall, toSun * turned, exp(-1.2 * abs((sun.x - vAt.x) * uWide)), shade_, air_, 0.09, g2);
   }
 }
 //front>
@@ -665,23 +493,12 @@ vec4 home(vec2 p) {
   float rag = noise(vec2(X * 190.0, y * 300.0));
   float lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
   //<back
-  // The forest behind: two rows of spruce tops, the one behind lower and paler with the air in
-  // front of it. Each tree is of its own tone, lighter on the side the sun is on and darker down
-  // between the trees. The wood ends where the headland's ground leaves the horizon.
+  // The forest behind: far in it one sees only the dark between the trees, paler with the air in front of
+  // it. The wood ends where the headland's ground leaves the horizon.
   float thick = dense * (1.0 - smoothstep(0.088, 0.104, u));
   if (thick > 0.0 && up > -0.012) {
-    // Their boughs make the flanks ragged, more from one height to the next than a row of points would be.
-    float Xr = X + (noise(vec2(X * 60.0, up * 210.0)) - 0.5) * 0.0055;
-    vec3 s1 = spires(Xr * 38.0, 71.0), s2 = spires(Xr * 61.0 + 0.4, 73.0), s3 = spires(Xr * 21.0 + 0.4, 77.0), s4 = spires(Xr * 33.0, 79.0);
-    if (0.8 * s2.x > s1.x) s1 = vec3(0.8 * s2.x, s2.yz);
-    if (0.75 * s4.x > s3.x) s3 = vec3(0.75 * s4.x, s4.yz);
-    float top1 = thick * (0.035 + 0.03 * one(X * 3.0) + 0.11 * s1.x), top3 = thick * (0.04 + 0.05 * one(X * 2.3 + 7.0) + 0.19 * s3.x);
-    float in1 = clamp((top1 - up) / 0.05, 0.0, 1.0), in3 = clamp((top3 - up) / 0.08, 0.0, 1.0);
-    vec3 wall = vec3(0.05, 0.1, 0.08), frost = mix(shade_, white, 0.25);
-    vec3 w1 = lit(mix(wall * (0.8 + 0.4 * s1.y), frost, uYear.x * (0.3 + 0.3 * s1.y) * (1.0 - 0.5 * in1)) * (1.0 - 0.25 * in1), 0.12 + 0.5 * lowSun * smoothstep(-0.2, 0.8, s1.z * toSun) * (1.0 - in1));
-    lay(c, mix(w1, air_, 0.5), under(up - top1));
-    vec3 w3 = lit(mix(wall * (0.62 + 0.4 * s3.y), frost, uYear.x * (0.3 + 0.35 * s3.y) * (1.0 - 0.5 * in3)) * (1.0 - 0.35 * in3), 0.1 + 0.6 * lowSun * smoothstep(-0.2, 0.8, s3.z * toSun) * (1.0 - in3));
-    lay(c, mix(w3, air_, 0.32), under(up - top3));
+    float top_ = thick * (0.03 + 0.03 * one(X * 3.0) + 0.012 * noise(vec2(X * 160.0, 3.0)));
+    lay(c, mix(lit(mix(vec3(0.035, 0.07, 0.056), mix(shade_, white, 0.25), 0.3 * uYear.x), 0.12), air_, 0.45), under(up - top_));
   }
   // Over the horizon there is no ground, and none of it is worked out there.
   if (up < 0.03) {
@@ -725,23 +542,17 @@ vec4 home(vec2 p) {
     // of row, each of them light on top and dark in at the foot. Each kind keeps to its own patches.
     // Down between them it is dark.
     soil = mix(soil, vec3(0.03, 0.05, 0.025), 0.85 * crisp((noise(vec2(X * 1.7, 1.73) / (inl + 0.02) * 0.45 + 3.0) - 0.36) * 4.0 + 0.5) * smoothstep(2.6, 3.0, length(vec2(X * 1.7, 1.73) / (inl + 0.02) - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP)));
-    float tips = 0.0, line_ = floor(log2(inl + 0.02) * 6.0);
+    float tips = 0.0, line_ = rowOf(inl);
     for (int k = 1; k < 3; k++) {
-      float r = line_ + float(k), near_ = exp2(r / 6.0), tall = 0.2 * near_, wide_ = 1.6 * tall;
-      float cell = X / wide_ + 7.3 * hash(vec2(r, 201.0)), i = floor(cell), h = hash(vec2(i, r + 211.0)), aside = cell - i - 0.5;
-      vec2 foot = vec2((i + 0.5 - cell) * wide_ + X, 1.0) * vec2(1.7, 1.73) / near_;
-      // Not where rock lies bare, and not where one walks by the fire.
-      if (noise(foot * 0.45 + 3.0) < 0.3 + 0.12 * h || length(foot - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP) < 2.7) continue;
-      float leaf_ = noise(vec2(X / tall * 11.0, inl / tall * 13.0) + h * 20.0), v = (near_ - 0.02 - inl) / tall - 0.25 * fract(h * 31.0);
-      // Each is ragged with leaves above, and rounded in under itself at the foot.
-      float dome = (0.55 + 0.3 * h) * (1.0 - 2.4 * aside * aside) + (leaf_ - 0.5) * 0.35, on = smoothstep(-1.0, 1.0, min(dome - v, v + 0.25 - 1.3 * aside * aside + (leaf_ - 0.5) * 0.3) * tall / uPixel);
+      vec4 g_;
+      float r = line_ + float(k), on = smoothstep(-1.0, 1.0, growth(X, inl, r, g_) / uPixel);
       if (on < 0.01) continue;
-      float light_ = 0.4 * crisp(v / max(dome, 0.2) + (leaf_ - 0.5) * 0.5 + 0.1) + 0.6 * crisp(v / max(dome, 0.2) + (leaf_ - 0.5) * 0.9 - 0.2), blue = step(0.5, noise(foot * 0.2 + 20.0));
+      float light_ = 0.4 * crisp(g_.x + (g_.y - 0.5) * 0.5 + 0.1) + 0.6 * crisp(g_.x + (g_.y - 0.5) * 0.9 - 0.2), blue = g_.z;
       // Lingonberry is green all the year. Blueberry turns red, and then only its green twigs are left.
       vec3 bush = mix(mix(vec3(0.035, 0.085, 0.035), vec3(0.12, 0.23, 0.08), light_),
         mix(mix(mix(vec3(0.05, 0.11, 0.03), vec3(0.19, 0.34, 0.09), light_), mix(vec3(0.16, 0.035, 0.025), vec3(0.45, 0.11, 0.045), light_), uYear.y), mix(vec3(0.07, 0.065, 0.03), vec3(0.23, 0.21, 0.09), light_), uYear.z), blue);
       // The berries, red on the one and blue on the other, from late in the summer.
-      vec2 b = vec2(X, inl) / tall * 6.0, ib = floor(b);
+      vec2 b = vec2(X, inl) / g_.w * 6.0, ib = floor(b);
       float ripe = max(smoothstep(0.02, 0.2, uYear.y), uYear.z * (1.0 - blue)), few = hash(ib + r);
       bush = mix(bush, mix(vec3(0.7, 0.04, 0.03), vec3(0.09, 0.11, 0.3), blue), ripe * step(0.8, few) * (1.0 - smoothstep(0.2, 0.32, length(fract(b) - 0.5 - 0.3 * (few * 5.0 - 4.5)))));
       soil = mix(soil, bush, on); tips = mix(tips, light_, on);
@@ -815,18 +626,26 @@ vec4 home(vec2 p) {
   }
   // Spruces at the forest's edge, and nearer ones that stand out on the open ground in front of it.
   if (u < 0.17 && up < 0.9 && up > -0.1) {
-    spruces(c, Xs, ys, 0.105, 51.0, vec2(0.006, 0.02), vec2(0.2, 0.22), vec4(0.03, 0.045, 0.09, 0.125), trees, toSun, rag, shade_, air_, 0.1);
+    // Two rows of the forest behind, each paler, and then the edge of it.
+    for (int i = 0; i < 3; i++) {
+      float r = float(i), last = step(1.5, r);
+      spruces(c, Xs, ys, 0.05 + 0.02 * r + 0.015 * last, 71.0 + 3.0 * r - 26.0 * last, vec2(0.001 + 0.0025 * r, 0.004 + 0.008 * r), vec2(0.07 + 0.045 * r + 0.04 * last, 0.1 + 0.05 * r + 0.02 * last),
+        vec4(0.03, 0.045, 0.09, 0.105 + 0.02 * last), trees, toSun, shade_, air_, 0.44 - 0.17 * r);
+    }
   }
   //back>
   //<front
   // The birches and the nearer spruces are drawn with what stands in front, so that no one program is too much to build.
   if (u < 0.17 && up < 0.9 && up > -0.1) {
     if (up < 0.45 && up > -0.05) birches(c, Xs, ys, trees, toSun, shade_, air_);
-    spruces(c, Xs, ys, 0.21, 55.0, vec2(0.03, 0.055), vec2(0.42, 0.4), vec4(0.045, 0.07, 0.1, 0.16), trees, toSun, rag, shade_, air_, 0.0);
+    // The nearer spruces, and small ones that have come up by themselves on the open ground.
+    for (int i = 0; i < 2; i++) {
+      float r = float(i);
+      spruces(c, Xs, ys, 0.21 - 0.04 * r, 55.0 + 30.0 * r, vec2(0.03 + 0.01 * r, 0.055 - 0.02 * r), vec2(0.42 - 0.385 * r, 0.4 - 0.33 * r), vec4(0.045, 0.07, 0.1, 0.16), trees, toSun, shade_, air_, 0.0);
+    }
   }
   //front>
-  // Pines, far ones among the spruces first and then the near ones on the open ground, which are
-  // far taller in the picture: the nearer one stands, the lower its foot is in the picture and the
+  // The old pines on the open ground, which are far taller in the picture than all the others: the nearer one stands, the lower its foot is in the picture and the
   // larger it is. They stand apart, fewer of them the further out along the shore, and none in the gap.
   // A crown is wider than the place its pine has, so the five nearest of the near ones are looked at.
   //<front
@@ -837,38 +656,35 @@ vec4 home(vec2 p) {
   bool casts = lowSun > 0.0 && up <= 0.0;
   if (casts)
   //back>
-  for (int i = 0; i < 8; i++) {
-    bool far_ = i < 3;
-    // The far ones do not reach high in the picture.
-    if (far_ && (up > 0.42 || up < -0.06)) continue;
-    float cw = far_ ? 0.15 : 0.27, salt = far_ ? 81.0 : 61.0;
-    float nn = floor(Xs / cw) + float(far_ ? i - 1 : i - 5), h = hash(vec2(nn, salt));
+  for (int i = 0; i < 5; i++) {
+    float cw = 0.27, salt = 61.0;
+    float nn = floor(Xs / cw) + float(i - 2), h = hash(vec2(nn, salt));
     float at = (nn + 0.5 + (h - 0.5) * 0.7) * cw, ua = abs(at) / ROUND;
     // The two the hammock hangs between stand where the camp is, straight and about as tall.
-    bool camp_ = !far_ && (nn == 1.0 || nn == 2.0);
+    bool camp_ = nn == 1.0 || nn == 2.0;
     if (camp_) { at = CAMP_X + CAMP_SPAN * (nn - 1.0); ua = at / ROUND; h = 0.42 + 0.2 * (nn - 1.0); }
     // A near one is no taller than its place allows, so most are known at once to be out of reach.
     // Only its shadow, when the sun is low, goes further over the ground.
     float out_ = smoothstep(0.095, 0.21, ua), most = (SHORE - 0.5 * max(0.0, SHORE * (1.0 - pow(out_, 1.5)) - 0.5 * out_ * (1.0 - out_))) * 6.5;
-    if (!far_ && abs(Xs - at) > 0.36 * most + 0.13 && !casts) continue;
+    if (abs(Xs - at) > 0.39 * most + 0.13 && !casts) continue;
     float g2 = camp_ ? 0.47 + 0.06 * (nn - 1.0) : hash(vec2(nn, salt + 1.0)), g3 = hash(vec2(nn, salt + 2.0));
-    float there = smoothstep(0.03, 0.05, ua) * (1.0 - smoothstep(far_ ? 0.1 : 0.12, far_ ? 0.16 : 0.2, ua)) * trees;
-    if (camp_ ? trees < 0.5 : there < (far_ ? 0.45 + 0.5 * g3 : 0.2 + 0.6 * g3)) continue;
-    float foot = far_ ? SHORE - 0.018 - 0.03 * g2 : camp_ ? SHORE - CAMP_DEEP : min(groundAt(ua, at) * (0.5 + 0.4 * g2), SHORE - 0.045);
+    float there = smoothstep(0.03, 0.05, ua) * (1.0 - smoothstep(0.12, 0.2, ua)) * trees;
+    if (camp_ ? trees < 0.5 : there < 0.2 + 0.6 * g3) continue;
+    float foot = camp_ ? SHORE - CAMP_DEEP : min(groundAt(ua, at) * (0.5 + 0.4 * g2), SHORE - 0.045);
     // No two are as tall, and the crowns of most are in the picture.
-    float tall = (SHORE - foot) * (far_ ? 5.5 + 2.5 * h : 3.9 + 2.6 * h) * trees;
+    float tall = (SHORE - foot) * (3.9 + 2.6 * h) * trees;
     //<back
     // Its shadow lies along the ground, straight away from the sun: in the picture that is along a
     // line from the place on the horizon under the sun, and it grows wider the nearer it comes.
     float deep = SHORE - foot, grow = inl / deep, reach = deep / max(1.0 - tall / max(tan(radians(max(a, 0.5))), 0.02) * 0.5, 0.02);
-    if (!far_ && grow > 1.0 && inl < reach && c.a > 0.5) {
+    if (grow > 1.0 && inl < reach && c.a > 0.5) {
       float xs = northOf(turnAt(sun.x)) * ROUND, across = abs((X - xs) / grow - (at - xs)) / (tall * 0.017);
       // Only the nearest pines are looked at, so a shadow that goes far to the side fades out.
       c.rgb *= 1.0 - 0.5 * lowSun * (1.0 - smoothstep(0.75, 1.2, across)) * (1.0 - smoothstep(0.6, 1.0, inl / reach)) * (1.0 - smoothstep(1.3, 1.9, abs(X - at) / cw));
     }
     //back>
     //<front
-    pine(c, Xs + asideOf(SHORE - foot), ys + e_ * (SHORE - foot), at, foot, tall, h, g2, toSun, rag, shade_);
+    pine(c, Xs + asideOf(SHORE - foot), ys + e_ * (SHORE - foot), at, foot, tall, h, g2, nn + (nn < 0.0 ? 4.0 : 2.0), toSun, shade_);
     //front>
   }
   //<front
@@ -1020,48 +836,7 @@ const LIGHT = `void light() {
   leaf = mix(mix(mix(vec3(0.15, 0.27, 0.09), vec3(0.34, 0.46, 0.12), uYear.w), vec3(0.86, 0.4, 0.07), uYear.y), vec3(0.22, 0.17, 0.15), uYear.z);
 }
 `;
-/** The sun's light in the air, where there is something in the air to show it. */
-const RAYS = `// How much there is in the air for the light to show in, 0 to 1: fog, the mist of a still morning,
-// falling snow or rain, and a little always. Only a low sun that is not behind the hills or a cover
-// of cloud draws rays.
-float murk() {
-  float mist = smoothstep(-9.0, 0.0, a) * (1.0 - smoothstep(6.0, 18.0, a)) * (1.0 - smoothstep(uNoon - 150.0, uNoon + 30.0, uMinute)) * (1.0 - uYear.x);
-  float low_ = smoothstep(-1.5, 1.5, a) * (1.0 - smoothstep(14.0, 30.0, a));
-  return clamp(0.14 + 0.8 * uKind.w + 0.55 * mist + 0.5 * uFall.y + 0.3 * uFall.x, 0.0, 1.0) * low_ * (1.0 - 0.8 * veil);
-}
-// The air between the eye and the near point glows round a low sun, less where the point's trees
-// stand between it and the sun: open_ is how much of the way to the sun is clear, m how much there
-// is in the air.
-vec3 shafts(vec3 c, float open_, float m) {
-  float r = length((vAt - sun) * vec2(uWide, 1.0)), halo = exp(-r * 3.0);
-  vec3 gold = mix(uDusk * vec3(1.15, 0.8, 0.55), vec3(1.0, 0.95, 0.84), smoothstep(0.0, 14.0, a));
-  c *= 1.0 - 0.28 * m * halo * (1.0 - open_);
-  return c + gold * m * halo * 0.32 * open_ * open_;
-}
-`;
-const ALL = `// How much of the way from a place in the picture to the sun is clear of the near point. Light goes
-// straight in the picture too, so the air in front of the point is in its shadow wherever the point
-// lies between that place and the sun there. Only the part of the way that is as high as the point
-// is looked at, a little differently for each pixel so that few readings do.
-float openTo(vec2 p, float m) {
-  // Toward the north it is the trees of the headland that stand in the way: all that is over the
-  // horizon there, from where one looks to the sun.
-  bool north = min(abs(fract(turnAt(p.x) + 0.5) - 0.5), abs(fract(turnAt(sun.x) + 0.5) - 0.5)) < 0.29;
-  float lo = max(min(p.y, sun.y), north ? SHORE + 0.012 : BASE), hi = min(max(p.y, sun.y), north ? 1.0 : BASE + 0.31 * K), dy = sun.y - p.y;
-  if (m < 0.01 || hi <= lo || abs(dy) < 1e-4) return 1.0;
-  float t0 = (lo - p.y) / dy, t1 = (hi - p.y) / dy;
-  float x0 = (mix(p.x, sun.x, t0) * uWide - cape) / K, x1 = (mix(p.x, sun.x, t1) * uWide - cape) / K;
-  if (!north && (min(x0, x1) > 0.5 || max(x0, x1) < -0.65)) return 1.0;
-  // Where each pixel starts differs evenly from its neighbours, which shows less than at random.
-  float got = 0.0, jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  for (int i = 0; i < 18; i++) {
-    vec2 at = mix(p, sun, mix(t0, t1, (float(i) + jit) / 18.0));
-    got += north ? max(textureLod(uHome, at, 0.0).a, textureLod(uFront, at, 0.0).a) : textureLod(uNear, at, 0.0).a;
-  }
-  // Far from the point only a little of the way is behind it.
-  return 1.0 - got / 18.0 * sqrt(abs(t1 - t0));
-}
-// How much of a lamp in the sky, the sun or the moon, the near point hides from a place on the lake
+const ALL = `// How much of a lamp in the sky, the sun or the moon, the near point hides from a place on the lake
 // in front of it. Light goes straight in the picture too: what stands between the place and the lamp
 // there shades it, where the line between them is as far off as the point is. A shadow's edge is
 // softer the further it has fallen: four readings round the place, further apart far from the point.
@@ -1076,6 +851,8 @@ float castBy(vec2 lamp, vec2 p) {
   float along = (tx * uWide - cape) / K;
   return cover * 0.25 * smoothstep(0.002, 0.02, over_) * step(-0.65, along) * step(along, 0.5);
 }
+// How open a place is, past what stands on the headland.
+float openAt(vec2 p) { return (1.0 - textureLod(uHome, p, 0.0).a) * (1.0 - textureLod(uFront, p, 0.0).a); }
 void main() {
   hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
   light();
@@ -1307,10 +1084,6 @@ void main() {
     vec4 isle = textureLod(uSky, p, 0.0);
     c = mix(c, isle.rgb, isle.a);
   }
-  // A low sun behind trees burns through between them, and its glare lies in the air in front of them.
-  float near_ = length((vAt - sun) * vec2(uWide, 1.0));
-  vec3 burn = mix(uDusk * vec3(1.15, 0.8, 0.55), vec3(1.0, 0.94, 0.8), smoothstep(0.0, 14.0, a))
-    * (0.75 * exp(-near_ * 26.0) + 0.1 * exp(-near_ * 5.0)) * smoothstep(-1.5, 1.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
   // The light of a low sun, or of the moon, comes round the edges of what stands in front of it: the
   // side of a trunk or a crown that faces the lamp in the picture is lit, more the nearer the lamp it
   // stands. As the head moves and a tree goes past the sun, the light goes from its one side to its other.
@@ -1321,9 +1094,13 @@ void main() {
     : 0.5 * min(1.0, uLuna.z * 1.6) * (1.0 - smoothstep(-6.0, -1.5, a)) * smoothstep(SHORE, SHORE + 0.03, uLuna.y)) * (1.0 - veil) * exp(-from_ * 4.5) - 0.06) * 1.2 * smoothstep(SHORE - 0.008, SHORE + 0.02, vAt.y);
   vec3 rim_ = (bySun ? mix(uDusk * vec3(1.15, 0.8, 0.55), vec3(1.0, 0.94, 0.8), smoothstep(0.0, 14.0, a)) : uNight * 0.5 + 0.5) * rimmed;
   // A few pixels toward the lamp from here, and a few more: the light is strongest at the very edge.
-  // Right in front of the lamp it comes round both sides, so there the second place is the other way.
-  vec2 sunward = (lamp_ - vAt) / max(from_, 1e-3) * uPixel * 3.0;
-  float more_ = from_ < 0.04 ? -1.0 : 2.7;
+  // Right in front of the lamp it comes round both sides, so toward it more and more of the light is from a place the
+  // other way. It goes over little by little: where it changed at once, one saw a circle round the sun on the trunks.
+  // In the middle of the lamp there is no way toward it, so there it is to the side.
+  vec2 toward_ = (lamp_ - vAt) / max(from_, 1e-3), sunward = mix(vec2(toward_.x < 0.0 ? -1.0 : 1.0, 0.0) / uWide, toward_, smoothstep(0.0, 0.05, from_)) * uPixel * 3.0;
+  float round_ = 1.0 - smoothstep(0.0, 0.16, from_);
+  // How much of this pixel is hidden by something that stands up between the eye and the sky, for the sun's light to go round.
+  float stands = 0.0;
   float up = (p.y - BASE) / K;
   vec2 s = vec2((p.x * uWide - cape) / K, 0.0);
   // Water lies level, but snow drifts up against a shore, higher in some places than in others.
@@ -1342,8 +1119,9 @@ void main() {
     land *= mix(1.0, mirror * 0.85 * (1.0 - 0.5 * broken - 0.35 * uFall.x * open), wet);
     // Against the flash the trees are black.
     land.rgb *= 1.0 - 0.6 * bolt.x;
-    land.rgb += land.a * (1.0 - wet) * burn;
-    if (rimmed > 0.0 && wet < 0.5) land.rgb += rim_ * land.a * (1.0 - 0.6 * textureLod(uNear, at_ + sunward, 0.0).a - 0.4 * textureLod(uNear, at_ + sunward * more_, 0.0).a);
+    stands = land.a * (1.0 - wet) * smoothstep(0.0, 0.012, s.y);
+    if (rimmed > 0.0 && wet < 0.5) land.rgb += rim_ * land.a * (1.0 - (0.6 - 0.1 * round_) * textureLod(uNear, at_ + sunward, 0.0).a
+      - 0.4 * (1.0 - round_) * textureLod(uNear, at_ + sunward * 2.7, 0.0).a - 0.5 * round_ * textureLod(uNear, at_ - sunward, 0.0).a);
     c = c * (1.0 - land.a) + land.rgb * mix(1.0, 0.82, wet);
   }
   // The headland one stands on, to the north, is in front of all of it.
@@ -1372,61 +1150,24 @@ void main() {
       c += fire_ * (0.25 + 0.75 * calm) * 1.9 * glint * bell((Xh - HEARTH_X) / (0.3 + 0.1 * uFall.z)) * smoothstep(0.0, 0.012, nearer) * exp(-nearer / 0.07) * step(p.y, SHORE);
     }
     home_ = home_ * (1.0 - fore_.a) + fore_;
-    if (rimmed > 0.0) home_.rgb += rim_ * home_.a * (0.6 * (1.0 - textureLod(uHome, p + sunward, 0.0).a) * (1.0 - textureLod(uFront, p + sunward, 0.0).a)
-      + 0.4 * (1.0 - textureLod(uHome, p + sunward * more_, 0.0).a) * (1.0 - textureLod(uFront, p + sunward * more_, 0.0).a));
-    c = c * (1.0 - home_.a) + (home_.rgb + home_.a * burn * 0.45 * smoothstep(SHORE - 0.07, SHORE + 0.02, p.y)) * (1.0 - 0.6 * bolt.x);
+    if (rimmed > 0.0) home_.rgb += rim_ * home_.a * ((0.6 - 0.1 * round_) * openAt(p + sunward) + 0.4 * (1.0 - round_) * openAt(p + sunward * 2.7) + (round_ > 0.0 ? 0.5 * round_ * openAt(p - sunward) : 0.0));
+    c = c * (1.0 - home_.a) + home_.rgb * (1.0 - 0.6 * bolt.x);
     // The camp stands nearer than the birches and spruces at the forest's edge, so it is in front
     // of them. Only the grass at one's feet, low in the picture, is nearer still.
     // And so are the pines further out to both sides, which stand dark against the light.
     float aside_ = abs((fract(turnAt(p.x) + 0.5) - 0.5) * ROUND - 0.3);
     camp_ *= 1.0 - fore_.a * max(1.0 - smoothstep(0.225, 0.24, p.y), smoothstep(0.53, 0.57, aside_));
     c = c * (1.0 - camp_.a) + camp_.rgb * (1.0 - 0.6 * bolt.x);
+    // Under the horizon the ground is not in the way of anything, but what stands on it is.
+    stands = max(stands, max(mix(max(fore_.a, camp_.a) * smoothstep(0.215, 0.25, p.y), home_.a, smoothstep(SHORE + 0.004, SHORE + 0.02, p.y)), 0.0));
   }
+  // The animals sit in front of the trees they are in, and behind the reeds.
+  vec4 wild_ = textureLod(uWild, p, 0.0);
+  c = c * (1.0 - wild_.a) + wild_.rgb * (1.0 - 0.6 * bolt.x);
   vec4 front = reeds(p);
   front.rgb *= 1.0 - 0.6 * bolt.x;
   c = mix(c, front.rgb, front.a);
-  float m = murk() * (1.0 - hidden), open_ = openTo(p, m);
-  // With fog, rain or snow to come over the picture, the rays are laid on after that.
-  if (uOver < 0.5) c = shafts(c, open_, m);
-  // What is in the air of a still summer's evening or morning lights up against a low sun, the more
-  // the nearer to it one looks: down from seeds that drifts by, and swarms of midges over the shore.
-  float glint = smoothstep(-1.0, 2.0, a) * (1.0 - smoothstep(9.0, 20.0, a)) * (1.0 - hidden) * (1.0 - veil) * (1.0 - uYear.x) * (1.0 - uLand.x) * (1.0 - uKind.w) * open_
-    * exp(-length((p - sun) * vec2(uWide, 1.0)) * 2.4);
-  if (glint > 0.01) {
-    vec2 w = vec2(p.x * uWide + uLook, p.y);
-    float lit = 0.0;
-    for (int i = 0; i < 2; i++) {
-      // A tuft of down is a few fine hairs. It goes with the wind and turns over as it goes, so it is a
-      // wisp one moment and a thread the next, and flashes when it lies right to the sun.
-      float n = float(i), cells = 15.0 - 8.0 * n;
-      vec2 f = w * cells - vec2(uGusts.x, 0.0);
-      f += 0.4 * vec2(sin(inTime(0.31) + f.y * 1.3), sin(inTime(0.23) + f.x * 0.9 + n));
-      vec2 id = vec2(mod(floor(f.x), 256.0), floor(f.y) + 40.0 * n);
-      float h = hash(id), k = fract(h * 57.3), l = fract(h * 311.7);
-      if (h < 0.8) continue;
-      float spin = inTime(0.17) * floor(1.0 + 3.0 * k) + l * TAU, over = abs(sin(inTime(0.29) * floor(1.0 + 2.0 * l) + k * TAU));
-      vec2 at = fract(f) - 0.5 - (vec2(k, l) - 0.5) * 0.5;
-      at = vec2(dot(at, vec2(cos(spin), sin(spin))), dot(at, vec2(-sin(spin), cos(spin))));
-      float long_ = 0.05 + 0.05 * l, thin = max(long_ * (0.1 + 0.5 * over), 0.7 * uPixel * cells);
-      at.y += at.x * at.x * 5.0 * (k - 0.5);
-      lit += exp(-dot(at / vec2(long_, thin), at / vec2(long_, thin)) * 1.6) * (0.12 + 0.88 * pow(over, 6.0)) * (0.75 - 0.4 * n);
-    }
-    // The midges dance up and down in the same place, each a short bright stroke along the way it goes.
-    // They are out while the leaves are, and not in a wind.
-    float nest = floor(w.x / 0.6), s = hash(vec2(nest, 71.0)), still_ = (1.0 - smoothstep(0.35, 0.6, uFall.z)) * (1.0 - uYear.z);
-    vec2 o = w - vec2((nest + 0.35 + 0.3 * s) * 0.6 + 0.012 * sin(inTime(0.21) + s * TAU), SHORE - 0.075 + 0.06 * fract(s * 7.0) + 0.01 * sin(inTime(0.34) + s * 40.0));
-    float within = exp(-dot(o / vec2(0.055, 0.06), o / vec2(0.055, 0.06))) * step(0.3, s) * still_;
-    if (within > 0.03) for (int i = 0; i < 2; i++) {
-      float n = float(i), cells = 58.0 + 31.0 * n;
-      vec2 f = o * cells + 0.5 * n, id = floor(f);
-      float h = hash(id + nest * 3.0 + 19.0 * n), k = fract(h * 91.7), go = inTime(0.85) * floor(1.0 + 3.0 * k) + h * TAU;
-      vec2 at = fract(f) - 0.5 - 0.3 * vec2(sin(go + k * 9.0), sin(2.0 * go)), way_ = 0.09 * vec2(0.4 * cos(go + k * 9.0), cos(2.0 * go));
-      at -= way_ * clamp(dot(at, way_) / max(dot(way_, way_), 1e-4), -1.0, 1.0);
-      float r = max(0.055, 0.8 * uPixel * cells);
-      lit += (1.0 - smoothstep(r * 0.2, r, length(at))) * smoothstep(1.0 - within, 1.15 - within, k * 0.5 + fract(h * 13.0) * 0.5) * (0.55 - 0.2 * n);
-    }
-    c += mix(uDusk * vec3(1.25, 0.9, 0.55), vec3(1.0, 0.93, 0.74), smoothstep(0.0, 12.0, a)) * glint * lit;
-  }
+  stands = max(stands, max(wild_.a, front.a));
   // The sun's path, by the way one looks: the minute the sun stands that way, worked out backward
   // from its bearing. In the tropics it can stand the same way twice in a day, so both answers are tried.
   float al = (turnAt(vAt.x) - 0.5) * TAU, sa = sin(al), ca = cos(al), slant = uDec.x / uDec.y * uLat.y;
@@ -1449,9 +1190,9 @@ void main() {
   float clear = smoothstep(0.036, 0.06, length((vAt - sun) * vec2(uWide, 1.0)));
   c = mix(c, mix(vec3(1.0), uDay + 0.1, 0.35 * trail), line * clear * uPath);
 
-  // On a day with fog, rain or snow that is laid over the picture after this, and finishes it.
-  // It is told how clear the way to the sun is, in 32 steps, and how much of the sun the hills hide, in 8.
-  if (uOver > 0.5) { oColour = vec4(c, (floor(open_ * 31.0 + 0.5) * 8.0 + floor((1.0 - hidden) * 7.0 + 0.5)) / 255.0); return; }
+  // By day, and with fog, rain or snow, something is laid over the picture after this and finishes it.
+  // It is told what stands between the eye and the sky.
+  if (uOver > 0.5) { oColour = vec4(c, stands); return; }
 ${LAST}}`;
 
 /** The same shore every day of the year, seen by a camera that turns to follow the sun. Across is
@@ -1462,7 +1203,7 @@ ${LAST}}`;
  *  The picture is drawn as a few small programs, each to a picture of its own that the next one
  *  reads, and not as one large program. The graphics card takes far longer to build one large
  *  program than the same work in parts, and a browser can draw nothing else meanwhile. */
-export const LANDSCAPE = WORLD + LIGHT + GUSTS + REEDS + RAYS + ALL;
+export const LANDSCAPE = WORLD + LIGHT + GUSTS + REEDS + ALL;
 /** The near point and the headland one stands on, light and cover, as the picture reads them from
  *  `uNear`: the point for itself, for its mirror image, and for the shadow it throws over the lake,
  *  the headland only for itself. Clear where neither is.
@@ -1534,14 +1275,20 @@ export const FLOCK = WORLD + LIGHT + BIRDS + `void main() {
   oColour = flock(vAt);
 }
 `;
+/** The animals in the trees alone, as the picture reads them from `uWild`, while any are in sight. */
+export const WILD = WORLD + LIGHT + GUSTS + FLOOR + WILDLIFE;
+/** The sun's light in the air and in the eye, laid over the finished picture that it reads from `uScene`, by day. */
+export const SUNNY = WORLD + LIGHT + SUNLIGHT + `void main() {
+  light();
+  vec3 c = sunlight(textureLod(uScene, vAt, 0.0).rgb);
+${LAST}}
+`;
 /** Fog, rain, snow and lightning, laid over the finished picture that it reads from `uScene`, on
  *  the days that have them. */
-export const FALLING = WORLD + LIGHT + RAYS + FALL + `void main() {
+export const FALLING = WORLD + LIGHT + FALL + `void main() {
   light();
-  vec4 scene = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);
+  vec4 scene = textureLod(uScene, vAt, 0.0);
   vec3 c = falling(scene.rgb);
-  // The rays are in the fog and the snowfall, not behind them.
-  float told = floor(scene.a * 255.0 + 0.5);
-  c = shafts(c, floor(told / 8.0) / 31.0, murk() * mod(told, 8.0) / 7.0);
+  if (uOver > 0.5) { oColour = vec4(c, scene.a); return; }
 ${LAST}}
 `;

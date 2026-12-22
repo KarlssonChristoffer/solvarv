@@ -16,7 +16,7 @@ type Sheet = { frame: WebGLFramebuffer; texture: WebGLTexture; blank: WebGLTextu
 // not make them again each frame.
 const sheets = new WeakMap<object, { gl: GL; all: Sheet[] }>();
 /** The sheet a picture has for the scene at a place in the row. Its texture unit is left as the one in use. */
-function sheetOf(owner: object, gl: GL, i: number, mips: boolean): Sheet {
+function sheetOf(owner: object, gl: GL, i: number, mips: boolean, unit = UNDER_UNIT + i): Sheet {
   let had = sheets.get(owner);
   if (!had || had.gl !== gl) {
     if (had) release(owner);
@@ -25,7 +25,7 @@ function sheetOf(owner: object, gl: GL, i: number, mips: boolean): Sheet {
     gl.canvas.addEventListener("webglcontextlost", () => { if (sheets.get(owner) === mine) sheets.delete(owner); }, { once: true });
   }
   const all = had.all;
-  gl.activeTexture(gl.TEXTURE0 + UNDER_UNIT + i);
+  gl.activeTexture(gl.TEXTURE0 + unit);
   if (all[i]) return all[i]!;
   const make = (black: boolean) => {
     const texture = gl.createTexture()!;
@@ -99,6 +99,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
   #now = 0;
   #lost = 0;
   #prepared: Program | null = null; // the program that `prepare` has finished for
+  #opened = false;
   #warming = 0;
   #make: (() => void) | null = null; // what makes its graphics, until it has had its turn
 
@@ -120,9 +121,9 @@ export abstract class SolvarvPicture extends SolvarvElement {
    *  black. One that is needed is waited for, and one with `mips` can be read blurred. One that is
    *  `idle` is not drawn this frame and reads black, but its program is kept ready. */
   protected under(): { as: string; scene: string | null; need?: boolean; mips?: boolean; idle?: boolean }[] { return []; }
-  /** A scene that is drawn last, over the picture, which it reads under the name `as`. The picture's
-   *  own scene is told of it with `uOver`, and leaves the finishing to it. */
-  protected over(): { as: string; scene: string } | null { return null; }
+  /** Scenes that are drawn last, in this order. Each reads the picture so far under the name `as`, and with `mips`
+   *  it can read it blurred. The first picture waits for one that is needed, and one that is `idle` is only kept ready. All but the last one drawn are told with `uOver` to leave the finishing to those after. */
+  protected over(): { as: string; scene: string; need?: boolean; mips?: boolean; idle?: boolean }[] { return []; }
 
   protected get works() { return this.#works; }
   /** True while the picture is where it can be seen, false while it gets ready out of sight. */
@@ -209,7 +210,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
     this.#warming = 0;
     if (!this.isConnected || !this.#works) return;
     const brush = this.#brush();
-    if (!this.#make && !holding() && brush && !brush.gl.isContextLost() && this.#ready() && this.#prepare(brush) && this.#under().every((layer) => !layer.need || layer.program)) {
+    if (!this.#make && !holding() && brush && !brush.gl.isContextLost() && this.#ready() && this.#prepare(brush) && this.#finished() && this.#under().every((layer) => !layer.need || layer.program)) {
       // The first picture with a program costs the graphics card the most. Out of sight it costs no frame that is seen.
       if (this.inks && !this.#loop?.seen) {
         this.#frame(performance.now());
@@ -219,6 +220,8 @@ export abstract class SolvarvPicture extends SolvarvElement {
     }
     this.#warming = requestAnimationFrame(this.#warm);
   };
+  /** True when all that is needed over the picture is ready. */
+  #finished() { return this.over().every((one) => !one.need || this.has(one.scene, true)); }
   #prepare({ gl, program }: Brush): boolean {
     if (this.#prepared === program) return true;
     if (!this.prepare(gl, program)) return false;
@@ -250,7 +253,9 @@ export abstract class SolvarvPicture extends SolvarvElement {
 
   /** The scenes under the picture, each with its program once that can be drawn with. */
   #under() {
-    return this.under().map((layer) => ({ ...layer, program: layer.scene && this.has(layer.scene, true) ? this.#brush(layer.scene, true)!.program : null }));
+    // What rests and is not needed yet is not asked for until the first picture is up, which it would hold up.
+    const later = (layer: { need?: boolean; idle?: boolean }) => !this.#opened && !layer.need && layer.idle;
+    return this.under().map((layer) => ({ ...layer, program: layer.scene && !later(layer) && this.has(layer.scene, true) ? this.#brush(layer.scene, true)!.program : null }));
   }
 
   /** While its programs are being prepared there is nothing to show, but the page can be used. */
@@ -294,8 +299,12 @@ export abstract class SolvarvPicture extends SolvarvElement {
     }
     this.#lost = 0;
     if (!this.#prepare(brush)) return true;
+    // Only the first picture waits for what is laid over it. Later on it comes when it is ready. It is asked for before
+    // the scenes under the picture, or it would come after those that the picture does not wait for.
+    const waits = !this.#opened && !this.#finished();
     const layers = this.#under();
-    if (layers.some((layer) => layer.need && !layer.program)) return "slow";
+    if (waits || layers.some((layer) => layer.need && !layer.program)) return "slow";
+    this.#opened = true;
     if (pen && this.#penGl !== gl) measure(canvas, (this.#penGl = gl));
     const scale = fit(canvas, this.sharpest);
     const { width: w, height: h } = canvas;
@@ -346,32 +355,39 @@ export abstract class SolvarvPicture extends SolvarvElement {
       } else gl.bindTexture(gl.TEXTURE_2D, sheet.blank);
       gl.activeTexture(gl.TEXTURE0);
     });
-    const over = this.over();
-    const last = over && this.has(over.scene, true) ? this.#brush(over.scene, true)!.program : null;
-    const full = last && sheetOf(this, gl, layers.length, false);
-    if (full) {
-      drawTo(gl, full, w, h);
-      gl.bindTexture(gl.TEXTURE_2D, full.blank);
+    // What is laid over the picture reads what is under it from a sheet, one after the other, all in the same place
+    // on the graphics card, which has no more of them to spare.
+    const over = this.over().filter((one) => !one.idle), spare = UNDER_UNIT + layers.length;
+    const last = over.flatMap((one) => (this.has(one.scene, true) ? [{ ...one, program: this.#brush(one.scene, true)!.program }] : []));
+    const onto = last.map((_, i) => sheetOf(this, gl, layers.length + i, true, spare));
+    const draw = (p: Program, i: number) => {
+      const under = onto[i - 1], next = onto[i];
+      if (next) {
+        gl.activeTexture(gl.TEXTURE0 + spare);
+        drawTo(gl, next, w, h);
+        gl.bindTexture(gl.TEXTURE_2D, next.blank);
+      } else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (under) {
+        gl.activeTexture(gl.TEXTURE0 + spare);
+        gl.bindTexture(gl.TEXTURE_2D, under.texture);
+        // Smaller and smaller copies of it, for what spreads a bright place out.
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, last[i - 1]!.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+        if (last[i - 1]!.mips) gl.generateMipmap(gl.TEXTURE_2D);
+      }
       gl.activeTexture(gl.TEXTURE0);
-    }
-    set(p);
-    layers.forEach((layer, i) => gl.uniform1i(p.at(layer.as), UNDER_UNIT + i));
-    gl.uniform1f(p.at("uOver"), last ? 1 : 0);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (last && full) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.activeTexture(gl.TEXTURE0 + UNDER_UNIT + layers.length);
-      gl.bindTexture(gl.TEXTURE_2D, full.texture);
-      gl.activeTexture(gl.TEXTURE0);
-      set(last);
-      gl.uniform1i(last.at(over!.as), UNDER_UNIT + layers.length);
+      set(p);
+      layers.forEach((layer, j) => gl.uniform1i(p.at(layer.as), UNDER_UNIT + j));
+      if (under) gl.uniform1i(p.at(last[i - 1]!.as), spare);
+      gl.uniform1f(p.at("uOver"), next ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
+    };
+    draw(p, 0);
+    last.forEach((one, i) => draw(one.program, i + 1));
     if (pen) {
       pen.globalCompositeOperation = "copy";
       pen.drawImage(gl.canvas, 0, gl.canvas.height - h, w, h, 0, 0, w, h);
     }
     // A canvas that is waiting for its box to come to rest gets another frame.
-    return more || ((layers.some((layer) => layer.scene && !layer.program) || (over && !last) || !settled(canvas)) && "slow");
+    return more || ((layers.some((layer) => layer.scene && !layer.program) || last.length < over.length || !settled(canvas)) && "slow");
   }
 }
