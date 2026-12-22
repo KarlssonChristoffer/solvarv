@@ -5,7 +5,8 @@ import { Feed, stormNow, type Weather } from "./live.js";
 import { size, turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
 import { Trees } from "./trees.js";
-import { COLUMNS, Peaks, peaksAt, ROWS } from "./peaks.js";
+import { COLUMNS, peaksAt, ROWS } from "./peaks.js";
+import { rise } from "./rise.js";
 import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
@@ -48,29 +49,11 @@ const TREES_UNIT = 1;
 const PEAKS_UNIT = 30;
 let ground: Uint8Array | null = null, rising = false;
 const raised = new WeakMap<GL, WebGLTexture>();
-/** Begins on it at once, in a worker, as the page itself stands still while the graphics card's programs are built. Where a worker is not
- *  allowed the page does it, a few milliseconds at a time. */
+/** Begins on it at once. */
 function begin() {
   if (rising) return;
   rising = true;
-  const here = () => {
-    const all = new Peaks(), go = () => { if (all.advance(5)) ground = all.pixels; else setTimeout(go, 3); };
-    setTimeout(go);
-  };
-  let worker: Worker;
-  try {
-    worker = new Worker(new URL("./peaks-worker.ts", import.meta.url), { type: "module" });
-  } catch {
-    return here();
-  }
-  worker.addEventListener("message", (e: MessageEvent<Uint8Array>) => {
-    worker.terminate();
-    ground = e.data;
-  });
-  worker.addEventListener("error", () => {
-    worker.terminate();
-    here();
-  });
+  rise((pixels) => { ground = pixels; });
 }
 /** True when it is there for this context. */
 function raise(gl: GL): boolean {
