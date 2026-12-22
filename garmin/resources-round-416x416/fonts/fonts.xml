@@ -1,0 +1,6 @@
+<fonts>
+    <font id="Time" filename="time.fnt" antialias="true"/>
+    <font id="Line" filename="line.fnt" antialias="true"/>
+    <font id="LineShadow" filename="line_shadow.fnt" antialias="true"/>
+    <font id="Compass" filename="compass.fnt" antialias="true"/>
+</fonts>
