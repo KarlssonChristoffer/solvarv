@@ -50,9 +50,10 @@ Seen on the way, small, for Christoffer to judge:
 - The thunder tower ends bluntly on one side, and its rain ends in a hard line at the water. A dark bar of cloud can cross the moon.
 - The biggest islet looks a little put together from slabs, and the islets are much the same size.
 
-Being made (branch claude/north-and-south, started 22 December):
-- North: a grand mountain wall with snowfields, a tall thin waterfall and more open water, so it catches the northern lights, the moon and the dusk. The valley due north stays open for the midnight sun.
-- South: a gap in the forest where the lake goes on between paler and paler blue ridges, and one distant mountain with a shape of its own.
+North and south (branch claude/north-and-south, on the preview since 23 December, ab3fe1d):
+- North: one great peak behind the camp, snow, a waterfall and a wider bay that mirrors it. In Kiruna the midsummer sun goes behind it for up to 114 minutes.
+- South: the lake goes on through a gap in the forest to a distant mountain. At Stockholm it cannot be higher without hiding the midwinter sun.
+- BEING FIXED: the sun goes out like a lamp when it goes behind the mountain, leaves a pale disc and no glow over the ridge (Christoffer, 23 December).
 
 Queued, not to be started until Christoffer says so:
 - The fog. It looks like one flat layer over the picture, hardly changes and has little depth (seen in Kiruna, 22 December, 11:38). It should lie between things: thick in the distance and thin close by, in banks that drift, thin out and close again, round the trees and over the water, and take the light of the sun, the moon and the camp fire. The horizon shows through it now as a straight line. Best after the closer shore, which gives it trees to lie among.
@@ -60,7 +61,8 @@ Queued, not to be started until Christoffer says so:
 - After that, a sweep of the water: go through how the lake looks in all weathers, lights and seasons, and improve it.
 
 Before any of it goes live:
-- Loading. In Firefox on Christoffer's PC the first picture takes about 12 s, against about 10 s on the live site. The next big job.
+- Loading. Measured on 23 December in Firefox on Christoffer's PC: first picture after 12.2 s, live 10.1 s.
+- Northern lights cost 1.95 ms per megapixel a frame, live 0.59. On his screen that is about 9 ms against 3; 165 Hz allows 6.
 - The measuring tool (tools/perf.mjs) can miss programs when one is very slow: it waits only 3 s for the next. 7 s finds them all.
 - Speed in each kind of weather, Chrome and WebKit, and a real phone: not measured or tried yet.
 
