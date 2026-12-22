@@ -25,7 +25,9 @@
 #found button small { color: var(--soft); font-size: inherit; }
 #found p { padding: 8px 12px; color: var(--soft); font-size: 16px; }
 /* Over the headline: whether this is the sky now, or how far the day has been turned. */
-.when { display: flex; align-items: center; gap: 12px; min-height: 28px; margin-bottom: 12px; color: var(--soft); font-size: 16px; font-variant-numeric: tabular-nums; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.top [data-get] { flex: none; min-height: 36px; padding: 0 15px; font-size: 15px; }
+.when { display: flex; align-items: center; gap: 12px; min-height: 28px; color: var(--soft); font-size: 16px; font-variant-numeric: tabular-nums; }
 .when button { min-height: 28px; padding: 0; border-radius: 4px; background: none; color: var(--text); font-size: 16px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--text) 40%, transparent); }
 .when button:hover { background: none; text-decoration-color: var(--text); }
 .when button[hidden] { display: none; }
@@ -55,9 +57,16 @@
 .worn-text .aside { margin-top: 12px; color: var(--soft); font-size: 16px; }
 .worn-text .aside a { color: var(--text); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
+/* The box the photo is slid about in. On a wide screen it is the whole part. */
+.view { display: contents; }
+.tap { display: none; }
+body > footer { padding-block: 40px 88px; }
+body > footer a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
 /* One column: the clock has the top, and its words and settings come under it. */
 @media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
-  .clock-page { padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+  .tap { display: inline; }
+  .clock-page { min-height: calc(100svh - var(--tabbar)); grid-template-rows: auto 1fr; padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: 12px; }
   .clock-page nav { gap: 0 20px; font-size: 16px; overflow-x: auto; scrollbar-width: none; }
   .clock-page nav strong { font-size: 26px; }
   /* A phone has no room for the long name beside Install and the GitHub mark, so the link is its first word. */
@@ -65,19 +74,31 @@
     .clock-page nav { gap: 0 12px; }
     .clock-page nav a.get { margin-left: 0; }
   }
-  .clock-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
+  .clock-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(240px, 1fr) auto; gap: 10px; }
   .clock-orb { order: -1; min-height: 240px; }
   .clock-text h1 { font-size: 26px; line-height: 1.15; }
   .where { display: inline-block; }
+  #where { min-height: 44px; }
+  #found button { min-height: 44px; }
   .places { right: -8px; top: auto; bottom: calc(100% + 8px); width: auto; }
-  .when { min-height: 24px; margin-bottom: 4px; font-size: 15px; }
-  .when button { font-size: 15px; }
+  .top { margin-bottom: 4px; }
+  .top [data-get] { min-height: 44px; padding: 0 14px; background: var(--text); color: var(--space); }
+  .when { font-size: 15px; }
+  .when button { min-height: 44px; font-size: 15px; }
   .reading { margin-top: 8px; min-height: 2.9em; font-size: 15.5px; line-height: 1.45; }
-  .key { gap: 4px; margin-top: 12px; padding-top: 12px; font-size: 15px; }
-  .worn { height: 82svh; --x: .5; }
-  .worn::before { height: 46%; background: linear-gradient(var(--space) 10%, color-mix(in srgb, var(--space) 70%, transparent) 60%, transparent); }
-  .worn-text { top: 32px; width: auto; right: var(--edge); }
-  .worn-text h2 { font-size: 24px; }
-  .worn-text p { margin-top: 8px; font-size: 15.5px; line-height: 1.45; }
+  /* What the parts of the clock are waits behind More. */
+  .key { display: none; gap: 4px; margin-top: 4px; padding-top: 12px; font-size: 15px; }
+  .unfolded .key { display: grid; }
+  /* The picture first, with nothing over it, and the words under. */
+  .worn { height: auto; min-height: 0; overflow: visible; container-type: normal; background: none; --x: .5; }
+  .worn::before { display: none; }
+  .view { display: block; position: relative; aspect-ratio: 1; overflow: hidden; container-type: size; background: #050608; }
+  .view::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 18%; background: linear-gradient(var(--space), transparent); pointer-events: none; }
+  .worn-text { position: static; width: auto; padding: 16px var(--edge) 0; }
+  .worn-text h2 { font-size: 28px; }
+  .worn-text p { margin-top: 8px; font-size: 16px; line-height: 1.45; }
   .worn-text .aside { font-size: 15px; }
+  .sheet pre { white-space: pre-wrap; overflow-wrap: break-word; }
+  body > footer { padding-block: 40px 48px; }
+  footer .out { margin-left: 0; }
 }
