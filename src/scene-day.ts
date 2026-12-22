@@ -809,7 +809,9 @@ const LAST = `  vec2 v = vAt - 0.5;
 const LIGHT = `void light() {
   struck = strikeNow();
   a = sunAt(uMinute);
-  sun = vec2(onScreen(sunTurn(uMinute)), heightOf(a));
+  // The hills are low, and the sun is drawn larger than it is, so its upper edge would stand over them a while after
+  // the time that is given for its setting. The last degrees down it sinks a little faster, and is gone when it says.
+  sun = vec2(onScreen(sunTurn(uMinute)), heightOf(a) - 0.014 * (1.0 - smoothstep(-0.833, 1.0, a)));
   K = clamp(uWide * 0.55, 0.8, 1.2);
   BASE = baseNow();
   cape = onScreen(CAPE) * uWide - asideOf(POINT_DEEP);

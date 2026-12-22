@@ -39,6 +39,8 @@ vec3 sunlight(vec3 c) {
   hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
   // Nothing of it comes through a whole cover of low cloud, and then this is not drawn at all.
   float up_ = smoothstep(-3.0, 0.5, a) * (1.0 - smoothstep(0.6, ${OVERCAST}, uDeck.x));
+  // When the last of the sun has gone behind the hills its rays go out in a few minutes: only the sky is lit after that.
+  up_ *= smoothstep(-1.5, -0.8, a);
   if (up_ < 0.004) return c;
   float low_ = 1.0 - smoothstep(9.0, ${HIGH}.0, a);
   vec2 off = (vAt - sun) * vec2(uWide, 1.0);
