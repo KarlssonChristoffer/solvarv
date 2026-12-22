@@ -5,7 +5,7 @@ const NORTH = STRIPS[0]!, SOUTH = STRIPS[1]!;
 
 /** The light on the mountains. Their ground is a picture that `peaks.ts` works out once, and `uPeaks` has it: which way each
  *  slope leans, how deep its gullies are and how far off it stands. `uPeak` is how tall they are here: the wall in the north, what is to
- *  the left of it, and what is in the south. */
+ *  the left of it, what is in the south, and where the range goes on to the right of the wall. */
 export const PEAKS = `uniform sampler2D uPeaks; uniform vec4 uPeak;
 const float PEAK_FINE = ${f(COLUMNS / (2 * NORTH.half))}; // how many of its points a picture height is
 // How tall what is in the north stands that way, so far to the right of due north.
