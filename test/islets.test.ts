@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { SKERRIES } from "../src/scene-day";
-import { BENT_PINES, ISLETS, RESTING } from "../src/scene-islets";
+import { BENT_PINES, ISLES_AT, ISLES_REACH, ISLETS, RESTING } from "../src/scene-islets";
 import { HORIZON, parseDay, solarDay, sunDay, type Place } from "../src/sun";
 
 // The rock is worked out by the shader's own lines, turned into JavaScript, so that these fail when the picture changes.
@@ -58,7 +58,7 @@ test("the lake is open round due south, with islets on both sides of it that are
   expect((0.5 - left) * 360).toBeGreaterThan(8);
   expect((right - 0.5) * 360).toBeGreaterThan(8);
   const sides = [ISLETS.filter((o) => o.turn < 0.5), ISLETS.filter((o) => o.turn > 0.5)];
-  for (const side of sides) expect(side.length).toBeGreaterThan(2);
+  for (const side of sides) expect(side.length).toBeGreaterThan(1);
   for (const o of sides[0]!) for (const q of sides[1]!) expect(Math.abs(0.5 - o.turn - (q.turn - 0.5)) + Math.abs(o.deep - q.deep) * 3, "a mirror image of another").toBeGreaterThan(0.004);
 });
 
@@ -70,12 +70,15 @@ test("they stand in the south only, away from the open sunsets in the east and t
 });
 
 test("the islets give the lake depth: near ones larger, and in clear steps out to the farthest", () => {
-  const near = ISLETS.filter((o) => o.deep > 0.02 && o.tall > 0.02), far = ISLETS.filter((o) => o.deep < 0.006);
-  expect(near.length).toBeGreaterThan(0);
-  expect(far.length).toBeGreaterThan(2);
-  expect(Math.min(...near.map((o) => o.half))).toBeGreaterThan(2 * Math.max(...far.map((o) => o.half)));
+  // A few in a forest lake, and not an archipelago.
+  expect(ISLETS.length).toBeLessThanOrEqual(7);
+  const largest = ISLETS.reduce((o, q) => (q.half > o.half ? q : o)), far = ISLETS.slice(0, 2);
+  expect(largest.deep).toBeGreaterThan(1.6 * far[0]!.deep);
+  expect(largest.half).toBeGreaterThan(2 * Math.max(...far.map((o) => o.half)));
   // Each is drawn after those behind it.
-  ISLETS.forEach((o, i) => { if (i) expect(o.deep).toBeGreaterThanOrEqual(ISLETS[i - 1]!.deep); });
+  ISLETS.forEach((o, i) => { if (i) { expect(o.deep).toBeGreaterThanOrEqual(ISLETS[i - 1]!.deep); expect(o.haze).toBeLessThanOrEqual(ISLETS[i - 1]!.haze); } });
+  // The picture is only worked out where they are, so all of them must be in there, with their pines.
+  for (const o of ISLETS) expect(Math.abs(o.turn - ISLES_AT) + (o.half * 1.1 + 0.01) / ROUND).toBeLessThan(ISLES_REACH);
 });
 
 test("no two islets are alike", () => {
@@ -122,7 +125,7 @@ test("the pines are thin enough that the sun is seen past them", () => {
     for (let k = -50; k <= 50; k++) if (crowns.some((c) => Math.abs(x + (k / 50) * WIDE - c.x) < c.half)) behind++;
     expect(behind / 101, `${((x / ROUND) * 360).toFixed(1)} degrees`).toBeLessThan(0.62);
   }
-  for (const p of BENT_PINES) expect(ISLETS[p.on]!.tall).toBeGreaterThan(0.02);
+  for (const p of BENT_PINES) expect(ISLETS[p.on]!.tall).toBeGreaterThan(0.015);
 });
 
 test("the birds sit on the rock", () => {

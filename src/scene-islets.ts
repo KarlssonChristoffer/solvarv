@@ -1,8 +1,8 @@
 import { COUNTS, PINE_FRAME, YOUNG_FRAME } from "./trees.js";
 
-/** The islets out on the lake to the south: low bare granite that the ice has worn round, as in the outer
- *  archipelago of Stockholm. They stand at many distances, so that the open lake gets depth: the near ones are large
- *  and one sees the cracks and the lichen in the rock, the far ones small and pale in the haze. Due south there are
+/** The islets in the lake to the south: a few low ones of bare granite that the ice has worn round, with a pine or two
+ *  on the larger. All of them stand nearer than the far shore, at different distances, so that the lake gets depth: on
+ *  the near ones one sees the cracks and the lichen in the rock, the far ones are small and paler. Due south there are
  *  none, so the glitter under the midday sun lies open, and none is higher over the horizon than the far hills, so
  *  that they never hide the sun.
  *
@@ -14,39 +14,34 @@ import { COUNTS, PINE_FRAME, YOUNG_FRAME } from "./trees.js";
  *  shape of its own, and `skew`, -1 to 1, is the side its top is nearer to, where it falls off steeply. `haze` is how
  *  much of it is lost in the air on a clear day. */
 export interface Islet { turn: number; deep: number; half: number; tall: number; seed: number; skew: number; haze: number }
-/** From the farthest to the nearest, as each is drawn over those behind it. */
+/** Where they stand and how large they are: these numbers are all there is to move. From the farthest to the nearest, as
+ *  each is drawn over those behind it. Every `deep` is more than the far shore's waterline has. */
 export const ISLETS: Islet[] = [
-  { turn: 0.4395, deep: 0.0024, half: 0.042, tall: 0.0088, seed: 1.7, skew: 0.5, haze: 0.66 },
-  { turn: 0.5905, deep: 0.0026, half: 0.034, tall: 0.0072, seed: 4.3, skew: -0.6, haze: 0.66 },
-  { turn: 0.5395, deep: 0.0032, half: 0.05, tall: 0.0102, seed: 8.9, skew: -0.3, haze: 0.6 },
-  { turn: 0.6475, deep: 0.0036, half: 0.055, tall: 0.0092, seed: 12.1, skew: 0.7, haze: 0.57 },
-  { turn: 0.4585, deep: 0.0058, half: 0.066, tall: 0.0138, seed: 15.4, skew: -0.55, haze: 0.42 },
-  { turn: 0.6135, deep: 0.0085, half: 0.088, tall: 0.0205, seed: 21.2, skew: 0.35, haze: 0.3 },
-  { turn: 0.4275, deep: 0.0145, half: 0.128, tall: 0.0276, seed: 27.8, skew: 0.6, haze: 0.17 },
-  { turn: 0.6335, deep: 0.0175, half: 0.034, tall: 0.0075, seed: 33.5, skew: -0.4, haze: 0.13 },
-  { turn: 0.4595, deep: 0.0215, half: 0.036, tall: 0.0068, seed: 38.6, skew: 0.8, haze: 0.1 },
-  { turn: 0.5655, deep: 0.0295, half: 0.198, tall: 0.0438, seed: 44.9, skew: -0.5, haze: 0.05 },
-  { turn: 0.6035, deep: 0.0325, half: 0.03, tall: 0.0066, seed: 51.3, skew: 0.3, haze: 0.04 },
+  { turn: 0.5435, deep: 0.0145, half: 0.034, tall: 0.0092, seed: 8.9, skew: -0.3, haze: 0.24 },
+  { turn: 0.4555, deep: 0.0155, half: 0.05, tall: 0.0165, seed: 15.4, skew: -0.55, haze: 0.22 },
+  { turn: 0.6115, deep: 0.018, half: 0.062, tall: 0.0195, seed: 21.2, skew: 0.35, haze: 0.17 },
+  { turn: 0.4295, deep: 0.0215, half: 0.08, tall: 0.0235, seed: 27.8, skew: 0.6, haze: 0.12 },
+  { turn: 0.5745, deep: 0.0275, half: 0.13, tall: 0.0365, seed: 44.9, skew: -0.5, haze: 0.05 },
+  { turn: 0.6005, deep: 0.0305, half: 0.024, tall: 0.0056, seed: 51.3, skew: 0.3, haze: 0.04 },
 ];
 /** Of the painted trees the old pines are the first, and these the young ones. */
 const YOUNG = COUNTS[0]! + COUNTS[1]! + COUNTS[2]!;
 /** The pines on the larger ones: which islet, where on it from -1 to 1, how tall, how far the wind has bent it to the
  *  east, which is to the left here, and which of the painted pines it is. */
 export const BENT_PINES = [
-  { on: 6, at: 0.3, tall: 0.045, bent: 0.2, which: YOUNG + 1 },
-  { on: 6, at: -0.02, tall: 0.026, bent: 0.34, which: YOUNG },
-  { on: 9, at: -0.44, tall: 0.064, bent: 0.26, which: 3 },
-  { on: 9, at: -0.13, tall: 0.035, bent: 0.4, which: YOUNG },
-  { on: 9, at: 0.36, tall: 0.05, bent: 0.3, which: YOUNG + 1 },
-  { on: 5, at: 0.1, tall: 0.025, bent: 0.25, which: YOUNG },
+  { on: 4, at: -0.44, tall: 0.062, bent: 0.24, which: 3 },
+  { on: 4, at: 0.02, tall: 0.034, bent: 0.36, which: YOUNG },
+  { on: 4, at: 0.46, tall: 0.048, bent: 0.28, which: YOUNG + 1 },
+  { on: 3, at: 0.3, tall: 0.044, bent: 0.2, which: YOUNG + 1 },
+  { on: 2, at: 0.1, tall: 0.031, bent: 0.25, which: YOUNG },
+  { on: 1, at: -0.2, tall: 0.027, bent: 0.3, which: YOUNG + 1 },
 ];
-/** The seabirds that rest there in summer: which islet, where on it, and if it is a gull, 0, or a cormorant, 1. */
+/** The gulls that rest there in summer, 0, and a cormorant now and then, 1: which islet, and where on it. */
 export const RESTING = [
-  { on: 9, at: 0.1, kind: 0 }, { on: 9, at: 0.21, kind: 0 }, { on: 9, at: -0.66, kind: 0 }, { on: 9, at: 0.62, kind: 1 },
-  { on: 8, at: 0.1, kind: 1 }, { on: 8, at: 0.4, kind: 1 }, { on: 10, at: 0, kind: 0 }, { on: 6, at: -0.55, kind: 0 }, { on: 7, at: -0.1, kind: 1 },
+  { on: 4, at: 0.17, kind: 0 }, { on: 4, at: 0.28, kind: 0 }, { on: 4, at: -0.7, kind: 0 }, { on: 5, at: 0, kind: 0 }, { on: 3, at: -0.45, kind: 0 }, { on: 0, at: 0.1, kind: 1 },
 ];
 /** How far from their middle, and round what way, there is an islet: 0 to 1 round. */
-export const ISLES_AT = 0.5355, ISLES_REACH = 0.13;
+export const ISLES_AT = 0.5185, ISLES_REACH = 0.11;
 
 const f = (v: number) => (Number.isInteger(v) ? `${v}.0` : String(v));
 const table = (name: string, rows: number[][]) => `const vec4 ${name}[${rows.length}] = vec4[${rows.length}](${rows.map((r) => `vec4(${r.map(f).join(", ")})`).join(", ")});\n`;
