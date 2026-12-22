@@ -146,7 +146,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     vec3 M = mass(P);
     // Far off a heap's base is seen nearly edge on: a plain, narrow, dark band under it.
     float edgeOn = smoothstep(1.3, 2.6, R) * (1.0 - veil) * (1.0 - dark);
-    float T = M.x - base - 0.3 * edgeOn, amp = 0.32 - 0.2 * max(edgeOn, veil);
+    float T = M.x - base - 0.45 * edgeOn, amp = 0.32 - 0.2 * veil;
     // A whole cover has thicker and thinner places, wide ones.
     T += ((noise(P * 0.42 + 31.0) - 0.45) * 0.42 - (M.x - 0.5) * 0.6) * veil;
     if (T > -0.6 * amp || veil > 0.0) {
@@ -158,7 +158,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       }
       // A whole cover gets thin in places, but no hole is cut in it.
       T = mix(T, 0.5 * (T + sqrt(T * T + 0.04)), veil);
-      vec2 g = (M.yz + n.yz * amp * 1.9) * (1.0 - 0.6 * veil);
+      vec2 g = (M.yz + n.yz * amp) * (1.0 - 0.6 * veil);
       float t = max(T, 0.0), on = (1.0 - exp(-t * 26.0)) * smoothstep(0.0, 0.05, T);
       float face = -dot(g, lampward) * 0.5, deep_ = exp(-t * mix(5.0, 3.6, veil));
       float day_ = 0.85 * deep_ * mix(deep_, 1.0, 0.45 * (1.0 - veil)) + face * 0.45;
@@ -183,7 +183,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       if (h > tall + 0.3) break;
       vec2 Pk = out_ * Rk * 1.5 + drift;
       vec3 Mk = mass(Pk);
-      float thin_ = exp(-max(Mk.x - base, 0.0) * 5.0), H = high_ * (1.0 - thin_);
+      float thin_ = exp(-max(Mk.x - base, 0.0) * 6.0), H = high_ * (1.0 - thin_);
       float swing = 0.45 * min(H * 5.0, 1.0), cap = max(h - 0.55, 0.0) * 2.5;
       if (H + 0.6 * swing < h + cap) continue;
       vec3 n = lumps((Pk + out_ * h * 1.2) * 1.8 + 3.0, foot * 0.85);
@@ -191,17 +191,17 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       if (D < 0.0) continue;
       // How deep in the cloud this is, straight in from its surface and not down from its top, and
       // the way the surface faces: so it is as soft all round, and its swells are round.
-      vec2 g = vec2(dot(Mk.yz, over_) * 5.0 * high_ * thin_ + dot(n.yz, over_) * 1.8 * swing, dot(n.yz, out_) * 2.2 * swing - 1.0);
+      vec2 g = vec2(dot(Mk.yz, over_) * 6.0 * high_ * thin_ + dot(n.yz, over_) * 1.8 * swing, dot(n.yz, out_) * 2.2 * swing - 1.0);
       float len = length(vec3(g, 0.5));
       D /= len;
       float on = smoothstep(0.0, 0.18, D) * smoothstep(0.0, max(0.03, 0.16 - n.x * 0.35), h) * smoothstep(0.0, 0.25, tall) * (1.0 - full);
-      float up_ = clamp(h / max(H, 0.05), 0.0, 1.0), face = -dot(g, l) / len * 0.52;
-      float shade = mix(0.02 + 0.5 * up_, mix(0.55, 0.32, side) + 0.25 * up_, reach_) + 0.45 * exp(-D * 7.0) + face;
+      float up_ = clamp(h / max(H, 0.05), 0.0, 1.0), face = -dot(g, l) / len * 0.42;
+      float shade = mix(0.72 * up_, mix(0.55, 0.32, side) + 0.25 * up_, reach_) + 0.45 * exp(-D * 7.0) + face;
       vec3 k = mix(mix(dull * 0.85, haze, 0.6 * reach_), sunlit, clamp(shade, 0.0, 1.0));
       // Near the lamp a heap stands dark, with a burning edge.
       k *= 1.0 - 0.3 * reach_ * exp(-dSun * 2.0) * (1.0 - exp(-D * 9.0));
       k += through * exp(-D * 16.0) * mix(1.2, 2.9, max(dark, reach_));
-      k = mix(k, haze, (1.0 - exp(-Rk * 0.17)) * 0.9);
+      k = mix(k, haze, (1.0 - exp(-Rk * 0.17)) * mix(0.4, 0.9, reach_));
       heap += k * on; full += on;
     }
     float seen = there * smoothstep(0.0, 0.04, e);
