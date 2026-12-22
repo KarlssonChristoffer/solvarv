@@ -133,7 +133,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     vec3 M = mass(P);
     // Far off a heap's base is seen nearly edge on: a plain, narrow, dark band under it.
     float edgeOn = smoothstep(1.2, 3.6, R) * (1.0 - veil);
-    float T = M.x - base - 0.09 * edgeOn, amp = mix(0.32, 0.85, veil) * (1.0 - 0.6 * edgeOn), far_ = 0.0;
+    float T = M.x - base - 0.2 * edgeOn, amp = mix(0.32, 0.85, veil) * (1.0 - 0.6 * edgeOn), far_ = 0.0;
     // A whole cover has room for more: great heavy banks with thinner places between them, and the
     // shade that the bank on the way to the lamp throws on the next one.
     if (veil > 0.0) {
@@ -152,6 +152,8 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       float face = -dot(g, lampward) * 0.5 + far_ * 0.9, deep_ = exp(-max(T, 0.0) * mix(7.0, 3.6, veil));
       float day_ = 0.85 * deep_ * mix(deep_, 1.0, 0.45 * (1.0 - veil)) + face * mix(0.2, 0.6, veil);
       float eve = mix(0.75, 0.3 + 0.5 * deep_, side) + face * 0.8;
+      // Far off the base is a part of the side one sees, and has its colour.
+      eve = mix(eve, mix(0.7, 0.1, side) + 0.2 * deep_, edgeOn);
       vec3 k = mix(dull * mix(0.7 - 0.3 * veil, 0.95 + 0.1 * veil, deep_), sunlit, clamp(mix(day_, eve, reach_), 0.0, 1.0) * mix(1.0, 0.5, veil));
       // Under a whole cover some of it comes through also where the cloud is thick, so the lightest
       // place is always where the lamp is.
@@ -205,9 +207,13 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     if (uDeck.z > 0.01) {
       float bend_ = noise(w * 0.5 + 5.0), much = noise(w * vec2(0.7, 1.1) + vec2(3.0, uRoam.z * 0.5));
       vec2 f = mat2(0.95, 0.3, -0.3, 0.95) * w; f.y += (bend_ - 0.5) * 0.75 + (much - 0.5) * 0.12;
-      float strand = noise(f * vec2(0.9, 5.2)) * 0.46 + noise(f * vec2(1.9, 13.0) + 9.0) * 0.32 + noise(f * vec2(4.3, 31.0) + 4.0) * 0.22;
-      float from = mix(0.75, 0.25, uDeck.z);
-      float tau = max(0.0, much * 0.7 + strand * 0.95 - from - 0.355) * 2.0;
+      // Where there is ice at all, and in it the hair-thin threads. The threads count for the most
+      // where there is little of it, so that every streak frays out to nothing.
+      float bank = much * 0.7 + noise(f * vec2(0.8, 4.4)) * 0.4 + noise(f * vec2(1.7, 13.0) + 9.0) * 0.27;
+      float hairs = noise(f * vec2(2.3, 37.0) + 4.0) * 0.6 + noise(f * vec2(4.1, 83.0) + 21.0) * 0.4;
+      hairs = mix(smoothstep(0.22, 0.75, hairs), 0.5, smoothstep(0.2, 0.7, footH * 37.0));
+      float tau = max(0.0, bank - mix(0.75, 0.25, uDeck.z) - 0.33) * 2.6;
+      tau *= mix(hairs * hairs * 2.0, 0.45 + 1.1 * hairs, smoothstep(0.1, 0.9, tau));
       float on = (1.0 - exp(-tau * 2.2)) * smoothstep(0.0, 0.2, e);
       vec3 k = wool + through * 0.5 * exp(-tau);
       lay_(c, k, on * smoothstep(0.01, 0.1, uDeck.z) * (1.0 - uAir.w) * 0.8);
@@ -284,21 +290,22 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
         vec2 Pn = vec2(Xs, Y) * 9.0 + 3.0;
         // Its lumps, as on the heaps: great billows that boil up, with small ones on them.
         float sd = mod(uSeed, 31.0);
-        vec3 big = slope(Pn * 0.75 + sd), n3 = lumps(Pn * 1.25 + big.yz * 0.35 + sd, uPixel * 11.0, 0.035);
+        vec3 big = slope(Pn * 0.75 + sd), n3 = lumps(Pn * 1.75 + big.yz * 0.35 + sd, uPixel * 15.0, 0.018);
         float lump = (big.x - 0.5) * 0.7 + n3.x;
         // The tower stands on a broad foot, draws in toward its neck and leans with the wind, and a
         // younger one stands at its side that the wind comes from. in_ is how far inside its
         // outline a place is, in picture heights: the lumps push the outline out and in.
         float up_ = clamp(Y / 0.42, 0.0, 1.0), C = D - 0.07 * up_ * up_;
         float wide_ = mix(0.31, 0.2, smoothstep(0.0, 0.8, up_)), young = 0.24 - length(vec2((D + 0.2) * 1.25, max(Y, 0.0)));
-        float in_ = max(min(wide_ - abs(C), 0.45 - Y), young) + lump * 0.105;
+        wide_ *= sqrt(max(0.0, 1.0 - pow(max(Y, 0.0) / 0.46, 4.0)));
+        float in_ = max(wide_ - abs(C) - max(Y - 0.46, 0.0), young) + lump * 0.105;
         float tower = smoothstep(0.0, 0.016, in_);
         // Under it all the shelf: a low dark slab.
         float shelf = smoothstep(0.0, 0.014, 0.055 * (1.0 - pow(abs(D - 0.04) / 0.37, 2.0)) - Y + n3.x * 0.03);
         float dim = mix(0.2, 1.0, smoothstep(0.0, 0.2, Y)), mass_ = max(tower, shelf);
         // Each billow is lit on the side toward the light, and there is less light in the creases and
         // deep in the shade of the whole.
-        float turned = -dot(big.yz * 0.35 + n3.yz * 0.55, l) * 0.34 + clamp(C / 0.3, -1.0, 1.0) * l.x * wd * 0.22;
+        float turned = -dot(big.yz * 0.35 + n3.yz * 0.6, l) * 0.42 + clamp(C / 0.3, -1.0, 1.0) * l.x * wd * 0.22;
         float form = clamp(0.5 + turned + lump * 0.55 + 0.3 * exp(-max(in_, 0.0) * 22.0), 0.0, 1.0) * dim;
         vec3 storm = mix(dull * 0.75, sunlit, form);
         storm += through * exp(-max(in_, 0.0) * 40.0) * 0.8;
