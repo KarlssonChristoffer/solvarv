@@ -16,12 +16,12 @@ const vec4 WIDE = ${vec(frames.map((f) => f.wide))}, LOW = ${vec(frames.map((f) 
 // How near the far shore is that way: 1 all round, but in the south the lake goes on, and there the shore runs away on both sides
 // and is lost in the distance, 0. The way to the middle of that opening a little east of south.
 float outR(float t) { float w = t * 360.0 - 180.5; return w < 0.0 ? -w - 0.5 : w; }
-float awayR(float t) { return smoothstep(6.9, 8.1, outR(t) + 1.6 * (oneR(t, 40.0, 5.0) - 0.5)); }
+float awayR(float t) { return smoothstep(6.6, 9.4, outR(t) + 1.8 * (oneR(t, 40.0, 5.0) - 0.5)); }
 // How far out on a point that way is: 0 in the bays, and 1 a little way in from its end. Two of the points are long, in
 // the north-west and the north-east.
 float nearR(float t) {
   float out_ = max(1.0 - abs(fract(t - ISLE_A + 0.5) - 0.5) / 0.03, 1.0 - abs(fract(t - ISLE_B + 0.5) - 0.5) / 0.026);
-  return clamp(max((oneR(t, 6.0, 11.0) - 0.45) / 0.3, 1.6 * out_), 0.0, 1.0) * smoothstep(8.0, 14.0, outR(t));
+  return clamp(max((oneR(t, 6.0, 11.0) - 0.45) / 0.3, 1.6 * out_), 0.0, 1.0) * smoothstep(9.0, 17.0, outR(t));
 }
 // How far under the horizon the water meets the land in the bays, and how much further down on the points before them.
 float bayR(float t) { return mix(0.001, 0.0082 + 0.0075 * smoothstep(0.25, 0.75, oneR(t, 6.0, 4.0)) + 0.001 * oneR(t, 47.0, 2.0), awayR(t)); }

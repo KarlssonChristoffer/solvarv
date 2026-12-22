@@ -561,7 +561,9 @@ void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, floa
       if (fract(h * 17.0) < 0.5) {
         k2.x /= 0.95 + 0.6 * h; k2.y = (k2.y - 0.25) * (k2.y < 0.25 ? 1.8 : 1.0);
         float d = length(k2 + vec2(0.3 * (g2 - 0.5) * k2.y, 0.0)) - 1.0;
-        vec3 st = both(vec3(0.33, 0.3, 0.29), 0.2 + 0.55 * crisp(0.5 + 0.6 * k2.y) * smoothstep(4.0, 40.0, a) + 0.7 * lowSun * crisp(0.5 + 0.5 * k2.x * toSun)) * (0.55 + 0.45 * crisp(k2.y + 0.9));
+        vec3 st = both(vec3(0.33, 0.3, 0.29), 0.2 + 0.55 * crisp(0.5 + 0.6 * k2.y) * smoothstep(4.0, 40.0, a) + 0.7 * lowSun * crisp(0.5 + 0.5 * k2.x * toSun)) * (0.4 + 0.75 * crisp(k2.y * 0.8 + 0.55)) * (0.75 + 0.5 * noise(k2 * 2.3 + h * 40.0));
+        // Where it stands in the water it is wet and dark.
+        st *= 0.45 + 0.55 * crisp((k2.y + 0.45) * 5.0);
         lay(c, mix(st, mix(shade_, white, 0.5), max(uYear.x, 0.35 * uLand.x) * crisp(0.3 + 0.55 * uYear.x + k2.y - 0.25 * abs(k2.x))), under(d * size_));
       } else {
         // Its blades go out from one foot, each to its own height.

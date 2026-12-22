@@ -18,12 +18,12 @@ interface Strip { turn: number; half: number; up: number; rows: number; near: nu
 
 /** The waterfall: along the horizon from north, where it leaves its valley and where it lands, up from the horizon. */
 export const FALLS = { x: 0.152, top: 0.108, foot: 0.03 };
-const NORTH: Strip = { turn: 0, half: 0.66, up: 0.262, rows: 320, near: 2.9, far: 11, rough: 1, ridges: [
+const NORTH: Strip = { turn: 0, half: 0.66, up: 0.31, rows: 376, near: 2.9, far: 11, rough: 1, ridges: [
   // The great one, to the right of due north. It rises step by step behind the camp, a shoulder with the waterfall's valley, a first top, a
   // saw of teeth, and the summit where the sky is clear between the crowns of the camp's two pines. Behind it falls off steeply.
-  { steep: 1.75, line: [[0.05, 0.01, 4.4], [0.09, 0.036, 4.7], [0.132, 0.088, 5], [0.17, 0.15, 5.2], [0.2, 0.166, 5.25], [0.236, 0.21, 5.3], [0.268, 0.172, 5.3], [0.305, 0.188, 5.35], [0.335, 0.186, 5.4], [0.372, 0.235, 5.45], [0.42, 0.31, 5.5], [0.442, 0.25, 5.5], [0.466, 0.215, 5.5], [0.5, 0.135, 5.5], [0.535, 0.07, 5.4], [0.575, 0.015, 5.2]] },
+  { steep: 1.75, line: [[0.05, 0.01, 4.4], [0.09, 0.036, 4.7], [0.132, 0.088, 5], [0.17, 0.15, 5.2], [0.2, 0.166, 5.25], [0.236, 0.21, 5.3], [0.268, 0.172, 5.3], [0.305, 0.188, 5.35], [0.335, 0.186, 5.4], [0.366, 0.235, 5.45], [0.395, 0.3, 5.5], [0.416, 0.35, 5.5], [0.44, 0.3, 5.5], [0.466, 0.235, 5.5], [0.5, 0.145, 5.5], [0.535, 0.07, 5.4], [0.575, 0.015, 5.2]] },
   // Its spurs, which come down toward the lake with a cirque between each two.
-  { steep: 1.35, line: [[0.42, 0.31, 5.5], [0.408, 0.2, 4.8], [0.385, 0.1, 4.2], [0.37, 0.03, 3.5]] },
+  { steep: 1.35, line: [[0.416, 0.35, 5.5], [0.408, 0.21, 4.8], [0.385, 0.1, 4.2], [0.37, 0.03, 3.5]] },
   { steep: 1.3, line: [[0.236, 0.21, 5.3], [0.232, 0.12, 4.7], [0.212, 0.04, 3.9]] },
   { steep: 1.3, line: [[0.305, 0.188, 5.35], [0.318, 0.1, 4.7], [0.31, 0.04, 4]] },
   { steep: 1.3, line: [[0.466, 0.215, 5.5], [0.478, 0.11, 4.8], [0.47, 0.03, 4]] },
@@ -47,7 +47,7 @@ const SOUTH: Strip = { turn: 0.519, half: 0.36, up: 0.066, rows: 96, near: 4, fa
   { steep: 0.5, line: [[-0.36, 0.018, 11], [-0.25, 0.02, 11], [-0.17, 0.0175, 11], [-0.1, 0.004, 10.5]] },
   { steep: 0.45, line: [[0.3, 0.016, 15], [0.05, 0.018, 15], [-0.06, 0.0195, 15.2], [-0.15, 0.015, 15], [-0.36, 0.019, 15]] },
   // It leans: a face toward the open water, and a long back away from it.
-  { steep: 1.9, line: [[-0.05, 0.012, 19], [-0.005, 0.02, 19.2], [0.03, 0.035, 19.4], [0.052, 0.068, 19.5], [0.074, 0.062, 19.5], [0.1, 0.043, 19.5], [0.128, 0.0385, 19.5], [0.15, 0.047, 19.5], [0.172, 0.036, 19.4], [0.23, 0.024, 19.2], [0.31, 0.012, 19]] },
+  { steep: 1.9, line: [[-0.05, 0.012, 19], [-0.005, 0.02, 19.2], [0.024, 0.036, 19.4], [0.05, 0.063, 19.5], [0.085, 0.061, 19.5], [0.112, 0.045, 19.5], [0.128, 0.0385, 19.5], [0.15, 0.047, 19.5], [0.172, 0.036, 19.4], [0.23, 0.024, 19.2], [0.31, 0.012, 19]] },
   { steep: 1.5, line: [[0.052, 0.068, 19.5], [0.056, 0.038, 18.6], [0.05, 0.02, 17.4]] },
   { steep: 1.5, line: [[0.15, 0.047, 19.5], [0.145, 0.03, 18.5], [0.13, 0.016, 17.2]] },
 ] };
@@ -116,7 +116,8 @@ function ground(x: number, z: number, all: Piece[], rough: number, near: number,
     cut += much * (i < 3 ? n : n * (0.5 + cut));
     much *= 0.52; f *= 2.13;
   }
-  h *= 1 - rough * 0.36 * (1 - Math.min(1, cut * 1.25));
+  // Less so at the very top, which is one great head and not a bundle of needles.
+  h *= 1 - rough * (0.36 - 0.2 * step(1.1, 1.6, h)) * (1 - Math.min(1, cut * 1.25));
   if (falls) {
     const k = Math.abs(x - HANGS.x - 0.1 * (z - HANGS.z)) / 0.13, back = z - HANGS.z;
     if (k < 2.4 && back > -1.1) {

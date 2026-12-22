@@ -37,9 +37,9 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   ground = mix(ground, mix(vec3(0.27, 0.265, 0.28), vec3(0.42, 0.4, 0.4), 0.5 * grain + 0.5 * noise(vec2(X * 60.0, h * 300.0 + X * 90.0))), smoothstep(0.075, 0.105, up_ + 0.05 * (grain - 0.5) + 0.05 * (0.7 - n.y)) * (1.0 - warm_));
   // Snow lies all summer in the gullies high up. In autumn it comes down from the tops, in winter it lies on all that is not too steep.
   float cold = max(uYear.x, max(0.42 * uYear.y, max(0.62 * uYear.z, 0.55 * uYear.w)));
-  float snows = smoothstep(0.0, 0.3, 2.1 * deep_ + 1.3 * n.y + 0.3 * (grain - 0.5) + 3.0 * min(up_, 0.24) - mix(1.36, 0.82, cold)) * (1.0 - warm_) * smoothstep(0.02, 0.05, up_ + 0.05 * uYear.x);
+  float snows = smoothstep(-0.1, 0.45, 2.1 * deep_ + 1.3 * n.y + 0.16 * (grain - 0.5) + 3.0 * min(up_, 0.24 + 0.1 * uYear.x) - mix(1.36, 0.82, cold)) * (1.0 - warm_) * smoothstep(0.02, 0.05, up_ + 0.05 * uYear.x);
   // The snow lies under the trees, so where the forest is it is darker, more in some places than in others.
-  snows *= 1.0 - (1.0 - warm_) * (1.0 - smoothstep(0.035, 0.075, up_ + 0.04 * (noise(vec2(X * 70.0, h * 160.0)) - 0.5))) * (0.55 + 0.35 * smoothstep(0.3, 0.7, 0.4 * grain + 0.6 * noise(vec2(X * 170.0, h * 420.0))));
+  snows *= 1.0 - (1.0 - warm_) * (1.0 - smoothstep(0.035, 0.075, up_ + 0.04 * (noise(vec2(X * 70.0, h * 160.0)) - 0.5))) * (0.62 + 0.22 * noise(vec2(X * 150.0, h * 330.0)));
   // The ways to the sun and to the moon: across, up and toward the eye.
   float sunX = (sunTurn(uMinute) - t) * TAU, sunUp = radians(max(a, 0.0)), moonX = (uLuna.x - p.x) * uWide / ROUND * TAU, moonUp = radians(max((uLuna.y - SHORE) / (uCeil - SHORE) * uTop, 0.0));
   float bySun = max(dot(n, vec3(sin(sunX) * cos(sunUp), sin(sunUp), -cos(sunX) * cos(sunUp))), 0.0), byMoon = max(dot(n, vec3(sin(moonX) * cos(moonUp), sin(moonUp), -cos(moonX) * cos(moonUp))), 0.0);
@@ -50,7 +50,7 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   ink += stuff * late_ * mix(vec3(0.17, 0.12, 0.34), vec3(0.56, 0.23, 0.36), smoothstep(-8.0, -1.0, a) * (0.35 + 0.65 * smoothstep(0.02, 0.2, h))) * open_ * 0.95;
   // Moonlight has little colour, and lies on the slopes that lean toward it.
   vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.88, 0.92, 1.0), 0.75) * uLuna.z * (1.0 - day) * (1.0 - 0.85 * veil);
-  ink += (0.55 + 0.45 * snows) * stuff * silver * (0.03 + 0.3 * byMoon * byMoon);
+  ink += (0.9 + 0.1 * snows) * stuff * silver * (0.05 + 0.28 * byMoon * byMoon) * (1.0 - 0.35 * lights);
   // The northern lights: each slope takes the light of the curtains that hang over the side it leans to, so it moves as they do.
   vec3 green_ = vec3(0.0);
   if (lights > 0.0) {
@@ -68,17 +68,17 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   }
   // The waterfall leaves its valley over the edge and falls slowly, as what is far off does. In winter it is blue ice.
   float v = (h - ${f(FALLS.foot)}) / ${f(FALLS.top - FALLS.foot)}, x = X - ${f(FALLS.x)} - 0.0012 * sin(h * 90.0), still_ = uLand.x, px = uPixel;
-  vec3 water = vec3(0.9, 0.95, 1.0) * (amb * 1.1 + key * 0.5 + silver * 0.75 + (green_ * 2.2 + 0.1 * uNight * lights) + late_ * vec3(0.3, 0.2, 0.32));
+  vec3 water = vec3(0.9, 0.95, 1.0) * (amb * 1.1 + key * 0.5 + silver * 0.3 + (green_ * 1.4 + 0.1 * uNight * lights) + late_ * vec3(0.3, 0.2, 0.32));
   if (abs(x) < 0.035 && v > -0.6 && v < 1.03 && warm_ < 0.5) {
-    float wide = (0.0011 + 0.0011 * (1.0 - v)) * (1.0 + 0.7 * still_), run = noise(vec2(x * 1500.0 + 40.0, h * 230.0 + (1.0 - still_) * steadily(150.0)));
+    float wide = (0.0008 + 0.001 * (1.0 - v)) * (1.0 + 0.7 * still_), run = noise(vec2(x * 1500.0 + 40.0, h * 230.0 + (1.0 - still_) * steadily(150.0)));
     float sheet = (1.0 - smoothstep(wide * 0.5, wide * 1.3 + px, abs(x + 0.0007 * (run - 0.5)))) * smoothstep(-0.03, 0.02, v) * smoothstep(1.03, 0.98, v);
-    ink = mix(ink, mix(water * (0.6 + 0.55 * run), water * vec3(0.52, 0.78, 0.98) * (0.65 + 0.5 * noise(vec2(x * 1900.0, h * 60.0))), still_), sheet * (0.65 + 0.35 * max(run, still_)));
+    ink = mix(ink, mix(water * (0.6 + 0.55 * run), water * vec3(0.52, 0.78, 0.98) * (0.65 + 0.5 * noise(vec2(x * 1900.0, h * 60.0))), still_), sheet * (0.45 + 0.5 * run));
     // Mist stands at its foot and drifts.
     float drift_ = noise(vec2(X * 130.0 - steadily(9.0), h * 170.0 - steadily(14.0)));
     ink = mix(ink, water * 0.8, (1.0 - still_) * 0.75 * exp(-x * x * 9000.0 / (1.0 + 1.5 * max(v, 0.0)) - max(v, 0.0) * 5.5 - max(-v, 0.0) * 6.0) * (0.35 + 0.9 * drift_));
   }
   // The air in front of them, thickest low down.
-  float air_ = mix(0.06 + mix(0.42, 0.74, south_) * off_ + (0.14 * (1.0 - south_) + 0.2 * off_) * exp(-h * 26.0), 0.96, thick);
+  float air_ = mix(0.06 + mix(0.42, 0.74, south_) * off_ + (0.4 * (1.0 - south_) + 0.2 * off_) * exp(-h * 30.0), 0.96, thick);
   return mix(c, mix(ink, haze, air_), on);
 }
 `;
