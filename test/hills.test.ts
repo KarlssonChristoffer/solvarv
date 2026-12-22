@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { beforeAll, expect, test } from "vitest";
+import { COLUMNS, FALLS, LOW, Peaks, STRIPS, lowestSun, peaksAt, upOf } from "../src/peaks";
 import { FAR, LANDSCAPE } from "../src/scene-day";
 import { HORIZON, parseDay, solarDay, sunDay, type Place } from "../src/sun";
 
@@ -29,8 +30,8 @@ const MATHS = `
   function hash(p) { let x = f32(fract(f32(p[0] * 123.34))), y = f32(fract(f32(p[1] * 456.21))); const d = f32(x * (x + 45.32) + y * (y + 45.32)); x = f32(x + d); y = f32(y + d); return fract(f32(x * y)); }
 `;
 // Every function but the ridges' own is left as it is. That one ends in a vector times a number, which is taken apart.
-const ridges = () => body("ridges").replace(/return V\((.*)\) \* (.*);/, "return [$1].map((h) => h * $2);");
-const parts = ["steps_", "oneR", "hillR", "fells", "fell", "beyond", "nearR", "bayR", "pointR", "groundR", "rowOf_", "standR", "northR", "planted"].map(body).join("\n");
+const ridges = () => body("ridges").replace(/return V\((.*?)\) \* (\(uCeil.*);/, "return [$1].map((h) => h * $2);");
+const parts = ["steps_", "oneR", "hillR", "outR", "awayR", "nearR", "bayR", "pointR", "groundR", "rowOf_", "standR", "northR", "planted"].map(body).join("\n");
 const tallest = new Function("t", `${MATHS}${parts}\n${ridges()}
   ${line("vec3 hills = ")} ${line("float h0 = ")} ${line("float h1 = ")}
   return { hills: Math.max(h0, h1, h2), plain: Math.max(...hills), shore: groundR(t), water: bayR(t) + (nearR(t) > 0 ? pointR(t) : 0) };`) as (t: number) => { hills: number; plain: number; shore: number; water: number };
@@ -42,19 +43,35 @@ const STOCKHOLM: Place = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" 
 /** How much of the sun the hills hide at a height, by the shader's lines, and which way it stands at a minute. */
 const sunk = (() => {
   const place = /sun = vec2\(onScreen\(sunTurn\(uMinute\)\), (.*)\);/.exec(LANDSCAPE)![1]!;
-  const how = /sunk = (.*);/.exec(FAR)![1]!, hidden = /hidden = (smoothstep\(.*\));/.exec(FAR)![1]!;
+  const how = /sunk = (.*);/.exec(FAR)![1]!, hidden = /hidden = max\((smoothstep\(.*?\)), shut_\);/.exec(FAR)![1]!;
   return new Function("a", "t", "uTop", "uLat", `${MATHS}${parts}\n${ridges()}
     const heightOf = (a) => SHORE + (a + 0.833) / uTop * (uCeil - SHORE);
-    let tall = fells(), ts = t, there = ridges(t), sun = [0, ${js(place)}], sunk = ${js(how)};
+    let ts = t, there = ridges(t), sun = [0, ${js(place)}], sunk = ${js(how)};
     return { sunk, hidden: ${js(hidden)} };`) as (a: number, t: number, top: number, lat: number[]) => { sunk: number; hidden: number };
 })();
 const top = (p: Place) => 90 - Math.max(0, Math.abs(p.lat) - 23.44);
 const lat = (p: Place) => [Math.sin((p.lat * Math.PI) / 180), Math.cos((p.lat * Math.PI) / 180)];
-/** How high the mountains in the north stand, the near ones and those behind them, so many degrees from due north. */
-const mountains = (() => {
-  const at = new Function("t", "uTop", "uLat", `${MATHS}${parts} let tall = fells(); return Math.max(fell(t, tall), beyond(t, tall));`) as (t: number, top: number, lat: number[]) => number;
-  return (degrees: number, p: Place) => at((degrees / 360 + 1) % 1, top(p), lat(p));
-})();
+/** The top of the high ground in each column of a strip, as it was worked out, up from the horizon. */
+const peaks = new Peaks();
+beforeAll(() => { peaks.advance(); }, 60000);
+function crest(strip: number, column: number): number {
+  const s = STRIPS[strip]!, from = STRIPS.slice(0, strip).reduce((n, k) => n + k.rows, 0);
+  let row = s.rows - 1;
+  while (row >= 0 && peaks.pixels[((from + row) * COLUMNS + column) * 4 + 3]! < 64) row--;
+  return ((row + 1) / s.rows) * s.up;
+}
+/** How high the mountains stand at a latitude, so many degrees from due north, 0 to 360: `peaksAt` on what is worked out. */
+function mountains(degrees: number, latitude: number): number {
+  const [wall, left, south] = peaksAt(latitude);
+  for (const [i, s] of STRIPS.entries()) {
+    const x = ((((degrees / 360 - s.turn + 1.5) % 1) + 1) % 1 - 0.5) * ROUND, column = Math.floor((x / s.half + 1) / 2 * COLUMNS);
+    if (Math.abs(x) >= s.half) continue;
+    const top = crest(i, column);
+    return i === 0 ? top * (x > 0 ? wall : left) : Math.min(top, LOW) + Math.max(0, top - LOW) * south;
+  }
+  return 0;
+}
+const HALF_SUN = 0.034 / 1.22;
 /** The sun's height and the way to it, 0 to 1 round from north, so many minutes after its highest. */
 function sunAt(day: string, p: Place, after: number) {
   const { declination } = solarDay(parseDay(day), p), h = (after / 1440) * 2 * Math.PI, lat = (p.lat * Math.PI) / 180, dec = declination;
@@ -73,7 +90,10 @@ test("the far hills are low all the way round, with their trees, so the sun and 
 test("the near shore is solid only low down, and lies between the horizon and the islets", () => {
   expect(Math.max(...round.map((r) => r.shore))).toBeLessThan(0.018);
   const water = round.map((r) => r.water);
-  expect(Math.min(...water)).toBeGreaterThan(0.008);
+  // In the south the lake goes on, and there it is out at the horizon.
+  const round_ = water.filter((_, i) => Math.abs(i / STEPS - 0.5014) > 11 / 360);
+  expect(Math.min(...round_)).toBeGreaterThan(0.008);
+  for (let i = 0; i < STEPS; i++) if (Math.abs(i / STEPS - 0.5014) < 5 / 360) expect(water[i]).toBeLessThan(0.0015);
   expect(Math.max(...water)).toBeLessThan(0.03);
   // Points and bays, and not one even edge.
   expect(Math.max(...water) - Math.min(...water)).toBeGreaterThan(0.012);
@@ -107,27 +127,65 @@ test("some of the low sun is seen between the trees, whichever way it stands", (
   expect(shut, "degrees from north where the wood is shut").toEqual([]);
 });
 
-test("the mountains stand in the north only, clear of every place the sun sets in Stockholm", () => {
-  for (let d = 33; d <= 327; d += 0.25) expect(mountains(d, STOCKHOLM), `${d} degrees from north`).toBeLessThan(1e-6);
-  const west = Math.max(...Array.from({ length: 330 }, (_, i) => mountains(-i / 10, STOCKHOLM))), east = Math.max(...Array.from({ length: 330 }, (_, i) => mountains(i / 10, STOCKHOLM)));
-  // Two peaks that are not alike, and a wide valley between them.
-  expect(west).toBeGreaterThan(0.07);
-  expect(west).toBeLessThanOrEqual(0.09);
-  expect(east).toBeGreaterThan(0.05);
-  expect(Math.abs(west - east)).toBeGreaterThan(0.01);
-  for (let d = -2; d <= 2; d += 0.25) expect(mountains(d, STOCKHOLM)).toBeLessThan(0.4 * east);
-  for (let d = -10; d <= 10; d += 0.25) expect(mountains(d, KIRUNA)).toBeLessThan(0.02);
+// Which ways are free of the sun: from the smallest azimuth it rises at, at midsummer, to due north, on both sides. Up to 61 north
+// the wall and the range to the left of it stand inside that. North of there the summer sun comes round so far that a grand wall
+// can't keep clear of it, and that is chosen: the sun goes behind it for a while after midnight.
+const risesAt = (latitude: number) => { for (let d = 0; d < 90; d += 0.1) if (lowestSunOfSummer(latitude, d) > HORIZON) return d; return 90; };
+/** How high the midsummer sun stands when it is that way, in degrees from north. */
+const lowestSunOfSummer = (latitude: number, d: number) => lowestSun(latitude, d);
+
+test("no high ground stands where the sun rises or sets, from 55 north to 61", () => {
+  for (const latitude of [55, 57, 59.33, 60, 61]) {
+    const free = risesAt(latitude);
+    expect(free, `${latitude}`).toBeGreaterThan(30);
+    for (let d = free; d <= 360 - free; d += 0.25) {
+      const h = mountains(d, latitude);
+      if (h <= 0.0185) continue;
+      // What stands higher there than the hills do is under the path of the sun on every day of the year.
+      const sun = upOf(lowestSun(latitude, d > 180 ? 360 - d : d), latitude) - HALF_SUN;
+      expect(sun - h, `${latitude} north, ${d.toFixed(1)} degrees from north, ${h.toFixed(3)} high`).toBeGreaterThan(0);
+    }
+  }
 });
 
-test("the midsummer sun goes clear over the mountains wherever it reaches them", () => {
-  for (const latitude of [60, 60.7, 61.5, 62.5, 63.8, 65, 65.6, 66.6, 67.85, 69.6, 71, 78]) {
-    const place: Place = { ...KIRUNA, lat: latitude };
-    for (let after = 480; after <= 960; after += 2) {
-      const { a, t } = sunAt("2026-06-20", place, after);
-      if (a < HORIZON) continue;
-      const sun = ((a - HORIZON) / top(place)) * (CEILING - SHORE), from = t > 0.5 ? (t - 1) * 360 : t * 360, over = mountains(from, place);
-      if (over > 0.018) expect(sun - over, `${latitude} north, ${from.toFixed(0)} degrees from north`).toBeGreaterThan(0.009);
-    }
+test("the south is low enough for the winter sun at every latitude, and has one mountain where there is room for it", () => {
+  for (const latitude of [45, 55, 57, 58.4, 59.33, 60, 61, 62, 63, 64, 65, 66, 67.85, 70]) for (let d = 160; d < 210; d += 0.25) {
+    const h = mountains(d, latitude);
+    if (h > 0.0185) expect(upOf(lowestSun(latitude, 360 - d > 180 ? d : 360 - d), latitude) - HALF_SUN - h, `${latitude} north, ${d} from north`).toBeGreaterThan(0);
+  }
+  const at = (d: number) => mountains(d, STOCKHOLM.lat), all = Array.from({ length: 200 }, (_, i) => 165 + i / 5), peak = all.reduce((a, b) => (at(b) > at(a) ? b : a));
+  expect(at(peak)).toBeGreaterThan(0.04);
+  expect(peak).toBeGreaterThan(186);
+  expect(peak).toBeLessThan(196);
+  for (let d = 168; d <= 184; d += 0.5) expect(at(d)).toBeLessThan(0.0185);
+});
+
+test("the wall in the north is tall, stands to the right, and leaves the valley due north open", () => {
+  const right = Math.max(...Array.from({ length: 330 }, (_, i) => mountains(i / 10, STOCKHOLM.lat))), left = Math.max(...Array.from({ length: 330 }, (_, i) => mountains(360 - (i + 1) / 10, STOCKHOLM.lat)));
+  expect(right).toBeGreaterThan(0.22);
+  expect(left).toBeGreaterThan(0.05);
+  expect(left).toBeLessThan(0.5 * right);
+  for (const latitude of [STOCKHOLM.lat, KIRUNA.lat]) for (let d = -2.5; d <= 2.5; d += 0.25) expect(mountains((d + 360) % 360, latitude), `${d}`).toBeLessThan(0.02);
+  // The waterfall comes over an edge that is there, with the mountain higher behind it.
+  const falls = (FALLS.x / ROUND) * 360;
+  expect(mountains(falls, STOCKHOLM.lat)).toBeGreaterThanOrEqual(FALLS.top - 0.006);
+});
+
+test("in Kiruna the midsummer sun comes down in the north-west and stands free due north, and goes behind the wall only after that", () => {
+  const behind: number[] = [];
+  for (let after = 480; after <= 960; after += 1) {
+    const { a, t } = sunAt("2026-06-20", KIRUNA, after), from = t * 360;
+    if (upOf(a, KIRUNA.lat) < mountains(from, KIRUNA.lat)) behind.push(after - 720);
+  }
+  // Minutes after the sun is lowest.
+  expect(Math.min(...behind)).toBeGreaterThan(15);
+  expect(Math.max(...behind)).toBeLessThan(160);
+});
+
+test("where the noon sun stands in the north, the mountains are under it", () => {
+  for (const latitude of [-20, -33.87, -41, -45, -54.8]) for (let d = -33; d <= 33; d += 0.5) {
+    const h = mountains((d + 360) % 360, latitude);
+    if (h > 0.0185) expect(upOf(lowestSun(latitude, Math.abs(d)), latitude) - h, `${latitude}, ${d} from north`).toBeGreaterThan(0);
   }
 });
 

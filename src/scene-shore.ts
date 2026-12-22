@@ -13,17 +13,21 @@ export const WOODS = `precision highp sampler2DArray;
 uniform sampler2DArray uTrees;
 const vec4 FIRST = ${vec(ORDER.map(from))}, MANY = ${vec(ORDER.map((k) => COUNTS[k]!))};
 const vec4 WIDE = ${vec(frames.map((f) => f.wide))}, LOW = ${vec(frames.map((f) => f.low))}, HIGH = ${vec(frames.map((f) => f.high))};
+// How near the far shore is that way: 1 all round, but in the south the lake goes on, and there the shore runs away on both sides
+// and is lost in the distance, 0. The way to the middle of that opening a little east of south.
+float outR(float t) { float w = t * 360.0 - 180.5; return w < 0.0 ? -w - 0.5 : w; }
+float awayR(float t) { return smoothstep(6.9, 8.1, outR(t) + 1.6 * (oneR(t, 40.0, 5.0) - 0.5)); }
 // How far out on a point that way is: 0 in the bays, and 1 a little way in from its end. Two of the points are long, in
 // the north-west and the north-east.
 float nearR(float t) {
   float out_ = max(1.0 - abs(fract(t - ISLE_A + 0.5) - 0.5) / 0.03, 1.0 - abs(fract(t - ISLE_B + 0.5) - 0.5) / 0.026);
-  return clamp(max((oneR(t, 6.0, 11.0) - 0.45) / 0.3, 1.6 * out_), 0.0, 1.0);
+  return clamp(max((oneR(t, 6.0, 11.0) - 0.45) / 0.3, 1.6 * out_), 0.0, 1.0) * smoothstep(8.0, 14.0, outR(t));
 }
 // How far under the horizon the water meets the land in the bays, and how much further down on the points before them.
-float bayR(float t) { return 0.0082 + 0.0075 * smoothstep(0.25, 0.75, oneR(t, 6.0, 4.0)) + 0.001 * oneR(t, 47.0, 2.0); }
+float bayR(float t) { return mix(0.001, 0.0082 + 0.0075 * smoothstep(0.25, 0.75, oneR(t, 6.0, 4.0)) + 0.001 * oneR(t, 47.0, 2.0), awayR(t)); }
 float pointR(float t) { return 0.0052 + 0.0068 * smoothstep(0.2, 0.8, oneR(t, 3.0, 2.0)); }
 // How high the ground is behind the water's edge with that wood on it. It is all of the shore that nothing shines through.
-float groundR(float t) { return (0.002 * oneR(t, 7.0, 3.0) + 0.0075 * oneR(t, 150.0, 1.0)) * (0.4 + 0.6 * uLand.y); }
+float groundR(float t) { return (0.002 * oneR(t, 7.0, 3.0) + 0.0075 * oneR(t, 150.0, 1.0)) * (0.4 + 0.6 * uLand.y) * awayR(t); }
 // Those two depths here, worked out once for all the trees, and how far under the horizon the foot of the tree asked for last is.
 float bay_ = 0.0, wet_ = 0.0, foot_ = 0.0;
 // How dense and high a stand grows there, in the two rows behind (3) or in the nearest (9), and how far from the north it is. In the
@@ -44,7 +48,7 @@ vec4 planted(float row, float n) {
   float gap = (t + (k - 0.5) * 0.6 / many) * steps_(18.0), r_ = hash(vec2(floor(gap), 49.0)), way = abs(fract(gap) - 0.5 - (r_ - 0.5) * 0.35);
   float open_ = 1.0 - step((kind_ > 0.66 || h > 0.72 ? 0.26 : 0.17) + 0.12 * smoothstep(0.55, 0.8, fract(r_ * 9.0)), way), n_ = nearR(t);
   foot_ = row > 1.5 && n_ > 0.2 ? wet_ * (0.8 + 0.14 * g) : bay_ * (0.3 + 0.3 * row + 0.1 * g);
-  float tall = (0.0115 + 0.0095 * h + 0.0085 * h * h * h + 0.0125 * group) * (0.84 + 0.15 * n_) * mix(1.0, 0.4 + 0.18 * k, open_) * mix(0.38, 1.0, north_) * uLand.y;
+  float away_ = awayR(t), tall = (0.0115 + 0.0095 * h + 0.0085 * h * h * h + 0.0125 * group) * (0.84 + 0.15 * n_) * mix(1.0, 0.4 + 0.18 * k, open_) * mix(0.38, 1.0, north_) * sqrt(away_) * mix(0.6, 1.0, smoothstep(18.0, 30.0, abs(t * 360.0 - 186.0))) * uLand.y;
   return vec4((k - 0.5) * 0.6, tall * grows, uLand.w > 0.5 ? 2.0 : kind_ < 0.5 ? 0.0 : kind_ > 0.66 ? 2.0 : h > 0.72 && open_ < 0.5 ? 1.0 : 3.0, fract(h * 17.0 + k));
 }
 // One small tree at q, which is 1 tall: the picture of a grown one in plain light. How much of the pixel it covers is the last.
@@ -105,7 +109,7 @@ vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, f
   // by how high and dense it is there and not by single trees, so it glides.
   if (y < HIDDEN_AT + 0.007) {
     if (lowSun <= 0.0) return c;
-    float north_ = northR(ts), high_ = (0.019 + 0.0125 * standR(ts, 3.0)) * mix(0.38, 1.0, north_) * uLand.y;
+    float north_ = northR(ts), high_ = (0.019 + 0.0125 * standR(ts, 3.0)) * mix(0.38, 1.0, north_) * awayR(ts) * uLand.y;
     hidden = 1.0 - (1.0 - hidden) * (1.0 - 0.5 * uLand.y * mix(0.35, 1.0, north_) * smoothstep(-0.026, 0.026, high_ - sun.y + SHORE));
     return c;
   }

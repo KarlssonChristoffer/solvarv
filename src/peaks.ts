@@ -31,7 +31,20 @@ const NORTH: Strip = { turn: 0, half: 0.6, up: 0.262, rows: 320, near: 2.9, far:
   { steep: 1, line: [[-0.335, 0.112, 9.8], [-0.32, 0.06, 8.8], [-0.3, 0.02, 7.8]] },
   { steep: 1, line: [[-0.43, 0.082, 9.6], [-0.44, 0.04, 8.8], [-0.43, 0.014, 8]] },
 ] };
-export const STRIPS = [NORTH];
+/** So high up in the south the low land reaches. What stands over it is the one mountain there. */
+export const LOW = 0.016;
+// Where the lake goes on: a tongue of land from the left, one from the right, and so on, each further off than the one before it.
+const SOUTH: Strip = { turn: 0.519, half: 0.36, up: 0.066, rows: 96, near: 4, far: 24, rough: 0.8, ridges: [
+  { steep: 0.5, line: [[-0.36, 0.014, 5.6], [-0.27, 0.0165, 5.8], [-0.2, 0.011, 5.7], [-0.155, 0.003, 5.5]] },
+  { steep: 0.5, line: [[0.36, 0.013, 7.6], [0.16, 0.0145, 7.8], [0.06, 0.018, 8], [-0.02, 0.012, 7.8], [-0.085, 0.003, 7.5]] },
+  { steep: 0.5, line: [[-0.36, 0.018, 11], [-0.25, 0.02, 11], [-0.17, 0.0175, 11], [-0.1, 0.004, 10.5]] },
+  { steep: 0.45, line: [[0.3, 0.016, 15], [0.05, 0.018, 15], [-0.06, 0.0195, 15.2], [-0.15, 0.015, 15], [-0.36, 0.019, 15]] },
+  // It leans: a face toward the open water, and a long back away from it.
+  { steep: 1.9, line: [[-0.05, 0.012, 19], [-0.005, 0.02, 19.2], [0.03, 0.035, 19.4], [0.052, 0.068, 19.5], [0.074, 0.062, 19.5], [0.1, 0.043, 19.5], [0.128, 0.0385, 19.5], [0.15, 0.047, 19.5], [0.172, 0.036, 19.4], [0.23, 0.024, 19.2], [0.31, 0.012, 19]] },
+  { steep: 1.5, line: [[0.052, 0.068, 19.5], [0.056, 0.038, 18.6], [0.05, 0.02, 17.4]] },
+  { steep: 1.5, line: [[0.15, 0.047, 19.5], [0.145, 0.03, 18.5], [0.13, 0.016, 17.2]] },
+] };
+export const STRIPS = [NORTH, SOUTH];
 /** How many columns every strip has. */
 export const COLUMNS = 1280;
 /** How many rows they have together, one strip over the other. */
@@ -71,7 +84,7 @@ type Piece = ReturnType<typeof pieces>[number];
 const HANGS = (() => { const z = 4.62; return { z, x: z * Math.tan(FALLS.x / FLAT), h: (FALLS.top * z) / FLAT }; })();
 
 /** How high the ground is at a place on the map, in kilometres. */
-function ground(x: number, z: number, all: Piece[], rough: number, falls: boolean): number {
+function ground(x: number, z: number, all: Piece[], rough: number, near: number, ends: number, falls: boolean): number {
   // The ridges wind, and so do the gullies down their sides.
   const wx = x + 0.2 * (noise(x * 1.7 + 9, z * 1.7) - 0.5) + 0.07 * (noise(x * 5.1, z * 5.1 + 40) - 0.5), wz = z + 0.34 * (noise(x * 1.5 + 70, z * 1.5 + 3) - 0.5) + 0.1 * (noise(x * 4.7 + 20, z * 4.7) - 0.5);
   let h = 0;
@@ -103,7 +116,8 @@ function ground(x: number, z: number, all: Piece[], rough: number, falls: boolea
   // It begins at the water's edge.
   // The valley due north is open all the way down to the water, for the midnight sun.
   const from = Math.abs((x / z) * FLAT) + 0.05 * (noise(x * 3.1, z * 3.1 + 8) - 0.5) + 0.024 * (cut - 0.5);
-  return h * step(2.95, 3.6, z) * (falls ? step(0.055, 0.15, from) : 1);
+  // And it comes down before the strip ends, or it would be cut off there.
+  return h * step(near * 1.02, near * 1.24, z) * step(ends - 0.045, ends - 0.15, from) * (falls ? step(0.055, 0.15, from) : 1);
 }
 
 /** Works the picture out a few columns at a time, so that nothing has to wait for it. Its rows go from the bottom up. Each
@@ -133,7 +147,7 @@ export class Peaks {
     // The ground along one way out, near to far, in steps that grow with the distance.
     const at = this.#lines.length, X = ((at + 0.5) / COLUMNS * 2 - 1) * s.half, slope = Math.tan(X / FLAT), line = new Float32Array(n), all = this.#all;
     if (at < COLUMNS) {
-      for (let i = 0; i < n; i++) { const z = s.near * (s.far / s.near) ** (i / (n - 1)); line[i] = ground(z * slope, z, all, s.rough, s === NORTH); }
+      for (let i = 0; i < n; i++) { const z = s.near * (s.far / s.near) ** (i / (n - 1)); line[i] = ground(z * slope, z, all, s.rough, s.near, s.half, s === NORTH); }
       this.#lines.push(line);
     }
     const c = this.#column;
@@ -177,11 +191,13 @@ export function lowestSun(lat: number, from: number): number {
 /** Where a height of the sun is in the picture, up from the horizon, with the midsummer sun at 0.93. */
 export const upOf = (a: number, lat: number) => ((a + 0.833) / (90 - Math.max(0, Math.abs(lat) - 23.44))) * 0.57;
 /** How tall the mountains stand at a latitude, as a part of what they are drawn: the wall to the right of north, what is to the left of
- *  it, and what is in the south. Where the noon sun stands in the north they stay under its path. In the far north the summer sun comes
+ *  it, and the mountain in the south, as far as it stands over `LOW`. Where the noon sun stands in the north they stay under its path. In the far north the summer sun comes
  *  down over the left ones, so those are not there; the wall is, and the sun goes behind it for a while after midnight. */
 export function peaksAt(lat: number): [wall: number, left: number, south: number] {
   const north = Math.abs(lat) < 50 || lat < 0 ? clamp((upOf(lowestSun(lat, 14), lat) - 0.06) / 0.262) : 1;
   // Where it is warm all year they are hills with a forest on them.
   const warm = 1 - 0.6 * (1 - step(35, 37, Math.abs(lat))), left = lat > 0 ? 1 - step(61, 61.8, lat) : 1;
-  return [Math.min(north, warm), Math.min(north, warm) * left, 1];
+  // What is in the south stands right under the path of the lowest noon sun.
+  const south = lat > -60 ? clamp((upOf(lowestSun(lat, 169), lat) - 0.031 - LOW) / 0.042, 0.05, 1.25) : 0.05;
+  return [Math.min(north, warm), Math.min(north, warm) * left, lat < 0 ? Math.min(1, south) : south];
 }

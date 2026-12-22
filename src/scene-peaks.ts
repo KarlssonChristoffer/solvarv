@@ -1,28 +1,35 @@
-import { COLUMNS, FALLS, ROWS, STRIPS } from "./peaks.js";
+import { COLUMNS, FALLS, LOW, ROWS, STRIPS } from "./peaks.js";
 
 const f = (v: number) => { const s = String(+v.toFixed(5)); return /[.e]/.test(s) ? s : `${s}.0`; };
-const NORTH = STRIPS[0]!;
+const NORTH = STRIPS[0]!, SOUTH = STRIPS[1]!;
 
 /** The light on the mountains. Their ground is a picture that `peaks.ts` works out once, and `uPeaks` has it: which way each
  *  slope leans, how deep its gullies are and how far off it stands. `uPeak` is how tall they are here: the wall in the north, what is to
  *  the left of it, and what is in the south. */
 export const PEAKS = `uniform sampler2D uPeaks; uniform vec4 uPeak;
 const float PEAK_FINE = ${f(COLUMNS / (2 * NORTH.half))}; // how many of its points a picture height is
+// How high up on its own ground a place in the picture is. In the south only what stands over the low land grows and shrinks.
+float oldUp(float t, float y) {
+  float X = fract(t + 0.5) - 0.5;
+  return abs(X) > 0.25 ? min(y, ${f(LOW)}) + max(y - ${f(LOW)}, 0.0) / uPeak.z : y / (X > 0.0 ? uPeak.x : uPeak.y);
+}
 // The ground of the mountains that way and that high, and how much of the pixel it covers, as it is stored.
 vec4 rocksAt(float t, float y, float blur) {
   float X = (fract(t + 0.5) - 0.5) * ROUND, tall = X > 0.0 ? uPeak.x : uPeak.y, v = y / max(tall, 0.001) / ${f(NORTH.up)};
-  if (abs(X) > ${f(NORTH.half)} || v > 1.0 || tall < 0.02) return vec4(0.0);
-  return textureLod(uPeaks, vec2(X / ${f(2 * NORTH.half)} + 0.5, max(v, 0.0) * ${f(NORTH.rows / ROWS)}), blur);
+  if (abs(X) < ${f(NORTH.half)}) return v > 0.98 || tall < 0.02 ? vec4(0.0) : textureLod(uPeaks, vec2(X / ${f(2 * NORTH.half)} + 0.5, max(v, 0.0) * ${f(NORTH.rows / ROWS)}), blur);
+  X = (fract(t - ${f(SOUTH.turn - 0.5)}) - 0.5) * ROUND; v = oldUp(t, y) / ${f(SOUTH.up)};
+  if (abs(X) > ${f(SOUTH.half)} || v > 1.0) return vec4(0.0);
+  return textureLod(uPeaks, vec2(X / ${f(2 * SOUTH.half)} + 0.5, ${f(NORTH.rows / ROWS)} + ${f(SOUTH.rows / ROWS)} * max(v, 0.01 * exp2(blur))), blur);
 }
 // How much of a sun that stands there they hide.
 float shutBy(float t, float y) { return smoothstep(0.1, 0.45, rocksAt(t, y, 4.0).a); }
 vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
-  float on = min(1.0, m.a * 1.992), X = (fract(t + 0.5) - 0.5) * ROUND, tall = X > 0.0 ? uPeak.x : uPeak.y, h = y / tall;
+  float on = min(1.0, m.a * 1.992), X = (fract(t + 0.5) - 0.5) * ROUND, h = oldUp(t, y), south_ = step(2.0, abs(X));
   vec3 n = vec3((m.rg * 255.0 - 128.0) / 127.0, 0.0);
   n.z = sqrt(max(0.0, 1.0 - dot(n, n)));
   float deep_ = (m.b * 255.0 - 128.0) / 127.0, off_ = 1.0 - clamp((m.a * 255.0 - 128.0) / 127.0, 0.0, 1.0), grain = noise(vec2(X, y) * 620.0);
   // How high up it is on its mountain: what stands further off is higher than it looks.
-  float up_ = h * mix(0.6, 2.6, off_) , warm_ = uLand.w;
+  float up_ = h * mix(0.6, 2.6, off_), warm_ = uLand.w;
   // Forest to the tree line, heath over it, then bare rock with darker bands across it.
   vec3 ground = mix(mix(vec3(0.05, 0.085, 0.055), vec3(0.05, 0.13, 0.05), warm_), mix(vec3(0.17, 0.19, 0.09), vec3(0.33, 0.17, 0.08), uYear.y), smoothstep(0.04, 0.06, up_ + 0.03 * (grain - 0.5) - 0.05 * deep_) * (1.0 - warm_));
   ground = mix(ground, mix(vec3(0.27, 0.265, 0.28), vec3(0.42, 0.4, 0.4), 0.5 * grain + 0.5 * noise(vec2(X * 60.0, h * 300.0 + X * 90.0))), smoothstep(0.075, 0.105, up_ + 0.05 * (grain - 0.5) + 0.05 * (0.7 - n.y)) * (1.0 - warm_));
@@ -60,7 +67,7 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
     ink = mix(ink, water * 0.8, (1.0 - still_) * 0.75 * exp(-x * x * 9000.0 / (1.0 + 1.5 * max(v, 0.0)) - max(v, 0.0) * 5.5 - max(-v, 0.0) * 6.0) * (0.35 + 0.9 * drift_));
   }
   // The air in front of them, thickest low down.
-  float air_ = mix(0.06 + 0.42 * off_ + (0.14 + 0.2 * off_) * exp(-h * 26.0), 0.96, thick);
+  float air_ = mix(0.06 + mix(0.42, 0.74, south_) * off_ + (0.14 * (1.0 - south_) + 0.2 * off_) * exp(-h * 26.0), 0.96, thick);
   return mix(c, mix(ink, haze, air_), on);
 }
 `;

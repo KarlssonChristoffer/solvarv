@@ -54,8 +54,9 @@ export const drowned = (at: number, deep: number) => Math.abs(at) < ROUND * (at 
 function rowAt(x: number, r: number): number {
   const near = 2 ** (r / 6), tall = 0.2 * near, wide = 1.6 * tall, cell = x / wide + 7.3 * hash(r, 201), i = Math.floor(cell), h = hash(i, r + 211);
   const fx = ((i + 0.5 - cell) * wide + x) * 1.7 / near, fy = 1.73 / near;
-  if (noise(fx * 0.45 + 3, fy * 0.45 + 3) < 0.3 + 0.12 * h || Math.hypot(fx - (HEARTH_X * 1.7) / HEARTH_DEEP, fy - 1.73 / HEARTH_DEEP) < 2.7) return 0;
-  return tall * Math.max(0, (0.55 + 0.3 * h) * (1 - 2.4 * (cell - i - 0.5) ** 2) + 0.25 * ((h * 31) % 1));
+  const bare = noise(fx * 0.45 + 3, fy * 0.45 + 3) - 0.3 - 0.12 * h, low = Math.min(1, Math.max(0, (bare - 0.05) / 0.2)), steep = 4.6 - 2.2 * low * low * (3 - 2 * low);
+  if (bare < 0 || Math.hypot(fx - (HEARTH_X * 1.7) / HEARTH_DEEP, fy - 1.73 / HEARTH_DEEP) < 2.7) return 0;
+  return tall * Math.max(0, (0.55 + 0.3 * h) * (1 - steep * (cell - i - 0.5) ** 2) + 0.25 * ((h * 31) % 1));
 }
 /** How high what lives on the ground goes over it there, in picture heights: it follows the plants up and
  *  down, on their lower twigs, so that their tops hide its feet. On open ground and on snow that is 0. */

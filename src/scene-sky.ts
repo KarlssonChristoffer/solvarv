@@ -269,7 +269,7 @@ float noiseR(float t, float f, float o, float y) {
 // does the moon, and a hill as tall as a finger's width would take the last hour of the day away. What the sun is
 // hidden by is asked here too, so the two can't come apart.
 vec3 ridges(float t) {
-  return vec3(0.003 + 0.0145 * smoothstep(0.22, 0.8, hillR(t, 1.25, 40.0)), 0.002 + 0.0125 * smoothstep(0.22, 0.8, hillR(t, 2.1, 3.0)), 0.0015 + 0.0085 * smoothstep(0.25, 0.8, hillR(t, 2.9, 21.0))) * (uCeil - SHORE) / 0.57;
+  return vec3(0.003 + 0.0145 * smoothstep(0.22, 0.8, hillR(t, 1.25, 40.0)), 0.002 + 0.0125 * smoothstep(0.22, 0.8, hillR(t, 2.1, 3.0)), 0.0015 + 0.0085 * smoothstep(0.25, 0.8, hillR(t, 2.9, 21.0))) * (uCeil - SHORE) / 0.57 * mix(1.0, smoothstep(0.026, 0.05, abs(t - 0.514)), 0.97);
 }
 ${PEAKS}${WOODS}vec3 far(vec2 p, vec4 rock) {
 ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
