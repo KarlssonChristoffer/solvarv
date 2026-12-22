@@ -188,12 +188,14 @@ export class Peaks {
       const up = (line[i]! / z) * FLAT / s.up * s.rows;
       if (up <= top || line[i]! <= 0) continue;
       // Which way the ground leans, and how it lies to what is round it.
-      const across = (r[i]! - l[i]!) / (2 * wide * z), out = (line[i + 1]! - line[i - 1]!) / (z * (grow - 1 / grow)), long = 1 / Math.sqrt(1 + across * across + out * out);
+      const across = ((r[i]! - l[i]!) / (2 * wide * z)) * (s === SOUTH ? 1.8 : 1), out = (line[i + 1]! - line[i - 1]!) / (z * (grow - 1 / grow)), long = 1 / Math.sqrt(1 + across * across + out * out);
       const round = (l5[i]! + r5[i]! + line[Math.max(0, i - 6)]! + line[Math.min(n - 1, i + 6)]!) / 4 - line[i]!;
-      // In the south mist lies in the valley behind each ridge, so its crest stands out against the pale foot of the next.
+      // In the south mist lies in the valley behind each ridge, so its crest stands out against the pale foot of the next. The
+      // air is clear round the mountain's head, and its two sides lean more than they do, or the light on them would not be told apart.
       if (s === SOUTH) { if (z > seen * 1.1) base = top; seen = z; }
-      const mist = s === SOUTH ? 0.4 * Math.exp(-(top - base) / 5) : 0;
-      const now = [clamp(128 - 127 * across * long, 0, 255), clamp(128 + 127 * long, 0, 255), clamp(128 + (900 * round) / z * 5 + (s === SOUTH ? 92 * step(0.036, 0.08, (line[i]! / z) * FLAT) : 0), 0, 255), 128 + 127 * Math.max(0, 1 - Math.log(z / s.near) / Math.log(s.far / s.near) - mist)];
+      const south = s === SOUTH, high = south ? step(0.036, 0.08, (line[i]! / z) * FLAT) : 0, mist = south ? 0.4 * Math.exp(-(top - base) / 5) - 0.3 * high : 0;
+      const off = (Math.log(z / s.near) / Math.log(s.far / s.near)) ** (south ? 1.35 : 1);
+      const now = [clamp(128 - 127 * across * long, 0, 255), clamp(128 + 127 * long, 0, 255), clamp(128 + (900 * round) / z * 5 + 92 * high, 0, 255), 128 + 127 * clamp(1 - off - mist)];
       const from = top;
       for (; row < s.rows && row + 0.5 <= up; row++) { const k = clamp((row + 0.5 - from) / Math.max(up - from, 0.5)); put(row, [0, 1, 2, 3].map((j) => mix(last[j]!, now[j]!, up - from > 3 && z > s.near * 1.02 && from > 0 && k < 1 ? 0.5 + 0.5 * k : 1)), 1); }
       last = now; top = up;

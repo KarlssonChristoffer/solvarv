@@ -80,6 +80,6 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   }
   // The air in front of them, thickest low down.
   float air_ = mix(0.06 + mix(0.42, 0.74, south_) * off_ + (0.4 * (1.0 - south_) + 0.2 * off_) * exp(-h * 30.0), 0.96, thick);
-  return mix(c, mix(ink, haze + silver * 0.11 * south_, air_), on);
+  return mix(c, mix(ink, haze + silver * 0.18 * south_, air_), on);
 }
 `;
