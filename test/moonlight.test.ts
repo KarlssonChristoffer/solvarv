@@ -1,5 +1,8 @@
+// The page's style is read from the disk, as the test runner hands over an empty one.
+// @ts-ignore: the project has no types for Node.
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import lake from "../demo/lake.ts?raw";
 import { AHEAD } from "../src/scene-sky";
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -39,7 +42,7 @@ test("the sun does not shine bare through a thin place in a whole cover of cloud
 });
 
 test("neither the sun nor the moon has a ring round it on the page, and a sun that is down keeps its own", () => {
-  const css = readFileSync("demo/demo.css", "utf8"), lake = readFileSync("demo/lake.ts", "utf8");
+  const css: string = readFileSync("demo/demo.css", "utf8");
   const bare = /([^\n}]*)\{ border-color: transparent; box-shadow: none; \}/.exec(css)?.[1] ?? "";
   expect(bare).toContain(".sun-hold.day b");
   expect(bare).toContain(".sun-hold.moon b");

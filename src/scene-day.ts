@@ -1013,13 +1013,13 @@ void main() {
     // As much light lies on the lake as there is of the lamp in the sky: a cloud that goes in front of it
     // puts the road out with it, and a moon that is gold low down lays gold.
     float sunny = 1.0, moony = uLuna.z * (1.0 - day);
-    vec3 pale = uNight * 0.4 + 0.45;
+    vec3 pale = mix(uNight * 0.4 + 0.45, vec3(0.80, 0.86, 0.96), 0.65);
     if (day > 0.0) { vec3 at_ = seenAt(sun); sunny = mix(1.0, 0.2 + 0.8 * smoothstep(0.74, 0.97, max(at_.r, at_.g)), smoothstep(0.5, 3.0, a)); }
     if (moony > 0.003) {
       // A thin moon shines from its lit edge.
       vec3 at_ = seenAt(uLuna.xy + uLunar.xy / max(1e-4, length(uLunar.xy)) * 0.031 * (0.5 - 0.5 * uLunar.z) / vec2(uWide, 1.0));
       float most = max(at_.r, max(at_.g, at_.b));
-      moony *= 0.12 + 0.88 * smoothstep(0.15, 0.8, most);
+      moony *= 0.35 + 0.65 * smoothstep(0.15, 0.7, most);
       pale *= mix(vec3(1.0), at_ / max(most, 0.05), smoothstep(0.3, 0.7, most)) * 1.1;
     }
     gold *= sunny;
@@ -1041,7 +1041,7 @@ void main() {
       float many = mix(smoothstep(from - fuzz, from + fuzz, glint), 0.5, unseen * 0.6);
       // The brightest of them are the tops of the waves.
       float top_ = smoothstep(from + 0.14 - fuzz, from + 0.14 + fuzz, glint);
-      c += glow * road * mix(1.0, 0.15 + 1.0 * many + 1.0 * top_, stir_) * (1.0 - 0.4 * deep) * (1.25 - 0.25 * into_);
+      c += glow * road * mix(1.0, 0.15 + (1.0 * many + 1.0 * top_) * (i == 0 ? 1.0 : clamp(0.75 + 1.6 * lap + 0.9 * (gust - 0.5), 0.25, 1.5)), stir_) * (1.0 - 0.4 * deep) * (1.25 - 0.25 * into_);
     }
     // Under a high sun the ruffled water glitters all over, a glint on a wave here and there.
     c += key * day * open * smoothstep(0.34 - fuzz, 0.34 + fuzz, glint) * wind * 0.3 * smoothstep(8.0, 30.0, a) * (1.0 - smoothstep(0.4, 0.8, gusty)) * (1.0 - 0.6 * unseen) * (1.0 - sunless);
@@ -1071,6 +1071,9 @@ void main() {
     snow += wash * (0.07 + 0.13 * exp(-deep * 3.2)) * (0.65 + 0.7 * noise(vec2(wx * 2.4 + slowly(20.0), deep * 3.0 - slowly(10.0))));
     // Packed snow has a little sheen, so the brightest folds show in it faintly, drawn out toward the eye.
     snow += shimmer * (0.2 - 0.12 * deep);
+    // Under the moon it is silver, not blue: most toward the moon and far out, where one looks along it.
+    float toMoon = moony * exp(-abs(p.x - uLuna.x) * uWide * 1.7) * (1.0 - 0.7 * shaded);
+    snow = mix(snow, dot(snow, vec3(0.34)) * pale * 1.35, 0.6 * toMoon) + pale * 0.13 * toMoon * (1.0 - 0.55 * deep) * (0.6 + 0.8 * drift);
     // Snow glitters: each crystal throws the sun or the moon back one way only, so it is lit from one
     // place and dark from the next, and as the head moves others light up. By themselves they come and
     // go slowly. They lie on the lake, one to a cell, in rows that close up toward the far shore: a few

@@ -173,12 +173,12 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   // it loses its edge, and behind a thick one it is only a light in the cloud: the cloud's own drops spread
   // what gets through, strongest where the cloud thins out. Whitest close in, with a copper rim round that.
   if (moony > 0.003) {
-    float hide = mix(shut, 0.35 + 0.65 * shut, veil), straight = 1.0 - smoothstep(0.15, 1.0, hide);
-    c = max(c + back * on * max(straight - 1.0 + shut, -0.5 * veil), 0.0);
-    float spread = smoothstep(0.02, 0.5, hide) * (1.0 - 0.7 * exp(-off_ * 7.0) * smoothstep(0.35, 1.0, hide)) * (1.0 + 0.9 * veil), t = off_ / face;
+    float hide = mix(shut, 0.55 + 0.45 * shut, veil), straight = 1.0 - smoothstep(0.15, 1.0, hide);
+    c = max(c + back * on * max(straight - 1.0 + shut, -0.55 * veil), 0.0);
+    float spread = smoothstep(0.02, 0.5, hide) * (1.0 - 0.7 * exp(-off_ * 7.0) * smoothstep(0.35, 1.0, hide)) * (1.0 + 0.7 * veil), t = off_ / face;
     vec3 drops = tint * mix(vec3(0.90, 0.95, 1.0), vec3(1.0, 0.80, 0.62), 0.55 * bell((t - 2.0) / 0.8) * thin);
     float smear = 1.0 - smoothstep(0.5, 1.7, length(s));
-    c = screen_(c, moony * drops * spread * (smear * mix(0.36, 0.48, veil) * share + exp(-off_ * 20.0) * 0.38 + exp(-off_ * 7.0) * 0.26 + exp(-off_ * 2.4) * 0.12));
+    c = screen_(c, moony * drops * spread * (smear * 0.34 * share + exp(-off_ * 20.0) * 0.38 + exp(-off_ * 7.0) * 0.26 + exp(-off_ * 2.4) * 0.12));
   }
   float r = length(d), size = mix(0.034, 0.014, smoothstep(3.0, 26.0, a));
   // Ice crystals in thin high cloud bend the light into a ring 22 degrees from the sun or the moon:
