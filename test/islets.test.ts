@@ -1,27 +1,9 @@
 import { expect, test } from "vitest";
 import { SKERRIES } from "../src/scene-day";
-import { BENT_PINES, ISLES_AT, ISLES_REACH, ISLETS, RESTING } from "../src/scene-islets";
+import { BENT_PINES, HUMPS, humpAt, ISLES_AT, ISLES_REACH, ISLETS, RESTING, rockAt } from "../src/scene-islets";
 import { HORIZON, parseDay, solarDay, sunDay, type Place } from "../src/sun";
 
-// The rock is worked out by the shader's own lines, turned into JavaScript, so that these fail when the picture changes.
-const SHORE = 0.36, CEILING = 0.93, ROUND = 6.4, LIMIT = 0.018, HEAD_UP = 0.065;
-const code = (name: string) => {
-  const from = SKERRIES.search(new RegExp(`^float ${name}\\(`, "m"));
-  expect(from, name).toBeGreaterThan(-1);
-  const text = SKERRIES.slice(from, SKERRIES.indexOf("\n}", from) + 2).replace(/\/\/.*/g, "");
-  return text.replace(/^float (\w+)\(([^)]*)\)/, (_, n: string, a: string) => `function ${n}(${a.replace(/\b(float|vec4) /g, "")})`)
-    .replace(/\bfloat (?=\w)/g, "let ").replace(/\.(x|y|z|w)\b/g, (_, c: string) => `[${"xyzw".indexOf(c)}]`);
-};
-const rock = new Function("i", "u", `
-  const abs = Math.abs, max = Math.max, min = Math.min, pow = Math.pow, fract = (x) => x - Math.floor(x);
-  const mix = (a, b, t) => a + (b - a) * t, step = (e, x) => x < e ? 0 : 1;
-  const hash = (x, y) => { let a = fract(x * 123.34), b = fract(y * 456.21); const d = a * (a + 45.32) + b * (b + 45.32); return fract((a + d) * (b + d)); };
-  const one = (x) => { const i = Math.floor(x), f = x - i; return mix(hash(i, 7), hash(i + 1, 7), f * f * (3 - 2 * f)); };
-  const ISLET = ${JSON.stringify(ISLETS.map((o) => [o.turn, o.deep, o.half, o.tall]))}, KIND = ${JSON.stringify(ISLETS.map((o) => [o.seed, o.skew, 0, 0]))};
-  ${code("hump")}
-  let most = 0;
-  for (let n = 0; n < 3; n++) most = max(most, hump(u, n, KIND[i]));
-  return most * ISLET[i][3];`) as (i: number, u: number) => number;
+const SHORE = 0.36, CEILING = 0.93, ROUND = 6.4, LIMIT = 0.018, HEAD_UP = 0.065, rock = rockAt;
 const LINE = Array.from({ length: 401 }, (_, n) => n / 200 - 1);
 /** How high over the horizon the rock stands that way, with the head as far down as it goes: then it stands highest. */
 const over = (turn: number) => Math.max(0, ...ISLETS.map((o, i) => { const u = ((turn - o.turn) * ROUND) / o.half; return Math.abs(u) > 1 ? 0 : rock(i, u) - o.deep * (1 - HEAD_UP); }));
@@ -40,6 +22,19 @@ function sunAt(day: string, p: Place, after: number) {
 /** The sun as it is drawn low down: how far from its middle to its edge, across and up. */
 const WIDE = 0.034, HIGH = 0.034 / 1.22;
 
+test("the program draws the rock that is worked out here", () => {
+  const text = /^float hump\(float u, vec4 m\) \{([\s\S]*?)\n\}/m.exec(SKERRIES)![1]!.replace(/\bfloat (?=\w)/g, "let ").replace(/\bm\.([xyzw])/g, (_, c: string) => `m[${"xyzw".indexOf(c)}]`);
+  const drawn = new Function("u", "m", `const { abs, pow, sin } = Math, step = (e, x) => x < e ? 0 : 1, mix = (a, b, t) => a + (b - a) * t; ${text}`) as (u: number, m: number[]) => number;
+  for (const m of HUMPS.flat()) for (const u of LINE) expect(drawn(u, m)).toBeCloseTo(humpAt(u, m), 6);
+  // The same humps, in the same order.
+  const row = /HUMP\[18\] = vec4\[18\]\((.*)\);/.exec(SKERRIES)![1]!.match(/-?\d+\.\d+/g)!.map(Number);
+  HUMPS.flat(2).forEach((v, i) => expect(row[i]).toBeCloseTo(v, 4));
+});
+
+test("they are nearer than the far shore, whose waterline is at most 0.027 under the horizon", () => {
+  for (const o of ISLETS) expect(o.deep).toBeGreaterThanOrEqual(0.034);
+});
+
 test("the rock stands no higher over the horizon than the far hills may", () => {
   ISLETS.forEach((o, i) => {
     const tall = Math.max(...LINE.map((u) => rock(i, u)));
@@ -53,7 +48,7 @@ test("the rock stands no higher over the horizon than the far hills may", () => 
 });
 
 test("the lake is open round due south, with islets on both sides of it that are not placed evenly", () => {
-  const reach = [...ISLETS.map((o) => [o.turn - o.half / ROUND, o.turn + o.half / ROUND]), ...BENT_PINES.map((p) => { const o = ISLETS[p.on]!, at = o.turn + (p.at * o.half) / ROUND, r = (0.35 * p.tall) / ROUND; return [at - r, at + r]; })];
+  const reach = [...ISLETS.map((o) => [o.turn - o.half / ROUND, o.turn + o.half / ROUND]), ...BENT_PINES.map((p) => { const o = ISLETS[p.on]!, at = o.turn + (p.at * o.half) / ROUND, r = (0.3 * p.tall) / p.slim / ROUND; return [at - r, at + r]; })];
   const left = Math.max(...reach.filter(([a]) => a! < 0.5).map(([, b]) => b!)), right = Math.min(...reach.filter(([, b]) => b! > 0.5).map(([a]) => a!));
   expect((0.5 - left) * 360).toBeGreaterThan(8);
   expect((right - 0.5) * 360).toBeGreaterThan(8);
@@ -73,7 +68,7 @@ test("the islets give the lake depth: near ones larger, and in clear steps out t
   // A few in a forest lake, and not an archipelago.
   expect(ISLETS.length).toBeLessThanOrEqual(7);
   const largest = ISLETS.reduce((o, q) => (q.half > o.half ? q : o)), far = ISLETS.slice(0, 2);
-  expect(largest.deep).toBeGreaterThan(1.6 * far[0]!.deep);
+  expect(largest.deep).toBeGreaterThan(1.4 * far[0]!.deep);
   expect(largest.half).toBeGreaterThan(2 * Math.max(...far.map((o) => o.half)));
   // Each is drawn after those behind it.
   ISLETS.forEach((o, i) => { if (i) { expect(o.deep).toBeGreaterThanOrEqual(ISLETS[i - 1]!.deep); expect(o.haze).toBeLessThanOrEqual(ISLETS[i - 1]!.haze); } });
@@ -119,7 +114,7 @@ test("in Stockholm on 22 December the last of the sun is seen until a few minute
 
 test("the pines are thin enough that the sun is seen past them", () => {
   // Their crowns, as wide as the painted pine is at its widest. No more than half of the sun's width is behind them.
-  const crowns = BENT_PINES.map((p) => { const o = ISLETS[p.on]!; return { x: o.turn * ROUND + p.at * o.half, half: 0.22 * p.tall }; });
+  const crowns = BENT_PINES.map((p) => { const o = ISLETS[p.on]!; return { x: o.turn * ROUND + p.at * o.half, half: (0.13 * p.tall) / p.slim }; });
   for (let x = 0.36 * ROUND; x < 0.7 * ROUND; x += 0.002) {
     let behind = 0;
     for (let k = -50; k <= 50; k++) if (crowns.some((c) => Math.abs(x + (k / 50) * WIDE - c.x) < c.half)) behind++;

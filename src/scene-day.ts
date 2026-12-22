@@ -27,6 +27,9 @@ uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, l
 uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl, uWild, uIsles; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;
+// The far shores' picture keeps two things in its last part under what it draws: how far under the horizon the water's
+// edge is there, 1 for WATER_MOST, and how much of the sun is hidden. These are how far under SHORE each is read.
+const float WATER_AT = -0.038, WATER_MOST = 0.04, HIDDEN_AT = -0.0525;
 // The camp on the headland, to the north-north-east by the inlet: how far along the horizon from
 // north the first of its two pines stands, how far apart they are, and how far under the horizon
 // their feet are in the picture, which is how near they stand.
@@ -91,7 +94,7 @@ float sunTurn(float minute) {
 // The near point stands to the southeast and the reeds to the southwest: these are the ways to the
 // point's foot and to the reeds' edge. cape and bed are how far those are from the picture's left edge.
 const float CAPE = 0.336, BED = 0.664;
-// The two islets: one to the north-west, where the sun sets at midsummer just to its right, and one
+// The two long points on the far shore: one to the north-west, where the sun sets at midsummer just to its right, and one
 // to the north-east, where it rises.
 const float ISLE_A = 0.83, ISLE_B = 0.14;
 float cape, bed;
@@ -863,7 +866,7 @@ vec3 seenAt(vec2 lamp) {
 // How open a place is, past what stands on the headland.
 float openAt(vec2 p) { return (1.0 - textureLod(uHome, p, 0.0).a) * (1.0 - textureLod(uFront, p, 0.0).a); }
 void main() {
-  hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
+  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   light();
   vec2 p = vAt;
   // The place on the lake's surface that is seen at this pixel. With the head in the middle it is
@@ -880,7 +883,7 @@ void main() {
   // The sky is a picture of its own, read here for the point itself or for its mirror image in the lake.
   bool water = p.y < SHORE;
   vec2 eye = p;
-  float soft = 0.06, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x;
+  float soft = 0.06, far_ = 0.0, edge_ = 0.0, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x;
   float blow = uFall.z, way = uFall.w < 0.0 ? -1.0 : 1.0, ruffle = 0.0, gusty = 0.0, rough = 0.0, broken = 0.0;
   float fine = 1.0, lap = 0.0, gust = 0.5, row_ = 0.0, bump_ = 0.0, tilt = 0.0, unseen = 0.0, crest = 0.0;
   vec2 lake = vec2(0.0);
@@ -953,13 +956,18 @@ void main() {
     crest = wave + 0.4 * lap + 0.25 * heave;
     // Waves too small to see mirror a wide piece of sky, from above the place the calm lake would.
     unseen = high * (1.0 - 0.6 * small) * (1.0 - smoothstep(0.1, 0.5, deep));
-    eye = vec2(p.x + (heave + 0.5 * wave) * high * 0.03 * (0.25 + deep) / uWide, max(SHORE + 0.003, SHORE + (SHORE - p.y) * 1.2 + tilt + unseen * 0.03));
+    eye = vec2(p.x + (heave + 0.5 * wave) * high * 0.03 * (0.25 + deep) / uWide, SHORE + (SHORE - p.y) * 1.2 + tilt + unseen * 0.03);
+    // What stands on the shore is mirrored from the water's edge down and not from the horizon, and the sky from the horizon.
+    edge_ = textureLod(uSky, vec2(p.x, SHORE + WATER_AT), 0.0).a * WATER_MOST;
+    eye.y = max(SHORE - edge_ + 0.002, eye.y - unseen * 0.03 * (1.0 - smoothstep(0.02, 0.08, SHORE - p.y - edge_)) - 2.2 * edge_ * (1.0 - smoothstep(0.04, 0.17, SHORE - p.y)));
     soft = 0.5 + 0.5 * min(1.0, rough * 0.7) + 0.2 * min(1.0, unseen);
   }
   // How wide a line of foam is, and how far the waves change from one pixel to the next.
   float thin_ = fwidth(row_), fuzz = max(fwidth(crest), 1e-4);
   // The mirror image is softer than the sky, more so on rough water.
-  c = textureLod(uSky, eye, water ? 1.0 + (soft - 0.5) * 4.0 : 0.0).rgb;
+  vec4 seen_ = textureLod(uSky, eye, water ? 1.0 + (soft - 0.5) * 4.0 : 0.0);
+  c = seen_.rgb;
+  if (!water) far_ = seen_.a;
   if (eye.y - SHORE < 0.14) edge = uPixel * (1.0 + soft * 4.0);
   // Birds fly in front of the sky and the far shore, and still water mirrors them. They are a picture
   // of their own, which is empty when none are in sight.
@@ -975,7 +983,7 @@ void main() {
     c += max(c - 0.45, 0.0) * 1.1 * uLuna.z * (1.0 - day);
     c *= mix(0.86, 0.6, deep);
     // Far out the ripples that the wind leaves lie in long pale bands under the far shore.
-    c = mix(c, mix(low, top, 0.3), 0.42 * open * (1.0 - smoothstep(0.02, 0.13, deep)) * smoothstep(0.42, 0.6, noise(vec2(w.x * 2.2 + uDeck.w * 0.1, deep * 95.0))));
+    c = mix(c, mix(low, top, 0.3), 0.42 * open * smoothstep(0.004, 0.03, SHORE - p.y - edge_) * (1.0 - smoothstep(0.02, 0.17, deep)) * smoothstep(0.42, 0.6, noise(vec2(w.x * 2.2 + uDeck.w * 0.1, deep * 95.0))));
     vec3 body = mix(top * 0.45, vec3(0.05, 0.2, 0.3) * (0.4 + key), 0.4 * day);
     // Water mirrors most where one looks along it. With the head up one looks more steeply down at the
     // lake and sees further into it, and with the head down it is more of a mirror.
@@ -1012,7 +1020,7 @@ void main() {
     // close and whole down its middle, fewer and apart at its edges. The road stays under the sun or
     // the moon as the head moves, as a mirror image does, while the water or the ice slides along
     // under it. There is none in the point's shadow.
-    vec3 gold = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden) * (1.0 - 0.35 * uAir.x) * (1.0 - 0.7 * veil) * (1.0 - sunless);
+    vec3 gold = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden * hidden * hidden) * (1.0 - 0.35 * uAir.x) * (1.0 - 0.7 * veil) * (1.0 - sunless);
     // As much light lies on the lake as there is of the lamp in the sky: a cloud that goes in front of it
     // puts the road out with it, and a moon that is gold low down lays gold.
     float sunny = 1.0, moony = uLuna.z * (1.0 - day);
@@ -1107,11 +1115,12 @@ void main() {
       + (pale + 0.05) * 0.22 * moony * bell((p.x - uLuna.x) * uWide / (0.06 + 0.17 * deep)));
     c = mix(ice, snow, crust * 0.96);
   }
-  // An islet stands a little nearer than the far shore, so its foot is a little under the far shore's
-  // waterline. The far shores' picture holds it there too, with how much of the pixel it covers.
-  if (water && p.y > SHORE - 0.012) {
+  // The far shore comes down over the lake to its own waterline. Its picture holds it there too, with how much of the
+  // pixel it covers.
+  if (water && p.y > SHORE + WATER_AT + 0.007) {
     vec4 isle = textureLod(uSky, p, 0.0);
     c = mix(c, isle.rgb, isle.a);
+    far_ = isle.a;
   }
   // The bare islets to the south stand nearer than the far shore and further off than the near point.
   vec4 rocks = textureLod(uIsles, p, 0.0);
@@ -1132,7 +1141,9 @@ void main() {
   vec2 toward_ = (lamp_ - vAt) / max(from_, 1e-3), sunward = mix(vec2(toward_.x < 0.0 ? -1.0 : 1.0, 0.0) / uWide, toward_, smoothstep(0.0, 0.05, from_)) * uPixel * 3.0;
   float round_ = 1.0 - smoothstep(0.0, 0.16, from_);
   // How much of this pixel is hidden by something that stands up between the eye and the sky, for the sun's light to go round.
-  float stands = rocks.a * smoothstep(SHORE, SHORE + 0.006, p.y);
+  // The far trees too are in the way of the sun's light, which comes between them in rays. So is the rock of the islets, also
+  // under the horizon, or the sparkles on the water would lie on it: only their mirror image is never quite solid.
+  float stands = max(far_ * smoothstep(SHORE + 0.002, SHORE + 0.008, p.y), max(smoothstep(0.92, 0.99, rocks.a), rocks.a * smoothstep(SHORE, SHORE + 0.006, p.y)));
   float up = (p.y - BASE) / K;
   vec2 s = vec2((p.x * uWide - cape) / K, 0.0);
   // Water lies level, but snow drifts up against a shore, higher in some places than in others.
@@ -1246,7 +1257,7 @@ export const NEAR = WORLD + LIGHT + GUSTS + POINT + `void main() {
   BASE = baseNow();
   vec2 s = vec2((vAt.x * uWide - onScreen(CAPE) * uWide + asideOf(POINT_DEEP)) / k, (vAt.y - BASE) / k);
   if (s.x > 0.5 || s.x < -0.65 || s.y > 0.3 || s.y < -0.03) { oColour = vec4(0.0); return; }
-  hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
+  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   light();
   oColour = shore(vec2(s.x, max(s.y, 0.0)), 0.0);
 }
@@ -1257,7 +1268,7 @@ const half = (keep: "back" | "front") => HOME.replace(new RegExp(`//<${keep === 
 const HOME_MAIN = `void main() {
   // Away from the north there is no headland: nothing is worked out there, not even the light.
   if (abs(northOf(turnAt(vAt.x))) > 0.29) { oColour = vec4(0.0); return; }
-  hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
+  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   light();
   oColour = home(vAt);
 }
@@ -1288,19 +1299,18 @@ export const HEAVENS = WORLD + CLOUDS + BEYOND + AHEAD + LIGHT + SKYLINE.replace
 /** The sky with the far shores in front of it, as the picture reads it from `uSky`. Over the hills
  *  the sky is only copied. */
 export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
-  if (vAt.y < SHORE - 0.03) { oColour = vec4(0.0); return; }
+  if (vAt.y < SHORE - 0.06) { oColour = vec4(0.0); return; }
   if (vAt.y > SHORE + 0.14) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 0.0); return; }
   light();
   vec3 c = far(vAt, 0.06);
-  // Under the waterline, where no islet is, it keeps how much of the sun the hills hide.
-  oColour = vec4(c, vAt.y < SHORE - 0.015 ? hidden : isle_);
+  oColour = vec4(c, vAt.y < SHORE + HIDDEN_AT + 0.007 ? hidden : vAt.y < SHORE + WATER_AT + 0.006 ? waterline(turnAt(vAt.x)) / WATER_MOST : isle_);
 }
 `;
 /** The bare islets to the south with their mirror images, as the picture reads them from `uIsles`. */
-export const SKERRIES = WORLD + LIGHT + ISLES + `void main() {
+export const SKERRIES = WORLD + LIGHT.replace("struck = strikeNow();", "") + ISLES + `void main() {
   // Away from the south, and high or low in the picture, there are none: nothing is worked out there, not even the light.
-  if (vAt.y > SHORE + 0.1 || vAt.y < SHORE - 0.15 || abs(fract(turnAt(vAt.x) - ${ISLES_AT} + 0.5) - 0.5) > ${ISLES_REACH}) { oColour = vec4(0.0); return; }
-  hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
+  if (vAt.y > SHORE + 0.1 || vAt.y < SHORE - 0.2 || abs(fract(turnAt(vAt.x) - ${ISLES_AT} + 0.5) - 0.5) > ${ISLES_REACH}) { oColour = vec4(0.0); return; }
+  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   light();
   edge = uPixel * 0.8;
   oColour = isles(vAt);

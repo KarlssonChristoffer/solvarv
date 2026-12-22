@@ -5,9 +5,9 @@ import { HORIZON, parseDay, solarDay, sunDay, type Place } from "../src/sun";
 // The hills are worked out here by the shader's own lines, turned into JavaScript: with numbers copied into a test,
 // the test would go on passing after the picture had changed.
 const ROUND = 6.4, SHORE = 0.36, CEILING = 0.93, TREES = 1;
-const js = (glsl: string) => glsl.replace(/\/\/.*/g, "").replace(/\bfloat\(/g, "(").replace(/\b(float|int|vec[23]) (?=\w)/g, "let ").replace(/\.x\b/g, "[0]").replace(/\.y\b/g, "[1]").replace(/\.z\b/g, "[2]").replace(/\bvec[23]\(/g, "V(");
+const js = (glsl: string) => glsl.replace(/\/\/.*/g, "").replace(/\bfloat\(/g, "(").replace(/\b(float|int|bool|vec[234]) (?=\w)/g, "let ").replace(/\.x\b/g, "[0]").replace(/\.y\b/g, "[1]").replace(/\.z\b/g, "[2]").replace(/\.w\b/g, "[3]").replace(/\bvec[234]\(/g, "V(");
 function body(name: string) {
-  const from = FAR.search(new RegExp(`^(float|vec3) ${name}\\(`, "m"));
+  const from = FAR.search(new RegExp(`^(float|vec3|vec4) ${name}\\(`, "m"));
   expect(from, name).toBeGreaterThan(-1);
   const open = FAR.indexOf("{", from), names = [...FAR.slice(from, open).matchAll(/float (\w+)[,)]/g)].map((m) => m[1]);
   let deep = 0, end = open;
@@ -25,16 +25,15 @@ const MATHS = `
   const degrees = (x) => x * 180 / Math.PI, asin = Math.asin;
   const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const SPAN = ${ROUND} / 1.15, uCeil = ${CEILING}, SHORE = ${SHORE}, uLand = [0, ${TREES}, 0, 0], broad = 0.24;
-  const V = (x, y, z) => { const v = [x, y, z]; v.scaled = 1; return v; };
+  const V = (...v) => v, ISLE_A = 0.83, ISLE_B = 0.14;
   function hash(p) { let x = f32(fract(f32(p[0] * 123.34))), y = f32(fract(f32(p[1] * 456.21))); const d = f32(x * (x + 45.32) + y * (y + 45.32)); x = f32(x + d); y = f32(y + d); return fract(f32(x * y)); }
 `;
 // Every function but the ridges' own is left as it is. That one ends in a vector times a number, which is taken apart.
 const ridges = () => body("ridges").replace(/return V\((.*)\) \* (.*);/, "return [$1].map((h) => h * $2);");
-const parts = ["steps_", "oneR", "hillR", "topsR", "forest", "fells", "fell", "beyond"].map(body).join("\n").replace(/uLand\.w/g, "0");
+const parts = ["steps_", "oneR", "hillR", "topsR", "forest", "fells", "fell", "beyond", "nearR", "waterline", "groundR", "rowOf_", "planted"].map(body).join("\n");
 const tallest = new Function("t", `${MATHS}${parts}\n${ridges()}
   ${line("vec3 hills = ")} ${line("float h0 = ")} ${line("float h1 = ")} ${line("vec3 t2 = ")} ${line("float h2 = ")}
-  ${line("float stand = ")} ${line("float floor_ = ")} let tr = t; ${line("vec3 t4 = ")} ${line("float h4 = ")}
-  return { hills: Math.max(h0, h1, h2), plain: Math.max(...hills), shore: h4 };`) as (t: number) => { hills: number; plain: number; shore: number };
+  return { hills: Math.max(h0, h1, h2), plain: Math.max(...hills), shore: groundR(t), water: waterline(t) };`) as (t: number) => { hills: number; plain: number; shore: number; water: number };
 
 const STEPS = 6400;
 const round = Array.from({ length: STEPS }, (_, i) => tallest(i / STEPS));
@@ -71,9 +70,41 @@ test("the far hills are low all the way round, with their trees, so the sun and 
   expect(Math.max(...plain) - Math.min(...plain)).toBeGreaterThan(0.005);
 });
 
-test("the forest along the water does not stand over the hills enough to hide a sunset", () => {
-  const over = round.filter((r) => r.shore > 0.02).length / STEPS;
-  expect(over).toBeLessThan(0.01);
+test("the near shore is solid only low down, and lies between the horizon and the islets", () => {
+  expect(Math.max(...round.map((r) => r.shore))).toBeLessThan(0.018);
+  const water = round.map((r) => r.water);
+  expect(Math.min(...water)).toBeGreaterThan(0.008);
+  expect(Math.max(...water)).toBeLessThan(0.03);
+  // Points and bays, and not one even edge.
+  expect(Math.max(...water) - Math.min(...water)).toBeGreaterThan(0.012);
+});
+
+const places = new Function("row", `${MATHS}${parts} const many = rowOf_(row); return Array.from({ length: many }, (_, n) => [(n + 0.5 + planted(row, n)[0]) * ${ROUND} / many, ...planted(row, n).slice(1)]);`) as (row: number) => number[][];
+const wood = [0, 1, 2].flatMap((row) => places(row)).filter((tree) => tree[1]! > 0.003);
+
+test("the trees on the far shore are of uneven height, and none is taller than it may be", () => {
+  const tall = wood.map((tree) => tree[1]!).sort((a, b) => a - b);
+  expect(wood.length).toBeGreaterThan(300);
+  expect(tall.at(-1)).toBeLessThanOrEqual(0.042);
+  expect(tall[Math.floor(0.9 * tall.length)]! - tall[Math.floor(0.3 * tall.length)]!).toBeGreaterThan(0.007);
+  for (const kind of [0, 1, 2, 3]) expect(wood.some((tree) => tree[2] === kind)).toBe(true);
+});
+
+test("some of the low sun is seen between the trees, whichever way it stands", () => {
+  // The outline of each kind, in parts of its height: how wide half of it is so far up.
+  const half = (kind: number, s: number) => kind === 0 ? 0.2 * (1 - s) : kind === 1 ? (s > 0.6 ? 0.28 : 0.012) : kind === 2 ? 0.27 * Math.sqrt(Math.max(0, 1 - ((s - 0.6) / 0.42) ** 2)) : 0.22 * (1 - s) + 0.02;
+  const shut: number[] = [];
+  for (let i = 0; i < 360; i++) for (const sun of [0.006, 0.014, 0.022]) {
+    const x0 = (i / 360) * ROUND, near = wood.map((tree) => [((tree[0]! - x0 + 1.5 * ROUND) % ROUND) - ROUND / 2, ...tree.slice(1)]).filter((tree) => Math.abs(tree[0]!) < 0.06);
+    let seen = 0, all = 0;
+    for (let x = -0.034; x <= 0.034; x += 0.002) for (let y = -0.028; y <= 0.028; y += 0.002) {
+      if ((x / 0.034) ** 2 + (y / 0.028) ** 2 > 1 || sun + y < 0.0125) continue;
+      all++;
+      if (!near.some(([at, top, kind]) => sun + y < top! && Math.abs(x - at!) < half(kind!, (sun + y + 0.01) / (top! + 0.01)) * (top! + 0.01))) seen++;
+    }
+    if (seen / all < 0.15) shut.push(i);
+  }
+  expect(shut, "degrees from north where the wood is shut").toEqual([]);
 });
 
 test("the mountains stand in the north only, clear of every place the sun sets in Stockholm", () => {
