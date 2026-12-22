@@ -186,11 +186,12 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
     wool = mix(wool, tint * grey(wool) * 1.2, 0.75 * bright);
     c = max(wool * (1.0 - 0.8 * bright * straight) + back * (bare + bright * max(straight - bare, 0.0)), wool + back * bare * (1.0 - 0.19 * bright));
     // Behind more cloud it has no edge: a bright core that melts into the light round it, still with its phase. It
-    // shows where the cloud lets most light through, and the thick middle of a heap hides it.
-    float lets = smoothstep(0.12, 0.55, grey(wool) / max(shut, 0.05)), rim_ = length(s);
+    // shows where the cloud lets most light through, and the thick middle of a heap hides it. The streaks of the cloud
+    // count for more here than in its own light, so that they are seen to go across it.
+    float lets = min(pow(grey(wool) / max(shut, 0.05) / 0.45, 2.6), 1.3), rim_ = length(s);
     vec3 n = vec3(s, sqrt(max(0.0, 1.0 - min(rim_ * rim_, 1.0))));
     float ghost = exp(-rim_ * rim_ * 1.5) * smoothstep(-0.5, 0.5, dot(n, uLunar.xyz));
-    c = screen_(c, moony * vec3(0.88, 0.93, 1.0) * tint * smoothstep(0.35, 0.95, shut) * lets * (ghost * 0.78 + exp(-off_ * 18.0) * 0.24 + exp(-off_ * 6.0) * 0.24));
+    c = screen_(c, moony * vec3(0.82, 0.88, 1.0) * tint * smoothstep(0.35, 0.95, shut) * lets * (ghost * 0.78 + exp(-off_ * 18.0) * 0.24 + exp(-off_ * 6.0) * 0.24));
   }
   float r = length(d), size = mix(0.034, 0.014, smoothstep(3.0, 26.0, a));
   // Ice crystals in thin high cloud bend the light into a ring 22 degrees from the sun or the moon:
