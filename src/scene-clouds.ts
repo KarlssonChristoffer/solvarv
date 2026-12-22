@@ -18,21 +18,22 @@ vec3 slope(vec2 p) {
   vec2 m = mix(h.xz, h.yw, u.x);
   return vec3(mix(m.x, m.y, u.y), d * vec2(mix(h.y - h.x, h.w - h.z, u.y), m.y - m.x));
 }
+const mat2 by_ = mat2(1.7, 1.25, -1.25, 1.7);
 // Round lumps on round lumps with a crease where two meet, as on a heap cloud: about 0 on the whole,
 // less in a crease, with the slope in y and z. Each size is turned a little, so that they do not line
-// up. soft_ is how round the creases are, up to 0.09, where there are none and the lumps are plain
-// rolls, and how little the small ones count for. The small ones also count for less in the slope,
-// as light is spread inside a cloud and little of their shade is left. foot is how much of p one pixel covers: lumps smaller than that are left out.
-vec3 lumps(vec2 p, float foot, float soft_) {
-  vec3 s = vec3(0.0); float amp = 0.47, lean = 1.0, roll = smoothstep(0.02, 0.09, soft_); mat2 turn_ = mat2(1.0);
+// up. The creases are soft, and the small ones count for less in the slope, as light is spread inside
+// a cloud and little of their shade is left. foot is how much of p one pixel covers: lumps smaller
+// than that are left out.
+vec3 lumps(vec2 p, float foot) {
+  vec3 s = vec3(0.0); float amp = 0.47, lean = 1.0; mat2 turn_ = mat2(1.0);
   for (int i = 0; i < 4; i++) {
     float on = amp * (1.0 - smoothstep(0.2, 0.7, foot));
     if (on < 0.01) break;
     vec3 n = slope(p); n.x = n.x * 2.0 - 1.0;
-    float r = sqrt(n.x * n.x + soft_);
-    s += on * vec3(mix(r - 0.42, n.x * 0.6, roll), (n.yz * turn_) * mix(n.x * 2.0 / r, 1.2, roll) * lean);
-    p = mat2(1.7, 1.25, -1.25, 1.7) * p + 11.7; turn_ = mat2(1.7, 1.25, -1.25, 1.7) * turn_;
-    amp *= 0.64 - soft_ * 0.9; foot *= 2.1; lean *= 0.55;
+    float r = sqrt(n.x * n.x + 0.03);
+    s += on * vec3(r - 0.42, (n.yz * turn_) * n.x * 2.0 / r * lean);
+    p = by_ * p + 11.7; turn_ = by_ * turn_;
+    amp *= 0.61; foot *= 2.1; lean *= 0.55;
   }
   return s;
 }
@@ -40,11 +41,22 @@ vec3 lumps(vec2 p, float foot, float soft_) {
 // and parts as it goes: the smaller of its two sizes moves through the larger, and is pulled out of
 // shape by it, so no heap is a plain blob.
 vec3 mass(vec2 p) {
-  vec3 s = slope(p), t = slope(p * 2.03 + s.yz * 0.4 + vec2(17.1, 5.3 + uRoam.z * 0.6));
+  vec3 s = slope(p), t = slope(p * 2.03 + s.yz * 0.4 * (1.0 - veil) + vec2(17.1, 5.3 + uRoam.z * 0.6));
   return vec3(s.x * 0.66 + t.x * 0.34, s.yz * 0.66 + t.yz * 0.69);
+}
+// Soft round lumps side by side, large and small, with gaps between: a sheet of stratocumulus from
+// below. Each corner of a square has one, that ends before the next square, so four are enough.
+float puffs(vec2 p) {
+  vec2 i = floor(p), f = p - i; vec4 h = texelFetch(uHash, ivec2(i) & 255, 0); float s = 0.0;
+  for (int k = 0; k < 4; k++) {
+    vec2 o = f - vec2(k & 1, k >> 1) + (fract(h[k] * vec2(7.0, 13.0)) - 0.5) * 0.3;
+    float d = max(0.0, 1.0 - dot(o, o) / 0.72); s += d * d * (0.45 + h[k]);
+  }
+  return s;
 }
 // A line in straight pieces with a bend at every whole number: the path of lightning.
 float kink(float x, float s) { float i = floor(x); return mix(hash(vec2(i, s)), hash(vec2(i + 1.0, s)), x - i) - 0.5; }
+float jag(float e, float s) { return kink(e * 46.0 + s, 1.0) * 0.024 + kink(e * 130.0 + s, 2.0) * 0.009; }
 
 // How much of what lies behind the clouds they hide here, 0 to 1: the sun is drawn behind them.
 float shut;
@@ -53,6 +65,7 @@ void lay_(inout vec3 c, vec3 cloud, float on) { on = clamp(on, 0.0, 1.0); c = mi
 
 vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side, float thin) {
   shut = 0.0;
+  float calm_ = 1.0 - uAir.w;
   float X = (p.x - 0.5) * uWide;
   // The way to the light from here. By day the sun is high whatever its place in the picture, so
   // the light falls from above and leans to its side. Low, it shines from the side. By night it is
@@ -94,7 +107,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   float hi = smoothstep(-9.5, 0.5, late), dusk_ = golden * thin;
   // Drops throw most light on the way it was going. So what comes through a cloud is strongest close
   // round the lamp, and fades away from it. These are the sun's and the moon's before any is lost.
-  float dSun = length(ray), dMoon = length(moonray);
+  float dSun = length(ray), dMoon = length(vec3(moonray, 0.115 * thin)); // not at its strongest on the moon's own face
   vec3 through = mix(beam, vec3(1.0, 0.97, 0.9), 0.35 * side) * (exp(-dSun * 9.0) * 0.55 + exp(-dSun * 2.6) * mix(0.45, 0.55, veil)) * smoothstep(-6.0, 1.0, a);
   vec3 silver = (uNight * 0.45 + vec3(0.38, 0.41, 0.46)) * moonlit;
   through += silver * (exp(-dMoon * mix(8.0, 5.5, veil)) * mix(2.1, 1.1, veil) + exp(-dMoon * 3.3) * mix(1.15, 0.9, veil)) * (1.0 + veil);
@@ -120,44 +133,41 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   if (uDeck.x > 0.03 && uAir.w < 0.99) {
     // Seen from below, in perspective: R is how far off the pixel is on the plane of their bases,
     // counted in how high up that is, near enough. The plane is bent a little, so that no row is a ruled line.
-    float turn_ = (uLook / ROUND + (p.x - 0.5) * uWide / ROUND) * TAU, off = 1.0 / (e + 0.14), R = pow(off, 1.15);
-    R *= 1.0 + 0.05 * sin(turn_ * 3.0 + 4.0 * log(R)) + 0.02 * sin(turn_ * 11.0 - 3.0 * log(R));
+    float turn_ = (uLook + X) / ROUND * TAU, off = 1.0 / (e + 0.14), R = pow(off, 1.15);
+    R *= 1.0 + 0.05 * sin(turn_ * 3.0 + 4.0 * log(R));
     vec2 out_ = onLayer(p.x, 1.0), over_ = vec2(out_.y, -out_.x);
     vec2 drift = vec2(uDeck.w * 0.014 + uRoam.x, uRoam.x * -0.12) * 1.5 + uAir.zy;
     float foot = R * off * 1.8 * uPixel;
     float base = 0.72 - 0.42 * uDeck.x - 0.2 * uDeck.x * uDeck.x * uDeck.x - 0.1 * veil + 0.08 * (1.0 - smoothstep(0.03, 0.2, uDeck.x));
-    float there = (1.0 - uAir.w) * smoothstep(0.03, 0.055, uDeck.x), air_ = 1.0 - exp(-R * 0.09);
-    vec3 haze = mix(low, top, 0.2);
+    float there = calm_ * smoothstep(0.03, 0.055, uDeck.x), air_ = 1.0 - exp(-R * 0.09);
+    vec3 haze = mix(c, mix(low, top, 0.2), max(dark, veil));
     // The underside, nearest to us.
     vec2 P = out_ * R * 1.5 + drift;
     vec3 M = mass(P);
     // Far off a heap's base is seen nearly edge on: a plain, narrow, dark band under it.
-    float edgeOn = smoothstep(1.2, 3.6, R) * (1.0 - veil);
-    float T = M.x - base - 0.2 * edgeOn, amp = mix(0.32, 0.85, veil) * (1.0 - 0.6 * edgeOn), far_ = 0.0;
-    // A whole cover has room for more: great heavy banks with thinner places between them, and the
-    // shade that the bank on the way to the lamp throws on the next one.
-    if (veil > 0.0) {
-      T += (noise(P * 0.42 + 31.0) - 0.45) * 0.42 * veil;
-      far_ = (M.x - mass(P + lampward * 0.4).x) * veil;
-    }
+    float edgeOn = smoothstep(1.3, 2.6, R) * (1.0 - veil);
+    float T = M.x - base - 0.45 * edgeOn, amp = 0.32 - 0.2 * veil;
+    // A whole cover has thicker and thinner places, wide ones.
+    T += ((noise(P * 0.42 + 31.0) - 0.45) * 0.42 - (M.x - 0.5) * 0.6) * veil;
     if (T > -0.6 * amp || veil > 0.0) {
-      vec3 n = lumps((P - out_ * R * max(T, 0.0) * mix(0.25, 0.5, veil)) * 1.9 + 3.0, foot * 2.9, mix(0.04, 0.09, veil));
+      vec3 n = lumps((P - out_ * R * max(T, 0.0) * 0.25 * (1.0 - veil)) * 1.9 + 3.0, foot * 2.9);
       T += n.x * amp;
+      if (veil > 0.0) {
+        vec2 u = P * vec2(1.7, 2.1) + n.yz * 0.12;
+        T += (mix(puffs(u) + 0.45 * puffs(by_ * u + 5.0), 0.9, smoothstep(0.05, 0.4, foot * 2.0)) - 0.8) * 0.75 * veil;
+      }
       // A whole cover gets thin in places, but no hole is cut in it.
-      float shut_ = smoothstep(0.25, 0.8, veil);
-      T = mix(T, 0.5 * (T + sqrt(T * T + 0.04)), shut_);
-      vec2 g = M.yz + n.yz * amp * 1.9;
-      float on = 1.0 - exp(-max(T, 0.0) * 26.0);
-      on *= smoothstep(0.0, 0.05, T);
-      float face = -dot(g, lampward) * 0.5 + far_ * 0.9, deep_ = exp(-max(T, 0.0) * mix(7.0, 3.6, veil));
-      float day_ = 0.85 * deep_ * mix(deep_, 1.0, 0.45 * (1.0 - veil)) + face * mix(0.2, 0.6, veil);
-      float eve = mix(0.75, 0.3 + 0.5 * deep_, side) + face * 0.8;
-      // Far off the base is a part of the side one sees, and has its colour.
-      eve = mix(eve, mix(0.7, 0.1, side) + 0.2 * deep_, edgeOn);
-      vec3 k = mix(dull * mix(0.7 - 0.3 * veil, 0.95 + 0.1 * veil, deep_), sunlit, clamp(mix(day_, eve, reach_), 0.0, 1.0) * mix(1.0, 0.5, veil));
+      T = mix(T, 0.5 * (T + sqrt(T * T + 0.04)), veil);
+      vec2 g = (M.yz + n.yz * amp) * (1.0 - 0.6 * veil);
+      float t = max(T, 0.0), on = (1.0 - exp(-t * 26.0)) * smoothstep(0.0, 0.05, T);
+      float face = -dot(g, lampward) * 0.5, deep_ = exp(-t * mix(5.0, 3.6, veil));
+      float day_ = 0.85 * deep_ * mix(deep_, 1.0, 0.45 * (1.0 - veil)) + face * 0.45;
+      // Far off the base is a part of the side one sees, and as dark.
+      float eve = (mix(0.75, 0.3 + 0.5 * deep_, side) + face * 0.8) * (1.0 - 0.6 * edgeOn * side);
+      vec3 k = mix(dull * mix(0.7 - 0.3 * veil, 0.95 + 0.1 * veil, deep_), sunlit, clamp(mix(day_, eve, reach_), 0.0, 1.0) * (1.0 - 0.5 * veil));
       // Under a whole cover some of it comes through also where the cloud is thick, so the lightest
       // place is always where the lamp is.
-      k += through * mix(exp(-max(T, 0.0) * mix(9.0, 1.6, shut_)), 0.62, 0.6 * shut_) * (1.0 + face * (1.0 - 0.6 * veil)) * mix(mix(0.8, 1.5, max(dark, reach_)), 0.95, veil);
+      k += through * mix(exp(-t * mix(9.0, 1.6, veil)), 0.62, 0.6 * veil) * (1.0 + face) * mix(mix(0.8, 1.5, max(dark, reach_)), 0.95, veil) * (1.0 - 0.8 * edgeOn * reach_);
       k = mix(k, haze, air_ * 0.6);
       heap = k * on; full = on;
     }
@@ -172,21 +182,26 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       float Rk = exp((k0 + float(i)) * 0.19), h = Rk / R - 1.0, high_ = tall * smoothstep(0.95, 1.8, Rk) * (1.0 - 0.45 * smoothstep(4.0, 8.0, Rk));
       if (h > tall + 0.3) break;
       vec2 Pk = out_ * Rk * 1.5 + drift;
-      float H = high_ * (1.0 - exp(-max(mass(Pk).x - base, 0.0) * 3.0));
-      float swing = 0.5 * min(H * 5.0, 1.0), cap = max(h - 0.55, 0.0) * 2.5;
+      vec3 Mk = mass(Pk);
+      float thin_ = exp(-max(Mk.x - base, 0.0) * 6.0), H = high_ * (1.0 - thin_);
+      float swing = 0.45 * min(H * 5.0, 1.0), cap = max(h - 0.55, 0.0) * 2.5;
       if (H + 0.6 * swing < h + cap) continue;
-      vec3 n = lumps((Pk + out_ * h) * 1.9 + 3.0, foot * 0.9, 0.015);
+      vec3 n = lumps((Pk + out_ * h * 1.2) * 1.8 + 3.0, foot * 0.85);
       float D = H + n.x * swing - h - cap;
       if (D < 0.0) continue;
-      float on = smoothstep(0.0, 0.09, D) * smoothstep(0.0, 0.02, h) * smoothstep(0.0, 0.25, tall) * (1.0 - full);
-      vec2 g = -vec2(dot(n.yz, over_), dot(n.yz, out_));
-      float up_ = clamp(h / max(H, 0.05), 0.0, 1.0), face = dot(g, l) * 0.35;
-      float day_ = 0.12 + 0.3 * up_ + 0.9 * exp(-D * 4.5) + face, eve = mix(0.75, 0.1, side) + 0.35 * exp(-D * 6.0) + face * 1.4;
-      vec3 k = mix(dull * 0.85, sunlit, clamp(mix(day_, eve, reach_), 0.0, 1.0));
+      // How deep in the cloud this is, straight in from its surface and not down from its top, and
+      // the way the surface faces: so it is as soft all round, and its swells are round.
+      vec2 g = vec2(dot(Mk.yz, over_) * 6.0 * high_ * thin_ + dot(n.yz, over_) * 1.8 * swing, dot(n.yz, out_) * 2.2 * swing - 1.0);
+      float len = length(vec3(g, 0.5));
+      D /= len;
+      float on = smoothstep(0.0, 0.08 + 0.1 * reach_, D) * smoothstep(0.0, max(0.03, 0.16 - n.x * 0.35), h) * smoothstep(0.0, 0.25, tall) * (1.0 - full);
+      float up_ = clamp(h / max(H, 0.05), 0.0, 1.0), face = -dot(g, l) / len * 0.42;
+      float shade = mix(0.72 * up_, mix(0.55, 0.32, side) + 0.25 * up_, reach_) + 0.45 * exp(-D * 7.0) + face;
+      vec3 k = mix(mix(dull * 0.85, haze, 0.6 * reach_), sunlit, clamp(shade, 0.0, 1.0));
       // Near the lamp a heap stands dark, with a burning edge.
-      k *= 1.0 - 0.5 * reach_ * exp(-dSun * 2.0) * (1.0 - exp(-D * 7.0));
-      k += through * exp(-D * 13.0) * mix(1.2, 2.6, max(dark, reach_));
-      k = mix(k, haze, (1.0 - exp(-Rk * 0.09)) * 0.6);
+      k *= 1.0 - 0.3 * reach_ * exp(-dSun * 2.0) * (1.0 - exp(-D * 9.0));
+      k += through * exp(-D * 13.0) * mix(1.2, 3.2, max(dark, reach_));
+      k = mix(k, haze, (1.0 - exp(-Rk * 0.17)) * mix(0.4, 0.9, reach_));
       heap += k * on; full += on;
     }
     float seen = there * smoothstep(0.0, 0.04, e);
@@ -194,16 +209,16 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   }
   // While the days rush by no cloud keeps its shape, and all there is of them is an even veil.
   vec3 fire = mix(slate, beam * 0.95, hi), wool = mix(plain, fire, dusk_), veil_ = under_;
-  if (uAir.w > 0.0) lay_(c, wool, uAir.x * 0.5 * uAir.w * 0.8 * lit_);
+  if (uAir.w > 0.0) lay_(c, wool, uAir.x * uAir.w * 0.4 * lit_);
   if (full < 0.985 && uAir.w < 0.99) {
-    // High clouds are ice: fine strands that the wind has drawn out and bent. They lie on a plane of
-    // their own, higher up, so they come closer together slower toward the horizon.
+    // High clouds are ice: fine strands that the wind has drawn out and bent. They lie
+    // higher up, so they come closer together slower toward the horizon.
     float offH = 1.0 / (e + 0.27);
     // uRoam: how far the hours that have gone by have carried the low clouds and the high ones, which
     // go in a wind of their own, and how far they have changed shape meanwhile.
     vec2 w = onLayer(p.x, offH) * 1.2 + vec2(uDeck.w * 0.006 + uRoam.y, uRoam.y * 0.15) + uAir.yz;
     float footH = offH * offH * 1.9 * uPixel;
-    wool = mix(wool, veil_ + silver * 0.5, dark); veil_ = mix(veil_, veil_ + silver * 0.12, dark);
+    wool = mix(wool, veil_ + silver * 0.5, dark); veil_ += silver * 0.12;
     if (uDeck.z > 0.01) {
       float bend_ = noise(w * 0.5 + 5.0), much = noise(w * vec2(0.7, 1.1) + vec2(3.0, uRoam.z * 0.5));
       vec2 f = mat2(0.95, 0.3, -0.3, 0.95) * w; f.y += (bend_ - 0.5) * 0.75 + (much - 0.5) * 0.12;
@@ -216,7 +231,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       tau *= mix(hairs * hairs * 2.0, 0.45 + 1.1 * hairs, smoothstep(0.1, 0.9, tau));
       float on = (1.0 - exp(-tau * 2.2)) * smoothstep(0.0, 0.2, e);
       vec3 k = wool + through * 0.5 * exp(-tau);
-      lay_(c, k, on * smoothstep(0.01, 0.1, uDeck.z) * (1.0 - uAir.w) * 0.8);
+      lay_(c, k, on * smoothstep(0.01, 0.1, uDeck.z) * calm_ * 0.8);
     }
     // The middle clouds are a sheet of soft lumps, thin here and thick there.
     float sheet = uDeck.y * (1.0 - 0.8 * uKind.z);
@@ -225,13 +240,13 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       vec3 M = mass(m * vec2(0.8, 1.1) + 40.0);
       float base = mix(0.78, 0.1, sheet);
       if (M.x > base - 0.28) {
-        vec3 n = lumps(m * 2.2, footH * 4.0, 0.03);
+        vec3 n = lumps(m * 2.2, footH * 4.0);
         float T = M.x - base + n.x * 0.4;
         vec2 g = M.yz * 0.9 + n.yz * 0.8;
         float t = max(T, 0.0), on = 1.0 - exp(-t * 9.0), face = -dot(g, lampward) * 0.4;
         vec3 k = mix(veil_, wool, clamp(0.15 + 0.8 * exp(-t * 3.0) + face * mix(0.4, 0.9, dusk_), 0.0, 1.0));
         k += through * exp(-t * 4.0) * mix(0.8, 1.3, dark);
-        lay_(c, k, on * smoothstep(0.02, 0.12, sheet) * smoothstep(0.0, 0.05, T) * smoothstep(0.0, 0.14, e) * (1.0 - uAir.w) * 0.95);
+        lay_(c, k, on * smoothstep(0.02, 0.12, sheet) * smoothstep(0.0, 0.05, T) * smoothstep(0.0, 0.14, e) * calm_ * 0.95);
       }
     }
     // Middle clouds that do not cover the sky are small round ones in rows, seen from below: a
@@ -240,7 +255,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       float off = 1.0 / (e + 0.22);
       // Squeezed one way here so that each cloudlet below comes out round on the layer, whichever way one looks.
       vec2 m = onLayer(p.x, pow(off, 1.3)) * vec2(1.2, 2.85) + vec2(uDeck.w * 0.01 + uRoam.y * 1.4, 0.0) + uAir.zy * 2.0;
-      float tiny = smoothstep(0.15, 0.5, pow(off, 2.3) * 2.0 * 2.0 * uPixel * 3.6);
+      float tiny = smoothstep(0.15, 0.5, pow(off, 2.3) * 14.4 * uPixel);
       vec2 g = vec2(m.x * 8.5 + 1.3 * noise(m * vec2(0.6, 1.3) + 8.0), m.y * 3.6 + 1.3 * noise(m * vec2(1.1, 0.5) + 4.0) + 0.3 * sin(m.x * 2.3));
       // The rows wander. Left straight, one of them points right at the eye wherever one looks along
       // them, due west for one, and its cloudlets stand in a line straight up the picture.
@@ -256,7 +271,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       float field = 0.0;
       vec2 toward = vec2(0.0);
       for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) {
-        vec2 cell = vec2(float(i), float(j)), at = id + cell;
+        vec2 cell = vec2(i, j), at = id + cell;
         float h = hash(at + 11.0);
         vec2 o = (cell + 0.5 + (vec2(hash(at + 3.7), hash(at + 8.3)) - 0.5) * 0.7 - f) / vec2(1.0, 0.7);
         float R = mix(0.34, 0.72, h) * (0.4 + 0.6 * patch_);
@@ -266,19 +281,17 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       }
       // Their edges are loose and thin.
       field *= 0.35 + 0.6 * lump + 0.7 * lump2;
-      float flock = mix(1.0 - exp(-field * field * 1.7 / (field + 0.5)), 0.45, tiny) * patch_ * smoothstep(0.08, 0.3, e);
+      float flock = mix(1.0 - exp(-field * field * 1.7 / (field + 0.5)), 0.45, tiny);
       // A thin haze of the same cloud lies between them and holds them together.
-      flock = max(flock, 0.22 * patch_ * smoothstep(0.08, 0.3, e) * (0.5 + lump));
+      flock = max(flock, 0.22 * (0.5 + lump)) * patch_ * smoothstep(0.08, 0.3, e);
       // Light is lost in the thick middle, and what is thin glows round the lamp.
       float deep_ = mix(exp(-field * 0.6), 0.6, tiny), face = dot(vec2(-toward.x, toward.y), l) * 0.16 + (lump2 - 0.5) * 0.4;
       float pale = clamp(mix(0.25 + 0.75 * deep_, 0.6, 0.6 * dusk_) + face * mix(0.7, 1.3, dusk_), 0.0, 1.0);
       vec3 k = mix(mix(veil_, c * 0.8, 0.4), wool, pale) + through * deep_ * mix(0.7, 1.5, dark);
-      lay_(c, k, flock * uKind.z * 0.92 * (1.0 - uAir.w));
+      lay_(c, k, flock * uKind.z * 0.92 * calm_);
     }
   }
   {
-    // The moon on it by night.
-    vec3 pale_ = (uNight * 0.5 + 0.28) * moonlit * 0.22;
     // A thunderhead: a tower of many swells with younger towers on its flank, a dark flat base
     // with a ragged shelf, and on top the anvil, ice that the wind draws out far ahead of it.
     if (uKind.y > 0.01) {
@@ -290,7 +303,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
         vec2 Pn = vec2(Xs, Y) * 9.0 + 3.0;
         // Its lumps, as on the heaps: great billows that boil up, with small ones on them.
         float sd = mod(uSeed, 31.0);
-        vec3 big = slope(Pn * 0.75 + sd), n3 = lumps(Pn * 1.75 + big.yz * 0.35 + sd, uPixel * 15.0, 0.018);
+        vec3 big = slope(Pn * 0.75 + sd), n3 = lumps(Pn * 1.2 + big.yz * 0.35 + sd, uPixel * 11.0);
         float lump = (big.x - 0.5) * 0.7 + n3.x;
         // The tower stands on a broad foot, draws in toward its neck and leans with the wind, and a
         // younger one stands at its side that the wind comes from. in_ is how far inside its
@@ -298,17 +311,17 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
         float up_ = clamp(Y / 0.42, 0.0, 1.0), C = D - 0.07 * up_ * up_;
         float wide_ = mix(0.31, 0.2, smoothstep(0.0, 0.8, up_)), young = 0.24 - length(vec2((D + 0.2) * 1.25, max(Y, 0.0)));
         wide_ *= sqrt(max(0.0, 1.0 - pow(max(Y, 0.0) / 0.46, 4.0)));
-        float in_ = max(wide_ - abs(C) - max(Y - 0.46, 0.0), young) + lump * 0.105;
-        float tower = smoothstep(0.0, 0.016, in_);
+        float in_ = max(wide_ - abs(C) - max(Y - 0.46, 0.0), young) + lump * 0.085;
+        float tower = smoothstep(0.0, 0.016, in_), deep = max(in_, 0.0);
         // Under it all the shelf: a low dark slab.
         float shelf = smoothstep(0.0, 0.014, 0.055 * (1.0 - pow(abs(D - 0.04) / 0.37, 2.0)) - Y + n3.x * 0.03);
         float dim = mix(0.2, 1.0, smoothstep(0.0, 0.2, Y)), mass_ = max(tower, shelf);
         // Each billow is lit on the side toward the light, and there is less light in the creases and
         // deep in the shade of the whole.
         float turned = -dot(big.yz * 0.35 + n3.yz * 0.6, l) * 0.42 + clamp(C / 0.3, -1.0, 1.0) * l.x * wd * 0.22;
-        float form = clamp(0.5 + turned + lump * 0.55 + 0.3 * exp(-max(in_, 0.0) * 22.0), 0.0, 1.0) * dim;
+        float form = clamp(0.5 + turned + lump * 0.55 + 0.3 * exp(-deep * 22.0), 0.0, 1.0) * dim;
         vec3 storm = mix(dull * 0.75, sunlit, form);
-        storm += through * exp(-max(in_, 0.0) * 40.0) * 0.8;
+        storm += through * exp(-deep * 40.0) * 0.8;
         // The anvil is ice, thin and smooth: a wedge that is thickest over the tower, which
         // goes up into it. Its top bends down toward the ends, and they run out in strands.
         float Dc = D - 0.07, reach = Dc > 0.0 ? 0.72 + 0.45 * uFall.z : 0.4, along = abs(Dc) / reach;
@@ -318,25 +331,25 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
         float crown = smoothstep(0.0, 1.0, (Y - aBot) / max(aTop - aBot, 0.02));
         storm = mix(storm, mix(mix(dull, sunlit, 0.45), sunlit, crown * (0.6 + 0.4 * hair)) + through * 0.4 * (1.0 - ice), ice * mix(1.0, 0.4, tower * (1.0 - smoothstep(0.0, 0.7, crown))));
         form = mix(form, 0.6, ice);
-        float b = 0.5 + lump, mass = max(mass_, ice);
+        float mass = max(mass_, ice);
         // Its underside hangs in rags.
         mass *= smoothstep(0.0, 0.008, Y + 0.014 - 0.026 * noise(vec2(Xs * 9.0, 2.0)) - 0.009 * noise(vec2(Xs * 31.0, 5.0)));
-        storm += pale_ * 0.7 * dark;
+        storm += silver * 0.12;
         // Lightning lights it from inside, most round where it strikes.
-        float bx = X - bolt.y, inside = exp(-bx * bx * 8.0) * exp(-(Y - 0.1) * (Y - 0.1) * 30.0);
-        storm += vec3(0.72, 0.78, 1.0) * bolt.x * (0.1 + inside * (0.3 + 0.8 * b)) * (0.35 + 1.1 * form);
+        float bx = X - bolt.y, inside = exp(-bx * bx * 8.0 - (Y - 0.1) * (Y - 0.1) * 30.0);
+        storm += vec3(0.72, 0.78, 1.0) * bolt.x * (0.1 + inside * (0.7 + 0.8 * lump)) * (0.35 + 1.1 * form);
         lay_(c, min(storm, 1.0), mass * uKind.y * mix(mix(0.6, 0.97, lit_), 0.99, dark));
       }
       // The bolt itself, from the base down to the far shore: a thin bent line with branches
       // that end in the air, there only while the flash is bright.
       if (bolt.x > 0.05 && e < base0 + 0.03) {
-        float s = bolt.z * 61.0, hold = smoothstep(0.0, 0.04, e);
-        float path = bolt.y + (kink(e * 46.0 + s, 1.0) * 0.024 + kink(e * 130.0 + s, 2.0) * 0.009) * hold + (e - 0.02) * (bolt.z - 0.5) * 0.5;
+        float s = bolt.z * 61.0, lean = (bolt.z - 0.5) * 0.5, hold = smoothstep(0.0, 0.04, e);
+        float path = bolt.y + jag(e, s) * hold + (e - 0.02) * lean;
         float fine = uPixel * 1.1, dx = abs(X - path);
         float line = (1.0 - smoothstep(fine * 0.5, fine * 1.7, dx)) + 0.35 * exp(-dx * 240.0);
         for (int j = 0; j < 2; j++) {
           float n = float(j), e0 = base0 * (0.45 + 0.4 * hash(vec2(bolt.z, n + 2.0))), way = hash(vec2(bolt.z, n + 6.0)) < 0.5 ? -1.0 : 1.0;
-          float from0 = bolt.y + kink(e0 * 46.0 + s, 1.0) * 0.024 + kink(e0 * 130.0 + s, 2.0) * 0.009 + (e0 - 0.02) * (bolt.z - 0.5) * 0.5;
+          float from0 = bolt.y + jag(e0, s) + (e0 - 0.02) * lean;
           float down = (e0 - e) / 0.075;
           float twig = abs(X - from0 - way * (e0 - e) * 1.1 - kink(e * 90.0 + s + n * 13.0, 3.0) * 0.016 * min(1.0, down * 4.0));
           line += step(0.0, down) * (1.0 - smoothstep(0.6, 1.0, down)) * 0.6 * ((1.0 - smoothstep(fine * 0.4, fine * 1.4, twig)) + 0.2 * exp(-twig * 260.0));
