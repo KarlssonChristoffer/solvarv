@@ -385,7 +385,7 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   c = shore(c, p, t, y, haze, thick, ts, lowSun);
   if (shines > 0.0) {
     float ray_ = smoothstep(0.42, 0.8, noise(d / max(r, 0.001) * 5.0 + vec2(ts * 240.0, 3.0)));
-    c = screen_(c, mix(glare, hot, exp(-r * 12.0) * (1.0 - hidden)) * shines * (0.95 * exp(-r * r * 900.0) + 0.36 * exp(-r * 26.0) + (0.1 + 0.42 * ray_ * smoothstep(0.02, 0.05, r) * smoothstep(-0.004, 0.012, y)) * exp(-r * 9.0)) * (1.0 - smoothstep(0.07, 0.14, y)));
+    c = screen_(c, mix(glare, hot, exp(-r * 12.0) * (1.0 - hidden)) * shines * (0.7 * exp(-r * r * 1500.0) + 0.36 * exp(-r * 26.0) + (0.1 + 0.42 * ray_ * smoothstep(0.02, 0.05, r) * smoothstep(-0.004, 0.012, y)) * exp(-r * 9.0)) * (1.0 - smoothstep(0.07, 0.14, y)));
   }
   return c;
 }`;
