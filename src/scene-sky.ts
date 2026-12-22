@@ -211,9 +211,10 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   // through lights the cloud round it in a soft spot.
   // A whole cover has no holes in it that the bare sun could shine through, only thinner places, so
   // there every place hides most of it.
-  // Rain hangs before it too, and takes the edge from it and most of its light.
+  float hide = mix(shut, 0.74 + 0.26 * shut, veil), open_ = 1.0 - smoothstep(0.05, mix(0.85, 1.0, veil), hide);
+  // Rain hangs before it too, and takes the edge from it and much of its light.
   vec3 bare_ = c; float pour = smoothstep(0.0, 0.5, uFall.x);
-  float hide = max(mix(shut, 0.74 + 0.26 * shut, veil), 0.5 * pour), open_ = 1.0 - smoothstep(0.05, mix(0.85, 1.0, veil), hide);
+  hide = max(hide, 0.5 * pour); open_ *= 1.0 - 0.6 * pour * (1.0 - veil);
   // Behind a low cover it is a pale spot with no edge.
   // High up it is too bright to have an edge: a white middle that goes over into its glare.
   float high = smoothstep(4.0, 26.0, a) * thin;

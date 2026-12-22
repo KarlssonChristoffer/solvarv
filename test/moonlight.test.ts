@@ -68,6 +68,14 @@ test("the sun does not shine bare through a thin place in a whole cover of cloud
   expect(at(0, 1) - at(1, 1)).toBeLessThan(0.3);
 });
 
+test("rain takes most of the bare sun, bit by bit, and none of it on a dry day", () => {
+  // It once stood as a sharp white disc in pouring rain.
+  const pour = (rain: number) => sum("pour = ", "uFall")({ x: rain } as unknown as number), left = sum("open_ *= ", "pour", "veil");
+  expect(left(pour(0), 0)).toBe(1);
+  expect(left(pour(0.45), 0)).toBeLessThan(0.5);
+  for (let i = 1; i <= 50; i++) expect(left(pour((i - 1) / 50), 0) - left(pour(i / 50), 0)).toBeGreaterThanOrEqual(0);
+});
+
 test("the sun's own colour is never less than nothing, however far from it, so no sky is darkened by it", () => {
   // Its edge is darker than its middle when it is low. Counted on past the edge, that once turned a whole sky black.
   const code = /\n +hot = mix\(hot, .*?\)\) \* (\(1\.0 - .*\));/.exec(AHEAD)?.[1];
