@@ -211,6 +211,9 @@ export class SolvarvDay extends SolvarvPicture {
   #races = false;
   /** The minute on the wall that whoever leads the time will end at, on the date that is asked for. */
   #ahead: number | null = null;
+  /** The date that is on, if it is not the one that is asked for yet, and if the time runs on to it, 1, or back, -1. */
+  #aheadDay = NaN;
+  #run = 0;
   /** How far to the side of the middle the sun is held, in parts of the picture's width. */
   #lean = 0;
   #leaning = 0;
@@ -325,17 +328,18 @@ export class SolvarvDay extends SolvarvPicture {
 
   /** How strong the storm is, 0 to 9: `kp` if that is a number, what NOAA measured last if it is
    *  `live`, or today with `live`. Else it is made up from the date, as the clouds are. */
-  get kp(): number {
+  get kp(): number { return this.#kpAt(this.#now, this.#today); }
+  #kpAt(moment: number, today: boolean): number {
     const raw = this.getAttribute("kp")?.trim();
     if (raw && raw !== "live") {
       const set = this.number("kp", NaN, 9);
       if (!Number.isNaN(set)) return Math.max(0, set);
     }
-    if (raw === "live" || (this.hasAttribute("live") && this.#today)) {
+    if (raw === "live" || (this.hasAttribute("live") && today)) {
       const got = this.measured();
       if (got !== null) return got;
     }
-    return between(this.#now, (day) => this.madeUp(day));
+    return between(moment, (day) => this.madeUp(day));
   }
   set kp(v: number | string | null) {
     if (v === null) this.removeAttribute("kp");
@@ -415,16 +419,18 @@ export class SolvarvDay extends SolvarvPicture {
   }
 
   /** What there is to see at a moment with the sun at `altitude`: how much the moon is worth turning to, 0 to 1, which
-   *  way it stands, and if the northern lights show. */
+   *  way it stands, and if the northern lights show and on which side of the sky, in turns. Where they stand right above,
+   *  that is the side of the pole, so a storm that only grows does not turn the camera right round. */
   #sights(altitude: number, day: number, minute: number, noon: number, declination: number) {
-    if (!this.seeksMoon || Number.isNaN(altitude) || Number.isNaN(day)) return { moon: 0, turns: 0, lights: false };
+    if (!this.seeksMoon || Number.isNaN(altitude) || Number.isNaN(day)) return { moon: 0, turns: 0, lights: false, side: 0 };
     const { up, peak, turns } = this.#moonAt(minute, day, noon);
     // Only on a night when it is worth it: one that gets properly dark, with a moon that climbs clear of
     // the horizon, and not in the light nights of summer.
     const deep = -(90 - Math.abs(this.lat + (declination * 180) / Math.PI));
     const night = ramp(-11, -13, deep) * ramp(5, 9, peak);
-    const { kp, needs } = this.sight;
-    return { moon: ramp(-5, -11, altitude) * ramp(1, 5, up) * night, turns, lights: altitude < -8 && kp >= needs };
+    const kp = this.#kpAt(day + (minute + summerTime(Math.round(day), this.timezone)) / 1440 - 0.5, Math.round(day) === wallClock(Date.now(), this.timezone).day);
+    const { needs, above, facing } = auroraAt(this.lat, this.lon, kp);
+    return { moon: ramp(-5, -11, altitude) * ramp(1, 5, up) * night, turns, lights: altitude < -8 && kp >= needs, side: (above ? this.lat < 0 : facing === "south") ? 0.5 : 0 };
   }
 
   /** How far to the side of the middle of the picture the sun stands, in parts of its width: 0 in
@@ -463,10 +469,13 @@ export class SolvarvDay extends SolvarvPicture {
   /** Lets the camera choose for itself what to look at again: the northern lights, else the moon, once it is dark, and
    *  else the sun. After the time has been taken by hand it stays where it was left until this is called.
    *  `minute` is where on the wall the time is about to be led on the date that is asked for, so
-   *  that it sets off at once for what will be there. */
-  look(minute?: number) {
+   *  that it sets off at once for what will be there: on `day` if that is another date, and with `by` minutes to
+   *  run there, back if below 0. If that is right behind, it goes round on the side the sun goes. */
+  look(minute?: number, day?: number, by = 0) {
     this.#hand = false;
     this.#ahead = minute ?? null;
+    this.#aheadDay = day ?? NaN;
+    this.#run = Math.sign(by);
     this.#gaze.resume();
     this.wake();
   }
@@ -825,11 +834,12 @@ export class SolvarvDay extends SolvarvPicture {
     // by ends on its date, and a time that is led somewhere at the minute it is led to.
     const sunny = (day: number, minute: number, at = solarDay(day, this.#steady)) => this.facing(bearing(((minute - at.noon) / 1440) * 2 * Math.PI, at.declination, lat));
     const under = trip || roll, leads = this.#ahead !== null && !this.#playing;
-    const last = leads ? (this.#ahead! - summerTime(goalDay, this.timezone) + 1440) % 1440 : roll ? roll.end : trip ? this.#held ?? this.rest(sunDay(goalDay, this.#steady), summerTime(goalDay, this.timezone), goalDay) : goal;
+    const endDay = leads && !Number.isNaN(this.#aheadDay) ? this.#aheadDay : goalDay;
+    const last = leads ? (this.#ahead! - summerTime(endDay, this.timezone) + 1440) % 1440 : roll ? roll.end : trip ? this.#held ?? this.rest(sunDay(goalDay, this.#steady), summerTime(goalDay, this.timezone), goalDay) : goal;
     const toSun = sunny(day, this.#shown, { noon, declination } as ReturnType<typeof solarDay>);
     const now = this.#sights(heightAt(curve, this.#shown), this.#day, this.#along, noon, declination);
-    const then_ = solarDay(goalDay, this.#steady);
-    const then = under || leads ? this.#sights(heightAt(altitudes(goalDay, this.#steady, 96), last), goalDay, last, then_.noon, then_.declination) : now;
+    const then_ = solarDay(endDay, this.#steady);
+    const then = under || leads ? this.#sights(heightAt(altitudes(endDay, this.#steady, 96), last), endDay, last, then_.noon, then_.declination) : now;
     this.#bound = now.moon > 0.5;
     // A rainbow is nothing one goes to. It stands opposite the sun when rain falls and a low sun is
     // out, which is behind the one who looks. So once, when a shower in the sun has lasted a moment,
@@ -865,7 +875,7 @@ export class SolvarvDay extends SolvarvPicture {
     else if (!leads) this.#subject = best(then);
     else if (!under) this.#subject = best(now);
     const subject = this.#subject;
-    if (leads && !under && this.#held !== null && Math.abs(this.#shown - last) < 0.01) this.#ahead = null;
+    if (leads && !under && goalDay === endDay && this.#held !== null && Math.abs(this.#shown - last) < 0.01) this.#ahead = null;
     if (subject !== was) this.#overWas = this.#over;
     // Stopped beside a sun that is up, it goes on there once the time has been taken well on from where it was.
     if (this.#gaze.stopped && this.#hand && subject === "sun" && this.#altitude > 0) {
@@ -878,9 +888,9 @@ export class SolvarvDay extends SolvarvPicture {
     let toward = 0, key: string = subject, fixed = false;
     if (subject === "sun") {
       fixed = !!roll || (!this.#playing && !!(trip || leads) && (was !== "sun" || this.#aimed));
-      if (fixed) key += `,${goalDay},${leads ? this.#ahead : ""}`;
+      if (fixed) key += `,${endDay},${leads ? this.#ahead : ""}`;
       this.#aimed = fixed;
-      toward = fixed ? sunny(goalDay, last) : toSun;
+      toward = fixed ? sunny(endDay, last) : toSun;
     } else if (subject === "moon") {
       fixed = !!under || races;
       if (races || (under && leads)) {
@@ -893,12 +903,13 @@ export class SolvarvDay extends SolvarvPicture {
         if (fixed) key += `,${goalDay}`;
       }
     } else if (subject === "lights") {
-      toward = this.sight.facing === "south" ? 0.5 : 0;
+      toward = (then.lights ? then : now).side;
+      key += toward;
       fixed = true;
     } else toward = toSun + 0.5;
     if (!key.endsWith("still")) this.#aim = null;
     if (subject !== "sun") this.#aimed = false;
-    if (this.#gaze.step(passed, key, toward - aside, { fixed, close: this.#pulled, quiet })) moving = true;
+    if (this.#gaze.step(passed, key, toward - aside, { fixed, close: this.#pulled, quiet, along: this.#run * (this.lat * Math.PI / 180 < declination ? -1 : 1) })) moving = true;
     const onMoon = subject === "moon" ? 1 : 0;
     this.#over = this.#gaze.turning && this.#overWas !== onMoon ? this.#overWas + (onMoon - this.#overWas) * this.#gaze.done : onMoon;
     // Clouds and the speed of the days follow slowly, so a year run through does not flicker. While

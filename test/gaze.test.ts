@@ -1,4 +1,7 @@
 import { expect, test } from "vitest";
+import { legs } from "../demo/trip";
+import { Gaze } from "../src/gaze";
+import { summerTime } from "../src/sun";
 
 // The day view itself, without a page round it: only its clock is run, 60 times a second, and the way it looks is read
 // from what it tells the shader. So what is tested is what the picture does and not how it is worked out.
@@ -174,4 +177,64 @@ test("a picture that stands still for a moment does not make a turn skip", () =>
   inner.step(0.1, false);
   expect(apart(facing(), at)).toBeGreaterThan(0.5);
   expect(apart(facing(), at)).toBeLessThan(6);
+});
+
+const KIRUNA = { lat: "67.85", lon: "20.22", timezone: "Europe/Stockholm" };
+/** Goes to a date and a minute as the page does it: the camera is told of both, the date runs, and then the hours. */
+function go(date: string, from: number, goal: string, to: number, set: Record<string, string>) {
+  const { el, run, inner, facing } = view(date, from, set);
+  const at = (d: string) => Date.parse(d) / 864e5, ahead = (d: string) => summerTime(at(d), "Europe/Stockholm");
+  const { start, by } = legs(at(date), at(goal), from - ahead(date) + ahead(goal), to);
+  if (start !== at(date)) inner.hold();
+  (el as unknown as { look(minute?: number, day?: number, by?: number): void }).look(to, at(goal), by);
+  const put = (d: number) => el.setAttribute("date", new Date(d * 864e5).toISOString().slice(0, 10));
+  if (start !== at(date)) put(start);
+  const first = start === at(date) ? [facing()] : run(4), long = Math.min(2.4, Math.max(0.7, Math.abs(by) * 0.004));
+  let there = start;
+  const hours = run(8, (t) => {
+    const k = Math.min(1, t / long), now = to - by + by * k * k * (3 - 2 * k);
+    if (there !== at(goal) && (k >= 1 || (by > 0 ? now >= 0 : now < 1440))) put(there = at(goal));
+    if (t <= long + 0.02) inner.hold(k < 1 ? (now + 1440) % 1440 : to, k < 1 ? "led" : false);
+  });
+  return { ways: [...first, ...hours], facing, el };
+}
+
+test("the hours run on past midnight to another date, and back only where that is much nearer", () => {
+  expect(legs(100, 200, 22 * 60, 60)).toEqual({ start: 199, by: 180 });
+  expect(legs(100, 200, 60, 22 * 60)).toEqual({ start: 201, by: -180 });
+  expect(legs(100, 200, 600, 720)).toEqual({ start: 200, by: 120 });
+  expect(legs(100, 100, 22 * 60, 60)).toEqual({ start: 100, by: -21 * 60 });
+});
+
+test("every go-to in Kiruna is one turn of the camera and never back", () => {
+  for (const [date, from, goal, to] of [
+    ["2026-12-21", 12 * 60, "2026-12-26", 22 * 60], ["2026-12-26", 22 * 60, "2026-06-21", 12 * 60 + 40],
+    ["2026-06-21", 12 * 60 + 40, "2026-12-21", 11 * 60 + 45], ["2026-03-05", 23 * 60, "2026-09-20", 60], ["2026-12-26", 22 * 60, "2026-12-21", 12 * 60],
+  ] as const) {
+    const { ways } = go(date, from, goal, to, KIRUNA);
+    // Noon itself comes up to 20 minutes earlier or later over the year, and a camera that follows the sun goes with it.
+    expect(path(ways), `${date} to ${goal}`).toBeLessThan(net(ways) + 13);
+    expect(net(ways), `${date} to ${goal}`).toBeLessThan(200);
+  }
+});
+
+test("northern lights right overhead are looked for toward the pole, however strong the storm", () => {
+  const { el, run, facing, free } = view("2026-12-21", 21 * 60, { ...KIRUNA, kp: "4" });
+  expect(apart(facing(), 0)).toBeLessThan(1);
+  for (const kp of ["6", "7", "8"]) {
+    free();
+    el.setAttribute("kp", kp);
+    run(6);
+    expect([kp, el.sight.above, el.sight.facing, Math.round(apart(facing(), el.sight.above || el.sight.facing === "north" ? 0 : 180))]).toEqual([kp, el.sight.above, el.sight.facing, 0]);
+  }
+});
+
+test("right behind, it turns on the side the sun goes", () => {
+  for (const along of [1, -1]) for (const from of [0.49, -0.49]) {
+    const gaze = new Gaze();
+    gaze.step(0, "a", from, { quiet: true });
+    let was = gaze.look, all = 0;
+    for (let i = 0; i < 600; i++) { gaze.step(1 / 60, "b", 0, { fixed: true, along }); all += gaze.look - was; was = gaze.look; }
+    expect(Math.sign(all)).toBe(along);
+  }
 });

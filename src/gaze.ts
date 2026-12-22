@@ -38,8 +38,8 @@ export class Gaze {
   resume() { this.#again = true; }
 
   /** `passed` seconds go by while it looks at `key`, which is `way`. `fixed` says that it stands still.
-   *  `close` keeps closer to what moves. True while there is more to come. */
-  step(passed: number, key: string, way: number, { fixed = false, close = false, quiet = false } = {}): boolean {
+   *  `along` is the side to go round, 1 or -1, when both are about as long. `close` keeps closer to what moves. True while there is more to come. */
+  step(passed: number, key: string, way: number, { fixed = false, close = false, quiet = false, along = 0 } = {}): boolean {
     if (quiet || Number.isNaN(this.look)) {
       this.look = this.#at = way;
       this.stopped = false;
@@ -64,7 +64,7 @@ export class Gaze {
       this.#pace = 0;
       this.#turn = null;
       this.#again = false;
-    } else if (other || (this.#again && this.stopped)) this.#set(half(this.look - way), fixed ? this.#speed : this.#pace);
+    } else if (other || (this.#again && this.stopped)) this.#set(half(this.look - way), fixed ? this.#speed : this.#pace, along);
     this.#grabbed = this.#again = false;
 
     const turn = this.#turn;
@@ -99,7 +99,9 @@ export class Gaze {
     this.#off = off;
     this.#at = this.look - off;
   }
-  #set(from: number, pace: number) {
+  #set(from: number, pace: number, along: number) {
+    // Right behind, both ways round are as short.
+    if (Math.abs(from) > 0.45 && along && Math.sign(from) === along) from -= along;
     this.stopped = false;
     this.#beside(from);
     // Unhurried, and longer the further round it is, so the land never streaks past.
