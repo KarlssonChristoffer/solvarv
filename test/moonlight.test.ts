@@ -68,6 +68,19 @@ test("the sun does not shine bare through a thin place in a whole cover of cloud
   expect(at(0, 1) - at(1, 1)).toBeLessThan(0.3);
 });
 
+test("the sun's own colour is never less than nothing, however far from it, so no sky is darkened by it", () => {
+  // Its edge is darker than its middle when it is low. Counted on past the edge, that once turned a whole sky black.
+  const code = /\n +hot = mix\(hot, .*?\)\) \* (\(1\.0 - .*\));/.exec(AHEAD)?.[1];
+  expect(code).toBeTruthy();
+  const shade = new Function("min", "smoothstep", "flat_", "a", `return ${code}`).bind(null, Math.min, smoothstep) as (flat: number, height: number) => number;
+  // flat_ is the distance in widths of the disc: 1 at its edge, and some 150 at the far side of a wide picture.
+  for (let height = -2; height <= 30; height += 0.5) for (const flat of [0, 0.5, 1, 1.5, 3, 10, 50, 200]) {
+    expect(shade(flat, height), `${flat} widths off at ${height} degrees`).toBeGreaterThan(0.8);
+    expect(shade(flat, height)).toBeLessThanOrEqual(1);
+  }
+  expect(shade(1, 0)).toBeLessThan(shade(0, 0));
+});
+
 test("neither the sun nor the moon has a ring round it on the page, and a sun that is down keeps its own", () => {
   const css: string = readFileSync("demo/demo.css", "utf8");
   const bare = /([^\n}]*)\{ border-color: transparent; box-shadow: none; \}/.exec(css)?.[1] ?? "";
