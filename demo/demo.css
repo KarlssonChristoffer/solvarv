@@ -320,7 +320,7 @@ th { color: var(--soft); font-weight: 400; }
 .sun-hold.held b { cursor: grabbing; scale: 1.1; }
 .sun-hold.down b { border-style: dashed; border-color: rgb(255 255 255 / .55); }
 /* By day the sun itself is there to take hold of, and needs no ring. */
-.sun-hold.day b { border-color: transparent; box-shadow: none; }
+.sun-hold.day b, .sun-hold.moon b { border-color: transparent; box-shadow: none; }
 .sun-hold i { position: absolute; top: -13px; padding: 0 6px; font: 600 22px/26px system-ui; font-style: normal; color: rgb(255 255 255 / .85); text-shadow: 0 0 8px rgb(10 10 35 / .7); pointer-events: auto; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
 .sun-hold u { position: absolute; left: 0; top: -1px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, rgb(255 255 255 / .25), rgb(255 255 255 / .95)); opacity: 0; pointer-events: none; text-decoration: none; }
 .sun-hold u.back { background: linear-gradient(270deg, rgb(255 255 255 / .25), rgb(255 255 255 / .95)); }

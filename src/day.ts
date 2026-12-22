@@ -1498,12 +1498,12 @@ export class SolvarvDay extends SolvarvPicture {
         const hole = lunar.querySelector("circle")!;
         hole.setAttribute("cx", mx.toFixed(1));
         hole.setAttribute("cy", high(moon.up).toFixed(1));
-        hole.setAttribute("r", (h * 0.034).toFixed(1));
+        hole.setAttribute("r", (h * 0.046).toFixed(1));
         // While the picture is on the sun and the moon is up in the dark, the moon's name waits at the
         // edge it is behind, fainter while the time is held, and goes with the picture when it turns there.
         const out = mx < 0 || mx > w, name = mx < 0 ? "\u2039 Moon" : mx > w ? "Moon \u203a" : "Moon";
         if (named.textContent !== name) named.textContent = name;
-        put(named, mx, high(moon.up) + h * 0.05 + 8);
+        put(named, mx, high(moon.up) + h * 0.055 + 8);
         named.style.opacity = ((bound ? Math.max(over, this.#pulled ? 0.55 : 0.9) : out ? 0 : over) * calm).toFixed(2);
         const sx = sunAt(this.#shown), text = sx < 0 ? "‹ Sun" : sx > w ? "Sun ›" : "Sun";
         if (sunward.textContent !== text) sunward.textContent = text;
