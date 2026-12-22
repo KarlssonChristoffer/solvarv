@@ -851,6 +851,12 @@ float castBy(vec2 lamp, vec2 p) {
   float along = (tx * uWide - cape) / K;
   return cover * 0.25 * smoothstep(0.002, 0.02, over_) * step(-0.65, along) * step(along, 0.5);
 }
+// What the eye sees where a lamp in the sky stands: its light past the clouds and the hills in front of it. One
+// that stands outside the picture is taken to shine.
+vec3 seenAt(vec2 lamp) {
+  float in_ = (1.0 - smoothstep(0.47, 0.5, abs(lamp.x - 0.5))) * (1.0 - smoothstep(0.96, 0.99, lamp.y));
+  return in_ <= 0.0 ? vec3(1.0) : mix(vec3(1.0), textureLod(uSky, lamp, 4.0).rgb, in_);
+}
 // How open a place is, past what stands on the headland.
 float openAt(vec2 p) { return (1.0 - textureLod(uHome, p, 0.0).a) * (1.0 - textureLod(uFront, p, 0.0).a); }
 void main() {
@@ -962,6 +968,8 @@ void main() {
     shimmer *= shimmer * lights * (1.0 - veil);
   }
   if (water) {
+    // The moon is so much brighter than the night that its mirror image is bright too.
+    c += max(c - 0.45, 0.0) * 1.1 * uLuna.z * (1.0 - day);
     c *= mix(0.86, 0.6, deep);
     // Far out the ripples that the wind leaves lie in long pale bands under the far shore.
     c = mix(c, mix(low, top, 0.3), 0.42 * open * (1.0 - smoothstep(0.02, 0.13, deep)) * smoothstep(0.42, 0.6, noise(vec2(w.x * 2.2 + uDeck.w * 0.1, deep * 95.0))));
@@ -1002,23 +1010,38 @@ void main() {
     // the moon as the head moves, as a mirror image does, while the water or the ice slides along
     // under it. There is none in the point's shadow.
     vec3 gold = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden) * (1.0 - 0.35 * uAir.x) * (1.0 - 0.7 * veil) * (1.0 - sunless);
-    vec3 silver = (uNight * 0.4 + 0.45) * uLuna.z * (1.0 - day) * 0.8 * (1.0 - moonless);
+    // As much light lies on the lake as there is of the lamp in the sky: a cloud that goes in front of it
+    // puts the road out with it, and a moon that is gold low down lays gold.
+    float sunny = 1.0, moony = uLuna.z * (1.0 - day);
+    vec3 pale = mix(uNight * 0.4 + 0.45, vec3(0.80, 0.86, 0.96), 0.65);
+    if (day > 0.0) { vec3 at_ = seenAt(sun); sunny = mix(1.0, 0.2 + 0.8 * smoothstep(0.74, 0.97, max(at_.r, at_.g)), smoothstep(0.5, 3.0, a)); }
+    if (moony > 0.003) {
+      // A thin moon shines from its lit edge.
+      vec3 at_ = seenAt(uLuna.xy + uLunar.xy / max(1e-4, length(uLunar.xy)) * 0.031 * (0.5 - 0.5 * uLunar.z) / vec2(uWide, 1.0));
+      float most = max(at_.r, max(at_.g, at_.b));
+      moony *= 0.35 + 0.65 * smoothstep(0.15, 0.7, most);
+      pale *= mix(vec3(1.0), at_ / max(most, 0.05), smoothstep(0.3, 0.7, most)) * 1.1;
+    }
+    gold *= sunny;
+    vec3 silver = pale * moony * 0.8 * (1.0 - moonless);
     float glint = crest;
     // Ice has no waves to break the road up. Its sides are broken by the swells of the ice, which is still.
     float rag = max(0.5, 1.0 + bump_ * uLand.x * smoothstep(0.02, 0.2, deep));
     for (int i = 0; i < 2; i++) {
       vec2 lamp = i == 0 ? sun : uLuna.xy;
-      vec3 glow = i == 0 ? gold : silver;
+      vec3 glow = i == 0 ? gold : silver * 1.35;
+      // By night one sees the small ripples that a calm lake always has: they break the moon's road up.
+      float stir_ = i == 0 ? stir : max(stir, 0.6 * open * smoothstep(0.0, 0.05, deep));
       if (glow.r + glow.g + glow.b < 0.004) continue;
       // How far this is from the mirror image, toward the eye, as a part of the lake's height in the picture.
       float near = (SHORE - (lamp.y - SHORE) / 1.2 - p.y) / SHORE;
-      float along = mix(max(exp(-abs(near) / 0.05), 0.32 * exp(-abs(near) * 0.5)), 0.5 + 0.5 * exp(-abs(near) * 1.3), stir);
-      float across = bell((p.x - lamp.x) * uWide * rag / (0.035 + 0.1 * deep + (0.02 + 0.1 * deep) * stir));
+      float along = mix(max(0.4 * exp(-abs(near) / 0.05), 0.32 * exp(-abs(near) * 0.5)), 0.5 + 0.5 * exp(-abs(near) * 1.3), stir_);
+      float across = bell((p.x - lamp.x) * uWide * rag / (0.035 + 0.1 * deep + (0.02 + 0.1 * deep) * stir_));
       float road = across * along, from = mix(0.36, -0.02, road);
       float many = mix(smoothstep(from - fuzz, from + fuzz, glint), 0.5, unseen * 0.6);
       // The brightest of them are the tops of the waves.
       float top_ = smoothstep(from + 0.14 - fuzz, from + 0.14 + fuzz, glint);
-      c += glow * road * mix(1.0, 0.15 + 1.0 * many + 1.0 * top_, stir) * (1.0 - 0.4 * deep) * (1.25 - 0.25 * into_);
+      c += glow * road * mix(1.0, 0.15 + (1.0 * many + 1.0 * top_) * (i == 0 ? 1.0 : clamp(0.75 + 1.6 * lap + 0.9 * (gust - 0.5), 0.25, 1.5)), stir_) * (1.0 - 0.4 * deep) * (1.25 - 0.25 * into_);
     }
     // Under a high sun the ruffled water glitters all over, a glint on a wave here and there.
     c += key * day * open * smoothstep(0.34 - fuzz, 0.34 + fuzz, glint) * wind * 0.3 * smoothstep(8.0, 30.0, a) * (1.0 - smoothstep(0.4, 0.8, gusty)) * (1.0 - 0.6 * unseen) * (1.0 - sunless);
@@ -1048,6 +1071,9 @@ void main() {
     snow += wash * (0.07 + 0.13 * exp(-deep * 3.2)) * (0.65 + 0.7 * noise(vec2(wx * 2.4 + slowly(20.0), deep * 3.0 - slowly(10.0))));
     // Packed snow has a little sheen, so the brightest folds show in it faintly, drawn out toward the eye.
     snow += shimmer * (0.2 - 0.12 * deep);
+    // Under the moon it is silver, not blue: most toward the moon and far out, where one looks along it.
+    float toMoon = moony * exp(-abs(p.x - uLuna.x) * uWide * 1.7) * (1.0 - 0.7 * shaded);
+    snow = mix(snow, dot(snow, vec3(0.34)) * pale * 1.35, 0.6 * toMoon) + pale * 0.13 * toMoon * (1.0 - 0.55 * deep) * (0.6 + 0.8 * drift);
     // Snow glitters: each crystal throws the sun or the moon back one way only, so it is lit from one
     // place and dark from the next, and as the head moves others light up. By themselves they come and
     // go slowly. They lie on the lake, one to a cell, in rows that close up toward the far shore: a few
@@ -1070,12 +1096,12 @@ void main() {
     }
     sparks *= smoothstep(0.03, 0.22, deep) * (0.4 + 0.9 * smoothstep(0.3, 0.65, drift));
     // Nearly all of them are where one looks along the snow toward the lamp.
-    snow += sparks * (1.0 - shaded) * (key * (0.14 + 3.0 * exp(-abs(p.x - sun.x) * uWide * 2.6)) * smoothstep(-1.0, 4.0, a) * (1.0 - hidden)
-      + (uNight * 0.5 + 0.5) * uLuna.z * (1.0 - day) * (0.08 + 1.7 * exp(-abs(p.x - uLuna.x) * uWide * 3.0)));
+    snow += sparks * (1.0 - shaded) * (key * (0.14 + 3.0 * exp(-abs(p.x - sun.x) * uWide * 2.6)) * smoothstep(-1.0, 4.0, a) * (1.0 - hidden) * sunny
+      + (pale + 0.05) * moony * (0.08 + 1.7 * exp(-abs(p.x - uLuna.x) * uWide * 3.0)));
     // Snow that the wind has packed has a sheen. The crests of the drifts throw a low sun or the moon
     // back to the eye from under it, and as the head moves the drifts slide along under that light.
-    snow += smoothstep(0.35, 0.8, drift) * (1.0 - shaded) * (1.0 - 0.4 * deep) * (key * 0.24 * bell((p.x - sun.x) * uWide / (0.07 + 0.2 * deep)) * smoothstep(-1.0, 3.0, a) * (1.0 - smoothstep(12.0, 26.0, a)) * (1.0 - hidden)
-      + (uNight * 0.5 + 0.5) * 0.16 * uLuna.z * (1.0 - day) * bell((p.x - uLuna.x) * uWide / (0.06 + 0.17 * deep)));
+    snow += smoothstep(0.35, 0.8, drift) * (1.0 - shaded) * (1.0 - 0.4 * deep) * (key * 0.24 * bell((p.x - sun.x) * uWide / (0.07 + 0.2 * deep)) * smoothstep(-1.0, 3.0, a) * (1.0 - smoothstep(12.0, 26.0, a)) * (1.0 - hidden) * sunny
+      + (pale + 0.05) * 0.22 * moony * bell((p.x - uLuna.x) * uWide / (0.06 + 0.17 * deep)));
     c = mix(ice, snow, crust * 0.96);
   }
   // An islet stands a little nearer than the far shore, so its foot is a little under the far shore's

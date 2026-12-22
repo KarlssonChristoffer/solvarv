@@ -122,6 +122,19 @@ const SCENES = {
   "heaps many": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [0.75, 0, 0.1, { wind: 3 }] },
   "high streaks": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [0.03, 0, 0.6, { wind: 3 }] },
   "tropics noon": { lat: 1.29, lon: 103.85, tz: "Asia/Singapore", date: "2026-06-21", time: "13:00", weather: [0.3, 0, 0.1, { wind: 2 }] },
+  // The moon and the sun themselves, and how they show through clouds.
+  "moon broken cloud": { ...STOCKHOLM, date: "2026-12-24", time: "21:00", kp: 0, weather: [0.45, 0.1, 0.2, { wind: 3 }] },
+  "moon overcast": { ...STOCKHOLM, date: "2026-12-22", time: "18:04", kp: 0, weather: [0.95, 0.6, 0.3, { wind: 3 }] },
+  "moon thin cloud": { ...STOCKHOLM, date: "2026-12-22", time: "20:00", kp: 0, weather: [0.05, 0.3, 0.6, { wind: 3 }] },
+  "moon low": { ...STOCKHOLM, date: "2026-12-24", time: "16:20", kp: 0, weather: CLEAR },
+  "moon crescent": { ...STOCKHOLM, date: "2026-04-20", time: "21:50", kp: 0, weather: CLEAR },
+  "moon quarter": { ...STOCKHOLM, date: "2027-01-15", time: "20:00", kp: 0, weather: CLEAR },
+  "moon water": { ...STOCKHOLM, date: "2026-10-25", time: "21:30", kp: 0, weather: [0.05, 0, 0.05, { wind: 3 }] },
+  "sun december overcast": { ...STOCKHOLM, date: "2026-12-22", time: "12:17", weather: [0.95, 0.6, 0.3, { wind: 3 }] },
+  "sun thin veil": { ...STOCKHOLM, date: "2026-12-22", time: "12:17", weather: [0.72, 0.3, 0.3, { wind: 3 }] },
+  "sun broken cloud": { ...STOCKHOLM, date: "2026-10-12", time: "12:00", weather: [0.5, 0.1, 0.2, { wind: 3 }] },
+  "sun middle cloud": { ...STOCKHOLM, date: "2026-05-10", time: "10:00", weather: [0.05, 0.85, 0.4, { wind: 3 }] },
+  "sun low clear": { ...STOCKHOLM, date: "2026-09-22", time: "18:10", weather: CLEAR },
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
