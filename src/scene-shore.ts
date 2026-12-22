@@ -40,16 +40,16 @@ vec4 planted(float row, float n) {
   float many = rowOf_(row), w = mod(n, many), t = (w + 0.5) / many;
   float h = hash(vec2(w, 21.0 + row)), g = hash(vec2(w, 27.0 + row)), k = hash(vec2(w, 33.0 + row));
   // They stand in groups with openings between them, one kind here and another there.
-  float group = oneR(t, 11.0, 3.0 + 6.0 * row), kind_ = 0.55 * k + 0.45 * oneR(t, 6.0, 17.0 + row);
+  float group = smoothstep(0.15, 0.8, oneR(t, 8.0, 3.0 + 6.0 * step(1.5, row))), kind_ = 0.55 * k + 0.45 * oneR(t, 6.0, 17.0 + row);
   // In the north they are few and low, so that the mountains and the midnight sun are seen over them.
   float north_ = smoothstep(24.0, 42.0, abs(fract(t + 0.5) - 0.5) * 360.0);
-  float grows = step(g, mix(0.85, 1.0, smoothstep(0.2, 0.45, group)) * mix(0.35, 1.0, north_));
+  float grows = step(g, mix(row > 1.5 ? 0.7 : 0.3, 1.0, smoothstep(0.05, 0.22, group)) * mix(0.35, 1.0, north_));
   // All three rows leave openings with only young trees in them, closer together than the sun is wide, so that some of it
   // always comes through.
   float gap = (t + (k - 0.5) * 0.6 / many) * steps_(18.0), r_ = hash(vec2(floor(gap), 45.0)), way = abs(fract(gap) - 0.5 - (r_ - 0.5) * 0.35);
   float open_ = 1.0 - step((kind_ > 0.66 || h > 0.84 ? 0.26 : 0.17) + 0.12 * smoothstep(0.55, 0.8, fract(r_ * 9.0)), way), n_ = nearR(t), bay = bayR(t);
   foot_ = row > 1.5 && n_ > 0.1 ? (bay + pointR(t, n_)) * (0.8 + 0.14 * g) : bay * (0.3 + 0.3 * row + 0.1 * g);
-  float tall = (0.0165 + 0.0105 * h + 0.008 * h * h * h + 0.007 * smoothstep(0.15, 0.85, group)) * (0.8 + 0.19 * n_) * mix(1.0, 0.4 + 0.18 * k, open_) * mix(0.38, 1.0, north_) * uLand.y;
+  float tall = (0.0115 + 0.0095 * h + 0.0085 * h * h * h + 0.0125 * group) * (0.84 + 0.15 * n_) * mix(1.0, 0.4 + 0.18 * k, open_) * mix(0.38, 1.0, north_) * uLand.y;
   return vec4((k - 0.5) * 0.6, tall * grows, uLand.w > 0.5 ? 2.0 : kind_ < 0.5 ? 0.0 : kind_ > 0.66 ? 2.0 : h > 0.84 && open_ < 0.5 ? 1.0 : 3.0, fract(h * 17.0 + k));
 }
 // One small tree at q, which is 1 tall: the picture of a grown one in plain light. How much of the pixel it covers is the last.
@@ -57,7 +57,7 @@ vec4 small(vec2 q, int kind, float own, float px, float behind, float toSun, vec
   // An old pine is a bare red stem with its crown at the top, and that is the picture of a young one drawn in that place:
   // so small, the picture of an old one is only a square.
   bool old = kind == 1;
-  vec2 s = old ? vec2(q.x * 1.25, (q.y - 0.4) / 0.6) : q;
+  vec2 s = old ? vec2(q.x * 0.95, (q.y - 0.52) / 0.48) : q;
   if (old) kind = 3;
   float f = WIDE[kind];
   vec2 at = vec2(0.5 + 0.5 * s.x * (kind == 0 ? 0.76 : 1.0) / f, (s.y - LOW[kind]) / HIGH[kind]);
@@ -90,8 +90,8 @@ float isle_ = 0.0, line_ = 0.0;
 vec4 bank(float t, float y, float wet_, float top_, float tall, float behind, vec3 shade_) {
   float k = clamp((y + wet_) / (top_ + wet_), 0.0, 1.0), up_ = y + wet_, fine_ = noiseR(t, 300.0, 0.0, y * 900.0), rough_ = oneR(t, 210.0, 1.0);
   vec3 grass = mix(vec3(0.2, 0.27, 0.09), vec3(0.45, 0.35, 0.16), max(uYear.y, uYear.z)) * (0.6 + 0.8 * fine_);
-  float stones = smoothstep(0.42, 0.6, oneR(t, 27.0, 9.0)) * (1.0 - smoothstep(0.003, 0.0055, up_ + 0.004 * (0.5 - rough_)));
-  grass = mix(grass, vec3(0.42, 0.39, 0.37) * (0.55 + 0.75 * fine_), stones);
+  float stones = smoothstep(0.38, 0.5, oneR(t, 27.0, 9.0)) * (1.0 - smoothstep(0.0035, 0.005, up_ + 0.007 * (0.5 - rough_)));
+  grass = mix(grass, vec3(0.5, 0.47, 0.44) * (0.55 + 0.75 * fine_), stones);
   vec3 c = mix(lit(grass, 0.3 + 0.2 * fine_), mix(shade_, white, 0.25 + 0.5 * fine_), uYear.x * smoothstep(0.0, 0.0016, up_));
   for (int i = 0; i < 4; i++) {
     float tier = float(i);
@@ -106,7 +106,7 @@ vec4 bank(float t, float y, float wet_, float top_, float tall, float behind, ve
     ink = mix(ink, shade_ * (0.72 - 0.3 * under_), uYear.x * (birchy ? 0.34 : 0.46));
     ink = mix(ink, mix(shade_, white, 0.4), uYear.x * (1.0 - smoothstep(-0.3, 0.8, under_ + 0.7 * (fine_ - 0.5))) * (birchy ? 0.12 : 0.42));
     ink += key * vec3(0.9, 0.7, 0.3) * behind * (i == 0 ? 0.3 : 0.1) * (1.0 - smoothstep(0.0, 0.3, under_));
-    c = mix(c, ink, under(y - tip) * smoothstep(0.0002, 0.0022, up_));
+    c = mix(c, ink, under(y - tip) * smoothstep(0.0002, 0.0022, up_) * (1.0 - stones * step(up_, 0.006)));
   }
   float solid = under(y - top_) * under(-up_);
   return vec4(c * mix(0.5, 1.0, smoothstep(0.0, 0.0014, up_)), 1.0) * solid;
@@ -131,8 +131,8 @@ vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, f
     float row = float(i / 7), many = rowOf_(row), here = (asked ? ts : t) * many, n = floor(here) + float(k);
     if (!asked && (i == 9 || (i == 16 && near_ > 0.0))) {
       // A point is low at its end, so that the bay is seen behind it.
-      float wet = i == 9 ? bay_ : wet_, to = i == 9 ? top_ : 0.001 - wet_ + (0.0065 + 0.014 * crownR(t, 1.0).x) * near_ * (1.6 - 0.6 * near_);
-      vec4 some = bank(t, y, wet, to, i == 9 ? 0.0125 : 0.0115, behind, shade_);
+      float wet = i == 9 ? bay_ : wet_, to = i == 9 ? top_ : 0.001 - wet_ + (0.0065 + 0.014 * crownR(t, 1.0).x) * (1.0 - 0.5 * uYear.x) * near_ * (1.6 - 0.6 * near_);
+      vec4 some = bank(t, y, wet, to, i == 9 ? 0.0125 : 0.0115 - 0.006 * uYear.x, behind, shade_);
       some.rgb = mix(some.rgb, haze * some.a, (i == 9 ? 0.46 : 0.03) + 0.42 * thick);
       land = land * (1.0 - some.a) + some;
     }
