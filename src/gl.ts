@@ -191,8 +191,9 @@ export function looped(source: string): string {
   return changed ? `uniform highp int uLoopZero;\n${out}` : source;
 }
 
-// The texture unit of the noise grid, above those the pictures use for their own.
-const HASH_UNIT = 15;
+// The texture unit of the noise grid, above those the pictures use for their own. One program reads at most 16 textures,
+// but there are at least 32 units to keep them on.
+const HASH_UNIT = 31;
 const SIDE = 256;
 let grid: Uint8Array | undefined;
 const grids = new WeakSet<GL>();

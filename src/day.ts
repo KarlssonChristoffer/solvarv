@@ -10,7 +10,8 @@ import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airAt, airOf, between, dice, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
-import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR, SUNNY, WILD } from "./scene-day.js";
+import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
+import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { HIGH, sunlit } from "./scene-sun.js";
 import { insectsAt } from "./insects.js";
 import { WILDS } from "./scene-wild.js";
@@ -112,7 +113,7 @@ export type DayTime = {
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
   protected readonly scene = LANDSCAPE;
-  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, the headland to the north two more (its ground and forest, and its pines and grass in front), the camp there and what grows round it two, the northern lights one on the nights that have them, and the birds one more while any are in sight, and the animals in the trees another. */
+  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, the headland to the north two more (its ground and forest, and its pines and grass in front), the camp there and what grows round it two, the northern lights one on the nights that have them, and the birds one more while any are in sight, the animals in the trees another, and the islets to the south one. */
   protected override under() {
     // The storm drawn, which is on its way to the one asked for, decides, so the lights fade and do not go out at once.
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
@@ -136,6 +137,8 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uGrove", scene: GROVE, idle: away },
       { as: "uFowl", scene: this.#birds ? FLOCK : null },
       { as: "uWild", scene: this.#wilds ? WILD : null },
+      // The islets to the south come a moment after the first picture, and are not drawn while one looks away from them.
+      { as: "uIsles", scene: SKERRIES, idle: Math.abs(this.#across(ISLES_AT) - 0.5) > 0.55 + (ISLES_REACH * ROUND) / this.#aspect() },
     ];
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them, and the sun's light in the air by day. */

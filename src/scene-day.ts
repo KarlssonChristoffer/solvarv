@@ -3,6 +3,7 @@ import { CURTAINS } from "./lights.js";
 import { CAMP as CAMPED, GROVE as GROWN } from "./scene-camp.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL, FLAKES } from "./scene-fall.js";
+import { ISLES, ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 import { SUNLIGHT } from "./scene-sun.js";
 import { WILD as WILDLIFE } from "./scene-wild.js";
@@ -23,7 +24,7 @@ ${SWING}
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
 uniform vec3 uGusts; uniform float uFlakes[${FLAKES.length}]; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
 uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, last, have run. The waves lie on the lake and follow uWave
-uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl, uWild; uniform mat3 uTurn;
+uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl, uWild, uIsles; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;
 // The camp on the headland, to the north-north-east by the inlet: how far along the horizon from
@@ -1112,6 +1113,9 @@ void main() {
     vec4 isle = textureLod(uSky, p, 0.0);
     c = mix(c, isle.rgb, isle.a);
   }
+  // The bare islets to the south stand nearer than the far shore and further off than the near point.
+  vec4 rocks = textureLod(uIsles, p, 0.0);
+  c = c * (1.0 - rocks.a) + rocks.rgb * (1.0 - 0.6 * bolt.x);
   // The light of a low sun, or of the moon, comes round the edges of what stands in front of it: the
   // side of a trunk or a crown that faces the lamp in the picture is lit, more the nearer the lamp it
   // stands. As the head moves and a tree goes past the sun, the light goes from its one side to its other.
@@ -1128,7 +1132,7 @@ void main() {
   vec2 toward_ = (lamp_ - vAt) / max(from_, 1e-3), sunward = mix(vec2(toward_.x < 0.0 ? -1.0 : 1.0, 0.0) / uWide, toward_, smoothstep(0.0, 0.05, from_)) * uPixel * 3.0;
   float round_ = 1.0 - smoothstep(0.0, 0.16, from_);
   // How much of this pixel is hidden by something that stands up between the eye and the sky, for the sun's light to go round.
-  float stands = 0.0;
+  float stands = rocks.a * smoothstep(SHORE, SHORE + 0.006, p.y);
   float up = (p.y - BASE) / K;
   vec2 s = vec2((p.x * uWide - cape) / K, 0.0);
   // Water lies level, but snow drifts up against a shore, higher in some places than in others.
@@ -1290,6 +1294,16 @@ export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
   vec3 c = far(vAt, 0.06);
   // Under the waterline, where no islet is, it keeps how much of the sun the hills hide.
   oColour = vec4(c, vAt.y < SHORE - 0.015 ? hidden : isle_);
+}
+`;
+/** The bare islets to the south with their mirror images, as the picture reads them from `uIsles`. */
+export const SKERRIES = WORLD + LIGHT + ISLES + `void main() {
+  // Away from the south, and high or low in the picture, there are none: nothing is worked out there, not even the light.
+  if (vAt.y > SHORE + 0.1 || vAt.y < SHORE - 0.15 || abs(fract(turnAt(vAt.x) - ${ISLES_AT} + 0.5) - 0.5) > ${ISLES_REACH}) { oColour = vec4(0.0); return; }
+  hidden = textureLod(uSky, vec2(0.5, SHORE - 0.025), 0.0).a;
+  light();
+  edge = uPixel * 0.8;
+  oColour = isles(vAt);
 }
 `;
 /** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim
