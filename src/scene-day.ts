@@ -226,7 +226,7 @@ vec4 shore(vec2 p, float soft) {
   // Low growth under the trees, young spruce and juniper, so the point is a wood and not a row of trees.
   // It grows in thickets with open ground between them, thickest under the big trees.
   float thicket = max(smoothstep(0.3, 0.65, one(x * 9.0 + 3.0)), bell((x - 0.1) / 0.14));
-  float brush = (0.006 + 0.011 * one(x * 37.0) + knoll(x) + 0.05 * max(sprig(x * 46.0, 41.0), 0.6 * sprig(x * 97.0 + 0.3, 47.0)) * (0.25 + 0.75 * thicket))
+  float brush = (0.006 + 0.011 * one(x * 37.0) + knoll(x) + 0.026 * max(sprig(x * 46.0, 41.0), 0.6 * sprig(x * 97.0 + 0.3, 47.0)) * (0.25 + 0.75 * thicket))
     * (1.0 - smoothstep(0.19, 0.31, x)) * smoothstep(0.02, 0.3, land) * uLand.y * (1.0 - uLand.w);
   for (int i = 0; i < 12; i++) {
     float n = float(i), h = hash(vec2(n, 5.0));
@@ -410,24 +410,19 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
     float round_ = 0.45 + 0.5 * crisp(1.3 - abs(nx - 0.25 * toSun));
     // With a low sun behind it most of it is in shade, and only a narrow edge toward the sun is bright.
     float back_ = exp(-1.2 * abs((sun.x - vAt.x) * uWide)) * (1.0 - high) * smoothstep(-2.0, 3.0, a), lit_ = mix(smoothstep(-0.1, 1.0, nx * toSun), 1.3 * smoothstep(0.5, 0.95, nx * toSun), back_);
-    bark *= 1.0 - 0.45 * back_ * (1.0 - min(lit_, 1.0));
+    bark *= 1.0 - 0.6 * back_ * (1.0 - min(lit_, 1.0));
     vec3 stem = lit(bark * (0.4 + 0.6 * round_), 0.06 + 1.1 * lit_ * round_ + 0.55 * (1.0 - abs(toSun)) * (1.0 - high) * smoothstep(0.45, 1.0, abs(nx)));
-    // Driven snow sticks to one side of it, and lies heaped at its foot.
-    float snowy = max(smoothstep(0.9, 0.98, 0.42 * min(nx * (h > 0.5 ? 1.0 : -1.0), 0.8) + 0.7 * noise(vec2(nx * 2.2 + h * 13.0, yy * 26.0)) + 0.2 * plate) * (1.0 - smoothstep(0.5, 0.64, t)), 0.0);
     // The camp fire lights the side toward it of those that stand further off. The two by it have their light from there.
     if (abs(at - HEARTH_X) > 0.3 && t < 0.5) stem += bark * vec3(2.3, 1.06, 0.32) * (1.0 - 0.85 * day) * smoothstep(0.35, 0.95, nx * sign(HEARTH_X - at)) * exp(-1.6 * abs(at - HEARTH_X)) * (1.0 - smoothstep(0.1, 0.45, t));
-    stem = mix(stem, mix(shade_, white, 0.45) * (0.55 + 0.45 * round_), uYear.x * snowy);
-    // In snow its foot goes down into a drift, which is higher on one side and has no edge of its own.
-    float drift = base * (0.15 + 0.32 * nx * (h > 0.5 ? 1.0 : -1.0) + 0.55 * nx * nx + 0.45 * noise(vec2(nx * 1.7 + h * 9.0, 4.0)));
-    // Close over the snow the stem is in its blue shade.
-    stem = mix(stem, shade_ * 0.6, 0.45 * uYear.x * (1.0 - smoothstep(0.0, base * 1.6, y - foot - drift)));
-    lay(c, stem, under(abs(off) - halfw) * step(t, 0.7) * mix(under(foot - toe - y + blades), under(foot + drift - y), uYear.x));
+    // In snow it goes down behind the drift that is laid over it below, and close over that it is in blue shade.
+    stem = mix(stem, shade_ * 0.5, 0.5 * uYear.x * (1.0 - smoothstep(base * 0.4, base * 2.4, y - foot)));
+    lay(c, stem, under(abs(off) - halfw) * step(t, 0.7) * mix(under(foot - toe - y + blades), under(foot - y), uYear.x));
   }
   // Snow lies heaped against its foot, higher on one side, and runs out over the ground.
   if (uYear.x > 0.01 && t < 0.06) {
-    float m = off / base - (h > 0.5 ? 0.7 : -0.7), lump = noise(vec2(m * 1.3 + h * 20.0, 2.0));
-    float heap = base * ((0.5 + 0.8 * lump) * exp(-m * m * 0.18) + 0.3 * exp(-m * m * 0.6) - 0.2), up = y - foot;
-    lay(c, mix(shade_ * 0.86, mix(shade_, white, 0.3), smoothstep(-0.9, 0.0, (up - heap) / base)), uYear.x * under(up - heap) * smoothstep(-1.5, 0.1, up / base) * smoothstep(3.6, 1.6, abs(m)));
+    float m = off / base, up_ = h > 0.5 ? 1.0 : -1.0, lump = noise(vec2(m * 1.7 + h * 20.0, 2.0));
+    float heap = base * ((0.75 + 0.35 * up_ * clamp(m, -1.5, 1.5) + 0.7 * lump) * exp(-m * m * 0.14) - 0.12), up = y - foot;
+    lay(c, mix(shade_ * 0.92, mix(shade_, white, 0.28), smoothstep(-0.7, 0.0, (up - heap) / base)), uYear.x * under(up - heap) * smoothstep(-1.4, -0.1, up / base) * smoothstep(4.2, 2.0, abs(m)));
   }
   if (t < 0.44) return;
   // The crown gives in the wind, its outer parts the most, and they nod as they go.
@@ -456,7 +451,7 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
     float there = smoothstep(window.x, window.y, ua) * (1.0 - smoothstep(window.z, window.w, ua));
     // Out on the open ground they are few.
     if (haze == 0.0 && there < 0.25 + 0.6 * hash(vec2(nn, salt + 2.0))) continue;
-    float tall = (size.x + size.y * g2) * (haze == 0.0 ? 1.0 : there) * trees, deep_t = drop.x + drop.y * h;
+    float tall = (size.x + size.y * g2) * (haze == 0.0 ? (at < 0.0 && size.x > 0.1 ? 0.8 : 1.0) : there) * trees, /* the birds' perches in wildlife.ts are as high */ deep_t = drop.x + drop.y * h;
     // At the ends of the row the spruces dwindle to nothing, and one of no height is not drawn.
     if (tall < 0.004) continue;
     float t = (y - SHORE + deep_t * (1.0 + uHead.y * HEAD_UP)) / tall;

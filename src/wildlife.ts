@@ -110,7 +110,7 @@ const PERCHES: Perch[] = PINES.flatMap((p) => {
 for (let n = -5; n < 5; n++) {
   const h = hash(n, 55), g = hash(n, 56), at = (n + 0.5 + (h - 0.5) * 0.6) * 0.21, u = Math.abs(at) / ROUND;
   if (step(0.045, 0.07, u) * (1 - step(0.1, 0.16, u)) < 0.25 + 0.6 * hash(n, 57)) continue;
-  const deep = 0.03 + 0.055 * h, tall = 0.42 + 0.4 * g;
+  const deep = 0.03 + 0.055 * h, tall = (0.42 + 0.4 * g) * (at < 0 ? 0.8 : 1);
   PERCHES.push({ x: at, y: SHORE - deep + tall * 0.985, deep, sway: 0.035 * tall * (0.6 + 0.8 * h), gust: at, own: fract(55 * 0.37), on: "top" });
 }
 /** The tops of the spruces on the near point that stand clear of the others: across and up from its foot, in its own size. */
