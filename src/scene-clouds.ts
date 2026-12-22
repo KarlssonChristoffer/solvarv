@@ -159,7 +159,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
         T += (mix(billow(u), 0.9, smoothstep(0.05, 0.4, foot * 2.0)) - 0.8) * 0.75 * veil;
       }
       // A whole cover gets thin in places, but no hole is cut in it.
-      T = mix(T, 0.5 * (T + sqrt(T * T + 0.14)), melt);
+      T = mix(T, 0.5 * (T + sqrt(T * T + 0.08)), melt);
       vec2 g = (M.yz + n.yz * amp) * (1.0 - 0.6 * veil);
       float t = max(T, 0.0), on = (1.0 - exp(-t * 26.0)) * smoothstep(0.0, 0.05 + 0.2 * melt, T);
       on = max(on, smoothstep(0.5, 1.0, veil));
