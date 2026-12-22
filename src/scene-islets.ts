@@ -53,7 +53,7 @@ export function humpAt(u: number, [middle, reach, tall, side]: Hump): number {
   const x = (u - middle) / reach;
   if (Math.abs(x) >= 1) return 0;
   const lee = x * side >= 0;
-  return tall * (0.92 - 0.05 * Math.sin(u * 11 + middle * 40) - 0.03 * Math.sin(u * 27 + reach * 60)) * (1 - (lee ? 0.2 * step(0.36, 0.42, Math.abs(x)) + 0.24 * step(0.66, 0.71, Math.abs(x)) : 0)) * (1 - Math.abs(x) ** (lee ? 3 : 1.9)) ** (lee ? 0.5 : 0.68);
+  return tall * (0.92 - 0.05 * Math.sin(u * 11 + middle * 40) - 0.03 * Math.sin(u * 27 + reach * 60)) * (1 - (lee ? 0.2 * step(0.28, 0.48, Math.abs(x)) + 0.24 * step(0.58, 0.78, Math.abs(x)) : 0)) * (1 - Math.abs(x) ** (lee ? 3 : 1.9)) ** (lee ? 0.5 : 0.68);
 }
 /** How high the rock is there, in picture heights. */
 export const rockAt = (on: number, u: number) => Math.max(...HUMPS[on]!.map((h) => humpAt(u, h))) * ISLETS[on]!.tall;
@@ -76,7 +76,7 @@ ${TABLES}const float HAZE[${ISLETS.length}] = float[${ISLETS.length}](${ISLETS.m
 float hump(float u, vec4 m) {
   float x = (u - m.x) / m.y, lee = step(0.0, x * m.w);
   if (abs(x) >= 1.0) return 0.0;
-  return m.z * (0.92 - 0.05 * sin(u * 11.0 + m.x * 40.0) - 0.03 * sin(u * 27.0 + m.y * 60.0)) * (1.0 - lee * (0.2 * smoothstep(0.36, 0.42, abs(x)) + 0.24 * smoothstep(0.66, 0.71, abs(x)))) * pow(1.0 - pow(abs(x), mix(1.9, 3.0, lee)), mix(0.68, 0.5, lee));
+  return m.z * (0.92 - 0.05 * sin(u * 11.0 + m.x * 40.0) - 0.03 * sin(u * 27.0 + m.y * 60.0)) * (1.0 - lee * (0.2 * smoothstep(0.28, 0.48, abs(x)) + 0.24 * smoothstep(0.58, 0.78, abs(x)))) * pow(1.0 - pow(abs(x), mix(1.9, 3.0, lee)), mix(0.68, 0.5, lee));
 }
 vec4 isles(vec2 at) {
   vec4 c = vec4(0.0);
@@ -102,12 +102,12 @@ vec4 isles(vec2 at) {
     // The same rock and trees serve for the mirror image: under the waterline the place is folded up over it, and the ripples
     // move it. It is never quite solid, which is how the lake's picture tells it from the rock.
     if (v < 0.0) {
-      float ripple_ = (noise(vec2(X * 9.0 + o.x * 90.0, down * 190.0 - steadily(60.0))) - 0.5) * (0.5 + 1.8 * uFall.z) * smoothstep(0.0, 0.025, down);
-      X += ripple_ * (0.005 + 0.07 * down);
+      float ripple_ = (noise(vec2(X * 9.0 + o.x * 90.0, down * 120.0 - steadily(60.0))) - 0.5) * (0.5 + 1.8 * uFall.z) * smoothstep(0.0, 0.025, down);
+      X += ripple_ * (0.005 + 0.03 * down);
       v = down * 0.95 + ripple_ * 0.009;
       show = still_ * (1.0 - 0.55 * smoothstep(0.0, reach, down));
     }
-    float air_ = clamp(HAZE[i] + 0.22 * max(uFall.x, uKind.w) * (1.0 + deep_), 0.0, 0.9), u = X / o.z, most = 0.0;
+    float air_ = clamp(HAZE[i] + 0.22 * max(uFall.x, uKind.w) * (1.0 + deep_), 0.0, 0.9), u = X / o.z, most = 0.0, wood_ = max(0.0, air_ - 0.7 * HAZE[i]);
     // The pines stand behind the crest of the rock, which is drawn over their feet.
     for (int j = 0; j < ${BENT_PINES.length}; j++) {
       vec4 b = BENT[j], k = CROWN[j];
@@ -119,8 +119,8 @@ vec4 isles(vec2 at) {
       float stem = max(A.g, under((abs(off) - 0.028 * (1.0 - 0.75 * s)) * b.w) * (1.0 - smoothstep(0.35, 0.6, s))), l = A.b / max(A.a, 0.01), grows = show * uLand.y * (1.0 - uLand.w);
       vec3 ink = mix(vec3(0.045, 0.08, 0.05), vec3(0.19, 0.26, 0.12), l) * (amb + beam * (0.1 + 0.5 * l * way.y));
       ink = mix(ink * (1.0 - 0.45 * lowSun), shade, 0.9 * uYear.x * smoothstep(0.3, 0.7, l)) + rim_ * 0.8 * A.a * (1.0 - smoothstep(0.3, 0.95, A.a));
-      lay(c, mix(mix(vec3(0.42, 0.27, 0.18), vec3(0.3, 0.25, 0.22), k.x * 2.0) * (amb + beam * 0.2) + rim_ * 0.12, haze, air_), stem * grows);
-      lay(c, mix(ink, haze, air_), min(1.0, A.a * 1.3) * grows);
+      lay(c, mix(mix(vec3(0.42, 0.27, 0.18), vec3(0.3, 0.25, 0.22), k.x * 2.0) * (amb + beam * 0.2) + rim_ * 0.12, haze, wood_), stem * grows);
+      lay(c, mix(ink, haze, wood_), min(1.0, A.a * 1.3) * grows);
     }
     if (abs(u) < 1.0) for (int n = 0; n < 3; n++) {
       vec4 m = HUMP[3 * i + n];
@@ -129,7 +129,7 @@ vec4 isles(vec2 at) {
       if (h < 1e-4 || v > h + 2.0 * px) continue;
       // k is how far up it this is: the rock is round, so high up it leans away, and what is on it is drawn together there.
       float k = clamp(v / h, 0.0, 1.0), x = (u - m.x) / m.y;
-      vec2 q = vec2(X, v + 1.4 * h * (1.0 - sqrt(1.0 - k * k))) / metre + float(3 * i + n) * 11.0;
+      vec2 q = vec2(X, v + 1.4 * h * (1.0 - sqrt(1.0 - 0.9 * k * k))) / metre + float(3 * i + n) * 11.0;
       float grain = noise(q * 0.7), rough = noise(q * vec2(1.8, 1.5)), fine = mix(noise(q * 11.0), 0.5, smoothstep(0.75, 0.97, k));
       vec3 N = normalize(vec3(x * abs(x) * 1.2 + (rough - 0.5) * 0.7, 0.1 + 1.1 * k * k + (grain - 0.5) * 0.5, 1.05 * (1.0 - k) + 0.12));
       // Grey granite with red in it.
@@ -139,10 +139,10 @@ vec4 isles(vec2 at) {
       float crack = max(1.0 - smoothstep(0.5 * w, 1.5 * w, abs(fract(q.x * 0.31 + q.y * 0.2 + 0.25 * grain) - 0.5) / 0.31), (1.0 - smoothstep(0.5 * w, 1.6 * w, abs(fract(bend) - 0.5))) * smoothstep(0.4, 0.6, rough));
       // Lichen in patches, grey green and here and there yellow, and heather where soil has gathered high up.
       float spots = noise(q * vec2(1.3, 1.9) + 17.0);
-      stone = mix(stone, mix(vec3(0.47, 0.51, 0.39), vec3(0.72, 0.47, 0.12), smoothstep(0.6, 0.68, grain)), 0.75 * smoothstep(0.54, 0.62, spots + 0.12 * (fine - 0.5)) * smoothstep(0.2, 0.5, k));
+      stone = mix(stone, mix(vec3(0.47, 0.51, 0.39), vec3(0.66, 0.48, 0.2), smoothstep(0.56, 0.74, grain)), 0.75 * smoothstep(0.5, 0.66, spots + 0.3 * (fine - 0.5)) * smoothstep(0.2, 0.5, k));
       crack *= 1.0 - smoothstep(0.8, 0.93, k);
       stone *= 1.0 - 0.6 * crack;
-      stone = mix(stone, mix(mix(vec3(0.17, 0.22, 0.09), vec3(0.38, 0.17, 0.12), uYear.y), vec3(0.3, 0.25, 0.16), uYear.z) * (0.6 + 0.8 * fine), smoothstep(0.6, 0.68, 1.0 - spots) * smoothstep(0.55, 0.75, k) * uLand.y);
+      stone = mix(stone, mix(mix(vec3(0.17, 0.22, 0.09), vec3(0.38, 0.17, 0.12), uYear.y), vec3(0.3, 0.25, 0.16), uYear.z) * (0.6 + 0.8 * fine), smoothstep(0.58, 0.74, 1.0 - spots + 0.2 * (rough - 0.5)) * smoothstep(0.55, 0.75, k) * uLand.y);
       // A black band along the water, where it is always wet.
       stone *= mix(0.22, 1.0, smoothstep(0.06, 0.2, v / metre + 0.16 * (rough - 0.5)));
       float direct = max(dot(N, way), 0.0) * (1.0 - 0.7 * veil);
