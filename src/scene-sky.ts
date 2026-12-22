@@ -297,7 +297,7 @@ float fell(float t, float tall) {
   // The wall of the valley curves up like the side of a bowl; away from the valley the ground falls in a long back.
   float wall = pow(clamp((x - floor_) / (peak - floor_), 0.0, 1.0), mix(1.7, 2.2, west));
   float back = pow(clamp((33.0 - x) / (33.0 - peak), 0.0, 1.0), mix(1.6, mix(0.8, 1.25, west), wide));
-  float rough = (0.6 * oneR(t, 31.0, 2.0) + 0.4 * oneR(t, 83.0, 5.0)) * (1.0 - 0.7 * uLand.w);
+  float rough = (0.55 * oneR(t, 47.0, 2.0) + 0.45 * abs(2.0 * oneR(t, 150.0, 5.0) - 1.0)) * (1.0 - 0.7 * uLand.w);
   // The two meet in a worn shoulder and not in an edge.
   float d = max(0.22 - abs(wall - back), 0.0);
   return tall * mix(0.76, 1.0, west) * (min(wall, back) - d * d * 1.14) * (1.0 - 0.2 * rough);
@@ -398,18 +398,21 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
     c = mix(c, mix(mix(lit(vec3(0.36, 0.37, 0.4), 0.4), white, 0.25 + 0.6 * cold), haze, mix(0.74, 0.96, thick)), under(y - mb));
     // Gullies run down from the tops, along the fall of each side. The light comes from the sun, or by night from the moon:
     // from behind one it falls on all of it, from in front only on the sides that lean that way.
-    float side = fract(t + 0.5) < 0.5 ? 1.0 : -1.0, down = m0 - y, bend = side * down * 22.0;
-    float broken = noiseR(t, 34.0, 0.0, y * 60.0);
-    float rib = noiseR(t, 44.0, bend, down * 34.0) * 0.45 + noiseR(t, 118.0, bend * 2.6 + broken * 3.0, down * 70.0) * 0.35 + broken * 0.2;
-    float next = noiseR(t + 0.0014, 44.0, bend, down * 34.0) * 0.45 + noiseR(t + 0.0014, 118.0, bend * 2.6 + broken * 3.0, down * 70.0) * 0.35 + broken * 0.2;
+    // The noise is folded, so that each gully is a sharp cut with a rib on either side of it.
+    float side = fract(t + 0.5) < 0.5 ? 1.0 : -1.0, down = m0 - y, bend = side * down * 30.0;
+    float broken = noiseR(t, 260.0, 0.0, y * 260.0);
+    float rib = abs(2.0 * noiseR(t, 62.0, bend, down * 16.0) - 1.0) * 0.6 + abs(2.0 * noiseR(t, 150.0, bend * 2.4, down * 45.0) - 1.0) * 0.4;
+    float next = abs(2.0 * noiseR(t + 0.0007, 62.0, bend, down * 16.0) - 1.0) * 0.6 + abs(2.0 * noiseR(t + 0.0007, 150.0, bend * 2.4, down * 45.0) - 1.0) * 0.4;
+    rib = mix(rib, broken, 0.25);
+    next = mix(next, broken, 0.25);
     float lamp = mix(sign(uLuna.x - p.x), sign(sun.x - p.x), day), from_ = 0.5 - 0.5 * cos((t - sunTurn(uMinute)) * TAU);
-    float face = clamp(0.5 + (rib - next) * 2.4 * lamp - 0.16 * side * lamp + 0.2 * from_ * day, 0.0, 1.0);
+    float face = clamp(0.5 + (rib - next) * 2.4 * lamp - 0.16 * side * lamp + 0.2 * from_ * day, 0.0, 1.0) * mix(1.0, 0.25 + 0.75 * from_, day);
     // Forest to the tree line, heath over it, then bare rock; palms go all the way up.
     float wild = k + 0.26 * (rib - 0.5), bareRock = smoothstep(0.42, 0.62, wild) * (1.0 - uLand.w);
     vec3 heath = mix(vec3(0.27, 0.27, 0.17), vec3(0.42, 0.25, 0.13), uYear.y);
     vec3 ground = mix(mix(pine * 0.9, heath, smoothstep(0.2, 0.34, wild) * (1.0 - uLand.w)), vec3(0.36, 0.34, 0.34) * (0.7 + 0.6 * rib), bareRock);
     float snows = max(smoothstep(1.02 - 1.05 * cold, 1.2 - 1.05 * cold, k + 0.5 * (0.55 - rib)) * step(0.02, cold), uYear.x * smoothstep(0.1, 0.36, wild) * (0.72 + 0.28 * smoothstep(0.3, 0.6, 1.0 - rib)));
-    vec3 stone = mix(lit(ground, (0.15 + 0.75 * face) * shade), white * (0.5 + 0.55 * face), snows * (1.0 - uLand.w));
+    vec3 stone = mix(lit(ground, (0.15 + 0.75 * face) * shade), white * (0.38 + 0.67 * face), snows * (1.0 - uLand.w));
     // Snow takes the colour of the northern lights over it.
     stone += snows * (0.35 + 0.65 * face) * vec3(0.03, 0.17, 0.11) * uOval.z * uOval.w * lights;
     c = mix(c, mix(stone, haze, mix(0.3 + 0.36 * (1.0 - k), 0.94, thick)), under(y - m0));
