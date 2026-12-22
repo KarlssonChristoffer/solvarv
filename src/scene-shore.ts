@@ -19,11 +19,9 @@ float nearR(float t) {
   float out_ = max(1.0 - abs(fract(t - ISLE_A + 0.5) - 0.5) / 0.03, 1.0 - abs(fract(t - ISLE_B + 0.5) - 0.5) / 0.026);
   return clamp(max((oneR(t, 9.0, 11.0) - 0.46) / 0.26, 1.6 * out_), 0.0, 1.0);
 }
-// How far under the horizon the water meets the land in the bays, and on the points that lie before them.
+// How far under the horizon the water meets the land in the bays, and how much further down on the points before them.
 float bayR(float t) { return 0.0082 + 0.0075 * smoothstep(0.25, 0.75, oneR(t, 6.0, 4.0)) + 0.001 * oneR(t, 47.0, 2.0); }
-float waterline(float t, float n) {
-  return n > 0.0 ? bayR(t) + 0.0045 + 0.0066 * smoothstep(0.2, 0.8, oneR(t, 3.0, 2.0)) + 0.002 * sqrt(n) : bayR(t);
-}
+float pointR(float t, float n) { return n > 0.0 ? 0.0045 + 0.0066 * smoothstep(0.2, 0.8, oneR(t, 3.0, 2.0)) + 0.002 * sqrt(n) : 0.0; }
 // The low wood that covers the ground, in tiers from the back down to the water: how high the tree here in the tier is
 // just here, in parts of the tallest, and a number of its own. Some are pointed and some are round.
 vec2 crownR(float t, float tier) {
@@ -49,8 +47,8 @@ vec4 planted(float row, float n) {
   // All three rows leave openings with only young trees in them, closer together than the sun is wide, so that some of it
   // always comes through.
   float gap = (t + (k - 0.5) * 0.6 / many) * steps_(18.0), r_ = hash(vec2(floor(gap), 45.0)), way = abs(fract(gap) - 0.5 - (r_ - 0.5) * 0.35);
-  float open_ = 1.0 - step((kind_ > 0.66 || h > 0.84 ? 0.26 : 0.17) + 0.12 * smoothstep(0.55, 0.8, fract(r_ * 9.0)), way), n_ = nearR(t);
-  foot_ = row > 1.5 && n_ > 0.1 ? waterline(t, n_) * (0.8 + 0.14 * g) : bayR(t) * (0.3 + 0.3 * row + 0.1 * g);
+  float open_ = 1.0 - step((kind_ > 0.66 || h > 0.84 ? 0.26 : 0.17) + 0.12 * smoothstep(0.55, 0.8, fract(r_ * 9.0)), way), n_ = nearR(t), bay = bayR(t);
+  foot_ = row > 1.5 && n_ > 0.1 ? (bay + pointR(t, n_)) * (0.8 + 0.14 * g) : bay * (0.3 + 0.3 * row + 0.1 * g);
   float tall = (0.0165 + 0.0105 * h + 0.008 * h * h * h + 0.007 * smoothstep(0.15, 0.85, group)) * (0.8 + 0.19 * n_) * mix(1.0, 0.4 + 0.18 * k, open_) * mix(0.38, 1.0, north_) * uLand.y;
   return vec4((k - 0.5) * 0.6, tall * grows, uLand.w > 0.5 ? 2.0 : kind_ < 0.5 ? 0.0 : kind_ > 0.66 ? 2.0 : h > 0.84 && open_ < 0.5 ? 1.0 : 3.0, fract(h * 17.0 + k));
 }
@@ -115,7 +113,7 @@ vec4 bank(float t, float y, float wet_, float top_, float tall, float behind, ve
   return vec4(c * mix(0.5, 1.0, smoothstep(0.0, 0.0014, up_)), 1.0) * solid;
 }
 vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, float lowSun) {
-  float near_ = nearR(t), wet_ = waterline(t, near_), bay_ = bayR(t), got = 0.0, top_ = groundR(t), toSun = clamp((sun.x - p.x) * uWide * 9.0, -1.0, 1.0);
+  float near_ = nearR(t), bay_ = bayR(t), wet_ = bay_ + pointR(t, near_), got = 0.0, top_ = groundR(t), toSun = clamp((sun.x - p.x) * uWide * 9.0, -1.0, 1.0);
   line_ = mix(bay_, wet_, smoothstep(0.0, 0.25, near_));
   if (y > 0.046) return c;
   vec3 shade_ = mix(white, top * 1.15, 0.55);

@@ -30,10 +30,10 @@ const MATHS = `
 `;
 // Every function but the ridges' own is left as it is. That one ends in a vector times a number, which is taken apart.
 const ridges = () => body("ridges").replace(/return V\((.*)\) \* (.*);/, "return [$1].map((h) => h * $2);");
-const parts = ["steps_", "oneR", "hillR", "fells", "fell", "beyond", "nearR", "bayR", "waterline", "crownR", "groundR", "rowOf_", "planted"].map(body).join("\n");
+const parts = ["steps_", "oneR", "hillR", "fells", "fell", "beyond", "nearR", "bayR", "pointR", "crownR", "groundR", "rowOf_", "planted"].map(body).join("\n");
 const tallest = new Function("t", `${MATHS}${parts}\n${ridges()}
   ${line("vec3 hills = ")} ${line("float h0 = ")} ${line("float h1 = ")}
-  return { hills: Math.max(h0, h1, h2), plain: Math.max(...hills), shore: groundR(t), water: waterline(t, nearR(t)) };`) as (t: number) => { hills: number; plain: number; shore: number; water: number };
+  return { hills: Math.max(h0, h1, h2), plain: Math.max(...hills), shore: groundR(t), water: bayR(t) + pointR(t, nearR(t)) };`) as (t: number) => { hills: number; plain: number; shore: number; water: number };
 
 const STEPS = 6400;
 const round = Array.from({ length: STEPS }, (_, i) => tallest(i / STEPS));
