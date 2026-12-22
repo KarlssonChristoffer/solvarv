@@ -31,7 +31,7 @@ Made by two sessions and combined on the preview (branches claude/sky-moon-sun-t
 - Being made: overcast that looks like cloud, not like fluid.
 - Next: lower far hills, so that the sun sets at the horizon at the right time and Kiruna's midnight sun is seen all night. The light through the trees stays.
 - Next: mountains due north, two peaks with a wide valley, under the northern lights. Never in the way of the sun.
-- Not decided: something to look at to the south, where the lake is empty. Nature only, no cabin or anything else man-made. Suggested: a chain of low granite skerries with wind-bent pines.
+- Decided, after the mountains: to the south, a chain of low, bare granite islets with a few wind-bent pines. Snow and ice round them in winter, seabirds on them in summer. A gap due south keeps the glitter open, and they never hide the low winter sun. Nature only, nothing man-made.
 - Keep as they are: the long high streaks.
 - Not measured yet: speed and shader build time in Firefox.
 
