@@ -206,7 +206,7 @@ ${AIR}  c = textureLod(uBack, p, 0.0).rgb;
   float disc = (1.0 - smoothstep(-blur, blur, flat_ - 1.0)) * smoothstep(-2.5, -0.5, a) * (1.0 - 0.45 * veil);
   disc *= open_;
   vec3 hot = mix(mix(uDusk, vec3(1.0, 0.58, 0.26), 0.45) * 1.12, vec3(1.0, 0.95, 0.80), smoothstep(0.5, 7.0, a));
-  hot = mix(hot, vec3(1.0, 0.995, 0.97), smoothstep(7.0, 24.0, a)) * (1.0 - 0.14 * flat_ * flat_ * (1.0 - smoothstep(2.0, 8.0, a)));
+  hot = mix(hot, vec3(1.0, 0.995, 0.97), smoothstep(7.0, 24.0, a)) * (1.0 - 0.14 * min(flat_ * flat_, 1.0) * (1.0 - smoothstep(2.0, 8.0, a)));
   vec3 halo = mix(mix(uDusk, uDay, 0.6), vec3(1.0, 0.97, 0.88), smoothstep(0.0, 18.0, a)) * mix(vec3(1.0), vec3(1.0, 0.80, 0.62), smoothstep(0.0, 5.0, a) * (1.0 - smoothstep(9.0, 24.0, a)));
   // The holes in a whole cover have cloud behind them too: near the sun they fill with its light, and
   // none of them stands out as a patch with an edge.
