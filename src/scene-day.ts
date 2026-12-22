@@ -373,7 +373,7 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
   // The stem widens where it goes into the ground, and its roots go out over the rock: a few
   // ridges that reach further down and out than the hollows between them. In the crown it gives
   // its wood to the limbs and is soon thin.
-  float base = tall * 0.017, rootward = exp(-tt * 42.0) * (0.75 + 0.5 * sin(sign(off) * 1.9 + h * 17.0)) * (1.0 - 0.35 * uYear.x), halfw = base * (1.0 - 0.5 * tt) * (1.0 - 0.8 * smoothstep(0.64, 0.95, tt)) * (1.0 + 0.8 * rootward * rootward + 0.3 * rootward), nx = off / halfw;
+  float base = tall * 0.017, rootward = exp(-tt * 42.0) * (0.75 + 0.5 * sin(sign(off) * 1.9 + h * 17.0)) * (1.0 - 0.75 * uYear.x), halfw = base * (1.0 - 0.5 * tt) * (1.0 - 0.8 * smoothstep(0.64, 0.95, tt)) * (1.0 + 0.8 * rootward * rootward + 0.3 * rootward), nx = off / halfw;
   // One sees the foot from above, so its near side is lowest in the picture, and the roots at the sides end in points on the ground.
   float ridge = 0.5 + 0.5 * cos(nx * 7.0 + h * 6.0 + 1.8 * sin(nx * 2.0 + g2 * 5.0)), toe = base * 1.25 * sqrt(max(0.0, 1.0 - 0.8 * nx * nx)) * (0.1 + 0.9 * ridge * (0.6 + 0.4 * sin(nx * 3.0 + h * 9.0)));
   // Grass stands up in front of it.
@@ -425,7 +425,7 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
   // Snow lies heaped against its foot, higher on one side, and runs out over the ground.
   if (uYear.x > 0.01 && t < 0.06) {
     float m = off / base, up_ = h > 0.5 ? 1.0 : -1.0, lump = noise(vec2(m * 1.7 + h * 20.0, 2.0));
-    float heap = base * ((0.75 + 0.35 * up_ * clamp(m, -1.5, 1.5) + 0.7 * lump) * exp(-m * m * 0.14) - 0.12), up = y - foot;
+    float heap = base * ((1.0 + 0.3 * up_ * clamp(m, -1.5, 1.5) + 0.7 * lump) * exp(-m * m * 0.14) - 0.12), up = y - foot;
     lay(c, mix(shade_ * 0.92, mix(shade_, white, 0.28), smoothstep(-0.7, 0.0, (up - heap) / base)), uYear.x * under(up - heap) * smoothstep(-1.4, -0.1, up / base) * smoothstep(4.2, 2.0, abs(m)));
   }
   if (t < 0.44) return;
@@ -649,7 +649,7 @@ vec4 home(vec2 p) {
     // The nearer spruces, and small ones that have come up by themselves on the open ground.
     for (int i = 0; i < 2; i++) {
       float r = float(i);
-      spruces(c, Xs, ys, 0.21 - 0.04 * r, 55.0 + 34.0 * r, vec2(0.03 + 0.01 * r, 0.055 - 0.02 * r), vec2(0.42 - 0.385 * r, 0.4 - 0.33 * r), vec4(0.045, 0.07, 0.1, 0.16), trees, toSun, shade_, air_, 0.0);
+      spruces(c, Xs, ys, 0.21 - 0.04 * r, 55.0 + 30.0 * r, vec2(0.03 + 0.01 * r, 0.055 - 0.02 * r), vec2(0.42 - 0.385 * r, 0.4 - 0.33 * r), vec4(0.045, 0.07, 0.1, 0.16), trees, toSun, shade_, air_, 0.0);
     }
   }
   //front>
