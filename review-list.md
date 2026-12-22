@@ -30,6 +30,8 @@ Made by two sessions and combined on the preview (branches claude/sky-moon-sun-t
 - Being made: low heap clouds that are soft and share the light of the sky, not hard, flat and brown.
 - Being made: overcast that looks like cloud, not like fluid.
 - Next: lower far hills, so that the sun sets at the horizon at the right time and Kiruna's midnight sun is seen all night. The light through the trees stays.
+- Next: mountains due north, two peaks with a wide valley, under the northern lights. Never in the way of the sun.
+- Not decided: something to look at to the south, where the lake is empty. Suggested: a small islet with a red cabin and a jetty.
 - Keep as they are: the long high streaks.
 - Not measured yet: speed and shader build time in Firefox.
 
