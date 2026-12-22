@@ -373,7 +373,7 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
   // The stem widens where it goes into the ground, and its roots go out over the rock: a few
   // ridges that reach further down and out than the hollows between them. In the crown it gives
   // its wood to the limbs and is soon thin.
-  float base = tall * 0.017, rootward = exp(-tt * 42.0) * (0.75 + 0.5 * sin(sign(off) * 1.9 + h * 17.0)) * (1.0 - 0.6 * uYear.x), halfw = base * (1.0 - 0.5 * tt) * (1.0 - 0.8 * smoothstep(0.64, 0.95, tt)) * (1.0 + 0.8 * rootward * rootward + 0.3 * rootward), nx = off / halfw;
+  float base = tall * 0.017, rootward = exp(-tt * 42.0) * (0.75 + 0.5 * sin(sign(off) * 1.9 + h * 17.0)) * (1.0 - 0.35 * uYear.x), halfw = base * (1.0 - 0.5 * tt) * (1.0 - 0.8 * smoothstep(0.64, 0.95, tt)) * (1.0 + 0.8 * rootward * rootward + 0.3 * rootward), nx = off / halfw;
   // One sees the foot from above, so its near side is lowest in the picture, and the roots at the sides end in points on the ground.
   float ridge = 0.5 + 0.5 * cos(nx * 7.0 + h * 6.0 + 1.8 * sin(nx * 2.0 + g2 * 5.0)), toe = base * 1.25 * sqrt(max(0.0, 1.0 - 0.8 * nx * nx)) * (0.1 + 0.9 * ridge * (0.6 + 0.4 * sin(nx * 3.0 + h * 9.0)));
   // Grass stands up in front of it.
@@ -386,8 +386,8 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
     float m = float(j), sd = fract(h * 9.0 + m * 0.5) > 0.5 ? 1.0 : -1.0, long_ = tall * (0.018 + 0.022 * fract(g2 * 7.0 + m));
     vec2 r = vec2(off * sd, y - foot - tall * (0.42 + 0.12 * m + 0.1 * fract(h * (5.0 + m))));
     float along = clamp(r.x / long_, 0.0, 1.0);
-    float mid = r.y - r.x * (0.5 - 0.5 * along);
-    lay(c, lit(vec3(0.36, 0.25, 0.19), 0.3), under(abs(mid) - tall * 0.0028 * sqrt(1.0 - along)) * step(0.0, r.x) * step(r.x, long_));
+    float mid = r.y - r.x * 0.38;
+    lay(c, lit(vec3(0.36, 0.25, 0.19), 0.3), under(abs(mid) - tall * 0.0027 * (1.0 - 0.45 * along)) * step(0.0, r.x) * under(r.x + 1.6 * mid - long_ * (0.8 + 0.2 * step(0.0, mid))));
   }
   if (abs(nx) < 1.3 && t < 0.7) {
     // Bark in long plates with dark furrows between them near the ground, and thin, red and flaking higher up.
@@ -399,16 +399,19 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
     // The thin bark comes off in papery flakes, and where one has gone it is pale.
     vec3 young = mix(vec3(0.6, 0.31, 0.15), vec3(0.8, 0.52, 0.29), 0.6 * smoothstep(0.58, 0.66, flake));
     // Grey scales of the old bark hold on here and there, fewer the higher up, each with its shadow under it.
-    float scale_ = noise(vec2(nx * 3.0 + h * 11.0, yy * 44.0)), hold = 0.5 + 0.34 * smoothstep(0.3, 0.68, t);
-    young = mix(young * (1.0 - 0.4 * smoothstep(hold - 0.09, hold, scale_)), vec3(0.4, 0.27, 0.2), 0.75 * smoothstep(hold, hold + 0.05, scale_));
-    vec3 bark = mix(young, old, 1.0 - smoothstep(0.2, 0.52, t + (plate - 0.5) * 0.12));
+    float scale_ = noise(vec2(nx * 4.2 + h * 11.0, yy * 66.0)), hold = 0.5 + 0.34 * smoothstep(0.3, 0.68, t);
+    young = mix(young * (1.0 - 0.4 * smoothstep(hold - 0.09, hold, scale_)), vec3(0.45, 0.28, 0.19), 0.6 * smoothstep(hold, hold + 0.05, scale_));
+    vec3 bark = mix(young, old, 1.0 - smoothstep(0.2, 0.52, t + (plate - 0.5) * 0.06 + (scale_ - 0.5) * 0.2));
     // Between the roots it is dark, and moss grows up the foot.
     bark *= 1.0 - 0.45 * (1.0 - ridge) * rootward;
     bark = mix(bark, vec3(0.1, 0.17, 0.06), (1.0 - uYear.x) * smoothstep(0.03, -0.01, t + (plate - 0.5) * 0.04) * 0.55);
     // Round: darker toward both edges, and lit on the side the sun is on. With a low sun behind it,
     // both its edges catch the light.
     float round_ = 0.45 + 0.5 * crisp(1.3 - abs(nx - 0.25 * toSun));
-    vec3 stem = lit(bark * (0.4 + 0.6 * round_), 0.06 + 1.1 * smoothstep(-0.1, 1.0, nx * toSun) * round_ + 0.55 * (1.0 - abs(toSun)) * (1.0 - high) * smoothstep(0.45, 1.0, abs(nx)));
+    // With a low sun behind it most of it is in shade, and only a narrow edge toward the sun is bright.
+    float back_ = exp(-1.2 * abs((sun.x - vAt.x) * uWide)) * (1.0 - high) * smoothstep(-2.0, 3.0, a), lit_ = mix(smoothstep(-0.1, 1.0, nx * toSun), 1.3 * smoothstep(0.5, 0.95, nx * toSun), back_);
+    bark *= 1.0 - 0.45 * back_ * (1.0 - min(lit_, 1.0));
+    vec3 stem = lit(bark * (0.4 + 0.6 * round_), 0.06 + 1.1 * lit_ * round_ + 0.55 * (1.0 - abs(toSun)) * (1.0 - high) * smoothstep(0.45, 1.0, abs(nx)));
     // Driven snow sticks to one side of it, and lies heaped at its foot.
     float snowy = max(smoothstep(0.9, 0.98, 0.42 * min(nx * (h > 0.5 ? 1.0 : -1.0), 0.8) + 0.7 * noise(vec2(nx * 2.2 + h * 13.0, yy * 26.0)) + 0.2 * plate) * (1.0 - smoothstep(0.5, 0.64, t)), 0.0);
     // The camp fire lights the side toward it of those that stand further off. The two by it have their light from there.
@@ -419,6 +422,12 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
     // Close over the snow the stem is in its blue shade.
     stem = mix(stem, shade_ * 0.6, 0.45 * uYear.x * (1.0 - smoothstep(0.0, base * 1.6, y - foot - drift)));
     lay(c, stem, under(abs(off) - halfw) * step(t, 0.7) * mix(under(foot - toe - y + blades), under(foot + drift - y), uYear.x));
+  }
+  // Snow lies heaped against its foot, higher on one side, and runs out over the ground.
+  if (uYear.x > 0.01 && t < 0.06) {
+    float m = off / base - (h > 0.5 ? 0.7 : -0.7), lump = noise(vec2(m * 1.3 + h * 20.0, 2.0));
+    float heap = base * ((0.5 + 0.8 * lump) * exp(-m * m * 0.18) + 0.3 * exp(-m * m * 0.6) - 0.2), up = y - foot;
+    lay(c, mix(shade_ * 0.86, mix(shade_, white, 0.3), smoothstep(-0.9, 0.0, (up - heap) / base)), uYear.x * under(up - heap) * smoothstep(-1.5, 0.1, up / base) * smoothstep(3.6, 1.6, abs(m)));
   }
   if (t < 0.44) return;
   // The crown gives in the wind, its outer parts the most, and they nod as they go.
@@ -454,7 +463,8 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
     if (t < -0.04 || t > 1.02) continue;
     // A spruce bends from the foot in the wind, its top the most, and its boughs lift and sink at their ends.
     float off = (X - at + asideOf(deep_t)) / tall - 0.035 * bendS * (0.6 + 0.8 * h) * t * t, turned = fract(g2 * 7.0) < 0.5 ? -1.0 : 1.0;
-    grown(c, vec2(off * turned / (0.9 + 0.25 * fract(h * 9.0)), t + 0.05 * abs(off) * bendS), SPRUCE, floor(fract(h * 5.0 + g2) * 3.0), uPixel / tall, toSun * turned, exp(-1.2 * abs((sun.x - vAt.x) * uWide)), shade_, air_, haze + (haze == 0.0 ? 0.07 : 0.2) * (1.0 - h), h);
+    // A small one that has come up in the open is broad for its height.
+    grown(c, vec2(off * turned / ((0.9 + 0.25 * fract(h * 9.0)) * (size.x < 0.05 ? 1.35 + 0.5 * g2 : 1.0)), t + 0.05 * abs(off) * bendS), SPRUCE, floor(fract(h * 5.0 + g2) * 3.0), uPixel / tall, toSun * turned, exp(-1.2 * abs((sun.x - vAt.x) * uWide)), shade_, air_, haze + (haze == 0.0 ? 0.07 : 0.2) * (1.0 - h), h);
   }
 }
 // Birches at the forest's edge, green, yellow in autumn, and in winter bare, and in front of them young pines of all
