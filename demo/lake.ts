@@ -6,7 +6,7 @@
 
 import { legs } from "./trip";
 import {
-  altitudes, clockTime, duration, isoDay, moonName, summerTime, sunDay, wallClock,
+  altitudes, clockTime, duration, isoDay, moonName, parseDay, summerTime, sunDay, wallClock,
   type AuroraSight, type DayNumber, type Place, type SolvarvDay, type SolvarvMonth,
 } from "../src/index";
 import { MINE } from "./find";
@@ -50,11 +50,12 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   /** The name on the button, of which a phone shows the last word only. */
   const sayGoLights = () => ($("go-lights").querySelector(".roomy")!.textContent = o.place().lat < 0 ? "Southern " : "Northern ");
 
-  let day: DayNumber = today().day;
+  // A picture that already has a date keeps it.
+  let day: DayNumber = el.hasAttribute("date") ? parseDay(el.date) : today().day;
   /** The date the headline says. On a trip to a date far off it is the one the picture has come to. */
   let shown = day;
   /** If the time or the date was moved off now. */
-  let moved = false;
+  let moved = day !== today().day;
   let storm = "live";
   let settling = 0;
   /** Tells the page once things have come to rest, as its code is written from them. */
@@ -144,7 +145,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   function say() {
     sayDate();
-    $("now-text").hidden = moved;
+    sayWeather();
     if (open === "month") fill();
     if (open === "day") showMonth();
     mark();
@@ -775,11 +776,15 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
 
   // ---- What it is like out, while the picture shows this very moment. ----
   function weather() {
+    sayWeather();
+    lights(el.sight);
+  }
+  function sayWeather() {
     const w = cleared ? null : el.weather;
+    $("now-text").hidden = moved;
     $("now-text").textContent = w
       ? `. Now ${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}° and ` : ""}${outside(w)}.`
       : "";
-    lights(el.sight);
   }
   el.addEventListener("solvarv-weather", weather);
 
@@ -816,6 +821,18 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   lights(el.sight);
   weather();
 
+  // The picture's date is the only one there is. Whatever else on the page gives it another, as the
+  // ring does with a day that is picked there, the headline and the buttons go along.
+  new MutationObserver(() => {
+    const d = parseDay(el.date);
+    if (d === day) return;
+    // What is stopped first puts the date where the picture has come to, so the new one is given after it.
+    stopAll();
+    el.look();
+    if (d !== today().day) moved = true;
+    setDay(d);
+  }).observe(el, { attributeFilter: ["date"] });
+
   return {
     /** The date on show. */
     get date() { return day; },
@@ -823,14 +840,6 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     get minute() { return moved ? el.minute : null; },
     /** The strength of the storm that was chosen. Null is the one measured last. */
     get storm() { return storm === "live" ? null : storm; },
-    /** The date was picked somewhere else on the page, and the picture already has it. */
-    picked(d: DayNumber) {
-      stopAll();
-      el.look();
-      day = shown = d;
-      if (d !== today().day) moved = true;
-      say();
-    },
     /** The place was changed. */
     placed() {
       const place = o.place(), now = `${o.name()},${place.lat},${place.lon},${place.timeZone}`;

@@ -305,12 +305,11 @@ const tall = matchMedia("(max-aspect-ratio: 1)");
 /** On a tall screen the date is in the sun's way, so there it stays lower. */
 const fitLake = () => lake()?.setAttribute("ceiling", tall.matches ? "0.7" : "0.86");
 tall.addEventListener("change", fitLake);
-// The ring hands its picked day to the lake, and the headline goes along.
+// The ring gives a day that is picked on it to the lake by itself, once there is one. It tells of its
+// day also when only the sun's times on it are others, as at another place, so that is no new date.
 year.addEventListener("solvarv-select", (e) => {
   const s = (e as CustomEvent<Selection>).detail;
-  const picked = parseDay(s.date) + (s.days === 7 ? 3 : 0);
-  if (lakeSet) lakeSet.picked(picked);
-  else early = picked;
+  if (!lakeSet) early = parseDay(s.date) + (s.days === 7 ? 3 : 0);
 });
 /** To where the northern lights show. */
 function toNight() {
@@ -708,7 +707,8 @@ function build(target: Element) {
       fitLake();
       if (early !== null) day.date = isoDay(early);
       lakeSet = lakeControls(day, { place: here, name: () => place.name, changed: refreshCode });
-      if (early !== null) lakeSet.picked(early);
+      // The ring hands its day over now, and not at the next change of place, when another may have been chosen here.
+      year.refresh();
       if (wantLights) lakeSet.lights();
     }
     if (target.querySelector("#moon")) {

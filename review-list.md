@@ -19,6 +19,7 @@ Live: https://solvarv.xyz (main, commit 83e012c)
 
 - **Day view opened on the wrong date** (Christoffer's recording, 22 December). A mouse resting on the ring sent the day under it to the day view. Now only a click, a key or Play does. In src/year.ts, tests in test/pick.test.ts. The fault is live too.
 - **The picture went back to the ring's day** when the window changed size after a date was chosen in the day view, while the headline kept the chosen one. Same files.
+- **The headline and the picture had a date each** (third recording, 22 December). After a change of place the headline went back to today while the picture stayed in August, and Now did not help. Now there is one date. The weather of the place before is no longer said either. In demo/lake.ts and demo/demo.ts, tests in test/lake.test.ts
 - **Now looked broken in Kiruna** (second recording, 22 December). The camera stood at northern lights that clouds hid, so the picture was black fog with the handle at the edge. Now it goes to the moon or the sun unless the lights can be seen. The page says "foggy", Now says so when it is already now, and Now and Northern lights are only lit when true. In src/day.ts, demo/lake.ts, demo/out.ts; tests in test/gaze.test.ts and test/out.test.ts. Belongs with PR 29, whose camera it builds on.
 
 ## The new sky: what Christoffer has asked for
