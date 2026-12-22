@@ -1298,7 +1298,7 @@ export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
   if (vAt.y > SHORE + 0.14) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 0.0); return; }
   light();
   vec3 c = far(vAt, 0.06);
-  oColour = vec4(c, vAt.y < SHORE + HIDDEN_AT + 0.007 ? hidden : vAt.y < SHORE + WATER_AT + 0.006 ? mirrorR(turnAt(vAt.x)) / WATER_MOST : isle_);
+  oColour = vec4(c, vAt.y < SHORE + HIDDEN_AT + 0.007 ? hidden : vAt.y < SHORE + WATER_AT + 0.006 ? line_ / WATER_MOST : isle_);
 }
 `;
 /** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim
