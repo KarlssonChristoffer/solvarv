@@ -1442,7 +1442,7 @@ export class SolvarvDay extends SolvarvPicture {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, groves.get(gl)?.texture ?? null);
     gl.uniform1i(p.at("uTrees"), TREES_UNIT);
     gl.uniform1i(p.at("uPeaks"), PEAKS_UNIT);
-    gl.uniform4f(p.at("uPeak"), ...peaksAt(this.lat), 0);
+    gl.uniform4f(p.at("uPeak"), ...peaksAt(this.lat));
     gl.activeTexture(gl.TEXTURE0);
   }
 

@@ -987,7 +987,8 @@ void main() {
   if (water) {
     // The moon is so much brighter than the night that its mirror image is bright too.
     c += max(c - 0.45, 0.0) * 1.1 * uLuna.z * (1.0 - day);
-    c *= mix(0.86, 0.6, deep);
+    // Under northern lights still water gives back more, or the snow and the waterfall in it would be lost.
+    c *= mix(0.86, 0.6, deep) * (1.0 + 0.3 * lights);
     // Far out the ripples that the wind leaves lie in long pale bands under the far shore.
     c = mix(c, mix(low, top, 0.3), 0.42 * open * smoothstep(0.004, 0.03, SHORE - p.y - edge_) * (1.0 - smoothstep(0.02, 0.17, deep)) * smoothstep(0.42, 0.6, noise(vec2(w.x * 2.2 + uDeck.w * 0.1, deep * 95.0))));
     vec3 body = mix(top * 0.45, vec3(0.05, 0.2, 0.3) * (0.4 + key), 0.4 * day);

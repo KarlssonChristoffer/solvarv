@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "vitest";
-import { COLUMNS, FALLS, LOW, Peaks, STRIPS, lowestSun, peaksAt, upOf } from "../src/peaks";
+import { COLUMNS, FALLS, GOES_ON, LOW, Peaks, STRIPS, lowestSun, peaksAt, upOf } from "../src/peaks";
 import { FAR, LANDSCAPE } from "../src/scene-day";
 import { HORIZON, parseDay, solarDay, sunDay, type Place } from "../src/sun";
 
@@ -62,12 +62,12 @@ function crest(strip: number, column: number): number {
 }
 /** How high the mountains stand at a latitude, so many degrees from due north, 0 to 360: `peaksAt` on what is worked out. */
 function mountains(degrees: number, latitude: number): number {
-  const [wall, left, south] = peaksAt(latitude);
+  const [wall, left, south, right] = peaksAt(latitude), step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (const [i, s] of STRIPS.entries()) {
     const x = ((((degrees / 360 - s.turn + 1.5) % 1) + 1) % 1 - 0.5) * ROUND, column = Math.floor((x / s.half + 1) / 2 * COLUMNS);
     if (Math.abs(x) >= s.half) continue;
     const top = crest(i, column);
-    return i === 0 ? top * (x > 0 ? wall : left) : Math.min(top, LOW) + Math.max(0, top - LOW) * south;
+    return i === 0 ? top * (x > 0 ? wall + (right - wall) * step(GOES_ON[0], GOES_ON[1], x) : left) : Math.min(top, LOW) + Math.max(0, top - LOW) * south;
   }
   return 0;
 }
