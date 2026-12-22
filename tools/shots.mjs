@@ -41,6 +41,16 @@ const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
 const CLEAR = [0.05, 0, 0.05, { wind: 1 }];
 /** name: where, when, the weather as low, middle and high cloud and the rest, and the storm. */
 const SCENES = {
+  // The light of the sun and the moon in and round the clouds.
+  "cloud december noon": { ...STOCKHOLM, date: "2026-12-22", time: "12:17", weather: [0.95, 0.6, 0.3, { wind: 3 }] },
+  "cloud december noon thin": { ...STOCKHOLM, date: "2026-12-22", time: "12:17", weather: [0.1, 0.9, 0.8, { wind: 3 }] },
+  "cloud moon overcast": { ...STOCKHOLM, date: "2026-12-22", time: "18:04", kp: 0, weather: [0.95, 0.6, 0.3, { wind: 3 }] },
+  "cloud moon broken": { ...STOCKHOLM, date: "2026-12-22", time: "18:04", kp: 0, weather: [0.5, 0.2, 0.2, { wind: 3 }] },
+  "cloud moon veil": { ...STOCKHOLM, date: "2026-12-22", time: "18:04", kp: 0, weather: [0.05, 0.5, 0.6, { wind: 3 }] },
+  "cloud sunset broken": { ...STOCKHOLM, date: "2026-09-22", time: "18:30", weather: [0.5, 0.3, 0.3, { wind: 3 }] },
+  "cloud summer overcast": { ...STOCKHOLM, date: "2026-07-08", time: "15:00", weather: [1, 0.7, 0.3, { wind: 3 }] },
+  "cloud rainbow": { ...STOCKHOLM, date: "2026-07-08", time: "19:30", weather: [0.5, 0.2, 0.1, { rain: 1.5, wind: 4, code: 80 }] },
+  "cloud thunderhead": { ...STOCKHOLM, date: "2026-07-10", time: "12:50", weather: [0.5, 0.3, 0.2, { rain: 1, code: 95, cape: 1500 }] },
   // The camp by the inlet, which one sees looking to the north-north-east.
   "camp aurora snow": { ...STOCKHOLM, date: "2026-12-10", time: "22:30", kp: 8, weather: [0.03, 0, 0, { wind: 1, snow: 0.4 }] },
   "camp aurora autumn": { ...STOCKHOLM, date: "2026-10-08", time: "23:00", kp: 7, weather: [0.03, 0, 0, { wind: 2, snow: 0 }] },
