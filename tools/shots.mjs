@@ -8,9 +8,6 @@
 //   node tools/shots.mjs --out <folder> --still      without motion, for a slow or busy computer: each picture is
 //                                                    drawn at once, sharp and at its own time (Chrome only)
 //
-//   node tools/shots.mjs --profile <folder>          keeps the browser's profile there, so that the next run builds only the
-//                                                    programs that have changed. One run at a time can use it
-//
 // Where there is no Firefox, set CHROME to the path of Chrome and it is used instead. Chrome builds the
 // shaders another way than Firefox, so its pictures say how it looks, not how long it takes.
 //
@@ -240,8 +237,7 @@ async function main() {
   const server = await preview({ ...common, build: { outDir: built }, preview: { port: at, strictPort: true, host: "127.0.0.1" } });
   cleanups.push(() => server.close());
 
-  const kept = option("profile", ""), profile = kept ? resolve(kept) : mkdtempSync(join(tmpdir(), "solvarv-shots-ff-"));
-  mkdirSync(profile, { recursive: true });
+  const profile = mkdtempSync(join(tmpdir(), "solvarv-shots-ff-"));
   writeFileSync(join(profile, "user.js"), [
     'user_pref("remote.active-protocols", 1);',
     'user_pref("browser.shell.checkDefaultBrowser", false);',
@@ -253,7 +249,7 @@ async function main() {
   cleanups.push(async () => {
     kill(child);
     await sleep(800);
-    if (!kept) rmSync(profile, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true });
   });
   let ws;
   for (let i = 0; i < 60 && !ws; i++) {

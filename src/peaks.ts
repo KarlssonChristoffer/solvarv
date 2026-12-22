@@ -91,7 +91,10 @@ type Piece = ReturnType<typeof pieces>[number];
 const HANGS = (() => { const z = 4.62; return { z, x: z * Math.tan(FALLS.x / FLAT), h: (FALLS.top * z) / FLAT }; })();
 
 /** How high the ground is at a place on the map, in kilometres. */
-function ground(x: number, z: number, all: Piece[], rough: number, near: number, ends: number, falls: boolean): number {
+function ground(x: number, z: number, all: Piece[], rough: number, near: number, ends: number, falls: boolean, seen: number): number {
+  // Where it comes to nothing at the ends and due north there is nothing to work out.
+  const wide = Math.abs((x / z) * FLAT);
+  if (wide > ends || z < near * 1.02) return 0;
   // The ridges wind, and so do the gullies down their sides.
   const wx = x + 0.2 * (noise(x * 1.7 + 9, z * 1.7) - 0.5) + 0.07 * (noise(x * 5.1, z * 5.1 + 40) - 0.5), wz = z + 0.34 * (noise(x * 1.5 + 70, z * 1.5 + 3) - 0.5) + 0.1 * (noise(x * 4.7 + 20, z * 4.7) - 0.5);
   let h = 0;
@@ -104,6 +107,8 @@ function ground(x: number, z: number, all: Piece[], rough: number, near: number,
     if (here > h) h = here;
   }
   if (h <= 0) return 0;
+  // What stands well behind nearer and higher ground is not seen, and needs no gullies.
+  if (h < seen && !(falls && Math.abs(x / z - HANGS.x / HANGS.z) < 0.12)) return h * 0.8;
   // Gullies with sharp ribs between them, coarse and fine, cut into it. They only take away.
   let cut = 0, much = 0.5, f = 2.3;
   for (let i = 0; i < 6; i++) {
@@ -122,7 +127,7 @@ function ground(x: number, z: number, all: Piece[], rough: number, near: number,
   }
   // It begins at the water's edge.
   // The valley due north is open all the way down to the water, for the midnight sun.
-  const from = Math.abs((x / z) * FLAT) + 0.05 * (noise(x * 3.1, z * 3.1 + 8) - 0.5) + 0.024 * (cut - 0.5);
+  const from = wide + 0.05 * (noise(x * 3.1, z * 3.1 + 8) - 0.5) + 0.024 * (cut - 0.5);
   // And it comes down before the strip ends, or it would be cut off there.
   return h * step(near * 1.02, near * 1.24, z) * step(ends - 0.04, ends - 0.1, from) * (falls ? step(0.045, 0.14, from) : 1);
 }
@@ -147,14 +152,19 @@ export class Peaks {
     }
     return this.done;
   }
-  static readonly DEEP = 340;
+  static readonly DEEP = 280;
   #next() {
     const s = STRIPS[this.#strip]!, n = Peaks.DEEP, AHEAD = 5;
     if (!this.#all.length) this.#all = pieces(s);
     // The ground along one way out, near to far, in steps that grow with the distance.
     const at = this.#lines.length, X = ((at + 0.5) / COLUMNS * 2 - 1) * s.half, slope = Math.tan(X / FLAT), line = new Float32Array(n), all = this.#all;
     if (at < COLUMNS) {
-      for (let i = 0; i < n; i++) { const z = s.near * (s.far / s.near) ** (i / (n - 1)); line[i] = ground(z * slope, z, all, s.rough, s.near, s.half, s === NORTH); }
+      let top = 0;
+      for (let i = 0; i < n; i++) {
+        const z = s.near * (s.far / s.near) ** (i / (n - 1));
+        line[i] = ground(z * slope, z, all, s.rough, s.near, s.half, s === NORTH, 0.85 * top * z);
+        top = Math.max(top, line[i]! / z);
+      }
       this.#lines.push(line);
     }
     const c = this.#column;

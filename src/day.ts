@@ -48,6 +48,12 @@ const TREES_UNIT = 1;
 const PEAKS_UNIT = 30;
 let peaks: Peaks | null = null;
 const raised = new WeakMap<GL, WebGLTexture>();
+/** Begins on it at once, a few milliseconds at a time, while the graphics card is busy with the programs and the page has nothing to do. */
+function begin() {
+  if (peaks) return;
+  const all = (peaks = new Peaks()), go = () => { if (!all.advance(5)) setTimeout(go, 3); };
+  setTimeout(go);
+}
 /** Goes on with it for a moment. True when it is there for this context. */
 function raise(gl: GL): boolean {
   const had = raised.get(gl);
@@ -556,6 +562,7 @@ export class SolvarvDay extends SolvarvPicture {
   }
 
   override connectedCallback() {
+    begin();
     this.adopt("date", "weather");
     super.connectedCallback();
     // The weather is asked for at once, while the picture may still be out of sight, so that the

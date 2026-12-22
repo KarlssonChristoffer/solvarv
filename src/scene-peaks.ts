@@ -23,8 +23,8 @@ vec4 rocksAt(float t, float y, float blur) {
   if (abs(X) > ${f(SOUTH.half)} || v > 1.0) return vec4(0.0);
   return textureLod(uPeaks, vec2(X / ${f(2 * SOUTH.half)} + 0.5, ${f(NORTH.rows / ROWS)} + ${f(SOUTH.rows / ROWS)} * max(v, 0.01 * exp2(blur))), blur);
 }
-// How much of a sun that stands there they hide.
-float shutBy(float t, float y) { return smoothstep(0.1, 0.45, rocksAt(t, y, 4.0).a); }
+// How much of a sun that stands there they hide. It is as wide as the sun is, so that the light goes as the sun does, little by little.
+float shutBy(float t, float y) { return smoothstep(0.04, 0.6, rocksAt(t, y, abs(fract(t + 0.5) - 0.5) > 0.25 ? 4.0 : 5.6).a); }
 vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   float on = min(1.0, m.a * 1.992), X = (fract(t + 0.5) - 0.5) * ROUND, h = oldUp(t, y), south_ = step(2.0, abs(X));
   vec3 n = vec3((m.rg * 255.0 - 128.0) / 127.0, 0.0);
