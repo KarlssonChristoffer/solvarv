@@ -92,7 +92,7 @@ test("the trees on the far shore are of uneven height, and none is taller than i
 
 test("some of the low sun is seen between the trees, whichever way it stands", () => {
   // The outline of each kind, in parts of its height: how wide half of it is so far up.
-  const half = (kind: number, s: number) => kind === 0 ? 0.26 * (1 - s) : kind === 1 ? (s > 0.55 ? 0.22 : 0.012) : kind === 2 ? 0.27 * Math.sqrt(Math.max(0, 1 - ((s - 0.6) / 0.42) ** 2)) : 0.22 * (1 - s) + 0.02;
+  const half = (kind: number, s: number) => kind === 0 ? 0.29 * (1 - s) : kind === 1 ? (s > 0.55 ? 0.22 : 0.012) : kind === 2 ? 0.27 * Math.sqrt(Math.max(0, 1 - ((s - 0.6) / 0.42) ** 2)) : 0.22 * (1 - s) + 0.02;
   const shut: number[] = [];
   for (let i = 0; i < 360; i++) for (const sun of [0.006, 0.014, 0.022]) {
     const x0 = (i / 360) * ROUND, near = wood.map((tree) => [((tree[0]! - x0 + 1.5 * ROUND) % ROUND) - ROUND / 2, ...tree.slice(1)]).filter((tree) => Math.abs(tree[0]!) < 0.06);
