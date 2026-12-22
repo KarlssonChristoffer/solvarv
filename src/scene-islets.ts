@@ -58,15 +58,17 @@ export function humpAt(u: number, [middle, reach, tall, side]: Hump): number {
 export const rockAt = (on: number, u: number) => Math.max(...HUMPS[on]!.map((h) => humpAt(u, h))) * ISLETS[on]!.tall;
 
 const f = (v: number) => { const s = String(+v.toFixed(5)); return /[.e]/.test(s) ? s : `${s}.0`; };
-const table = (name: string, rows: number[][]) => `const vec4 ${name}[${rows.length}] = vec4[${rows.length}](${rows.map((r) => `vec4(${r.map(f).join(", ")})`).join(", ")});\n`;
+// The build tidies what stands between back quotes in this file, so there are none inside others here.
+const table = (name: string, rows: number[][]) => "const vec4 " + name + "[" + rows.length + "] = vec4[" + rows.length + "](" + rows.map((r) => "vec4(" + r.map(f).join(", ") + ")").join(", ") + ");\n";
+const TABLES = table("ISLET", ISLETS.map((o) => [o.turn, o.deep, o.half, o.tall])) + table("HUMP", HUMPS.flat()) +
+  // Where a tree's foot is: across from the islet's middle, and up from its waterline, a little way down behind the rock.
+  table("BENT", BENT_PINES.map((o) => [o.on, o.at * ISLETS[o.on]!.half, 0.93 * Math.max(...HUMPS[o.on]!.slice(0, 2).map((h) => humpAt(o.at, h))) * ISLETS[o.on]!.tall, o.tall])) +
+  table("CROWN", BENT_PINES.map((o) => [o.bent, 2 * o.which, o.turned * o.slim, o.from])) +
+  table("REST", RESTING.map((o) => [o.on, o.at * ISLETS[o.on]!.half, rockAt(o.on, o.at), 0]));
 
 export const ISLES = `precision highp sampler2DArray;
 uniform sampler2DArray uTrees;
-${table("ISLET", ISLETS.map((o) => [o.turn, o.deep, o.half, o.tall]))}${table("HUMP", HUMPS.flat())}${
-  // Where a tree's foot is: across from the islet's middle, and up from its waterline, a little way down behind the rock.
-  table("BENT", BENT_PINES.map((o) => [o.on, o.at * ISLETS[o.on]!.half, 0.93 * Math.max(...HUMPS[o.on]!.slice(0, 2).map((h) => humpAt(o.at, h))) * ISLETS[o.on]!.tall, o.tall]))}${
-  table("CROWN", BENT_PINES.map((o) => [o.bent, 2 * o.which, o.turned * o.slim, o.from]))}${table("REST", RESTING.map((o) => [o.on, o.at * ISLETS[o.on]!.half, rockAt(o.on, o.at), 0]))}
-const float HAZE[${ISLETS.length}] = float[${ISLETS.length}](${ISLETS.map((o) => f(o.haze)).join(", ")});
+${TABLES}const float HAZE[${ISLETS.length}] = float[${ISLETS.length}](${ISLETS.map((o) => f(o.haze)).join(", ")});
 // How high a hump of rock is at u across its islet, as a part of the islet's height: never more than 1. The ice came over
 // it from one side, where it rises slowly, and broke the rock off on the other, where it falls steeply.
 float hump(float u, vec4 m) {

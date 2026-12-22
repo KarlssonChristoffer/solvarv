@@ -1307,7 +1307,7 @@ export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
 }
 `;
 /** The bare islets to the south with their mirror images, as the picture reads them from `uIsles`. */
-export const SKERRIES = WORLD + LIGHT.replace("struck = strikeNow();", "") + ISLES + `void main() {
+export const SKERRIES = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + ISLES + `void main() {
   // Away from the south, and high or low in the picture, there are none: nothing is worked out there, not even the light.
   if (vAt.y > SHORE + 0.1 || vAt.y < SHORE - 0.2 || abs(fract(turnAt(vAt.x) - ${ISLES_AT} + 0.5) - 0.5) > ${ISLES_REACH}) { oColour = vec4(0.0); return; }
   hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
