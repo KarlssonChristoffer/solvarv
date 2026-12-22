@@ -14,9 +14,12 @@
   .orb[data-view="year"] .layer { overflow-y: auto; }
   .orb[data-view="year"] solvarv-moon { --w: 100cqw; top: 0; translate: -50% 0; }
   .around .scene p { font-size: 15.5px; line-height: 1.45; }
+  .around h2 { min-height: 38px; padding-right: 104px; align-content: center; font-size: 22px; line-height: 1.12; }
   .around h2 + p { margin-top: 6px; }
   .around .roomy { display: none; }
   .around .more { margin-top: 6px; }
+  /* The scene out of sight takes its notes with it, or they would take room from the one on show. */
+  .around .scene:not(.on) .fold, .around .scene:not(.on) #find-moon { display: none; }
   .around .fold-toggle { align-self: start; justify-self: start; margin-top: 0; }
   .around .tools { display: flex; margin: auto 0 0; padding-top: 4px; }
   .around .tools .seg { display: flex; flex: 1; }
@@ -38,4 +41,12 @@
   .orb:not([data-view="year"]) solvarv-moon::part(text) { width: max(100%, 260px); margin-left: calc((100% - max(100%, 260px)) / 2); }
   /* The sheet with the code is in this part too, and its heading has no button to leave room for. */
   .around .sheet h2 { min-height: 0; padding-right: 0; }
+}
+/* A short or narrow phone: the line under the heading waits with the longer note, so the discs keep their size. */
+@media (max-width: 639px) and (max-height: 700px) {
+  .around .scene:not(.unfolded) h2 + p, .around .scene:not(.on) h2 + p { display: none; }
+}
+@media (max-width: 359px) {
+  .around .scene[data-scene="0"] { grid-template-columns: 96px auto minmax(0, 1fr); }
+  .around .turn label, .around .turn output { font-size: 13px; }
 }

@@ -18,7 +18,8 @@
   .fold-toggle:hover { background: none; color: var(--text); }
   span.fold + .fold-toggle { margin-left: 6px; padding: 0; }
   pre { padding: 18px; font-size: 14px; }
-  .sheet { padding: 20px 16px 24px; }
+  /* Code and tables come up from the bar, as the settings do. */
+  .sheet { inset: auto 0 var(--tabbar); width: 100%; max-width: none; max-height: calc(100svh - var(--tabbar) - 24px); margin: 0; padding: 20px 16px 24px; border-radius: 22px 22px 0 0; box-sizing: border-box; }
   html { scroll-snap-type: y proximity; }
   /* A finger already moves the page, so the lift and the lane it keeps are for wider screens. */
   :root { --right: var(--edge); --solvarv-clear-right: 0px; }

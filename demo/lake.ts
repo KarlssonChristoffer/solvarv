@@ -582,6 +582,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   function pressed() {
     $("b-day").setAttribute("aria-pressed", String(el.playing));
+    $("b-day").querySelector("span")!.firstChild!.textContent = el.playing ? "Stop" : "Play";
+    $("b-day").querySelector("path")!.setAttribute("d", el.playing ? "M3.5 3.5h9v9h-9z" : "M4.5 2.6v10.8L13.4 8z");
   }
   $("b-day").hidden = still();
   $("b-day").addEventListener("click", () => {
@@ -591,6 +593,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     if (on) return;
     moved = true;
     el.play(14, 1);
+    pressed();
     say();
   });
   /** Lets go of the time, so the picture follows the clock again. */

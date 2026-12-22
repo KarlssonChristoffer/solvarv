@@ -6,7 +6,7 @@ import type { SolvarvClock } from "./clock-element";
 import { cloudAt, duration, moonAt, overhead, skyAt, visitorPlace } from "../src/index";
 import { sunAhead, type Turn } from "../src/clock";
 import { wallClock } from "../src/sun";
-import { codeSheets, refreshCode } from "./code";
+import { refreshCode } from "./code";
 import { AROUND } from "./places";
 
 type Spot = { name: string; lat: number; lon: number; zone: string };
@@ -183,22 +183,6 @@ more.addEventListener("click", () => {
   const open = more.parentElement!.classList.toggle("unfolded");
   more.ariaExpanded = String(open);
   more.textContent = open ? "Less" : "More";
-});
-
-// The clock is no part of the npm package, so its code takes it from the source.
-codeSheets({
-  clock: () => `<!-- Next to this page: git clone https://github.com/KarlssonChristoffer/solvarv -->
-<solvarv-clock lat="${at.lat}" lon="${at.lon}" timezone="${at.zone}" live></solvarv-clock>
-
-<style>
-  solvarv-clock { max-width: 360px; }
-</style>
-
-<script type="module">
-  import { SolvarvClock } from "./solvarv/src/clock";
-
-  customElements.define("solvarv-clock", SolvarvClock);
-</script>`,
 });
 
 told();

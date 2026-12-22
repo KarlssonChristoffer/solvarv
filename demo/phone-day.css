@@ -18,7 +18,7 @@
   .lake-head .lights { margin-top: 6px; }
   .lake-head .fold-toggle { padding: 0; color: #fff; font-size: 14px; pointer-events: auto; }
   /* What just happened is said right above the rows, where the thumb asked for it. */
-  .lake-head .note { position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--foot) + 104px); max-width: none; padding: 10px 14px; border-radius: 16px; background: rgb(16 17 29 / .78); font-size: 14px; }
+  .lake-head .note { position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--foot) + 104px); max-width: none; padding: 10px 14px; border-radius: 16px; background: #10111d; font-size: 14px; }
 
   /* The days: back, play and on, a third of the row each. The arrows are the headline's, the play button is below. */
   .day-steps { position: absolute; left: var(--side); right: var(--side); bottom: var(--foot); display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
@@ -41,6 +41,7 @@
   /* A word's choices come up from the foot of the picture, over the rows. The search for a place stays under
      its word, where the keyboard does not cover it. */
   .pop:not(.finder) { left: var(--side); right: var(--side); bottom: var(--foot); width: auto; margin: 0; background: #10111d; transition: translate .22s ease-out, opacity .22s; }
+  .pop.finder { max-width: calc(100% - 28px); }
   .pop button { height: 44px; }
   .pop.months { grid-template-columns: repeat(3, 1fr); }
   .pop.cal { max-height: calc(100% - 20px); overflow: auto; }
@@ -48,7 +49,6 @@
   /* The sun is pulled by itself here: no arrows beside it, and the time stands at the top until the sun is held. */
   .sun-hold i { display: none; }
   .sun-hold:not(.held, .led) span { opacity: 0; }
-  .sun-hold em { top: 46px; }
   .sun-hold.held em, .sun-hold.led em, .lake:has(.note:not(:empty)) .sun-hold em { opacity: 0; }
 }
 @starting-style {

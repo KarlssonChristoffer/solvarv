@@ -22,8 +22,8 @@ const option = (name, fallback) => {
   return i >= 0 ? args[i + 1] : fallback;
 };
 const OUT = option("out", "") && resolve(option("out", ""));
-const WIDTHS = option("widths", "320,375,430,1440").split(",").map(Number);
-const HEIGHTS = { 320: 640, 375: 812, 430: 932, 1440: 900 };
+const WIDTHS = option("widths", "320,375,430,768,1440").split(",").map(Number);
+const HEIGHTS = { 320: 640, 375: 812, 430: 932, 768: 1024, 1440: 900 };
 const PAGES = { main: "/", lines: "/lines/", clock: "/clock/" };
 const WANTED = option("pages", Object.keys(PAGES).join(",")).split(",");
 const PARTS = { main: ["year-part", "year-set", "day-part", "around-part", "colour-part", "use-part", "install"], lines: [], clock: [] };
@@ -84,6 +84,83 @@ const CHECK = `(phone) => {
   }
   return bad;
 }`;
+
+/** What a phone does when it is used. Each line is run in a freshly loaded page and says what is wrong, or nothing. */
+const USE = {
+  "the line saying what this is, is not on the first screen": `
+    const r = document.querySelector(".lead p, .hero p").getBoundingClientRect();
+    return r.top < 0 || r.bottom > innerHeight - bar();`,
+  "the row under the ring is not on the first screen": `
+    return $("view-row").getBoundingClientRect().bottom > innerHeight - bar() + 1;`,
+  "the page snaps things under the bar": `
+    return parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) !== bar();`,
+  "a page key is taken from a touch layout": `
+    return !document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp", bubbles: true, cancelable: true }));`,
+  "the lit place in the bar is not said as current": `
+    return document.querySelector(".tabbar [aria-current]")?.getAttribute("aria-current") !== "true";`,
+  "an arrow key empties the settings": `
+    document.querySelector(".panel-open").click(); await wait(400);
+    $("tab-style").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })); await wait(100);
+    return ![...document.querySelectorAll("[role=tab]")].some((t) => t.ariaSelected === "true" && t.checkVisibility());`,
+  "the bar stays dark on a light page": `
+    document.querySelector(".panel-open").click(); await wait(600);
+    $("light").click(); await wait(400);
+    return !document.documentElement.classList.contains("on-paper");`,
+  "closing the table loses the place": `
+    document.querySelector(".panel-open").click(); await wait(400);
+    $("open-table").click(); await wait(400);
+    $("year-table").close(); await wait(200);
+    return !document.activeElement.classList.contains("panel-open");`,
+  "the code is not in a panel on the bar": `
+    document.querySelector("[data-get=year]").click(); await wait(600);
+    const r = document.querySelector("dialog[open]").getBoundingClientRect();
+    return Math.abs(r.bottom - (innerHeight - bar())) > 2 || r.width < innerWidth - 2;`,
+  "the place search runs off the day view": `
+    $("day-part").scrollIntoView({ behavior: "instant" }); await wait(1500);
+    $("w-place").click(); await wait(400);
+    return $("place-pick").getBoundingClientRect().right > $("lake").getBoundingClientRect().right - 4;`,
+  "text shows through the message on the day view": `
+    $("day-part").scrollIntoView({ behavior: "instant" }); await wait(1500);
+    $("go-lights").click(); await wait(2500);
+    return /rgba/.test(getComputedStyle($("lights-note")).backgroundColor);`,
+  "the play button does not say how to stop": `
+    $("day-part").scrollIntoView({ behavior: "instant" }); await wait(1500);
+    $("b-day").click(); await wait(400);
+    return !/Stop/.test($("b-day").textContent);`,
+  "the slider's time is cut off": `
+    $("earth-part").scrollIntoView({ behavior: "instant" }); await wait(2000);
+    $("ahead").value = "1435"; $("ahead").dispatchEvent(new Event("input", { bubbles: true })); await wait(300);
+    const o = $("ahead-out"), r = o.getBoundingClientRect();
+    return r.right > innerWidth - 2 || o.scrollWidth > o.clientWidth + 1;`,
+  "More under the Earth shrinks the moon": `
+    // Read when the flight there is over: two readings a second apart that agree.
+    const size = async () => {
+      $("moon-part").scrollIntoView({ behavior: "instant" });
+      let last = 0;
+      for (let i = 0; i < 12; i++) { await wait(1000); const w = $("moon").getBoundingClientRect().width; if (i > 1 && Math.abs(w - last) < .5) return w; last = w; }
+      return last;
+    };
+    const before = await size();
+    $("earth-part").scrollIntoView({ behavior: "instant" }); await wait(2000);
+    document.querySelector('.scene[data-scene="0"] .fold-toggle').click(); await wait(300);
+    return Math.abs(await size() - before) > 2;`,
+  "finding the moon leaves the Earth small": `
+    $("earth-part").scrollIntoView({ behavior: "instant" }); await wait(2000);
+    const scene = document.querySelector('.scene[data-scene="0"]');
+    scene.querySelector(".fold-toggle").click(); await wait(300);
+    $("find-moon").click(); await wait(400);
+    return scene.classList.contains("unfolded");`,
+};
+async function behaviour(run, fail, reload) {
+  for (const [what, body] of Object.entries(USE)) {
+    await reload();
+    const bad = await run(`
+      const $ = (id) => document.getElementById(id), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const bar = () => document.querySelector(".tabbar").offsetHeight;
+      ${body}`);
+    if (bad) fail(what);
+  }
+}
 
 async function main() {
   if (OUT) mkdirSync(OUT, { recursive: true });
@@ -146,7 +223,7 @@ async function main() {
 
   const failures = new Set();
   for (const width of WIDTHS) {
-    const phone = width < 640;
+    const phone = width < 640 || (width < 960 && (HEIGHTS[width] ?? 800) > width);
     await send("browsingContext.setViewport", { context, viewport: { width, height: HEIGHTS[width] ?? 800 } });
     for (const page of WANTED) {
       await send("browsingContext.navigate", { context, url: `http://127.0.0.1:${at}${PAGES[page]}`, wait: "complete" });
@@ -183,12 +260,19 @@ async function main() {
       await shoot(`${width}-${page}-table`);
       await run(`document.getElementById("year-table").close(); return true;`);
       if (phone) {
-        const split = await run(`
+        // The day before and the day after are in one row, low enough for a thumb and clear of the bar.
+        const steps = await run(`
           document.getElementById("day-part").scrollIntoView({ behavior: "instant" });
-          const a = document.getElementById("s-back").getBoundingClientRect(), b = document.getElementById("w-month").getBoundingClientRect();
-          return Math.abs((a.top + a.bottom) - (b.top + b.bottom)) / 2;`);
-        if (split > 20) note("day-part", ["the day arrows are on a line of their own"]);
+          await new Promise((r) => setTimeout(r, 1500));
+          const [a, b] = ["s-back", "s-on"].map((id) => document.getElementById(id).getBoundingClientRect());
+          return { apart: Math.abs(a.top - b.top), low: a.top / innerHeight, under: a.bottom - (innerHeight - document.querySelector(".tabbar").offsetHeight) };`);
+        if (steps.apart > 4 || steps.low < .6 || steps.under > 1) note("day-part", ["the day steps are not one row within reach: " + JSON.stringify(steps)]);
       }
+      if (phone) await behaviour(run, (what) => failures.add(`${width} main: ${what}`), async () => {
+        await send("browsingContext.navigate", { context, url: "about:blank", wait: "complete" });
+        await send("browsingContext.navigate", { context, url: `http://127.0.0.1:${at}/`, wait: "complete" });
+        await sleep(2500);
+      });
     }
   }
   for (const f of failures) console.log(f);

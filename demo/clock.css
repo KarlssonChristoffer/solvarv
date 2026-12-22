@@ -25,9 +25,7 @@
 #found button small { color: var(--soft); font-size: inherit; }
 #found p { padding: 8px 12px; color: var(--soft); font-size: 16px; }
 /* Over the headline: whether this is the sky now, or how far the day has been turned. */
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.top [data-get] { flex: none; min-height: 36px; padding: 0 15px; font-size: 15px; }
-.when { display: flex; align-items: center; gap: 12px; min-height: 28px; color: var(--soft); font-size: 16px; font-variant-numeric: tabular-nums; }
+.when { display: flex; align-items: center; gap: 12px; min-height: 28px; margin-bottom: 12px; color: var(--soft); font-size: 16px; font-variant-numeric: tabular-nums; }
 .when button { min-height: 28px; padding: 0; border-radius: 4px; background: none; color: var(--text); font-size: 16px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--text) 40%, transparent); }
 .when button:hover { background: none; text-decoration-color: var(--text); }
 .when button[hidden] { display: none; }
@@ -81,9 +79,7 @@ body > footer a { color: inherit; text-decoration-thickness: 1px; text-underline
   #where { min-height: 44px; }
   #found button { min-height: 44px; }
   .places { right: -8px; top: auto; bottom: calc(100% + 8px); width: auto; }
-  .top { margin-bottom: 4px; }
-  .top [data-get] { min-height: 44px; padding: 0 14px; background: var(--text); color: var(--space); }
-  .when { font-size: 15px; }
+  .when { font-size: 15px; margin-bottom: 4px; }
   .when button { min-height: 44px; font-size: 15px; }
   .reading { margin-top: 8px; min-height: 2.9em; font-size: 15.5px; line-height: 1.45; }
   /* What the parts of the clock are waits behind More. */

@@ -11,6 +11,7 @@
   .year[data-view="orbit"] .ring { --tall: min(72vw + 72px, 60svh); margin: 0 0 -14px; }
   .ring solvarv-year::part(label) { font-size: 13px; line-height: 17px; }
   .steps { display: flex; flex-direction: column; }
+  .hero p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.4; color: var(--soft); }
   .lead { height: auto; width: auto; padding: 0 0 28px; color: var(--soft); }
   .lead .buttons { display: none; }
   .steps .step.bench { order: -1; position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; column-gap: 12px; width: auto; min-height: 0; padding: 0 0 24px; scroll-snap-align: none; }
@@ -55,19 +56,19 @@
   .year .picker-suggest button { height: 44px; aspect-ratio: auto; border-radius: 14px; }
 
   /* The table's five columns fit the width. */
-  #year-table { width: calc(100vw - 12px); max-width: none; padding: 16px 10px; }
+  #year-table { padding: 16px 10px; }
   #year-table h2 { font-size: 22px; }
   #year-table table { font-size: 12.5px; }
   #year-table th, #year-table td { padding-right: 4px; }
 
   .scene-tabs button, .around .tools .seg button { flex: 1; }
-  .around h2 { min-height: 38px; padding-right: 104px; align-content: center; font-size: 22px; line-height: 1.12; }
 }
 /* A short phone: a little less headline and sky, so the row under the ring is still on the first screen. */
 @media (max-width: 639px) and (max-height: 700px) {
   .hero h1 { font-size: 28px; margin-top: 6px; }
-  .ring, .year[data-view] .ring, .year[data-at="0"] .ring { --tall: min(72vw + 42px, 60svh - 14px); }
-  .year[data-view="orbit"] .ring { --tall: min(72vw + 56px, 60svh); }
+  .hero p { font-size: 13.5px; margin-top: 6px; }
+  .ring, .year[data-view] .ring, .year[data-at="0"] .ring { --tall: min(72vw + 42px, 60svh - 144px); }
+  .year[data-view="orbit"] .ring { --tall: min(72vw + 56px, 60svh - 130px); }
 }
 @media (max-width: 359px) {
   .view-row .seg button { padding: 0 2px; }
