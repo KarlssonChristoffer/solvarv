@@ -69,11 +69,13 @@ export class Gaze {
 
     const turn = this.#turn;
     if (turn) {
-      const u = (turn.at = Math.min(1, turn.at + passed / turn.long)), v = turn.pace * turn.long;
+      // After a picture that took long it goes on from where it was, and does not skip what was not seen.
+      const time = Math.min(passed, 1 / 30);
+      const u = (turn.at = Math.min(1, turn.at + time / turn.long)), v = turn.pace * turn.long;
       const was = this.#off;
       // The curve of the fifth power that leaves with that speed and comes to rest without a jerk.
       this.#off = u >= 1 ? 0 : (1 - u) ** 3 * (turn.from * (1 + 3 * u + 6 * u * u) + v * (u + 3 * u * u));
-      if (passed > 0) this.#pace = (this.#off - was) / passed;
+      if (time > 0) this.#pace = (this.#off - was) / time;
       if (u >= 1) {
         this.#turn = null;
         this.#pace = 0;

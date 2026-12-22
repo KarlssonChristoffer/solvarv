@@ -271,6 +271,8 @@ export class SolvarvDay extends SolvarvPicture {
   /** The date that was asked for last, and for how long, in seconds. */
   #dated = NaN;
   #since = Infinity;
+  /** If the date before was asked for only just before it, as when an arrow is held. */
+  #many = false;
   /** How long nothing has been on its way anywhere, in seconds, and if what other days and nights need is there. */
   #idle = 0;
   #stocked = false;
@@ -851,7 +853,9 @@ export class SolvarvDay extends SolvarvPicture {
     const was = this.#subject;
     const best = (at: typeof now): Subject => (at.lights ? "lights" : at.moon > (was === "moon" ? 0.02 : 0.5) ? "moon" : "sun");
     // While the days go by one after the other the moon races round the sky. The camera does not chase it, but waits.
-    const races = (this.#races = !under && !this.#passing && (this.#day !== goalDay || (this.#races && this.#rushing)));
+    // A press on the arrow by the date may be the first of many, so it also waits to see if another day is asked for.
+    const more = this.#since < 0.5 && (!!roll || this.#many);
+    const races = (this.#races = more || (!under && !this.#passing && (this.#day !== goalDay || (this.#races && this.#rushing))));
     if (!this.seeksMoon || this.#playing) this.#subject = "sun";
     else if (Number.isNaN(this.#shown) || (races && !quiet)) { /* It stays with what it has. */ }
     else if (this.#hand) {
@@ -1050,6 +1054,7 @@ export class SolvarvDay extends SolvarvPicture {
     const asked = goalDay !== this.#dated;
     // An arrow that is held takes the days too fast to have a sun each. Then they go by as in a year that is played.
     const fast = asked && this.#since < 0.2;
+    if (asked) this.#many = this.#since < 0.5;
     if (asked) this.#since = Number.isNaN(this.#dated) ? Infinity : 0;
     else this.#since += passed;
     this.#dated = goalDay;

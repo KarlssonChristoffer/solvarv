@@ -148,3 +148,30 @@ test("time led out of the night turns the camera at once and in one go", () => {
   expect(path(ways)).toBeLessThan(net(ways) + 2);
   expect(jolt(ways)).toBeLessThan(12);
 });
+
+test("while the arrow by the date is held at night the camera waits, and then turns once", () => {
+  const { el, run, inner } = view("2026-12-21", 18 * 60 + 28);
+  // As the page does it: a day at once, the next after 0.42 seconds, and then sooner and sooner.
+  let day = 0, at = 0, wait = 0.42;
+  const ways = run(12, (t) => {
+    if (t < at || t > 2) return;
+    day++;
+    el.setAttribute("date", new Date(Date.UTC(2026, 11, 21 + day)).toISOString().slice(0, 10));
+    at += wait;
+    wait = wait === 0.42 ? 0.15 : Math.max(0.04, wait * 0.88);
+  });
+  expect(day).toBeGreaterThan(15);
+  expect(inner.moon().turned).toBe(1);
+  expect(path(ways)).toBeLessThan(net(ways) + 3);
+});
+
+test("a picture that stands still for a moment does not make a turn skip", () => {
+  const { el, run, inner, facing } = view("2026-12-21", 18 * 60 + 28);
+  inner.look?.();
+  el.setAttribute("kp", "7");
+  run(1.3);
+  const at = facing();
+  inner.step(0.1, false);
+  expect(apart(facing(), at)).toBeGreaterThan(0.5);
+  expect(apart(facing(), at)).toBeLessThan(6);
+});
