@@ -171,10 +171,12 @@ float growth(float X, float inl, float r, out vec4 g) {
   vec2 foot = vec2((i + 0.5 - cell) * wide_ + X, 1.0) * vec2(1.7, 1.73) / near_;
   g = vec4(0.0);
   // Not where rock lies bare, and not where one walks by the fire.
-  if (noise(foot * 0.45 + 3.0) < 0.3 + 0.12 * h || length(foot - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP) < 2.7) return -1.0;
+  float bare = noise(foot * 0.45 + 3.0) - 0.3 - 0.12 * h;
+  if (bare < 0.0 || length(foot - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP) < 2.7) return -1.0;
   float leaf_ = noise(vec2(X / tall * 11.0, inl / tall * 13.0) + h * 20.0), v = (near_ - 0.02 - inl) / tall - 0.25 * fract(h * 31.0);
   // Each is ragged with leaves above, and rounded in under itself at the foot.
-  float dome = (0.55 + 0.3 * h) * (1.0 - 2.4 * aside * aside) + (leaf_ - 0.5) * 0.35;
+  // Beside bare rock it comes all the way down, or it would be cut off straight where the next one is missing.
+  float dome = (0.55 + 0.3 * h) * (1.0 - mix(4.6, 2.4, smoothstep(0.05, 0.25, bare)) * aside * aside) + (leaf_ - 0.5) * 0.35;
   g = vec4(v / max(dome, 0.2), leaf_, step(0.5, noise(foot * 0.2 + 20.0)), tall);
   return min(dome - v, v + 0.25 - 1.3 * aside * aside + (leaf_ - 0.5) * 0.3) * tall;
 }

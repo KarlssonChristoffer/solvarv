@@ -38,8 +38,8 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   float late_ = smoothstep(-13.0, -4.0, a) * (1.0 - smoothstep(-0.5, 6.0, a)) * (1.0 - veil);
   ink += stuff * late_ * mix(vec3(0.17, 0.12, 0.34), vec3(0.56, 0.23, 0.36), smoothstep(-8.0, -1.0, a) * (0.35 + 0.65 * smoothstep(0.02, 0.2, h))) * open_ * 0.95;
   // Moonlight has little colour, and lies on the slopes that lean toward it.
-  vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.8, 0.88, 1.0), 0.7) * uLuna.z * (1.0 - day) * (1.0 - 0.85 * veil);
-  ink += (0.35 + 0.65 * snows) * stuff * silver * (0.07 + 0.42 * byMoon);
+  vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.88, 0.92, 1.0), 0.75) * uLuna.z * (1.0 - day) * (1.0 - 0.85 * veil);
+  ink += (0.35 + 0.65 * snows) * stuff * silver * (0.035 + 0.24 * byMoon);
   // The northern lights: each slope takes the light of the curtains that hang over the side it leans to, so it moves as they do.
   vec3 green_ = vec3(0.0);
   if (lights > 0.0) {
