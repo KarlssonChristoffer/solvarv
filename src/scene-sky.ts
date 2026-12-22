@@ -383,12 +383,12 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   float crossing = smoothstep(-2.0, 0.3, a) * smoothstep(-0.034, -0.012, sunk) * (1.0 - veil);
   float sliver = (1.0 - smoothstep(0.9, 1.08, length(d * vec2(1.0, mix(1.22, 1.0, smoothstep(0.0, 5.0, a)))) / mix(0.034, 0.027, smoothstep(0.0, 20.0, a)))) * open_ * smoothstep(-0.014, 0.004, sunk);
   c = mix(screen_(c, glow), mix(vec3(1.0, 0.74, 0.4), vec3(1.0, 0.97, 0.74), crossing), sliver * crossing);
-  // Where a low sun shines through the wood its glare lies over the trees, eats at their edges, and breaks into rays.
-  float shines = lowSun * (1.0 - hidden * hidden * hidden) * (1.0 - veil);
+  // Where a low sun shines through the wood its glare lies over the trees, eats at their edges, and breaks into rays. Some of it is left until the sun has set.
+  float shines = lowSun * (1.0 - 0.5 * hidden * hidden * hidden) * (1.0 - veil);
   c = shore(c, p, t, y, haze, thick, ts, lowSun);
   if (shines > 0.0) {
     float ray_ = smoothstep(0.42, 0.8, noise(d / max(r, 0.001) * 5.0 + vec2(ts * 240.0, 3.0)));
-    c = screen_(c, mix(glare, hot, exp(-r * 12.0) * (1.0 - hidden)) * shines * (0.95 * exp(-r * r * 900.0) + 0.36 * exp(-r * 26.0) + (0.1 + 0.42 * ray_ * smoothstep(0.02, 0.05, r) * smoothstep(-0.004, 0.012, y)) * exp(-r * 9.0)) * (1.0 - smoothstep(0.07, 0.14, y)));
+    c = screen_(c, mix(glare, hot, exp(-r * 12.0) * (1.0 - hidden)) * shines * (0.7 * exp(-r * r * 1500.0) + 0.36 * exp(-r * 26.0) + (0.1 + 0.42 * ray_ * smoothstep(0.02, 0.05, r) * smoothstep(-0.004, 0.012, y)) * exp(-r * 9.0)) * (1.0 - smoothstep(0.07, 0.14, y)));
   }
   return c;
 }`;

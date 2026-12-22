@@ -92,7 +92,7 @@ test("the trees on the far shore are of uneven height, and none is taller than i
 
 test("some of the low sun is seen between the trees, whichever way it stands", () => {
   // The outline of each kind, in parts of its height: how wide half of it is so far up.
-  const half = (kind: number, s: number) => kind === 0 ? 0.29 * (1 - s) : kind === 1 ? (s > 0.55 ? 0.22 : 0.012) : kind === 2 ? 0.27 * Math.sqrt(Math.max(0, 1 - ((s - 0.6) / 0.42) ** 2)) : 0.22 * (1 - s) + 0.02;
+  const half = (kind: number, s: number, own: number) => kind === 0 ? (0.198 / (0.85 - 0.35 * own)) * (1 - s) : kind === 1 ? (s > 0.55 ? 0.22 : 0.012) : kind === 2 ? (0.27 / (1 - 0.25 * own)) * Math.sqrt(Math.max(0, 1 - ((s - 0.6) / 0.42) ** 2)) : (0.22 / (1 - 0.25 * own)) * (1 - s) + 0.02;
   const shut: number[] = [];
   for (let i = 0; i < 360; i++) for (const sun of [0.006, 0.014, 0.022]) {
     const x0 = (i / 360) * ROUND, near = wood.map((tree) => [((tree[0]! - x0 + 1.5 * ROUND) % ROUND) - ROUND / 2, ...tree.slice(1)]).filter((tree) => Math.abs(tree[0]!) < 0.06);
@@ -100,7 +100,7 @@ test("some of the low sun is seen between the trees, whichever way it stands", (
     for (let x = -0.034; x <= 0.034; x += 0.002) for (let y = -0.028; y <= 0.028; y += 0.002) {
       if ((x / 0.034) ** 2 + (y / 0.028) ** 2 > 1 || sun + y < 0.0125) continue;
       all++;
-      if (!near.some(([at, top, kind]) => sun + y < top! && Math.abs(x - at!) < half(kind!, (sun + y + 0.01) / (top! + 0.01)) * (top! + 0.01))) seen++;
+      if (!near.some(([at, top, kind, w]) => sun + y < top! && Math.abs(x - at!) < half(kind!, (sun + y + 0.01) / (top! + 0.01), (w! * 2) % 1) * (top! + 0.01))) seen++;
     }
     if (seen / all < 0.15) shut.push(i);
   }

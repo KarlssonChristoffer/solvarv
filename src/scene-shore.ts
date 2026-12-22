@@ -41,7 +41,7 @@ vec4 planted(float row, float n) {
   float grows = step(g, mix(row > 1.5 ? 0.75 : 0.4, 1.0, smoothstep(0.05, 0.22, group)) * mix(0.35, 1.0, north_));
   // All three rows leave openings with only young trees in them, closer together than the sun is wide, so that some of it
   // always comes through.
-  float gap = (t + (k - 0.5) * 0.6 / many) * steps_(18.0), r_ = hash(vec2(floor(gap), 41.0)), way = abs(fract(gap) - 0.5 - (r_ - 0.5) * 0.35);
+  float gap = (t + (k - 0.5) * 0.6 / many) * steps_(18.0), r_ = hash(vec2(floor(gap), 49.0)), way = abs(fract(gap) - 0.5 - (r_ - 0.5) * 0.35);
   float open_ = 1.0 - step((kind_ > 0.66 || h > 0.72 ? 0.26 : 0.17) + 0.12 * smoothstep(0.55, 0.8, fract(r_ * 9.0)), way), n_ = nearR(t);
   foot_ = row > 1.5 && n_ > 0.2 ? wet_ * (0.8 + 0.14 * g) : bay_ * (0.3 + 0.3 * row + 0.1 * g);
   float tall = (0.0115 + 0.0095 * h + 0.0085 * h * h * h + 0.0125 * group) * (0.84 + 0.15 * n_) * mix(1.0, 0.4 + 0.18 * k, open_) * mix(0.38, 1.0, north_) * uLand.y;
@@ -86,7 +86,7 @@ float isle_ = 0.0, line_ = 0.0;
 vec3 bank(float t, float up_, float behind, vec3 shade_) {
   float fine_ = noiseR(t, 300.0, 0.0, up_ * 900.0), tuft = noiseR(t, 110.0, 5.0, up_ * 260.0), low_ = 1.0 - smoothstep(0.0004, 0.002, up_);
   float stones = smoothstep(0.44, 0.56, oneR(t, 27.0, 9.0)) * (1.0 - smoothstep(0.003, 0.006, up_ + 0.005 * (0.5 - fine_))), bright = 0.4 + 0.8 * smoothstep(0.25, 0.8, 0.6 * tuft + 0.4 * fine_);
-  vec3 green = mix(vec3(0.09, 0.15, 0.07), mix(mix(vec3(0.17, 0.27, 0.07), vec3(0.7, 0.47, 0.09), uYear.y), vec3(0.24, 0.19, 0.16), max(uYear.x, uYear.z)), smoothstep(0.5, 0.62, tuft) * 0.8);
+  vec3 green = mix(vec3(0.09, 0.15, 0.07), mix(mix(vec3(0.17, 0.27, 0.07), vec3(0.7, 0.47, 0.09), uYear.y), vec3(0.24, 0.19, 0.16), max(uYear.x, uYear.z)), smoothstep(0.35, 0.8, tuft) * 0.75);
   green = mix(green * bright, vec3(0.2, 0.24, 0.1), low_);
   vec3 c = lit(mix(green, vec3(0.5, 0.47, 0.44), stones) * (0.7 + 0.6 * fine_), 0.2 + 0.25 * bright);
   return mix(c, shade_ * (0.4 + 0.5 * bright), uYear.x * mix(0.5, 0.95, max(low_, stones))) + key * vec3(0.9, 0.7, 0.3) * behind * 0.12 * bright;
