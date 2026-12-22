@@ -65,8 +65,9 @@ vec3 sunlight(vec3 c) {
     clear_ = smoothstep(0.35, 0.95, open_);
   }
 
-  // What stands near by has little air in front of it.
-  float nearer = low_ > 0.0 ? textureLod(uFront, vAt, 0.0).a : 0.0;
+  // What stands near by has little air in front of it, and the camp stands as near as its pines. Where nothing of the
+  // camp is, its picture has only the shade on the ground, which is never more than about half.
+  float nearer = low_ > 0.0 ? max(textureLod(uFront, vAt, 0.0).a, smoothstep(0.56, 0.9, textureLod(uGrove, vAt, 0.0).a)) : 0.0;
   // What there is in the air to show it: always a little, more on a still morning and in the evening's damp, and
   // much in fog, rain and snowfall. It lies in drifts, which go slowly by.
   float north = smoothstep(0.0, 0.03, 0.29 - abs(fract(turnAt(vAt.x) + 0.5) - 0.5));

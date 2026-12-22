@@ -36,3 +36,11 @@ test("the light round the edge of a trunk has no circle in it", () => {
   expect(round).toContain("float round_ = 1.0 - smoothstep(");
   expect(round).not.toMatch(/from_ [<>]|step\([\d.]+, from_\)(?<!smoothstep\([\d.]+, [\d.]+, from_\))/);
 });
+
+test("the mist and the sun's haze lie behind the hammock, as they do behind the pines", () => {
+  // They once knew only of the pines and the trees, so they were laid over the camp, but not where a birch
+  // stood behind it: the birch showed through the cloth.
+  const nearer = /float nearer = ([^;]*);/.exec(SUNNY)?.[1];
+  expect(nearer).toContain("uFront");
+  expect(nearer).toContain("uGrove");
+});
