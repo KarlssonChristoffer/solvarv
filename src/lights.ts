@@ -33,7 +33,7 @@ const float LEAN = 0.2;
 
 /** Smooth noise along a line, -1 to 1. Half the work of the noise over a plane. */
 float wobble(float x) {
-  float i = floor(x), f = fract(x);
+  float i = floor(x), f = x - i;
   return mix(hash(vec2(i, 0.5)), hash(vec2(i + 1.0, 0.5)), f * f * (3.0 - 2.0 * f)) * 2.0 - 1.0;
 }
 /** How far a curtain stands out from its line, in km, at x km east. Long slow swings and shorter
