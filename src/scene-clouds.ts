@@ -145,7 +145,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     vec2 P = out_ * R * 1.5 + drift;
     vec3 M = mass(P);
     // Far off a heap's base is seen nearly edge on: a plain, narrow, dark band under it.
-    float edgeOn = smoothstep(1.3, 2.6, R) * (1.0 - veil) * (1.0 - dark);
+    float edgeOn = smoothstep(1.3, 2.6, R) * (1.0 - veil);
     float T = M.x - base - 0.45 * edgeOn, amp = 0.32 - 0.2 * veil;
     // A whole cover has thicker and thinner places, wide ones.
     T += ((noise(P * 0.42 + 31.0) - 0.45) * 0.42 - (M.x - 0.5) * 0.6) * veil;
@@ -194,13 +194,13 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       vec2 g = vec2(dot(Mk.yz, over_) * 6.0 * high_ * thin_ + dot(n.yz, over_) * 1.8 * swing, dot(n.yz, out_) * 2.2 * swing - 1.0);
       float len = length(vec3(g, 0.5));
       D /= len;
-      float on = smoothstep(0.0, 0.18, D) * smoothstep(0.0, max(0.03, 0.16 - n.x * 0.35), h) * smoothstep(0.0, 0.25, tall) * (1.0 - full);
+      float on = smoothstep(0.0, 0.08 + 0.1 * reach_, D) * smoothstep(0.0, max(0.03, 0.16 - n.x * 0.35), h) * smoothstep(0.0, 0.25, tall) * (1.0 - full);
       float up_ = clamp(h / max(H, 0.05), 0.0, 1.0), face = -dot(g, l) / len * 0.42;
       float shade = mix(0.72 * up_, mix(0.55, 0.32, side) + 0.25 * up_, reach_) + 0.45 * exp(-D * 7.0) + face;
       vec3 k = mix(mix(dull * 0.85, haze, 0.6 * reach_), sunlit, clamp(shade, 0.0, 1.0));
       // Near the lamp a heap stands dark, with a burning edge.
       k *= 1.0 - 0.3 * reach_ * exp(-dSun * 2.0) * (1.0 - exp(-D * 9.0));
-      k += through * exp(-D * 16.0) * mix(1.2, 2.9, max(dark, reach_));
+      k += through * exp(-D * 13.0) * mix(1.2, 3.2, max(dark, reach_));
       k = mix(k, haze, (1.0 - exp(-Rk * 0.17)) * mix(0.4, 0.9, reach_));
       heap += k * on; full += on;
     }
