@@ -121,6 +121,10 @@ const SCENES = {
   "lights calm": { ...KIRUNA, date: "2026-12-23", time: "16:02", kp: 1.67, weather: [0.05, 0, 0, { wind: 2, snow: 0.5 }] },
   "lights active": { ...KIRUNA, date: "2026-12-23", time: "16:02", kp: 4, weather: [0.05, 0, 0, { wind: 2, snow: 0.5 }] },
   "lights strong": { ...KIRUNA, date: "2026-12-23", time: "16:02", kp: 7, weather: [0.05, 0, 0, { wind: 2, snow: 0.5 }] },
+  "peek nest": { ...KIRUNA, date: "2026-09-14", time: "07:20", weather: CLEAR, peek: ".485,.57,6" },
+  "peek swans": { ...KIRUNA, date: "2026-06-22", time: "17:10", weather: CLEAR, peek: ".57,.31,5" },
+  "peek owl": { ...KIRUNA, date: "2026-09-25", time: "23:30", kp: 6, weather: [0.03, 0, 0, { wind: 1 }], peek: ".80,.43,8" },
+  "peek mountain": { ...KIRUNA, date: "2026-06-24", time: "05:20", weather: [0.3, 0.4, 0.2, { wind: 2 }], peek: ".63,.55,4" },
   "camp dark snow": { ...STOCKHOLM, date: "2027-01-08", time: "01:16", kp: 0, weather: [0.9, 0.5, 0.3, { wind: 2, snow: 0.3 }] },
   "camp aurora snow": { ...STOCKHOLM, date: "2026-12-10", time: "22:30", kp: 8, weather: [0.03, 0, 0, { wind: 1, snow: 0.4 }] },
   "camp aurora autumn": { ...STOCKHOLM, date: "2026-10-08", time: "23:00", kp: 7, weather: [0.03, 0, 0, { wind: 2, snow: 0 }] },
@@ -440,7 +444,7 @@ async function main() {
       }
       e.setAttribute("timezone", ${JSON.stringify(o.tz)}); e.setAttribute("lat", ${o.lat}); e.setAttribute("lon", ${o.lon});
       e.setAttribute("date", ${JSON.stringify(o.date)}); e.setAttribute("time", ${JSON.stringify(o.time)});
-      e.setAttribute("kp", ${JSON.stringify(String(o.kp ?? 0))});
+      e.setAttribute("kp", ${JSON.stringify(String(o.kp ?? 0))}); ${o.peek ? `e.setAttribute("peek", "${o.peek}");` : ""}
       e.weather = { cloud: ${Math.max(low, mid, high)}, wind: 4, direction: 270, at: Date.now(), ahead: [{ at: Date.now(), low: ${low}, mid: ${mid}, high: ${high} }], ...${JSON.stringify(more)} };
       return true;`);
     // The first picture builds every program, and until that is done the page is white, which makes a

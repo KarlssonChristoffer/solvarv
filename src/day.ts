@@ -1402,6 +1402,9 @@ export class SolvarvDay extends SolvarvPicture {
   /** The highest sun the place ever has sets the scale, the same for every date. */
   get #top() { return Math.max(20, 90 - Math.max(0, Math.abs(this.lat) - 23.44)); }
   protected override extra(gl: GL, p: Program) {
+    const [fx, fy, fz] = (this.getAttribute("peek") ?? "0.5,0.5,1").split(",").map(Number) as [number, number, number];
+    gl.uniform3f(p.at("uFrame"), fx - 0.5 / fz, fy - 0.5 / fz, 1 / fz);
+    if (fz !== 1) gl.uniform1f(p.at("uPixel"), 1 / Math.max(1, size(this.root.querySelector(".scene")!).height * fz));
     gl.uniform1f(p.at("uTop"), this.#top);
     gl.uniform1f(p.at("uPath"), this.path);
     const { kp, away, wide } = this.#oval!;

@@ -23,7 +23,8 @@ import { GROWN_TREES } from "./trees.js";
  *  its near side is turned and uLunar.xyz the way from it to the sun. `row` is a line of spruces
  *  against the sky, as a height. */
 const WORLD = `${INKS}${NOISE}${SKY}${SUN}
-in vec2 vAt; out vec4 oColour;
+in vec2 vAt; out vec4 oColour; uniform vec3 uFrame;
+#define vAt (uFrame.xy + vAt * uFrame.z)
 uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
 ${SWING}
 // uShut: how much of the sun the mountains cover, from its middle to the middle of what is left of it, and how much of the moon they

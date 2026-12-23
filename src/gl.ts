@@ -257,7 +257,7 @@ export function program(gl: GL, vertex: string, fragment: string): Program {
   // it was given, and that would undo preparing the programs on the side, for every picture on the page.
   const shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([kind, source]) => {
     const shader = gl.createShader(kind)!;
-    gl.shaderSource(shader, `#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n${looped(source)}`);
+    gl.shaderSource(shader, peeked(`#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n${looped(source)}`));
     gl.compileShader(shader);
     gl.attachShader(p, shader);
     return shader;
@@ -573,3 +573,19 @@ export function fit(canvas: HTMLCanvasElement, most = 2): number {
 
 /** If the canvas has the size it should have. When not, it needs another frame once its box is still. */
 export const settled = (canvas: HTMLCanvasElement) => !unsettled.has(canvas);
+
+/** TRIAL: pictures under this one are read where the frame has them. */
+function peeked(src: string): string {
+  if (!src.includes("uniform vec3 uFrame")) return src;
+  src = src.replace(/textureLod\(uSky,\s*vec2\(0\.5,\s*SHORE\s*\+\s*HIDDEN_AT\),\s*0\.0\)\.a/g, "0.0");
+  const names = /textureLod\((uGlow|uBack|uClear|uSky|uNear|uHome|uCamp|uBlaze|uGrove|uFront|uScene|uFowl|uWild|uIsles|uBrink|uFen),\s*/g;
+  let out = "", from = 0, m: RegExpExecArray | null;
+  while ((m = names.exec(src))) {
+    let i = m.index + m[0].length, d = 0;
+    const a = i;
+    for (; d > 0 || src[i] !== ","; i++) d += +(src[i] === "(") - +(src[i] === ")");
+    out += src.slice(from, a) + "((" + src.slice(a, i) + ") - uFrame.xy) / uFrame.z";
+    from = i;
+  }
+  return out + src.slice(from);
+}
