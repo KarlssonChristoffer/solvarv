@@ -76,6 +76,13 @@ Also fixed: parts of the picture could blink away for up to half a second while 
 Speed in Firefox at 3440x1400, same run: first picture 9.7 to 9.9 s, against 12.3 to 12.5 for the preview before. The camp, the islets, the shores and the birds fill in during the 3 seconds or so after it, and the picture is jerky then.
 Weak: the reeds and the tussocks are drawn blade by blade and look a little drawn up close; no moose; the tracks lie there also right after a snowfall.
 
+After his review on 23 December (branch campfire, on the preview the same day). Look at, in this order:
+1. Kiruna, 24 June, 05:20: mountains in the east, after his sketch. On 21 September at 06:35 the sun comes up in the valley between them. They stand in the far north only: from 66.5 degrees north they are whole, and from 61.5 and south there are none, so the sunrise in Stockholm stays open.
+2. Kiruna, 24 June, 00:51 to 01:35: the sun goes behind the northern mountain. The ground lies in the light of the sky and is no longer black, and the clouds and the sky keep the sun's colour.
+3. Stockholm, 8 January, 01:16: the new camp fire. It is a program of its own now.
+4. Kiruna, 22 June, 17:10: the fallen pine is rebuilt, and the rocks are dry down to a thin wet edge, where the water laps.
+Speed in Firefox at 3440x1400: first picture 10.3 to 10.6 s, against 9.9 to 10.0 for the preview before.
+
 Queued, not to be started until Christoffer says so:
 - The fog. It looks like one flat layer over the picture, hardly changes and has little depth (seen in Kiruna, 22 December, 11:38). It should lie between things: thick in the distance and thin close by, in banks that drift, thin out and close again, round the trees and over the water, and take the light of the sun, the moon and the camp fire. The horizon shows through it now as a straight line. Best after the closer shore, which gives it trees to lie among.
 - Snow and rain that follow the real weather, hour by hour, from real data and not only from this moment. Snow builds up while it falls, stays while it is cold, and thaws and slides off the trees when it is mild, gradually over the day. What fell the day before still lies there. Rain leaves things wet and dries up. Today the picture uses only the weather of this moment, for all of today and a day or so round it, and fades to made-up weather four days off. The clouds of the coming 24 hours are fetched, but the day view does not use them. Nothing is fetched of what has been. The first step is to fetch the days round today hour by hour, and to let the time one slides to decide which hour is shown.
