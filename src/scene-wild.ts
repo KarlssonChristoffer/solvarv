@@ -199,7 +199,7 @@ void main() {
     vec2 r = vec2(vAt.x * uWide, vAt.y) - A.xy;
     // Most of the picture is none of them: nothing is worked out there, not even the light.
     if (max(abs(r.x), abs(r.y)) > A.z * 1.25 + C.x * 1.6) continue;
-    if (!known) { hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a; light(); known = true; }
+    if (!known) { hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a; light(); known = true; }
     vec4 B = uWildB[i], D = uWildD[i];
     if (C.x > 0.0) r.x -= C.x * bent(C.y, C.z);
     float s = sin(A.w), o = cos(A.w);
@@ -231,7 +231,8 @@ void main() {
         if (row_ > nearest) cover = max(cover, smoothstep(-1.0, 1.0, growth(Xg, down, row_, g_) / uPixel));
       }
       // Of the ferns and the bushes by the camp, those are in front of it that go on below its feet.
-      cover = max(cover, smoothstep(0.75, 1.0, textureLod(uGrove, vAt, 0.0).a) * smoothstep(0.75, 1.0, textureLod(uGrove, vec2(vAt.x, SHORE + D.y * (e_ + 0.1)), 0.0).a));
+      vec2 foot_ = vec2(vAt.x, SHORE + D.y * (e_ + 0.1));
+      cover = max(cover, smoothstep(0.75, 1.0, textureLod(uGrove, HERE(vAt), 0.0).a) * smoothstep(0.75, 1.0, textureLod(uGrove, foot_.y > uFrame.y ? HERE(foot_) : WHOLE(foot_), 0.0).a));
       // They reach to its belly. Its head and its back are over them, or one would see only bits of it.
       show *= 1.0 - cover * (1.0 - smoothstep(0.16, 0.26, q.y));
     }

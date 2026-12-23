@@ -174,9 +174,9 @@ void main() {
   if (X < -0.35 || X > 1.25) return;
   // Open sky with nothing of the camp in front of it is known at once, before any light is worked out.
   bool near_camp = X > 0.18 && X < 0.72 && vAt.y > 0.2 && vAt.y < SHORE + 0.018;
-  vec4 home_ = textureLod(uHome, vAt, 0.0), fore_ = textureLod(uFront, vAt, 0.0);
+  vec4 home_ = textureLod(uHome, HERE(vAt), 0.0), fore_ = textureLod(uFront, HERE(vAt), 0.0);
   if (!near_camp && fore_.a < 0.02 && (vAt.y >= SHORE - 0.004 || home_.a < 0.02)) return;
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   vec3 flame = hearth();
   // Followed from the eye: it goes to the same places as the ground and the trees are drawn at.
@@ -392,9 +392,9 @@ void main() {
   } else {
     // How a tree takes the light is read from how it is drawn: what is lighter than the place next to
     // it toward the fire stands out from it, and so do the stem and the boughs from the sky.
-    vec2 to = normalize(vec2((HEARTH_X - X), SHORE - HEARTH_DEEP * 0.7 - vAt.y)) * px;
+    vec2 to = normalize(vec2((HEARTH_X - X), SHORE - HEARTH_DEEP * 0.7 - vAt.y)) * uDot;
     vec2 there = vec2(to.x / uWide, to.y);
-    vec4 one_ = textureLod(uFront, vAt + there * 1.6, 0.0), two_ = textureLod(uFront, vAt + there * 5.0, 0.0);
+    vec4 one_ = textureLod(uFront, NEXT(vAt + there * 1.6), 0.0), two_ = textureLod(uFront, NEXT(vAt + there * 5.0), 0.0);
     float mine = bright(fore_), relief = (mine - bright(one_)) / (mine + bright(one_) + 0.002) * 0.9 + (mine - bright(two_)) / (mine + bright(two_) + 0.002) * 0.8 + 0.35 * (1.0 - two_.a);
     // The pines' stems are round.
     vec2 stems = vec2(at.x - PINE_A.x, at.x - PINE_B.x) * (PINE_A.z / at.z);
@@ -607,7 +607,7 @@ void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, floa
   }
 }
 void main() {
-  vec4 camp_ = textureLod(uCamp, vAt, 0.0);
+  vec4 camp_ = textureLod(uCamp, HERE(vAt), 0.0);
   oColour = camp_;
   if (uLand.y * (1.0 - uLand.w) < 0.5) return;
   float X0 = (fract(turnAt(vAt.x) + 0.5) - 0.5) * ROUND;
@@ -617,7 +617,7 @@ void main() {
   vec2 f = vec2(X0 + asideOf(HEARTH_DEEP) - HEARTH_X, vAt.y - SHORE + HEARTH_DEEP * (1.0 + uHead.y * HEAD_UP)) / metre;
   bool by_fire = abs(f.x) < 5.0 && f.y > -2.5 && f.y < 7.0;
   if (vAt.y >= SHORE + 0.05 && !by_fire) return;
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   vec3 flame = hearth();
   float toSun = clamp((sun.x - vAt.x) * uWide * 3.0, -1.0, 1.0), lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
@@ -706,7 +706,7 @@ void main() {
   if (!laid) c = vec4(c.rgb * (1.0 - camp_.a) + camp_.rgb, 1.0 - (1.0 - c.a) * (1.0 - camp_.a));
 
   if (by_fire) {
-    vec4 fire_ = textureLod(uBlaze, vAt, 0.0);
+    vec4 fire_ = textureLod(uBlaze, HERE(vAt), 0.0);
     c = vec4(c.rgb * (1.0 - fire_.a) + fire_.rgb, 1.0 - (1.0 - c.a) * (1.0 - fire_.a));
   }
   oColour = c;

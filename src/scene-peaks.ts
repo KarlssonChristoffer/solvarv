@@ -67,7 +67,7 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
     // Three places in the sky: to the left, over it and to the right. A slope has only what it leans to, and what leans from all of them is dark.
     for (int i = 0; i < 3; i++) {
       float to_ = float(i) - 1.0;
-      vec3 g = textureLod(uGlow, vec2(p.x + (to_ * 0.3 + n.x * 0.1) / uWide, 0.62 + 0.18 * float(i & 1)), 0.0).rgb;
+      vec3 g = textureLod(uGlow, WHOLE(vec2(p.x + (to_ * 0.3 + n.x * 0.1) / uWide, 0.62 + 0.18 * float(i & 1))), 0.0).rgb;
       green_ += g * g * smoothstep(0.1, 1.0, n.x * to_ * 0.95 + n.y * (0.75 - 0.3 * abs(to_)) + 0.12);
     }
     green_ = (green_ * 1.25 + vec3(0.02, 0.16, 0.09) * uOval.z * uOval.w * smoothstep(0.3, 1.0, n.y)) * lights * (1.0 - veil);

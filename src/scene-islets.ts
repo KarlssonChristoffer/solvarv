@@ -88,7 +88,7 @@ vec4 isles(vec2 at) {
   vec3 way = vec3(sin(aside) * cos(up_), sin(up_), -cos(aside) * cos(up_));
   float lowSun = smoothstep(-1.5, 0.5, a) * (1.0 - smoothstep(9.0, 26.0, a)) * (1.0 - 0.8 * hidden) * (1.0 - 0.85 * veil);
   vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.80, 0.86, 0.96), 0.65) * uLuna.z * (1.0 - day) * (1.0 - 0.8 * veil), beam = key + silver * 1.7;
-  vec3 haze = mix(mix(low, top, 0.25), textureLod(uSky, vec2(at.x, SHORE + 0.06), 3.0).rgb, 0.5), shade = mix(white, top * 1.15, 0.55);
+  vec3 haze = mix(mix(low, top, 0.25), textureLod(uSky, WHOLE(vec2(at.x, SHORE + 0.06)), 3.0 - uFar).rgb, 0.5), shade = mix(white, top * 1.15, 0.55);
   // A lamp behind them lights their edges, most right under it.
   vec3 rim_ = mix(uDusk * vec3(1.2, 0.8, 0.5), vec3(1.0, 0.94, 0.8), smoothstep(0.0, 14.0, a)) * lowSun * (0.9 + 1.4 * exp(-abs(aside) * 1.6)) + silver * 0.35;
   for (int i = 0; i < ${ISLETS.length}; i++) {

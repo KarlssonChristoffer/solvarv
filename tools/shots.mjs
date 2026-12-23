@@ -262,6 +262,22 @@ const SCENES = {
   "sun broken cloud": { ...STOCKHOLM, date: "2026-10-12", time: "12:00", weather: [0.5, 0.1, 0.2, { wind: 3 }] },
   "sun middle cloud": { ...STOCKHOLM, date: "2026-05-10", time: "10:00", weather: [0.05, 0.85, 0.4, { wind: 3 }] },
   "sun low clear": { ...STOCKHOLM, date: "2026-09-22", time: "18:10", weather: CLEAR },
+  // Looking around with the time held: which way, how high up in the picture, and how many times larger.
+  "peek nest 2": { ...KIRUNA, date: "2026-09-14", time: "07:20", weather: CLEAR, peek: { turn: 0.27, up: 0.55, zoom: 2 } },
+  "peek nest 4": { ...KIRUNA, date: "2026-09-14", time: "07:20", weather: CLEAR, peek: { turn: 0.272, up: 0.6, zoom: 4 } },
+  "peek nest 8": { ...KIRUNA, date: "2026-09-14", time: "07:20", weather: CLEAR, peek: { turn: 0.2715, up: 0.61, zoom: 8 } },
+  "peek swans 2": { ...KIRUNA, date: "2026-06-22", time: "17:10", weather: CLEAR, peek: { turn: 0.722, up: 0.33, zoom: 2 } },
+  "peek swans 4": { ...KIRUNA, date: "2026-06-22", time: "17:10", weather: CLEAR, peek: { turn: 0.722, up: 0.31, zoom: 4 } },
+  "peek swans 8": { ...KIRUNA, date: "2026-06-22", time: "17:10", weather: CLEAR, peek: { turn: 0.722, up: 0.3, zoom: 8 } },
+  "peek camp 2": { ...KIRUNA, date: "2026-09-25", time: "23:30", kp: 6, weather: CLEAR, peek: { turn: 0.07, up: 0.3, zoom: 2 } },
+  "peek camp 4": { ...KIRUNA, date: "2026-09-25", time: "23:30", kp: 6, weather: CLEAR, peek: { turn: 0.072, up: 0.27, zoom: 4 } },
+  "peek camp 8": { ...KIRUNA, date: "2026-09-25", time: "23:30", kp: 6, weather: CLEAR, peek: { turn: 0.076, up: 0.24, zoom: 8 } },
+  "peek mountain 2": { ...KIRUNA, date: "2026-06-24", time: "05:20", weather: [0.3, 0.4, 0.2, { wind: 2 }], peek: { turn: 0.185, up: 0.55, zoom: 2 } },
+  "peek mountain 4": { ...KIRUNA, date: "2026-06-24", time: "05:20", weather: [0.3, 0.4, 0.2, { wind: 2 }], peek: { turn: 0.185, up: 0.5, zoom: 4 } },
+  "peek mountain 8": { ...KIRUNA, date: "2026-06-24", time: "05:20", weather: [0.3, 0.4, 0.2, { wind: 2 }], peek: { turn: 0.185, up: 0.48, zoom: 8 } },
+  "peek water 2": { ...STOCKHOLM, date: "2026-09-15", time: "18:30", weather: [0.2, 0.1, 0.3, { wind: 3 }], peek: { up: 0.25, zoom: 2 } },
+  "peek water 4": { ...STOCKHOLM, date: "2026-09-15", time: "18:30", weather: [0.2, 0.1, 0.3, { wind: 3 }], peek: { up: 0.25, zoom: 4 } },
+  "peek water 8": { ...STOCKHOLM, date: "2026-09-15", time: "18:30", weather: [0.2, 0.1, 0.3, { wind: 3 }], peek: { up: 0.2, zoom: 8 } },
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -442,6 +458,7 @@ async function main() {
       e.setAttribute("date", ${JSON.stringify(o.date)}); e.setAttribute("time", ${JSON.stringify(o.time)});
       e.setAttribute("kp", ${JSON.stringify(String(o.kp ?? 0))});
       e.weather = { cloud: ${Math.max(low, mid, high)}, wind: 4, direction: 270, at: Date.now(), ahead: [{ at: Date.now(), low: ${low}, mid: ${mid}, high: ${high} }], ...${JSON.stringify(more)} };
+      e.peek?.(${JSON.stringify(o.peek ?? null)});
       return true;`);
     // The first picture builds every program, and until that is done the page is white, which makes a
     // small file. Later ones reuse the programs.

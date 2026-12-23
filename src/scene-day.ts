@@ -1,3 +1,4 @@
+import { FRAME } from "./frame.js";
 import { INKS, NOISE, SKY, SUN, SWING } from "./gl.js";
 import { CURTAINS } from "./lights.js";
 import { CAMP as CAMPED, GROVE as GROWN } from "./scene-camp.js";
@@ -24,7 +25,7 @@ import { GROWN_TREES } from "./trees.js";
  *  against the sky, as a height. */
 const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
-uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
+${FRAME}uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
 ${SWING}
 // uShut: how much of the sun the mountains cover, from its middle to the middle of what is left of it, and how much of the moon they
 // cover. uAgainst is how much the sun's light comes from behind something tall.
@@ -823,10 +824,10 @@ vec4 flock(vec2 at) {
 
 /** Puts the parts together: the lake with its wind, ice and ski track, the near point and its mirror
  *  image, and the sun's path as a bead for every hour and the light it leaves behind. */
-// The last of every picture: darker toward its edges, and a little grain against bands in the sky.
-const LAST = `  vec2 v = vAt - 0.5;
+// The last of every picture, by the place on the screen: darker toward its edges, and a little grain against bands in the sky.
+const LAST = `  vec2 on_ = (vAt - uFrame.xy) / (1.0 + uFrame.zw), v = on_ - 0.5;
   c *= 1.0 - dot(v, v) * 0.32;
-  c += (hash(vAt * 771.0 + fract(uTime)) - 0.5) / 170.0;
+  c += (hash(on_ * 771.0 + fract(uTime)) - 0.5) / 170.0;
   oColour = vec4(clamp(c, 0.0, 1.0), 1.0);
 `;
 /** The light of the hour, which every part of the picture is drawn in. */
@@ -874,8 +875,8 @@ float castBy(vec2 lamp, vec2 p) {
   float ty = BASE + over_ * (1.0 - (SHORE - BASE) / d);
   float tx = p.x + (lamp.x - p.x) * (ty - p.y) / (lamp.y - p.y);
   vec2 w = (uPixel + 0.012 * (BASE - p.y)) * vec2(1.0 / uWide, 0.6);
-  float cover = textureLod(uNear, vec2(tx - w.x, ty - w.y * 0.5), 0.0).a + textureLod(uNear, vec2(tx + w.x, ty + w.y * 0.5), 0.0).a
-    + textureLod(uNear, vec2(tx - w.x * 0.4, ty + w.y), 0.0).a + textureLod(uNear, vec2(tx + w.x * 0.4, ty - w.y), 0.0).a;
+  float cover = textureLod(uNear, WHOLE(vec2(tx - w.x, ty - w.y * 0.5)), 0.0).a + textureLod(uNear, WHOLE(vec2(tx + w.x, ty + w.y * 0.5)), 0.0).a
+    + textureLod(uNear, WHOLE(vec2(tx - w.x * 0.4, ty + w.y)), 0.0).a + textureLod(uNear, WHOLE(vec2(tx + w.x * 0.4, ty - w.y)), 0.0).a;
   float along = (tx * uWide - cape) / K;
   return cover * 0.25 * smoothstep(0.002, 0.02, over_) * step(-0.65, along) * step(along, 0.5);
 }
@@ -883,12 +884,12 @@ float castBy(vec2 lamp, vec2 p) {
 // that stands outside the picture is taken to shine.
 vec3 seenAt(vec2 lamp) {
   float in_ = (1.0 - smoothstep(0.47, 0.5, abs(lamp.x - 0.5))) * (1.0 - smoothstep(0.96, 0.99, lamp.y));
-  return in_ <= 0.0 ? vec3(1.0) : mix(vec3(1.0), textureLod(uSky, lamp, 4.0).rgb, in_);
+  return in_ <= 0.0 ? vec3(1.0) : mix(vec3(1.0), textureLod(uSky, WHOLE(lamp), 4.0 - uFar).rgb, in_);
 }
 // How open a place is, past what stands on the headland.
-float openAt(vec2 p) { return (1.0 - textureLod(uHome, p, 0.0).a) * (1.0 - textureLod(uFront, p, 0.0).a); }
+float openAt(vec2 p) { return (1.0 - textureLod(uHome, NEXT(p), 0.0).a) * (1.0 - textureLod(uFront, NEXT(p), 0.0).a); }
 void main() {
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   vec2 p = vAt;
   // The place on the lake's surface that is seen at this pixel. With the head in the middle it is
@@ -898,7 +899,7 @@ void main() {
   float under_ = max(0.0, SHORE - p.y) / (1.0 + uHead.y * HEAD_UP);
   // What stands on the far shore is mirrored from the water's edge down and not from the horizon, and the sky from the horizon.
   // That shore is too far off to slide, so at its edge the water does not either. It has caught up where the islets begin.
-  float down_ = SHORE - p.y, edge_ = down_ > 0.0 ? textureLod(uSky, vec2(p.x, SHORE + WATER_AT), 0.0).a * WATER_MOST : 0.0;
+  float down_ = SHORE - p.y, edge_ = down_ > 0.0 ? textureLod(uSky, WHOLE(vec2(p.x, SHORE + WATER_AT)), 0.0).a * WATER_MOST : 0.0;
   pan = asideOf(under_) * smoothstep(edge_, max(edge_ + 0.003, 0.033), down_);
   vec2 w = vec2(p.x + pan / uWide, p.y < SHORE ? SHORE - under_ : p.y);
   // Across in picture heights, fixed to the world as the camera turns: the water's patterns go with the land.
@@ -1000,17 +1001,18 @@ void main() {
   // How wide a line of foam is, and how far the waves, and what they mirror, change from one pixel to the next.
   float thin_ = fwidth(row_), fuzz = max(fwidth(wave), 1e-4), apart_ = length(fwidth(thrown)), spread_ = length(fwidth(shown));
   // The mirror image is softer than the sky, more so on rough water, and where a pixel mirrors much of the sky at once.
-  vec4 seen_ = textureLod(uSky, eye, water ? max(1.0 + (soft - 0.5) * 4.0, log2(apart_ / uPixel)) : 0.0);
+  vec3 look_ = water ? mirrored(eye) : vec3(HERE(eye), 0.0);
+  vec4 seen_ = textureLod(uSky, look_.xy, water ? max(1.0 + (soft - 0.5) * 4.0, log2(apart_ / uPixel)) - look_.z : 0.0);
   c = seen_.rgb;
   if (!water) far_ = seen_.a;
   if (eye.y - SHORE < 0.14) edge = uPixel * (1.0 + soft * 4.0);
   // Birds fly in front of the sky and the far shore, and still water mirrors them. They are a picture
   // of their own, which is empty when none are in sight.
-  vec4 fowl = textureLod(uFowl, eye, 0.0) * (water ? 0.7 * mirror * (1.0 - 0.7 * ruffle) : 1.0) * step(abs(eye.y - 0.5), 0.5);
+  vec4 fowl = textureLod(uFowl, look_.xy, 0.0) * (water ? 0.7 * mirror * (1.0 - 0.7 * ruffle) : 1.0) * step(abs(eye.y - 0.5), 0.5);
   c = c * (1.0 - fowl.a) + fowl.rgb;
   shimmer = vec3(0.0);
   if (water && lights > 0.0) {
-    shimmer = textureLod(uGlow, eye, 0.0).rgb;
+    shimmer = textureLod(uGlow, look_.xy, 0.0).rgb;
     shimmer *= shimmer * lights * (1.0 - veil);
   }
   if (water) {
@@ -1154,12 +1156,12 @@ void main() {
   // The far shore comes down over the lake to its own waterline. Its picture holds it there too, with how much of the
   // pixel it covers.
   if (water && p.y > SHORE + WATER_AT + 0.007) {
-    vec4 isle = textureLod(uSky, p, 0.0);
+    vec4 isle = textureLod(uSky, HERE(p), 0.0);
     c = mix(c, isle.rgb, isle.a);
     far_ = isle.a;
   }
   // The bare islets to the south stand nearer than the far shore and further off than the near point.
-  vec4 rocks = textureLod(uIsles, p, 0.0);
+  vec4 rocks = textureLod(uIsles, HERE(p), 0.0);
   c = c * (1.0 - rocks.a) + rocks.rgb * (1.0 - 0.6 * bolt.x);
   // The light of a low sun, or of the moon, comes round the edges of what stands in front of it: the
   // side of a trunk or a crown that faces the lamp in the picture is lit, more the nearer the lamp it
@@ -1194,41 +1196,42 @@ void main() {
     s += wet * vec2(wave * 0.012 * (0.3 + s.y * 9.0), wave * 0.03 * s.y * 8.0) * min(0.15 + 0.75 * rough, 1.8) * (1.0 - uLand.x);
     // The point is a picture of its own. Its mirror image is read from it too, a little blurred.
     vec2 at_ = vec2((cape + s.x * K) / uWide, BASE + s.y * K), blur = wet * uPixel * (1.2 + 1.5 * min(rough, 1.5)) * vec2(1.0 / uWide, 1.0);
-    vec4 land = 0.5 * (textureLod(uNear, at_ - blur, 0.0) + textureLod(uNear, at_ + blur, 0.0));
+    vec4 land = 0.5 * (textureLod(uNear, wet > 0.5 ? mirrored(at_ - blur).xy : NEXT(at_ - blur), 0.0) + textureLod(uNear, wet > 0.5 ? mirrored(at_ + blur).xy : NEXT(at_ + blur), 0.0));
     land *= mix(1.0, mirror * 0.85 * (1.0 - 0.5 * broken - 0.35 * uFall.x * open), wet);
     // Against the flash the trees are black.
     land.rgb *= 1.0 - 0.6 * bolt.x;
     stands = land.a * (1.0 - wet) * smoothstep(0.0, 0.012, s.y);
-    if (rimmed > 0.0 && wet < 0.5) land.rgb += rim_ * land.a * (1.0 - (0.6 - 0.1 * round_) * textureLod(uNear, at_ + sunward, 0.0).a
-      - 0.4 * (1.0 - round_) * textureLod(uNear, at_ + sunward * 2.7, 0.0).a - 0.5 * round_ * textureLod(uNear, at_ - sunward, 0.0).a);
+    if (rimmed > 0.0 && wet < 0.5) land.rgb += rim_ * land.a * (1.0 - (0.6 - 0.1 * round_) * textureLod(uNear, NEXT(at_ + sunward), 0.0).a
+      - 0.4 * (1.0 - round_) * textureLod(uNear, NEXT(at_ + sunward * 2.7), 0.0).a - 0.5 * round_ * textureLod(uNear, NEXT(at_ - sunward), 0.0).a);
     c = c * (1.0 - land.a) + land.rgb * mix(1.0, 0.82, wet);
   }
   // The birds that swim are nearer than the islets and the near point. They have the part of the birds' picture that lies under the horizon.
   if (water) {
-    vec4 swim_ = textureLod(uFowl, p, 0.0);
+    vec4 swim_ = textureLod(uFowl, HERE(p), 0.0);
     c = c * (1.0 - swim_.a) + swim_.rgb * (1.0 - 0.6 * bolt.x);
   }
   // The shore at one's feet to the west-south-west, with its rock, its fallen pine and its reeds.
-  vec4 brink_ = textureLod(uBrink, p, 0.0);
+  vec4 brink_ = textureLod(uBrink, HERE(p), 0.0);
   c = c * (1.0 - brink_.a) + brink_.rgb * (1.0 - 0.6 * bolt.x);
   stands = max(stands, brink_.a * smoothstep(SHORE, SHORE + 0.006, p.y));
   // And the marsh to the east. Its mist is not in the way of the sun.
-  vec4 fen_ = textureLod(uFen, p, 0.0);
+  vec4 fen_ = textureLod(uFen, HERE(p), 0.0);
   c = c * (1.0 - fen_.a) + fen_.rgb * (1.0 - 0.6 * bolt.x);
   stands = max(stands, smoothstep(0.5, 0.9, fen_.a) * smoothstep(SHORE, SHORE + 0.006, p.y));
   // The headland one stands on, to the north, is in front of all of it.
   if (abs(fract(turnAt(p.x) + 0.5) - 0.5) < 0.29) {
-    vec4 home_ = textureLod(uHome, p, 0.0);
+    vec4 home_ = textureLod(uHome, HERE(p), 0.0);
     // The trees by the inlet stand mirrored in it, upside down under the horizon and broken by the ripples.
     if (p.y < SHORE && p.y > SHORE - 0.2 && home_.a < 0.97 && abs(fract(turnAt(p.x) + 0.5) - 0.5) < 0.12) {
       float down = SHORE - p.y, shake = (0.0005 + 0.003 * uFall.z) * sin(down * 420.0 - inTime(1.2 + 2.0 * uFall.z)) * smoothstep(0.0, 0.02, down);
-      vec4 over_ = textureLod(uHome, vec2(p.x + shake, SHORE + down * 1.05 + 0.004), 0.0), fore2 = textureLod(uFront, vec2(p.x + shake, SHORE + down * 1.05 + 0.004), 0.0);
+      vec2 back_ = mirrored(vec2(p.x + shake, SHORE + down * 1.05 + 0.004)).xy;
+      vec4 over_ = textureLod(uHome, back_, 0.0), fore2 = textureLod(uFront, back_, 0.0);
       over_ = over_ * (1.0 - fore2.a) + fore2;
       float glass = (1.0 - uLand.x) * (1.0 - 0.5 * smoothstep(0.0, 0.6, uFall.z)) * 0.9;
       c = c * (1.0 - glass * over_.a) + glass * 0.75 * over_.rgb;
     }
     // The pines and the grass are a picture of their own, in front of the rest of the headland.
-    vec4 fore_ = textureLod(uFront, p, 0.0), camp_ = textureLod(uGrove, p, 0.0);
+    vec4 fore_ = textureLod(uFront, HERE(p), 0.0), camp_ = textureLod(uGrove, HERE(p), 0.0);
     vec3 fire_ = hearth();
     float under_h = (SHORE - p.y) / (1.0 + uHead.y * HEAD_UP);
     if (fire_.r > 0.001 && under_h > 0.004) {
@@ -1254,7 +1257,7 @@ void main() {
     stands = max(stands, max(mix(max(fore_.a, camp_.a) * smoothstep(0.215, 0.25, p.y), home_.a, smoothstep(SHORE + 0.004, SHORE + 0.02, p.y)), 0.0));
   }
   // The animals sit in front of the trees they are in.
-  vec4 wild_ = textureLod(uWild, p, 0.0);
+  vec4 wild_ = textureLod(uWild, HERE(p), 0.0);
   c = c * (1.0 - wild_.a) + wild_.rgb * (1.0 - 0.6 * bolt.x);
   stands = max(stands, wild_.a);
   // The sun's path, by the way one looks: the minute the sun stands that way, worked out backward
@@ -1303,7 +1306,7 @@ export const NEAR = WORLD + LIGHT + GUSTS + POINT + `void main() {
   BASE = baseNow();
   vec2 s = vec2((vAt.x * uWide - onScreen(CAPE) * uWide + asideOf(POINT_DEEP)) / k, (vAt.y - BASE) / k);
   if (s.x > 0.5 || s.x < -0.65 || s.y > 0.3 || s.y < -0.03) { oColour = vec4(0.0); return; }
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   oColour = shore(vec2(s.x, max(s.y, 0.0)), 0.0);
 }
@@ -1314,7 +1317,7 @@ const half = (keep: "back" | "front") => HOME.replace(new RegExp(`//<${keep === 
 const HOME_MAIN = `void main() {
   // Away from the north there is no headland: nothing is worked out there, not even the light.
   if (abs(northOf(turnAt(vAt.x))) > 0.29) { oColour = vec4(0.0); return; }
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   oColour = home(vAt);
 }
@@ -1349,7 +1352,7 @@ export const HEAVENS = WORLD + CLOUDS + BEYOND + AHEAD + LIGHT + SKYLINE.replace
 export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
   if (vAt.y < SHORE - 0.06) { oColour = vec4(0.0); return; }
   vec4 rock = rocksAt(turnAt(vAt.x), vAt.y - SHORE, max(0.0, log2(uPixel * PEAK_FINE)));
-  if (vAt.y > SHORE + 0.14 && rock.a < 0.002 && uAgainst + uShut.w < 0.002) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 0.0); return; }
+  if (vAt.y > SHORE + 0.14 && rock.a < 0.002 && uAgainst + uShut.w < 0.002) { oColour = vec4(textureLod(uClear, HERE(vAt), 0.0).rgb, 0.0); return; }
   light();
   vec3 c = far(vAt, rock);
   oColour = vec4(c, vAt.y < SHORE + HIDDEN_AT + 0.007 ? hidden : vAt.y < SHORE + WATER_AT + 0.006 ? line_ / WATER_MOST : isle_);
@@ -1359,7 +1362,7 @@ export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
 export const SKERRIES = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + ISLES + `void main() {
   // Away from the south, and high or low in the picture, there are none: nothing is worked out there, not even the light.
   if (vAt.y > SHORE + 0.1 || vAt.y < SHORE - 0.2 || abs(fract(turnAt(vAt.x) - ${ISLES_AT} + 0.5) - 0.5) > ${ISLES_REACH}) { oColour = vec4(0.0); return; }
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   edge = uPixel * 0.8;
   oColour = isles(vAt);
@@ -1369,7 +1372,7 @@ export const SKERRIES = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "")
 export const LEDGE = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + GUSTS + METRES + BRINK + `void main() {
   // Nowhere else is there anything: nothing is worked out there, not even the light.
   if (vAt.y > SHORE + ${BRINK_TOP} || abs(fract(turnAt(vAt.x) - ${BRINK_AT} + 0.5) - 0.5) > ${BRINK_REACH}) { oColour = vec4(0.0); return; }
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   oColour = brink(vAt);
 }
@@ -1379,7 +1382,7 @@ export const MARSH = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + 
   // Nowhere else is there anything. High up there is only the dead pine.
   float off_ = fract(turnAt(vAt.x) - ${FEN_AT} + 0.5) - 0.5;
   if (vAt.y > SHORE + ${FEN_TOP} || abs(off_) > ${FEN_REACH} || vAt.y > SHORE + 0.17 && abs(off_ - ${(Math.atan2(SNAG.x, SNAG.z) / (2 * Math.PI)).toFixed(5)}) > 0.013) { oColour = vec4(0.0); return; }
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   oColour = fen(vAt);
 }
@@ -1391,14 +1394,14 @@ export const LIGHTS = WORLD + CURTAINS + `void main() { oColour = vec4(sqrt(clam
 /** The birds alone, as the picture reads them from `uFowl`, while any are in sight: their light, and
  *  how much of each pixel they cover. Over the horizon are those that fly, and under it those that swim. */
 export const FLOCK = WORLD + LIGHT + BIRDS + SWIMMERS + `void main() {
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   oColour = vAt.y > SHORE ? flock(vAt) : swims(vAt);
 }
 `;
 /** The same when the lake is frozen: the birds that fly, and under the horizon what lies on the ice, and the fox. */
 export const FROZEN = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + BIRDS + SWIMMERS.slice(0, SWIMMERS.indexOf("void swan(")) + METRES + FROST + `void main() {
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   oColour = vAt.y > SHORE ? flock(vAt) : frost(vAt);
 }
@@ -1408,14 +1411,14 @@ export const WILD = WORLD + LIGHT + GUSTS + FLOOR + WILDLIFE;
 /** The sun's light in the air and in the eye, laid over the finished picture that it reads from `uScene`, by day. */
 export const SUNNY = WORLD + LIGHT + SUNLIGHT + `void main() {
   light();
-  vec3 c = sunlight(textureLod(uScene, vAt, 0.0).rgb);
+  vec3 c = sunlight(textureLod(uScene, HERE(vAt), 0.0).rgb);
 ${LAST}}
 `;
 /** Fog, rain, snow and lightning, laid over the finished picture that it reads from `uScene`, on
  *  the days that have them. */
 export const FALLING = WORLD + LIGHT + FALL + `void main() {
   light();
-  vec4 scene = textureLod(uScene, vAt, 0.0);
+  vec4 scene = textureLod(uScene, HERE(vAt), 0.0);
   vec3 c = falling(scene.rgb);
   if (uOver > 0.5) { oColour = vec4(c, scene.a); return; }
 ${LAST}}

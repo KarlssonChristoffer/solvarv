@@ -39,7 +39,7 @@ void main() {
   float X0 = (fract(turnAt(vAt.x) + 0.5) - 0.5) * ROUND, metre = HEARTH_DEEP / 1.7;
   vec2 f = vec2(X0 + asideOf(HEARTH_DEEP) - HEARTH_X, vAt.y - SHORE + HEARTH_DEEP * (1.0 + uHead.y * HEAD_UP)) / metre;
   if (abs(f.x) > 5.0 || f.y < -2.5 || f.y > 7.0) return;
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   vec3 flame = hearth();
   float gust = gustAt(HEARTH_X - uLook), burn = 1.0 - 0.45 * uFall.x, blow = uFall.w * gust;

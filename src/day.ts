@@ -3,6 +3,7 @@ import { Gaze, Peek, type Peeking } from "./gaze.js";
 import { linger } from "./linger.js";
 import { Feed, stormNow, type Weather } from "./live.js";
 import { lean, slid } from "./head.js";
+import type { Frame } from "./frame.js";
 import { size, turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
 import { Trees } from "./trees.js";
@@ -82,6 +83,8 @@ function raise(gl: GL): boolean {
 }
 /** Picture heights once round the horizon, as `ROUND` in the scene: how wide the camera sees. */
 const ROUND = 6.4;
+/** The way to the near point's foot, in turns, as in the scene. */
+const CAPE = 0.336;
 /** How far round from north the headland and its trees reach, in turns, as in the scene. */
 const HOME_REACH = 0.29;
 /** How many minutes a drag the width of the picture moves the time: under half a day, so it is calm to steer. */
@@ -171,7 +174,7 @@ export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
   protected readonly scene = LANDSCAPE;
   /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, the headland to the north two more (its ground and forest, and its pines and grass in front), the camp there and what grows round it two, the northern lights one on the nights that have them, and the birds one more while any are in sight, the animals in the trees another, and the islets to the south one. */
-  protected override under() {
+  protected override under(): ReturnType<SolvarvPicture["under"]> {
     // The storm drawn, which is on its way to the one asked for, decides, so the lights fade and do not go out at once.
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
     const { needs } = auroraAt(this.lat, this.lon, kp);
@@ -179,21 +182,21 @@ export class SolvarvDay extends SolvarvPicture {
     const away = Math.abs(this.#across(0) - 0.5) > 0.55 + (HOME_REACH * ROUND) / this.#aspect();
     return [
       // Made ready by day already, or the picture would stand still for it in the middle of the sunset.
-      { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night },
-      { as: "uBack", scene: BACK, need: true },
-      { as: "uClear", scene: HEAVENS, need: true },
-      { as: "uSky", scene: FAR, need: true, mips: true },
-      { as: "uNear", scene: NEAR, need: true },
+      { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night, glass: true },
+      { as: "uBack", scene: BACK, need: true, glass: true },
+      { as: "uClear", scene: HEAVENS, need: true, glass: true },
+      { as: "uSky", scene: FAR, need: true, mips: true, glass: true },
+      { as: "uNear", scene: NEAR, need: true, glass: true },
       // The headland is to the north, and is not drawn while one looks away from it.
-      { as: "uHome", scene: HOMELAND, need: true, idle: away },
+      { as: "uHome", scene: HOMELAND, need: true, idle: away, glass: true },
       // Its pines and grass are a picture of their own, so that neither program takes long to build.
-      { as: "uFront", scene: HOMEFRONT, need: true, idle: away },
+      { as: "uFront", scene: HOMEFRONT, need: true, idle: away, glass: true },
       // The camp on it, and what grows round it, come a moment after the rest, the first time: the
       // picture does not wait for them. The camp's fire lights the headland, so it reads the two before it.
       { as: "uCamp", scene: CAMP, idle: away },
       { as: "uBlaze", scene: BLAZE, idle: away },
       { as: "uGrove", scene: GROVE, idle: away },
-      { as: "uFowl", scene: this.#iced ? (this.#rush > 0.02 && !this.#stocked ? null : FROZEN) : this.#birds + this.#swims ? FLOCK : null },
+      { as: "uFowl", scene: this.#iced ? (this.#rush > 0.02 && !this.#stocked ? null : FROZEN) : this.#birds + this.#swims ? FLOCK : null, glass: true },
       { as: "uWild", scene: this.#wilds ? WILD : null },
       // The islets to the south come a moment after the first picture, and are not drawn while one looks away from them.
       { as: "uIsles", scene: SKERRIES, idle: Math.abs(this.#across(ISLES_AT) - 0.5) > 0.55 + (ISLES_REACH * ROUND) / this.#aspect() },
@@ -577,6 +580,19 @@ export class SolvarvDay extends SolvarvPicture {
       best = { kind: one.kind, ...at, size: reach };
     }
     return best;
+  }
+  /** What is seen, and what the water in it mirrors. */
+  protected override framed(): Frame | null {
+    const { size, up } = this.#peek, x = 0.5 - size / 2, y = up - size / 2;
+    if (size === 1) return null;
+    // How far under the horizon the water in sight is, from the farthest to the nearest.
+    const far = Math.max(0, 0.36 - y - size), near = 0.36 - y;
+    if (near <= 0) return { x, y, size, glass: null };
+    // A wave mirrors a little to every side of what still water does. Close under the far shore, and before the near point, the
+    // mirror image is that of what stands a little lower than the water is deep.
+    const wide = this.#aspect(), point = Math.abs((this.#across(CAPE) - x) * wide) < 0.8 || Math.abs((this.#across(CAPE) - x - size) * wide) < 0.8;
+    const low = 0.36 + far * 1.05 - (point || far < 0.12 ? 0.078 : 0.01) - 0.04 * size, high = 0.36 + near * 1.2 + 0.08 * size;
+    return { x, y, size, glass: [x - 0.08 * size, low, x + 1.08 * size, high] };
   }
   /** Where a place in the whole picture is in what is seen of it, both in parts from the top left. */
   #seen(x: number, y: number): { x: number; y: number } {

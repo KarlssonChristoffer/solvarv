@@ -124,7 +124,7 @@ ${AIR}  shimmer = vec3(0.0);
     // The northern lights, where the ring of them can be seen from here. They put out the stars behind them.
     vec3 glow = vec3(0.0);
     if (lights > 0.0) {
-      glow = textureLod(uGlow, p, 0.0).rgb;
+      glow = textureLod(uGlow, HERE(p), 0.0).rgb;
       glow *= glow * lights;
     }
     shimmer = glow * thin;
@@ -167,7 +167,7 @@ ${AIR}  shimmer = vec3(0.0);
 `;
 /** The clouds, the sun and the far shores, over the sky behind them that is read from `uBack`. */
 export const AHEAD = `vec3 sky(vec2 p, float soft) {
-${AIR}  c = textureLod(uBack, p, 0.0).rgb;
+${AIR}  c = textureLod(uBack, HERE(p), 0.0).rgb;
   vec3 back = c;
   c = clouds(c, p, q, e, near, golden, side, thin);
   // The moon behind the clouds. They are lit by it already: wool is what they give of their own light here, and
@@ -272,7 +272,7 @@ vec3 ridges(float t) {
   return vec3(0.003 + 0.0145 * smoothstep(0.22, 0.8, hillR(t, 1.25, 40.0)), 0.002 + 0.0125 * smoothstep(0.22, 0.8, hillR(t, 2.1, 3.0)), 0.0015 + 0.0085 * smoothstep(0.25, 0.8, hillR(t, 2.9, 21.0))) * (uCeil - SHORE) / 0.57 * mix(1.0, smoothstep(0.026, 0.05, abs(t - 0.514)), 0.97) * mix(1.0, 0.3 * uPeak.x + 1.0 - uPeak.x, smoothstep(0.012, 0.03, t) * (1.0 - smoothstep(0.07, 0.088, t)));
 }
 ${WOODS}vec3 far(vec2 p, vec4 rock) {
-${AIR}  c = textureLod(uClear, p, 0.0).rgb;
+${AIR}  c = textureLod(uClear, HERE(p), 0.0).rgb;
   float y = p.y - SHORE;
   edge = uPixel * 1.24;
   // t is the way one looks, for the shores, which stay where they are. fx goes with the world too,

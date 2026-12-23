@@ -320,9 +320,10 @@ export function program(gl: GL, vertex: string, fragment: string): Program {
   };
 }
 
-/** One triangle that covers everything. */
-export const COVER = `out vec2 vAt;
-void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vAt = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+/** One triangle that covers everything. vAt is the place in the picture, 0 to 1 across and up. uFrame is which part of the picture it covers:
+ *  its lower left corner, and its width and height less 1, so where nothing is said it is all of it. */
+export const COVER = `uniform vec4 uFrame; out vec2 vAt;
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vAt = p + (uFrame.xy + p * uFrame.zw); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
 export const INKS = `uniform vec3 uNight, uDusk, uDay, uInk, uSurface; uniform float uDark;`;
 

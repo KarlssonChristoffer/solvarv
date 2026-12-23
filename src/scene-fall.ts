@@ -34,7 +34,7 @@ vec3 falling(vec3 c) {
   float front = (1.0 - smoothstep(0.26, 0.34, point)) * smoothstep(-0.62, -0.42, point) * smoothstep(BASE - 0.012, BASE, vAt.y) * (1.0 - smoothstep(0.3, 0.7, dot(c, vec3(0.333)) / (dot(grey, vec3(0.333)) + 0.02)));
   // The wood on the far shore is dark too, but it stands in the fog. It is the same here as in its own picture.
   if (front > 0.0 && vAt.y > SHORE - 0.03) {
-    vec4 wood = textureLod(uSky, vAt, 0.0);
+    vec4 wood = textureLod(uSky, HERE(vAt), 0.0);
     front *= 1.0 - wood.a * (1.0 - smoothstep(0.02, 0.07, distance(c, wood.rgb)));
   }
 

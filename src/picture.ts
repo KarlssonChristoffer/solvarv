@@ -1,5 +1,6 @@
 import { SolvarvElement, still } from "./element.js";
 import { Asked, COVER, Loop, context, contexts, drew, fit, forget, holding, leave, measure, program, setInks, settled, size, turn, veil, type GL, type Program } from "./gl.js";
+import { placed, tiles, within, type Frame, type Tile } from "./frame.js";
 import { DAY, moonAge, solarDay, warmth } from "./sun.js";
 
 const OWN = 6;
@@ -112,6 +113,8 @@ export abstract class SolvarvPicture extends SolvarvElement {
   protected readonly lively: boolean = true;
   /** Sees to what moves. Returns the day and minute to show, and if it is on its way somewhere. */
   protected abstract step(passed: number, first: boolean): { day: number; minute: number; moving: boolean };
+  /** The part of the picture that is seen when one has zoomed in, or null for all of it. */
+  protected framed(): Frame | null { return null; }
   /** Values only this picture has. */
   protected extra(_gl: GL, _p: Program) {}
   /** Paints what the picture needs before it can be drawn, a little at a time. True when it is done.
@@ -120,8 +123,8 @@ export abstract class SolvarvPicture extends SolvarvElement {
   /** Scenes that are drawn first each frame, in this order and as large as the picture. The picture's
    *  own scene and the later ones read each under the name `as`. Without a scene, what they read is
    *  black. One that is needed is waited for, and one with `mips` can be read blurred. One that is
-   *  `idle` is not drawn this frame and reads black, but its program is kept ready. */
-  protected under(): { as: string; scene: string | null; need?: boolean; mips?: boolean; idle?: boolean }[] { return []; }
+   *  `idle` is not drawn this frame and reads black, but its program is kept ready. `glass` is for what the water mirrors. */
+  protected under(): { as: string; scene: string | null; need?: boolean; mips?: boolean; idle?: boolean; glass?: boolean }[] { return []; }
   /** Scenes that are drawn last, in this order. Each reads the picture so far under the name `as`, and with `mips`
    *  it can read it blurred. The first picture waits for one that is needed, and one that is `idle` is only kept ready. All but the last one drawn are told with `uOver` to leave the finishing to those after. */
   protected over(): { as: string; scene: string; need?: boolean; mips?: boolean; idle?: boolean }[] { return []; }
@@ -323,6 +326,39 @@ export abstract class SolvarvPicture extends SolvarvElement {
     gl.viewport(0, 0, w, h);
     const whole = Math.round(day);
     const box = size(canvas);
+    // Zoomed in, the pictures under this one have more on them than what is seen, for what is read from outside it.
+    const frame = this.framed(), plan = frame && tiles(w, h, frame), sheetW = plan ? plan.w : w, sheetH = plan ? plan.h : h;
+    // A CSS pixel, or a canvas pixel when those are larger.
+    const dot = 1 / Math.max(1, box.height * Math.min(1, scale));
+    /** Tells the program in use which tile it draws, and draws it. Without one that is all of the picture. */
+    const paint = (p: Program, tile: Tile | null) => {
+      const all = [0, 0, 1, 1] as const, sheet = { w: sheetW, h: sheetH }, put = (name: string, v: readonly number[]) => gl.uniform4f(p.at(name), v[0]!, v[1]!, v[2]!, v[3]!);
+      const whole = plan?.whole ?? null, glass = plan && tile === plan.seen ? plan.glass : null, over = whole ? placed(sheet, whole) : all;
+      const steps = (from: Tile, to: Tile) => Math.log2(from.dense / to.dense);
+      if (tile) gl.viewport(...tile.at);
+      put("uFrame", tile ? [tile.of[0], tile.of[1], tile.of[2] - 1, tile.of[3] - 1] : [0, 0, 0, 0]);
+      put("uHere", tile ? placed(sheet, tile) : all);
+      put("uHereIn", tile ? within(sheet, tile) : all);
+      put("uWhole", over);
+      put("uWholeIn", whole ? within(sheet, whole) : all);
+      // Without a mirror image of its own the water in sight has the small picture's. The small picture has only itself.
+      put("uGlass", glass ? placed(sheet, glass) : over);
+      put("uGlassIn", glass ? within(sheet, glass, 2) : plan ? [2, 2, 2, 2] : [-9, -9, 9, 9]);
+      gl.uniform2f(p.at("uGlassFar"), tile && glass ? steps(tile, glass) : 0, tile && whole ? steps(tile, whole) : 0);
+      gl.uniform1f(p.at("uFar"), whole ? -Math.log2(whole.dense) : 0);
+      gl.uniform2f(p.at("uSheet"), w, h);
+      gl.uniform1f(p.at("uDot"), dot);
+      gl.uniform1f(p.at("uPixel"), tile ? dot / tile.dense : dot);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    /** Draws a scene to a sheet: the picture, or when one has zoomed in each part of it that is read. */
+    const fill = (p: Program, glass: boolean) => {
+      if (!plan) return paint(p, null);
+      paint(p, plan.whole);
+      if (glass && plan.glass) paint(p, plan.glass);
+      paint(p, plan.seen);
+      gl.viewport(0, 0, w, h);
+    };
     const set = (p: Program) => {
       p.use();
       setInks(gl, p, this.inks!);
@@ -337,8 +373,6 @@ export abstract class SolvarvPicture extends SolvarvElement {
       gl.uniform1f(p.at("uTime"), seconds % 3600);
       gl.uniform1f(p.at("uDrift"), (seconds % 128_000) * 0.002);
       gl.uniform1f(p.at("uPace"), (seconds % 25_600) * 0.01);
-      // A CSS pixel, or a canvas pixel when those are larger.
-      gl.uniform1f(p.at("uPixel"), 1 / Math.max(1, box.height * Math.min(1, scale)));
       gl.uniform1f(p.at("uWide"), box.width / Math.max(1, box.height));
       this.extra(gl, p);
     };
@@ -347,12 +381,12 @@ export abstract class SolvarvPicture extends SolvarvElement {
     layers.forEach((layer, i) => {
       const sheet = sheetOf(this, gl, i, !!layer.mips);
       if (layer.program && !layer.idle) {
-        drawTo(gl, sheet, w, h);
+        drawTo(gl, sheet, sheetW, sheetH);
         gl.bindTexture(gl.TEXTURE_2D, sheet.blank);
         gl.activeTexture(gl.TEXTURE0);
         set(layer.program);
         layers.slice(0, i).forEach((under, j) => gl.uniform1i(layer.program!.at(under.as), UNDER_UNIT + j));
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        fill(layer.program, !!layer.glass);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.activeTexture(gl.TEXTURE0 + UNDER_UNIT + i);
         gl.bindTexture(gl.TEXTURE_2D, sheet.texture);
@@ -369,7 +403,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
       const under = onto[i - 1], next = onto[i];
       if (next) {
         gl.activeTexture(gl.TEXTURE0 + spare);
-        drawTo(gl, next, w, h);
+        drawTo(gl, next, sheetW, sheetH);
         gl.bindTexture(gl.TEXTURE_2D, next.blank);
       } else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       if (under) {
@@ -384,7 +418,8 @@ export abstract class SolvarvPicture extends SolvarvElement {
       layers.forEach((layer, j) => gl.uniform1i(p.at(layer.as), UNDER_UNIT + j));
       if (under) gl.uniform1i(p.at(last[i - 1]!.as), spare);
       gl.uniform1f(p.at("uOver"), next ? 1 : 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (next) fill(p, false);
+      else paint(p, plan && plan.seen);
     };
     draw(p, 0);
     last.forEach((one, i) => draw(one.program, i + 1));

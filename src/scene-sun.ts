@@ -26,17 +26,17 @@ vec3 seenSun(float low_) {
   for (int i = 0; i < many; i++) {
     float t = float(i) * 2.4, k = sqrt(float(i));
     vec2 to = vec2(cos(t), sin(t)) / vec2(uWide, 1.0);
-    if (i < 7) got.x += smoothstep(0.62, 0.95, dot(textureLod(uSky, sun + to * 0.0115 * k * (1.0 - 0.8 * uShut.x), 0.0).rgb, vec3(0.5, 0.4, 0.1))) / 7.0;
+    if (i < 7) got.x += smoothstep(0.62, 0.95, dot(textureLod(uSky, WHOLE(sun + to * 0.0115 * k * (1.0 - 0.8 * uShut.x)), 0.0).rgb, vec3(0.5, 0.4, 0.1))) / 7.0;
     if (low_ <= 0.0 && i > 0) continue;
     float w = exp(-k * k * 0.12);
-    got.y += w * (1.0 - textureLod(uScene, sun + to * 0.0095 * k, 3.0).a);
-    if (low_ > 0.0) got.z += textureLod(uScene, sun + to * 0.045 * k, 5.0).a / 14.0;
+    got.y += w * (1.0 - textureLod(uScene, WHOLE(sun + to * 0.0095 * k), 3.0 - uFar).a);
+    if (low_ > 0.0) got.z += textureLod(uScene, WHOLE(sun + to * 0.045 * k), 5.0 - uFar).a / 14.0;
     all += w;
   }
   return vec3(got.x, got.y / all, smoothstep(0.02, 0.4, got.z)) * step(abs(sun.x - 0.5), 0.5) * step(sun.y, 1.0);
 }
 vec3 sunlight(vec3 c) {
-  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   // Nothing of it comes through a whole cover of low cloud, and then this is not drawn at all.
   float up_ = smoothstep(-3.0, 0.5, a) * (1.0 - smoothstep(0.6, ${OVERCAST}, uDeck.x));
   // When the last of the sun has gone behind the hills its rays go out in a few minutes: only the sky is lit after that.
@@ -49,7 +49,7 @@ vec3 sunlight(vec3 c) {
   float left_ = pow(1.0 - uShut.x, 0.6);
   sun += uShut.yz / vec2(uWide, 1.0);
   vec2 off = (vAt - sun) * vec2(uWide, 1.0);
-  float r = length(off), stands = textureLod(uScene, vAt, 0.0).a;
+  float r = length(off), stands = textureLod(uScene, HERE(vAt), 0.0).a;
   vec3 gold = mix(uDusk * vec3(1.25, 0.82, 0.5), vec3(1.0, 0.93, 0.78), smoothstep(-2.0, 13.0, a));
   vec3 hot = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.97, 0.9), smoothstep(-0.5, 7.0, a));
   vec3 past = seenSun(low_);
@@ -64,12 +64,12 @@ vec3 sunlight(vec3 c) {
   float open_ = 1.0, clear_ = 1.0;
   if (low_ > 0.0) {
     // Each reading is as wide as the step to the next, so that nothing falls between them.
-    float got = 0.0, all = 0.0, jit = 0.5 + 0.3 * (grain() - 0.5), lod = clamp(log2(r / uPixel / 36.0) + 0.6, 0.5, 5.0);
+    float got = 0.0, all = 0.0, jit = 0.5 + 0.3 * (grain() - 0.5), lod = clamp(log2(r / uDot / 36.0) + 0.6, 0.5, 5.0);
     for (int i = 0; i < 36; i++) {
       float t = (float(i) + jit) / 36.0;
       vec2 at = mix(vAt, sun, t);
       float w = 0.6 + 0.8 * t;
-      got += w * textureLod(uScene, at, lod).a * step(abs(at.x - 0.5), 0.5) * step(at.y, 1.0);
+      got += w * textureLod(uScene, WHOLE(at), lod - uFar).a * step(abs(at.x - 0.5), 0.5) * step(at.y, 1.0);
       all += w;
     }
     open_ = 1.0 - got / all;
@@ -78,7 +78,7 @@ vec3 sunlight(vec3 c) {
 
   // What stands near by has little air in front of it, and the camp stands as near as its pines. Where nothing of the
   // camp is, its picture has only the shade on the ground, which is never more than about half.
-  float nearer = low_ > 0.0 ? max(textureLod(uFront, vAt, 0.0).a, smoothstep(0.56, 0.9, textureLod(uGrove, vAt, 0.0).a)) : 0.0;
+  float nearer = low_ > 0.0 ? max(textureLod(uFront, HERE(vAt), 0.0).a, smoothstep(0.56, 0.9, textureLod(uGrove, HERE(vAt), 0.0).a)) : 0.0;
   // What there is in the air to show it: always a little, more on a still morning and in the evening's damp, and
   // much in fog, rain and snowfall. It lies in drifts, which go slowly by.
   float north = smoothstep(0.0, 0.03, 0.29 - abs(fract(turnAt(vAt.x) + 0.5) - 0.5));
@@ -95,10 +95,10 @@ vec3 sunlight(vec3 c) {
   // Where trees stand round the sun the light breaks on them, and streams out between them in rays. What is nearest
   // to the sun makes them, so they are plain far out too, and they turn as the sun goes by.
   if (low_ > 0.0 && past.z > 0.0) {
-    float reach = min(r, 0.3), got = 0.0, all = 0.0, jit = 0.25 + 0.5 * grain(), lod = clamp(log2(reach / uPixel / 22.0) - 0.8, 0.0, 5.0);
+    float reach = min(r, 0.3), got = 0.0, all = 0.0, jit = 0.25 + 0.5 * grain(), lod = clamp(log2(reach / uDot / 22.0) - 0.8, 0.0, 5.0);
     for (int i = 0; i < 22; i++) {
       float d = (float(i) + jit) / 22.0 * reach, w = exp(-d * 6.0);
-      got += w * (1.0 - textureLod(uScene, sun + (vAt - sun) * (d / max(r, 1e-4)), lod).a);
+      got += w * (1.0 - textureLod(uScene, WHOLE(sun + (vAt - sun) * (d / max(r, 1e-4))), lod - uFar).a);
       all += w;
     }
     float ray = smoothstep(0.12, 0.92, got / all), far_ = exp(-r * 1.5), much = past.z * low_ * up_ * (1.0 - 0.6 * hidden);
@@ -112,7 +112,7 @@ vec3 sunlight(vec3 c) {
   c = mix(c, (low * 0.55 + gold * 0.5) * (0.35 + 0.65 * clear_), bank * (0.2 + 0.55 * exp(-r * 1.8)) * smoothstep(0.25, 0.75, drift_) * (1.0 - 0.85 * nearer));
 
   // On the ground the light lies in long lanes between the shadows, and shines through what grows there.
-  float ground_ = vAt.y > SHORE || low_ <= 0.0 ? 0.0 : textureLod(uHome, vAt, 0.0).a * (1.0 - smoothstep(SHORE - 0.03, SHORE, vAt.y)) * (1.0 - stands) * north;
+  float ground_ = vAt.y > SHORE || low_ <= 0.0 ? 0.0 : textureLod(uHome, HERE(vAt), 0.0).a * (1.0 - smoothstep(SHORE - 0.03, SHORE, vAt.y)) * (1.0 - stands) * north;
   if (ground_ > 0.0 && low_ > 0.0) {
     float lane = smoothstep(0.62, 0.97, open_) * exp(-abs(off.x) * 0.9) * low_ * up_ * (1.0 - hidden);
     // Where rays fall on it too, they have lit it already.
@@ -179,9 +179,9 @@ vec3 sunlight(vec3 c) {
   vec3 spill = vec3(0.0);
   if (low_ > 0.0 && r < 0.8) for (int i = 2; i < 7; i++) {
     float lod = float(i), step_ = exp2(lod) * 0.6;
-    vec2 px = step_ / vec2(textureSize(uScene, 0));
-    vec3 s = 0.25 * (textureLod(uScene, vAt + px * vec2(1.0, 0.4), lod).rgb + textureLod(uScene, vAt + px * vec2(-0.4, 1.0), lod).rgb
-      + textureLod(uScene, vAt + px * vec2(-1.0, -0.4), lod).rgb + textureLod(uScene, vAt + px * vec2(0.4, -1.0), lod).rgb);
+    vec2 px = step_ / uSheet;
+    vec3 s = 0.25 * (textureLod(uScene, WHOLE(vAt + px * vec2(1.0, 0.4)), lod - uFar).rgb + textureLod(uScene, WHOLE(vAt + px * vec2(-0.4, 1.0)), lod - uFar).rgb
+      + textureLod(uScene, WHOLE(vAt + px * vec2(-1.0, -0.4)), lod - uFar).rgb + textureLod(uScene, WHOLE(vAt + px * vec2(0.4, -1.0)), lod - uFar).rgb);
     spill += max(s - 0.72, 0.0);
   }
   c += spill * 0.05 * up_ * low_ * (1.0 - smoothstep(0.5, 0.8, r));
