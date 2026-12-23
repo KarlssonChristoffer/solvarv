@@ -1677,8 +1677,8 @@ export class SolvarvDay extends SolvarvPicture {
     // It all goes with what is seen of the picture, and out while one looks around.
     const written = this.#written, faded = written < 1 ? written.toFixed(2) : "";
     const down_ = (y: number) => this.#seen(0, y / h).y * h;
-    // The times stand at the shore, and wait at the lower edge when the camera looks up and the shore is under it.
-    const shore = Math.min(down_(h * 0.64), h - 52);
+    // The times stand at the shore, and wait near the lower edge when the camera looks up and the shore is under it. A page may have buttons at the edge itself.
+    const shore = Math.min(down_(h * 0.64), Math.max(h * 0.64, h - 112));
     const put = (el: HTMLElement, x: number, y: number) => {
       el.style.transform = `translate(${Math.min(w - el.offsetWidth - 10, Math.max(10, x - el.offsetWidth / 2)).toFixed(1)}px, ${y.toFixed(1)}px)`;
     };

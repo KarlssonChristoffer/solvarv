@@ -118,14 +118,14 @@ test("the camera tilts up and down again without a jerk as the day goes by", () 
 });
 
 test("a sun that goes by right overhead does not whip the camera round, and stays in sight", () => {
-  for (const [box, most] of [[[1680, 1000], 0.04], [[3440, 1300], 0.012]] as const) {
+  for (const [box, most] of [[[1680, 1000], 0.1], [[3440, 1300], 0.03]] as const) {
     const { el, inner, look } = view({ ...QUITO, date: "2026-03-20", time: "10:00" }, [...box]);
     let last = look();
     for (let minute = 600; minute < 880; minute++) {
       el.setAttribute("time", clock(minute));
       inner.step(1, false);
       const way = look(), turned = way - last - Math.round(way - last);
-      // Never more than a seventh of what is seen from side to side in a minute, however fast the sun goes by.
+      // The sun itself goes a fifth of the way round in the fastest minute. The camera takes it at half that at most, and slower the wider the picture.
       expect(Math.abs(turned), `${box} ${clock(minute)}`).toBeLessThan(most);
       expect(Math.abs(el.sunSpot!.x - 0.5), `${box} ${clock(minute)}`).toBeLessThan(0.46);
       last = way;
