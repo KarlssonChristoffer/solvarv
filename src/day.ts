@@ -17,8 +17,8 @@ import { foxAt, swimmersAt } from "./swimmers.js";
 import { SWIMS } from "./scene-swim.js";
 import { BACK, CAMP, FALLING, FAR, FLOCK, FROZEN, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
 import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
-import { FEN_AT, FEN_REACH } from "./scene-fen.js";
-import { BRINK_AT, BRINK_REACH } from "./scene-brink.js";
+import { FEN_AT, FEN_REACH, STAND } from "./scene-fen.js";
+import { BRINK_AT, BRINK_REACH, PINE } from "./scene-brink.js";
 import { HIGH, sunlit } from "./scene-sun.js";
 import { insectsAt } from "./insects.js";
 import { WILDS } from "./scene-wild.js";
@@ -105,6 +105,8 @@ const bearing = (hour: number, declination: number, lat: number) =>
 const iced = (warm: number, north: number) => ramp(0.55, 1, -warm) * ramp(48, 58, north);
 /** Back and forth from 0 to 1 over `days`. */
 const sway = (day: number, days: number) => Math.abs((((day / days) % 1) + 1) % 1 * 2 - 1);
+/** The programs that have been told what stands on the shores. */
+const planted = new WeakSet<Program>();
 /** As many birds as the picture can draw at once. */
 const BIRDS = 16;
 
@@ -1444,6 +1446,12 @@ export class SolvarvDay extends SolvarvPicture {
     if (this.#birds) {
       gl.uniform4fv(p.at("uBird"), this.#bird);
       gl.uniform4fv(p.at("uWing"), this.#wing);
+    }
+    // What stands on the shores never moves, and a program keeps it.
+    if (!planted.has(p)) {
+      planted.add(p);
+      for (const [name, of] of Object.entries({ ...PINE, uTuft: STAND.uTuft, uLimb: STAND.uLimb })) if (p.at(name)) gl.uniform4fv(p.at(name), of);
+      if (p.at("uGirth")) gl.uniform2fv(p.at("uGirth"), STAND.uGirth);
     }
     gl.uniform1f(p.at("uSwims"), this.#swims);
     if (this.#swims) {

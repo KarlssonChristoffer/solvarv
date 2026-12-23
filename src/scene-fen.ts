@@ -33,10 +33,15 @@ export const STUBS = { limbs: [
 export const NEST = { at: [0.1, 7.05] as P2, wide: 0.78, tall: 0.34 };
 
 const f = (v: number) => { const s = String(+v.toFixed(4)); return /[.e]/.test(s) ? s : `${s}.0`; };
-const table = (name: string, rows: number[][]) => "const vec4 " + name + "[" + rows.length + "] = vec4[" + rows.length + "](" + rows.map((r) => "vec4(" + r.map(f).join(", ") + ")").join(", ") + ");\n";
 const LIMBS = [...STUBS.limbs, ...SNAG.limbs];
 
-export const FEN = table("TUFT", TUSSOCKS) + table("LIMB", LIMBS.map((l) => l.slice(0, 4))) + "const vec2 GIRTH[" + LIMBS.length + "] = vec2[" + LIMBS.length + "](" + LIMBS.map((l) => "vec2(" + f(l[4]) + ", " + f(l[5]) + ")").join(", ") + ");\n" + `
+/** The tussocks and the trees for the program, handed over once, as the pine on the other shore is. */
+export const STAND = {
+  uTuft: new Float32Array(TUSSOCKS.flat()),
+  uLimb: new Float32Array(LIMBS.flatMap((l) => l.slice(0, 4))),
+  uGirth: new Float32Array(LIMBS.flatMap((l) => l.slice(4))),
+};
+export const FEN = "uniform vec4 uTuft[" + TUSSOCKS.length + "], uLimb[" + LIMBS.length + "];\nuniform vec2 uGirth[" + LIMBS.length + "];\n" + `
 // What the sedge looks like just now: green, rust red in the autumn and straw in the winter. tip is how far up a blade it is.
 vec3 sedge(float own, float tip) {
   vec3 green = mix(vec3(0.1, 0.16, 0.04), vec3(0.34, 0.42, 0.1), tip), rust = mix(vec3(0.24, 0.12, 0.04), vec3(0.78, 0.42, 0.1), tip), straw = mix(vec3(0.22, 0.17, 0.1), vec3(0.72, 0.6, 0.4), tip);
@@ -102,9 +107,9 @@ void snags(inout vec4 c, float round_, float show, float rip) {
   if (on < 0.01 || up_ > 8.2 || abs(x) > 8.0) return;
   vec2 q = vec2(x, up_), a_;
   for (int i = 0; i < ${LIMBS.length}; i++) {
-    vec4 l = LIMB[i];
+    vec4 l = uLimb[i];
     if (q.x < min(l.x, l.z) - 0.4 || q.x > max(l.x, l.z) + 0.4 || q.y < l.y - 0.4 && q.y < l.w - 0.4 || q.y > max(l.y, l.w) + 0.4) continue;
-    float d = seg(q, l.xy, l.zw, GIRTH[i], a_);
+    float d = seg(q, l.xy, l.zw, uGirth[i], a_);
     if (d > px) continue;
     // Silver, with long dark splits, and a last piece of bark at the foot.
     float w = clamp(a_.y, -1.0, 1.0), fibre = noise(vec2(w * 3.0 + float(i) * 7.0, q.y * 1.4)), split_ = noise(vec2(w * 7.0 + float(i) * 3.0, q.y * 0.9 + 4.0));
@@ -169,7 +174,7 @@ vec4 fen(vec2 at) {
     for (int i = 0; i < 6; i++) bed(c, 19.0 - 1.15 * float(i), float(i), show, wool);
     mist(c, 13.0, 3.0, dawn);
     for (int i = 0; i < ${TUSSOCKS.length}; i++) {
-      vec4 t = TUFT[i];
+      vec4 t = uTuft[i];
       float r = length(t.xy - eye_.xz), y = eye_.y + m * r, px = uPixel * r / F_, x = (round_ - atan(t.x - eye_.x, t.y - eye_.z)) * r, own = float(i) * 0.137;
       if (abs(x) > t.w * 1.25 || abs(y) > t.z * 1.3 + 0.2) continue;
       float on = y < 0.0 ? show * 0.8 * step(uLand.x, 0.6) : 1.0, up_ = abs(y);

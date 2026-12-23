@@ -135,8 +135,15 @@ void lamps(float mid) {
 vec3 night_(vec3 ink) { return mix(vec3(dot(ink, vec3(0.33))) * vec3(0.84, 0.95, 1.24), ink, 0.3 + 0.7 * day); }
 `;
 
+/** The pine for the program, handed over once: a table written into the program is copied for every pixel on Windows, which cost more than
+ *  all the rest of the shore. */
+export const PINE = {
+  uRodA: new Float32Array(RODS.flatMap((r) => [...r.a, r.from])),
+  uRodB: new Float32Array(RODS.flatMap((r) => [...r.b, r.to])),
+  uBundle: new Float32Array(BUNDLES.flatMap((b) => [...b.mid, b.out])),
+};
 export const BRINK = list("vec4", "BACK", BACKS.map((b) => b.slice(0, 4))) + "const float TALL[" + BACKS.length + "] = float[" + BACKS.length + "](" + BACKS.map((b) => f(b[4]!)).join(", ") + ");\n" +
-  list("vec4", "ROD_A", RODS.map((r) => [...r.a, r.from])) + list("vec4", "ROD_B", RODS.map((r) => [...r.b, r.to])) + list("vec4", "BUNDLE", BUNDLES.map((b) => [...b.mid, b.out])) + `
+"uniform vec4 uRodA[" + RODS.length + "], uRodB[" + RODS.length + "], uBundle[" + BUNDLES.length + "];\n" + `
 // The noise lies in squares. Two of them, turned from each other, show none.
 const mat2 AWRY = mat2(0.82, 0.572, -0.572, 0.82);
 float mottle(vec2 p) { return 0.55 * noise(AWRY * p) + 0.45 * noise(p.yx * 1.83 * AWRY + 5.3); }
@@ -189,9 +196,9 @@ vec3 stoneAt(vec2 p, float h, float px, float under_) {
   vec3 shade = mix(white, top * 1.15, 0.55);
   ink = mix(ink, mix(shade * (0.78 + 0.22 * fine), white, clamp(1.5 * direct, 0.0, 1.0)), snowy);
   // The pine lies on it and keeps the light of the sky from it, most close by.
-  vec2 v = ROD_B[0].xz - ROD_A[0].xz, w = p - ROD_A[0].xz;
+  vec2 v = uRodB[0].xz - uRodA[0].xz, w = p - uRodA[0].xz;
   float t = clamp(dot(w, v) / dot(v, v), -0.05, 1.0), off = length(w - v * t);
-  ink *= 1.0 - 0.6 * exp(-off * off / 0.06) * smoothstep(0.75, 0.1, mix(ROD_A[0].y, ROD_B[0].y, t) - h);
+  ink *= 1.0 - 0.6 * exp(-off * off / 0.06) * smoothstep(0.75, 0.1, mix(uRodA[0].y, uRodB[0].y, t) - h);
   return night_(ink) * (1.0 - 0.3 * under_);
 }
 // A row of reeds that far away. Every one is a stem with a leaf or two that hang from it, and some have a brown club at the top.
@@ -325,11 +332,11 @@ vec4 brink(vec2 at) {
       if (rockY > 0.0) c = vec4(rock_, 1.0);
     }
     int g = up_ ? j - ${BUNDLES.length} : j;
-    vec3 past = cross(BUNDLE[g].xyz * vec3(1.0, up_ ? 1.0 : -1.0, 1.0) - eye_, way_);
-    float ball = BUNDLE[g].w + (up_ ? 0.0 : 0.1 * blown);
+    vec3 past = cross(uBundle[g].xyz * vec3(1.0, up_ ? 1.0 : -1.0, 1.0) - eye_, way_);
+    float ball = uBundle[g].w + (up_ ? 0.0 : 0.1 * blown);
     if (dot(past, past) > ball * ball * dot(way_, way_)) continue;
     for (int n = g == 0 ? 0 : 1 + 3 * g; n < 4 + 3 * g; n++) {
-    vec4 A = ROD_A[n], B = ROD_B[n];
+    vec4 A = uRodA[n], B = uRodB[n];
     vec3 fold = vec3(1.0, up_ ? 1.0 : -1.0, 1.0), way = up_ ? way_ : vec3(way_.x + rip * blown * 0.016, way_.y, way_.z);
     vec4 hit = rodAt(way, A.xyz * fold, B.xyz * fold, vec2(A.w, B.w));
     float px = uPixel * hit.z / F_, y = eye_.y + way.y * hit.z;
