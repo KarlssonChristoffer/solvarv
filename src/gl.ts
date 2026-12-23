@@ -127,6 +127,8 @@ export function alone(): () => void {
   };
 }
 let shows = 0;
+/** If something fills the screen now and making a program would be a pause in it. */
+export const occupied = () => serial && shows > 0;
 /** The component is off the page and no longer waits for its turn. */
 export const leave = (host: Element) => { turns.delete(host); };
 

@@ -6,6 +6,7 @@ export type Piece = { x: number; y: number; w: number; h: number; u: number; v: 
 export type Shot = { sheet: HTMLCanvasElement; unlit: HTMLCanvasElement; things: HTMLCanvasElement; pieces: Piece[] };
 
 import { sunless } from "../src/year";
+import type { SolvarvYear } from "../src/index";
 
 type Pen = CanvasRenderingContext2D;
 type Box = { x: number; y: number; w: number; h: number };
@@ -34,8 +35,8 @@ function canvasesIn(root: ParentNode): HTMLCanvasElement[] {
 }
 
 /** A WebGL canvas can only be copied in the frame it was drawn, and not all of them draw every frame. */
-async function copies(within: ParentNode = document): Promise<Map<Element, HTMLCanvasElement>> {
-  const left = new Set(canvasesIn(within).filter((c) => c.width && visible(boxOf(c.getBoundingClientRect()))));
+async function copies(within: ParentNode, but: Element): Promise<Map<Element, HTMLCanvasElement>> {
+  const left = new Set(canvasesIn(within).filter((c) => !but.contains(c) && c.width && visible(boxOf(c.getBoundingClientRect()))));
   const done = new Map<Element, HTMLCanvasElement>();
   const look = canvas(24, 24, true);
   for (let i = 0; i < 12 && left.size; i++) {
@@ -116,19 +117,21 @@ function drawControl(pen: Pen, el: HTMLInputElement | HTMLSelectElement | HTMLTe
   if (list) drawText(pen, "\u2304", { x: b.x + b.w - 16, y: middle - size / 2 - 3, w: 0, h: size }, s, alpha);
 }
 
-/** What is on the screen, and the year on it also without its sun. */
-export async function shoot(sharp: number, year: Element): Promise<Shot> {
-  const pictures = await copies();
-  sunless.add(year);
-  let dark: Map<Element, HTMLCanvasElement>;
-  try { dark = await copies(year.shadowRoot!); } finally { sunless.delete(year); }
+/** What is on the screen but for `cover`, and the year on it also without its sun. When that is `out` already, one picture does for both. */
+export async function shoot(sharp: number, year: SolvarvYear, cover: Element, out: boolean): Promise<Shot> {
+  const pictures = await copies(document, cover);
+  let dark = pictures;
+  if (!out) {
+    sunless.add(year);
+    try { dark = await copies(year.shadowRoot!, cover); } finally { sunless.delete(year); }
+  }
   await frame();
   const screen: Box = { x: 0, y: 0, w: innerWidth, h: innerHeight };
   const back = canvas(screen.w * sharp, screen.h * sharp);
   back.scale(sharp, sharp);
-  const unlit = canvas(screen.w * sharp, screen.h * sharp);
-  unlit.scale(sharp, sharp);
-  const both = [back, unlit];
+  const unlit = out ? back : canvas(screen.w * sharp, screen.h * sharp);
+  if (!out) unlit.scale(sharp, sharp);
+  const both = out ? [back] : [back, unlit];
   // The page's own background is left out, as it is space already.
   const space = getComputedStyle(document.documentElement).backgroundColor;
   let things: Thing[] = [];
@@ -154,6 +157,7 @@ export async function shoot(sharp: number, year: Element): Promise<Shot> {
   };
 
   const walk = (el: Element, clip: Box, seen: number, within?: Thing) => {
+    if (el === cover) return;
     const s = getComputedStyle(el);
     const flat = s.display !== "contents";
     const b = boxOf(el.getBoundingClientRect());

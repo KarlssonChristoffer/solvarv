@@ -54,7 +54,7 @@ const PLACE = `
 uniform sampler2D uDays;      // for each day: sine and cosine of the sun's declination, minute of solar noon, days from a turning point
 uniform vec2 uLat;            // sine and cosine
 uniform vec2 uSpan;           // first and last day edge on the surface
-uniform float uMorph, uTurn;
+uniform float uMorph, uTurn, uPull;
 uniform vec4 uRect;           // the flat map on the canvas: left, top, right, bottom
 uniform vec3 uEye, uRight, uUp, uForward; uniform vec2 uLens;
 const float TAU = 6.2831853;
@@ -69,8 +69,16 @@ float sunAt(float day, float minute) {
 }
 vec3 onRing(float day, float minute, float off) {
   float turn = day / ${YEAR} * TAU + uTurn, spin = -minute / 1440.0 * TAU;
-  float out_ = ${RING.toFixed(1)} + (${TUBE} + off) * cos(spin);
-  return vec3(out_ * cos(turn), (${TUBE} + off) * sin(spin), out_ * sin(turn));
+  float out_ = ${RING.toFixed(1)} + (${TUBE} + off) * cos(spin), high = (${TUBE} + off) * sin(spin);
+  if (uPull > 0.0) {
+    // A sun that falls in on itself drags the ring along: the noons go first, in tongues, and run ahead around it.
+    float inner = 0.5 - 0.5 * cos(spin), tide = inner * inner * inner;
+    float tongue = 1.0 + 0.13 * sin(turn * 2.0 + 1.0) + 0.05 * sin(turn * 5.0 + 4.0);
+    turn -= uPull * (0.5 * inner + 1.5 * tide);
+    out_ = out_ * (1.0 - 0.14 * uPull) - 0.33 * uPull * tide * tongue;
+    high *= 1.0 - uPull * (0.10 + 0.40 * inner);
+  }
+  return vec3(out_ * cos(turn), high, out_ * sin(turn));
 }
 float share(float day) {
   float u = (day - uSpan.x) / (uSpan.y - uSpan.x);
@@ -220,7 +228,7 @@ void main() {
 
 const SPARKS_V = `${PLACE}${INKS}
 layout(location = 0) in vec4 aMoment;  // day, minute, place in its pile, chance
-uniform float uSize, uGrow, uShown, uTime, uDots, uPicked; uniform vec2 uRange;
+uniform float uSize, uGrow, uShown, uTime, uDots, uPicked, uSun; uniform vec2 uRange;
 out vec3 vColour; out float vStar, vFade;
 void main() {
   float day = aMoment.x;
@@ -233,13 +241,21 @@ void main() {
   float off = 0.012 + pile * uGrow * go + 0.12 * sin(go * 3.14159) + 0.5 * (1.0 - smoothstep(0.0, 0.3, born)) + 0.006 * sin(uTime * 0.7 + aMoment.w * 40.0);
   vec3 world;
   gl_Position = place(day, minute, off, world);
+  // Pulled hard enough each comes loose, some at once and some late, and goes down in the sun in a spiral.
+  float drop = clamp((uPull - 0.62 * fract(aMoment.w * 3.7)) / 0.38, 0.0, 1.0);
+  if (drop > 0.0) {
+    float k = 1.0 - drop * drop, s = -2.6 * drop * drop;
+    world = vec3(cos(s) * world.x - sin(s) * world.z, world.y * k, sin(s) * world.x + cos(s) * world.z) * k;
+    vec3 e = world - uEye; float ez = dot(e, uForward);
+    gl_Position = vec4(dot(e, uRight) * uLens.x / ez, dot(e, uUp) * uLens.y / ez, (ez - 5.4) / 3.2, 1.0);
+  }
   float m = share(day), loose = m * (1.0 - m) * 0.5;
   gl_Position.xy += loose * vec2(fract(aMoment.w * 17.3) - 0.5, fract(aMoment.w * 5.7));
   vec3 d = world - uEye;
   float z = dot(d, uForward);
   float near_ = mix(5.4 / max(1.0, z), 1.0, m);
   // The sun hides what is behind it.
-  float clear = z > 5.4 ? smoothstep(0.92, 1.06, length(vec2(dot(d, uRight), dot(d, uUp))) / z * 5.4 / ${SUN}) : 1.0;
+  float clear = z > 5.4 ? smoothstep(0.92, 1.06, length(vec2(dot(d, uRight), dot(d, uUp))) / z * 5.4 / (${SUN} * uSun)) : 1.0;
   float l = clamp((a + 6.0) / 12.0, 0.0, 1.0);
   vec3 c = l < 0.5 ? mix(uNight, uDusk, l * 2.0) : mix(uDusk, uDay, l * 2.0 - 1.0);
   float night = smoothstep(2.0, -5.0, a);
@@ -247,7 +263,8 @@ void main() {
   vColour = uDark > 0.5 ? mix(c, vec3(1.0), 0.22) * 1.02 * blink : mix(c, uInk, 0.15);
   float big = (0.8 + 0.75 * pow(fract(aMoment.w * 7.31), 3.0)) * mix(1.0, 0.86 + 0.14 * cos(minute / 1440.0 * TAU), uGrow);
   vStar = night * step(0.86, aMoment.w) * uDark;
-  vFade = smoothstep(0.0, 0.1, born) * uDots * max(clear, m);
+  vColour = mix(vColour, mix(uDay, vec3(1.0), 0.3) * 1.25, uDark * smoothstep(0.0, 0.5, drop));
+  vFade = smoothstep(0.0, 0.1, born) * uDots * max(clear, m) * (1.0 - smoothstep(0.90, 1.0, drop));
   float mine = 1.0 - smoothstep(0.5, 0.9, abs(day - uPicked));
   vColour *= (1.0 + 0.5 * mine) * mix(1.0, 0.93 + 0.07 * cos(minute / 1440.0 * TAU), uGrow * uDark);
   gl_PointSize = uSize * near_ * big * (1.0 + vStar * 1.6) * (1.0 + 0.7 * mine + 0.5 * sin(go * 3.14159));
@@ -271,7 +288,7 @@ void main() {
   gl_Position = vec4(q * uWide * uLens / z, (z - 5.4) / 3.2, 1.0);
 }`;
 const SUN_F = `${INKS}${NOISE}
-in vec2 vAt; uniform float uTime, uMorph, uLit, uWide; out vec4 oColour;
+in vec2 vAt; uniform float uTime, uMorph, uLit, uWide, uSun; out vec4 oColour;
 const float TURN = 6.2831853;
 float wrap(float a) { return mod(a + 3.1415927, TURN) - 3.1415927; }
 // Noise on the ball itself, so what is on it can turn without a seam or smearing.
@@ -324,7 +341,7 @@ float eruption(float ang, float h, float t, out float flash) {
 }
 void main() {
   float r = length(vAt), on = (1.0 - smoothstep(0.0, 0.45, uMorph)) * min(1.0, uLit);
-  float size = ${SUN} * (0.3 + 0.7 * on), edge = r / size, t = uTime;
+  float size = ${SUN} * uSun * (0.3 + 0.7 * on), edge = r / size, t = uTime;
   float out_ = max(0.0, r - size), disc = 1.0 - smoothstep(0.98, 1.015, edge), corona = 0.0, heat = 0.0, flame = 0.0, dim = 1.0;
   if (edge < 1.02) {
     // A point on the ball, with its pole leaned a little towards the eye and to the side.
@@ -368,6 +385,7 @@ void main() {
   if (uDark > 0.5) {
     vec3 body = mix(uDusk * vec3(0.95, 0.36, 0.12), mix(uDusk, uDay, 0.5) * vec3(1.14, 0.88, 0.48), smoothstep(0.0, 0.55, heat));
     body = mix(body, mix(uDay, vec3(1.0), 0.4) * 1.1, smoothstep(0.45, 1.0, heat)) * max(1.0, uLit) * dim;
+    body = mix(body, vec3(1.15, 1.2, 1.3), min(0.8, 0.5 / uSun - 0.5)); // squeezed, it is hotter
     vec3 air = mix(mix(uDay, uDusk, smoothstep(0.0, 0.16, out_) * 0.75), mix(uNight, uDusk, 0.45), smoothstep(0.10, 0.42, out_)) * corona;
     air += mix(uDusk * vec3(1.2, 0.45, 0.22), mix(uDusk, uDay, 0.7), smoothstep(0.6, 1.6, flame)) * flame * 1.4;
     oColour = vec4(mix(air, body, disc), disc) * on;
@@ -390,11 +408,11 @@ void main() {
   gl_Position = mix(a, b, vAt.x);
   gl_Position.xy += normalize(vec2(-along.y, along.x) + 1e-6) / shape * vAt.y * 0.07 * uLens.y / 3.2;
 }`;
-const RAY_F = `${INKS} in vec2 vAt; in vec3 vSeen; uniform float uBeat, uPickedOn, uMorph, uLit; out vec4 oColour;
+const RAY_F = `${INKS} in vec2 vAt; in vec3 vSeen; uniform float uBeat, uPickedOn, uMorph, uLit, uPull; out vec4 oColour;
 void main() {
   float across = 0.5 * exp(-vAt.y * vAt.y * 6.0) + exp(-vAt.y * vAt.y * 160.0);
   float beat = exp(-pow((vAt.x - mod(uBeat, 4.5) * 6.0) * 2.2, 2.0));
-  float light = across * (1.0 - vAt.y * vAt.y) * (1.0 - 0.45 * vAt.x) * (0.75 + 1.2 * beat) * uPickedOn * min(1.0, uLit) * max(0.0, 1.0 - uMorph * 5.0);
+  float light = across * (1.0 - vAt.y * vAt.y) * (1.0 - 0.45 * vAt.x) * (0.75 + 1.2 * beat) * uPickedOn * min(1.0, uLit) * max(0.0, 1.0 - uMorph * 5.0) * max(0.0, 1.0 - uPull * 4.0);
   // On its way to a day on the far side it starts behind the sun.
   if (vSeen.z > 5.4) light *= smoothstep(0.97, 1.12, length(vSeen.xy));
   oColour = vec4(mix(uDay, vec3(1.0), 0.35) * light, (1.0 - uDark) * light * 0.5);
@@ -452,6 +470,8 @@ export type Frame = {
   beat: number;
   /** How bright the sun is: 0 before it is lit, 1 as it stays. */
   lit: number;
+  /** How large the sun is, of what it should be, and how hard it pulls at the ring: 0 as it should be, 1 at the most. */
+  sun: number; pull: number;
   /** And how bright the far stars are, 0 to 1. */
   stars: number;
   picked: number; pickedOn: number; grid: [number, number, number, number];
@@ -620,6 +640,8 @@ export class Ring {
     gl.uniform1f(p.at("uPickedOn"), f.pickedOn);
     gl.uniform1f(p.at("uBeat"), f.beat);
     gl.uniform1f(p.at("uLit"), f.lit);
+    gl.uniform1f(p.at("uSun"), f.sun);
+    gl.uniform1f(p.at("uPull"), f.pull);
   }
 
   /** Draws to the lower left corner of the canvas, `w` by `h` pixels, or to all of it. */

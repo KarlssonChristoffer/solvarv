@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { enough, moment } from "../demo/hole";
+import { enough, live, moment } from "../demo/hole";
 
 const sizes = { sun: 82, hole: 25, full: 110, far: 1200 };
 const END = 14.9;
@@ -30,8 +30,28 @@ test("nothing about the hole jumps from one frame to the next", () => {
   }
 });
 
-test("the time it takes to get ready counts as held", () => {
-  expect(enough(0, 700)).toBe(false);
+test("the ring feels it as soon as the sun gives way, and more all the time", () => {
+  expect(live(0)).toEqual({ pull: 0, wind: 0, sun: 1, lit: 1 });
+  expect(live(0.15).pull).toBeGreaterThan(0.08);
+  expect(live(0.15).wind).toBeGreaterThan(0.03);
+  for (let t = 0; t < 2.3; t += 1 / 60) {
+    const a = live(t), b = live(t + 1 / 60);
+    expect(b.pull, `the pull at ${t.toFixed(2)} s`).toBeGreaterThanOrEqual(a.pull);
+    expect(b.wind, `the winding at ${t.toFixed(2)} s`).toBeGreaterThan(a.wind);
+    expect(b.wind - a.wind).toBeLessThan(0.05);
+  }
+});
+
+test("the sun is out and as small as the hole when the photograph takes over", () => {
+  const seen = live(2.3), m = moment(2.3, sizes);
+  expect(seen.lit).toBe(0);
+  expect(m.uRing).toBe(0);
+  expect(m.uShow).toBe(1);
+  expect(m.uHole).toBeCloseTo(sizes.hole, 0);
+});
+
+test("on a page that stutters it is the time it was held that counts", () => {
+  expect(enough(0.4, 700)).toBe(false);
   expect(enough(0.4, 1900)).toBe(true);
   expect(enough(1.8, 0)).toBe(true);
 });

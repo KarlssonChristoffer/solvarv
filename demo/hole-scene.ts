@@ -82,7 +82,7 @@ void main() {
   put(p, pre, aFrom.w * clamp(pow(near, 1.9), 0.3, 3.0), uThings, 2.8);
 }`;
 const FALL_F = `${SPACE}${NOISE}
-in vec2 vUv, vFrom, vNow; in float vGo; uniform sampler2D uImage, uUnlit; uniform float uThings, uSheet, uFront, uAmbient, uFeed, uOld, uFlat, uDent, uShrink, uCool, uDark, uOut; out vec4 oColour;
+in vec2 vUv, vFrom, vNow; in float vGo; uniform sampler2D uImage, uUnlit; uniform float uThings, uSheet, uFront, uAmbient, uFeed, uOld, uFlat, uShrink, uCool, uDark, uOut; out vec4 oColour;
 void main() {
   // The sun in the page's own picture, measured in its own radii. It falls in on itself and its light follows,
   // so sr is where this is seen, and was is where it came from. The ring stays where it is: it is on a picture
@@ -93,16 +93,14 @@ void main() {
   vec4 c = texture(uImage, vUv);
   vec3 shine = vec3(0.0), body = vec3(0.0);
   if (uFlat > 0.5) {
-    // At the first touch its corona gives a little and is drawn in towards it.
-    float dent = uDent * smoothstep(1.0, 1.3, sr) * (1.0 - smoothstep(1.4, 2.6, sr));
-    vec2 at = vUv + (off * (1.0 / pull - 1.0) + off / max(sr, 0.01) * 0.045 * dent) * uOld / uSize;
+    vec2 at = vUv + off * (1.0 / pull - 1.0) * uOld / uSize;
     // On a light page the sun is darker than what is behind it, so this can be less than nothing. Where the ring is
     // in front of the sun there is no difference, and nothing of the sun.
     body = texture(uImage, at).rgb;
     shine = body - texture(uUnlit, at).rgb;
     float differs = max(abs(shine.r), max(abs(shine.g), abs(shine.b)));
     disc *= smoothstep(0.02, 0.10, differs);
-    shine *= smoothstep(0.004, 0.03, differs) * (1.0 - 0.12 * dent);
+    shine *= smoothstep(0.004, 0.03, differs);
     c = texture(uUnlit, vUv);
   }
   // Letters are drawn out so far that one look for each pixel gives their edges teeth.
@@ -199,7 +197,7 @@ void main() {
 
 const SKY_F = `${SPACE}${NOISE} in vec2 vAt; out vec4 oColour;
 uniform sampler2D uImage, uDisk;
-uniform float uStream, uFlash, uRing, uBend, uFeed, uWave, uSwell, uPage, uStars, uShow, uOld, uFront, uDust;
+uniform float uFlash, uRing, uBend, uFeed, uWave, uSwell, uPage, uStars, uShow, uOld, uFront, uDust;
 vec3 stars(vec2 p, float wide) {
   vec2 g = p / wide, i = floor(g);
   float h = hash(i + 4.0), size = fract(h * 91.7);
@@ -235,20 +233,6 @@ void main() {
   if (uPage > 0.0) {
     vec4 s = page(clamp(seen, vec2(0.5), uSize - 0.5)) * uPage;
     c = s.rgb + c * (1.0 - s.a);
-    if (uStream > 0.002) {
-      // What shines is drawn out towards the sun. Its own face is left as it is.
-      vec3 run = vec3(0.0);
-      float shake = hash(p + fract(uTime));
-      for (int i = 0; i < 18; i++) {
-        float k = (float(i) + shake) / 18.0;
-        vec2 q = p + way * k * k * 0.62 * uFar;
-        if (q.x < 0.0 || q.y < 0.0 || q.x > uSize.x || q.y > uSize.y) break;
-        vec3 l = page(q).rgb;
-        run += l * smoothstep(0.35, 0.95, max(l.r, max(l.g, l.b))) * (1.0 - k);
-      }
-      float beam = 0.45 + 1.1 * noise(vec2(atan(d.y, d.x) * 26.0, r / 90.0 + uTime * 7.0));
-      c = 1.0 - (1.0 - c) * (1.0 - min(run / 18.0 * DAY * beam * uStream * 1.5 * smoothstep(0.95, 1.5, r / uOld), 1.0));
-    }
   }
 
   float px = fwidth(r), lit = smoothstep(uHole - px, uHole + px * 0.5, r);
@@ -309,18 +293,15 @@ export class Scene {
   #count = 0;
   #atlas = [1, 1];
   #size = [1, 1] as [number, number];
-  #at: [number, number];
+  #at: [number, number] = [0, 0];
   /** From the hole to the farthest corner. */
-  readonly far: number;
+  far = 1;
 
-  constructor(canvas: HTMLCanvasElement, at: { x: number; y: number }) {
+  constructor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, powerPreference: "high-performance" });
     if (!gl) throw new Error("solvarv: no WebGL 2");
     this.#gl = gl;
     this.#canvas = canvas;
-    this.#size = [innerWidth, innerHeight];
-    this.#at = [at.x, at.y];
-    this.far = Math.hypot(Math.max(at.x, innerWidth - at.x), Math.max(at.y, innerHeight - at.y));
     this.#programs = {
       sheet: program(gl, SHEET_V, FALL_F), things: program(gl, THING_V, FALL_F),
       disk: program(gl, COVER, DISK_F), sky: program(gl, COVER, SKY_F),
@@ -331,12 +312,19 @@ export class Scene {
     this.#things = this.#texture();
     this.#view = this.#target(1, 1);
     this.#disk = this.#target(1, 1);
-    this.#fine = { frame: gl.createFramebuffer()!, pixels: gl.createRenderbuffer()!, samples: Math.min(4, (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA8, gl.SAMPLES) as Int32Array | null)?.[0] ?? 0) };
+    this.#fine = { frame: gl.createFramebuffer()!, pixels: gl.createRenderbuffer()!, samples: -1 };
     this.#boxes = gl.createVertexArray()!;
     this.#bare = gl.createVertexArray()!;
     this.#words = gl.createBuffer()!;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+
+  /** Where on the screen it is. */
+  aim(at: { x: number; y: number }) {
+    this.#size = [innerWidth, innerHeight];
+    this.#at = [at.x, at.y];
+    this.far = Math.hypot(Math.max(at.x, innerWidth - at.x), Math.max(at.y, innerHeight - at.y));
   }
 
   get ready() { return Object.values(this.#programs).every((p) => p.ready()); }
@@ -363,6 +351,8 @@ export class Scene {
     this.#canvas.height = h;
     gl.bindTexture(gl.TEXTURE_2D, this.#view.tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    // Not asked before the programs are done, as the answer waits for them.
+    if (this.#fine.samples < 0) this.#fine.samples = Math.min(4, (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA8, gl.SAMPLES) as Int32Array | null)?.[0] ?? 0);
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.#fine.pixels);
     gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.#fine.samples, gl.RGBA8, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.#fine.frame);
