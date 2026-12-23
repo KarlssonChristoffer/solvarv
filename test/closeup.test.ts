@@ -1,0 +1,43 @@
+import { expect, test } from "vitest";
+import * as scenes from "../src/scene-day";
+import { FEN, NEST } from "../src/scene-fen";
+import { COAT } from "../src/scene-coat";
+
+/** The part of a program between the braces of what begins so. */
+const block = (src: string, begins: string) => {
+  const at = src.indexOf(begins), from = src.indexOf("{", at + begins.length - 1);
+  if (at < 0) throw new Error(`nothing begins with ${begins}`);
+  let deep = 0;
+  for (let i = from; i < src.length; i++) { if (src[i] === "{") deep++; if (src[i] === "}" && --deep === 0) return src.slice(from, i + 1); }
+  throw new Error("no end");
+};
+const smoothstep = (a: number, b: number, v: number) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+test("the finer animals are for when one has zoomed in: the whole picture has none of them, and at two times they are all there", () => {
+  const [, from, to] = /smoothstep\(([\d.]+), ([\d.]+), uDot \/ uPixel\)/.exec(COAT)!.map(Number);
+  // A picture that is seen whole is drawn at one dot to a pixel, or fewer where it is only read by others. Zoomed in twice it is drawn at 0.85 of two.
+  expect(smoothstep(from!, to!, 1)).toBe(0);
+  expect(smoothstep(from!, to!, 0.2)).toBe(0);
+  expect(smoothstep(from!, to!, 2 * 0.85)).toBe(1);
+});
+
+test("the osprey and the sticks of its nest are drawn close up only, and the simple ones only from afar", () => {
+  const nest = block(FEN, "if (abs(g.x) < 1.2 && abs(g.y) < 1.2) ");
+  const fine = block(nest, "if (near_ > 0.0) "), plain = block(nest, "if (near_ < 1.0) ");
+  expect(fine).toContain("osprey(c, g -");
+  expect(fine).toContain("sticks(c, g,");
+  expect(plain).not.toContain("osprey(");
+  expect(nest.replace(fine, "").replace(plain, "")).not.toMatch(/osprey\(|sticks\(|mark\(/);
+});
+
+test("the osprey stands on its nest and not over it", () => {
+  const [, x, y] = /osprey\(c, g - vec2\(([\d.]+), ([\d.]+)\)/.exec(FEN)!.map(Number);
+  // The highest sticks have their middle a little lower than that, and its claws go round them.
+  const [, top] = /mid\.y > ([\d.]+) \+/.exec(FEN)!.map(Number);
+  expect(y! - 0.029).toBeLessThan(top! + 0.03);
+  expect(Math.abs(x!)).toBeLessThan(NEST.wide / 2);
+});
+
+test("no name in the programs has two underscores in a row, which Windows refuses", () => {
+  for (const [name, src] of Object.entries(scenes)) if (typeof src === "string") expect(src.replace(/\/\/.*$/gm, "").match(/\w*__\w*/g) ?? [], name).toEqual([]);
+});

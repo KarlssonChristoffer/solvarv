@@ -2,6 +2,7 @@
  *  standing long ago, with an osprey's nest in its top. In a calm and cool dawn mist lies between them. It is worked out in metres, as
  *  the shore to the west-south-west is, and needs METRES before it. */
 import { EYE as EYE_ } from "./scene-brink.js";
+import { COAT } from "./scene-coat.js";
 
 /** The way that is straight ahead in these metres, in turns from north through east, how far to each side there is anything, and how
  *  high over the horizon the dead pine reaches and the rest does, in picture heights. */
@@ -41,7 +42,7 @@ export const STAND = {
   uLimb: new Float32Array(LIMBS.flatMap((l) => l.slice(0, 4))),
   uGirth: new Float32Array(LIMBS.flatMap((l) => l.slice(4))),
 };
-export const FEN = "uniform vec4 uTuft[" + TUSSOCKS.length + "], uLimb[" + LIMBS.length + "];\nuniform vec2 uGirth[" + LIMBS.length + "];\n" + `
+export const FEN = "uniform vec4 uTuft[" + TUSSOCKS.length + "], uLimb[" + LIMBS.length + "];\nuniform vec2 uGirth[" + LIMBS.length + "];\n" + COAT + `
 // What the sedge looks like just now: green, rust red in the autumn and straw in the winter. tip is how far up a blade it is.
 vec3 sedge(float own, float tip) {
   vec3 green = mix(vec3(0.1, 0.16, 0.04), vec3(0.34, 0.42, 0.1), tip), rust = mix(vec3(0.24, 0.12, 0.04), vec3(0.78, 0.42, 0.1), tip), straw = mix(vec3(0.22, 0.17, 0.1), vec3(0.72, 0.6, 0.4), tip);
@@ -99,6 +100,132 @@ float seg(vec2 q, vec2 a, vec2 b, vec2 ends, out vec2 along) {
 }
 float blob(vec2 q, vec2 at, vec2 size) { vec2 v = (q - at) / size; return (length(v) - 1.0) * min(size.x, size.y); }
 void mark(inout vec4 c, vec3 stuff, float d, float px, float on) { lay(c, stuff, clamp(0.5 - d / px, 0.0, 1.0) * on); }
+// Light on something round: from the sky over it, from the lamp on the side that is turned to it, and round its edge from a lamp behind it.
+vec3 round_lit(vec3 stuff, vec3 n) {
+  float edge_ = 1.0 - n.z, side = dot(n.xy, normalize(vec2(lamp_.x - way_.x, lamp_.y - way_.y) + 1e-4));
+  return night_(stuff * (amb * (0.78 + 0.34 * n.y) + beam_ * (0.12 + 0.75 * max(dot(vec3(n.xy, -n.z), lamp_), 0.0) + 0.22 * smoothstep(-0.2, 1.0, side)))
+    + glow_ * (stuff * 0.8 + 0.05) * smoothstep(0.35, 0.95, edge_) * smoothstep(-0.1, 0.8, side) * exp(-toLamp * 0.8));
+}
+// The osprey close up, in metres from its feet: slim and upright, white under, with brown wings that reach past its tail, a brown band from
+// its yellow eye down its neck, and long pale legs. px is a pixel.
+void osprey(inout vec4 all_, vec2 b, float px, float on) {
+  if (abs(b.x) > 0.42 || b.y < -0.12 || b.y > 0.68) return;
+  vec4 c = vec4(0.0);
+  float preen = now_(20.0, 3.0, 0.4, 0.55), shake = now_(24.0, 5.0, 0.3, 0.1) * sin(uTime * 38.0), fluff = 0.012 * abs(shake), stir = 0.004 * sin(inTime(1.7));
+  vec3 white_ = vec3(0.88, 0.86, 0.81), brown = vec3(0.2, 0.135, 0.09), dark_ = vec3(0.075, 0.055, 0.045), skin2 = vec3(0.6, 0.63, 0.62);
+  b.x += shake * 0.006 * b.y * 2.0;
+  // The tail, in narrow bars, and the far wing's tip beside it.
+  vec2 u = along_(b, vec2(-0.09, 0.14), vec2(-0.185, -0.06));
+  flesh(b, vec2(-0.08, 0.16), vec2(-0.178, -0.045), vec2(0.035, 0.026), 160.0);
+  skin_(c, mix(brown * 1.25, dark_, smoothstep(0.35, 0.65, abs(fract(u.x * 27.0) - 0.5) * 2.0)) * (1.0 - 0.35 * smoothstep(0.004, 0.0, abs(abs(u.y) - 0.009))), 160.0, 0.0, px);
+  // Its legs: white trousers of feathers, and bare grey shins with scales.
+  for (int i = 0; i < 2; i++) {
+    float s = i == 0 ? 0.052 : -0.004;
+    flesh(b, vec2(s, 0.09), vec2(s + 0.006, 0.0), vec2(0.0125, 0.0105), 260.0);
+    for (int k = 0; k < 3; k++) flesh(b, vec2(s + 0.006, 0.004), vec2(s + 0.006 + (float(k) - 0.8) * 0.027, -0.012), vec2(0.0095, 0.0065), 260.0);
+    skin_(c, skin2 * (i == 0 ? 0.62 : 0.95) * (0.82 + 0.18 * smoothstep(0.2, 0.5, abs(fract(b.y * 95.0) - 0.5))), 260.0, 0.0, px);
+    // Black claws that go round what it stands on.
+    for (int k = 0; k < 3; k++) { vec2 t = vec2(s + 0.006 + (float(k) - 0.8) * 0.03, -0.013); flesh(b, t, t + vec2(0.003, -0.016), vec2(0.0052, 0.0012), 400.0); }
+    skin_(c, vec3(0.035), 400.0, 0.0, px);
+    flesh(b, vec2(s - 0.012, 0.165), vec2(s + 0.001, 0.068), vec2(0.044, 0.017), 90.0);
+    skin_(c, white_ * (i == 0 ? 0.72 : 1.0) * (0.9 + 0.1 * plume(b.yx * vec2(-60.0, 75.0)).x), 90.0, 0.004 * (hash(floor(b.xx * 260.0)) - 0.5), px);
+  }
+  // The body, and the neck that goes up from it to the head.
+  float turn_ = clamp(0.55 + 1.15 * mood_(4.0, 7.0), -0.75, 1.6), nod = 0.006 * mood_(2.0, 11.0);
+  turn_ = mix(turn_, 1.35, preen);
+  vec2 h = mix(vec2(0.052 + 0.012 * sin(turn_), 0.47 + nod), vec2(0.118, 0.395 + 0.006 * sin(uTime * 9.0)), preen);
+  flesh(b, vec2(0.03, 0.31), vec2(-0.035, 0.17), vec2(0.088 + fluff + stir, 0.07 + fluff), 60.0);
+  flesh(b, vec2(0.018, 0.36), h - vec2(0.008, 0.02), vec2(0.066 + fluff, 0.043), 60.0);
+  vec4 f = plume(vec2(0.62 - b.y, b.x + 0.02) * vec2(38.0, 34.0));
+  vec3 breast = white_ * (0.93 + 0.07 * smoothstep(0.0, 0.5, f.x) * f.w);
+  // Brown streaks lie across the breast as a loose band.
+  float band = smoothstep(0.045, 0.0, abs(b.y - 0.345 + 0.25 * (b.x - 0.03)) - 0.018);
+  breast = mix(breast, brown * 1.5, band * smoothstep(0.5, 0.68, noise(vec2(b.x * 105.0 + 0.4 * f.y, b.y * 48.0))) * 0.8);
+  // From the eye the brown goes down the side of the neck into the back.
+  breast = mix(breast, brown * (0.75 + 0.5 * f.x), smoothstep(0.012, -0.012, b.x - (h.x - 0.052 + 0.11 * (h.y - b.y)) + 0.012 * f.y) * smoothstep(0.24, 0.35, b.y - 0.02 * f.z));
+  skin_(c, breast, 60.0, 0.003 * (f.y * f.y - 0.5), px);
+  // The folded wing: small feathers at the shoulder, larger ones below, and the long dark ones crossed over the tail, each with a pale edge.
+  u = along_(b, vec2(0.0, 0.375), vec2(-0.235, -0.05));
+  flesh(b, vec2(-0.022, 0.33), vec2(-0.088, 0.17), vec2(0.056 + fluff, 0.06), 80.0);
+  flesh(b, vec2(-0.09, 0.18), vec2(-0.23, -0.075), vec2(0.05, 0.008), 80.0);
+  float far_ = smoothstep(0.17, 0.27, u.x);
+  vec4 g1 = plume(u * vec2(34.0, 42.0)), g2 = plume(vec2(u.x * 17.0 + 0.3, u.y * 26.0 + 0.4));
+  vec4 w_ = u.x < 0.13 ? g1 : g2;
+  vec3 wing_ = mix(brown, dark_ * 1.4, far_) * (0.78 + 0.45 * w_.z) * (0.55 + 0.45 * w_.w);
+  wing_ = mix(wing_, vec3(0.62, 0.52, 0.4), smoothstep(0.2, 0.06, w_.x) * (0.55 - 0.3 * far_) * (1.0 - 0.6 * w_.y * w_.y));
+  wing_ *= 1.0 - 0.35 * smoothstep(0.12, 0.0, abs(w_.y)) * (1.0 - far_);
+  // The long ones lie side by side.
+  float quill = (u.y + 0.05) / mix(0.1, 0.02, smoothstep(0.2, 0.47, u.x)) * 5.0;
+  wing_ = mix(wing_, dark_ * (0.9 + 0.9 * fract(quill)) + 0.1 * smoothstep(0.86, 1.0, fract(quill)), smoothstep(0.215, 0.235, u.x + 0.02 * w_.y));
+  skin_(c, wing_, 80.0, 0.003 * (w_.x - 0.6), px);
+  // The head is a ball. What is on it goes round with it as it turns.
+  float r_ = 0.05, tip_ = mix(-0.04 + 0.1 * mood_(5.0, 13.0), -1.25 + 0.12 * sin(uTime * 9.0), preen), co = cos(tip_), si = sin(tip_);
+  vec2 q = b - h;
+  q = vec2(q.x * co + q.y * si, q.y * co - q.x * si);
+  float sn = sin(turn_), cs = cos(turn_);
+  flesh(q, vec2(-0.006 * sn, 0.0), vec2(0.012 * sn, -0.004), vec2(r_ + 0.4 * fluff, r_ * 0.86), 120.0);
+  // A few feathers stand up at the back of its neck.
+  flesh(q, vec2(-0.034 * sn, 0.02), vec2(-0.064 * sn, 0.008 + 0.006 * preen), vec2(0.018, 0.004), 120.0);
+  float az = asin(clamp(q.x / r_, -0.999, 0.999)) - turn_, el = q.y / r_, fine = hash(floor(vec2(az * 13.0, el * 11.0)));
+  vec3 head_ = white_ * (0.9 + 0.1 * fine);
+  head_ = mix(head_, brown * (0.7 + 0.4 * fine), smoothstep(0.42, 0.6, abs(az)) * smoothstep(0.26, 0.14, abs(el - 0.1 + 0.16 * (abs(az) - 0.9)) - 0.05 * smoothstep(0.8, 1.6, abs(az))));
+  head_ = mix(head_, brown, smoothstep(0.62, 0.95, el) * smoothstep(0.35, 0.75, fine) * 0.6);
+  skin_(c, head_, 120.0, 0.0015 * fine, px);
+  // The bill: grey at its root, black, and hooked down over the lower half.
+  vec2 k0 = vec2(0.042 * sn, -0.004), k1 = vec2(0.076 * sn, -0.012), k2 = vec2(0.083 * sn, -0.036);
+  flesh(q, k0, k1, vec2(0.0185, 0.0125), 300.0);
+  flesh(q, k1, k2, vec2(0.0125, 0.0022), 300.0);
+  float root = length((q - k0) / vec2(0.7 + 0.3 * abs(cs), 1.0));
+  skin_(c, mix(vec3(0.36, 0.42, 0.46), vec3(0.035, 0.035, 0.04), smoothstep(0.017, 0.021, root)), 300.0, 0.0, px);
+  lay(c, vec3(0.01), clamp(0.5 - (seg(q, k0 + vec2(-0.01 * sn, -0.013), mix(k1, k2, 0.35) - vec2(0.006 * sn, 0.0), vec2(0.0009), u) / px), 0.0, 1.0) * 0.8 * c.a);
+  // Both eyes: yellow, under a brow that makes it look stern, and shut now and then.
+  float wink = smoothstep(0.1, 0.0, abs(mod(uTime, 4.7) - 0.15)), glint = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float at_ = turn_ + (i == 0 ? 0.82 : -0.82), seen_ = cos(at_);
+    if (seen_ < 0.08) continue;
+    vec2 e = (q - vec2(r_ * 0.97 * sin(at_), 0.0055)) / vec2(0.35 + 0.65 * seen_, 1.0);
+    float d = length(e), lid = e.y - 0.0085 + 0.02 * wink;
+    lay(c, vec3(0.03, 0.02, 0.015), clamp(0.5 - (d - 0.0138) / px, 0.0, 1.0));
+    lay(c, vec3(0.98, 0.7, 0.06) * (0.75 + 0.35 * smoothstep(0.004, 0.011, d)), clamp(0.5 - max(d - 0.0112, lid) / px, 0.0, 1.0));
+    lay(c, vec3(0.004), clamp(0.5 - max(d - 0.0061, lid) / px, 0.0, 1.0));
+    glint += clamp(0.5 - (length(e - vec2(0.0035 * sign(lamp_.x - way_.x + 1e-4), 0.0045)) - 0.0021) / px, 0.0, 1.0) * (1.0 - wink);
+  }
+  if (c.a < 0.004) return;
+  vec3 stuff = c.rgb / c.a;
+  // Down at the nest less light comes to it.
+  vec3 ink = round_lit(stuff, normalize(nap_)) * (0.72 + 0.28 * smoothstep(-0.02, 0.16, b.y));
+  ink = mix(ink, low * 0.9 + amb * 0.5 + beam_ * 0.4, min(glint, 1.0));
+  lay(all_, ink, c.a * on);
+}
+// The nest close up: sticks laid across each other, thicker below and finer on top, with moss and dry grass in the bowl. g is in metres from its middle.
+void sticks(inout vec4 c, vec2 g, float px, float on) {
+  vec2 a_;
+  float heap = blob(vec2(g.x, max(g.y, -0.4) * (g.y > 0.0 ? 0.45 : 1.0)), vec2(0.0, -0.01), vec2(${f(NEST.wide * 0.62)}, ${f(NEST.tall * 0.8)}));
+  mark(c, grown(vec3(0.05, 0.038, 0.03), 0.3), max(heap, g.y - 0.125 - 0.03 * noise(g.xx * 14.0)), px, on);
+  for (int k = 0; k < 11; k++) {
+    float n = float(k), lean = (mod(n, 2.0) < 0.5 ? 1.0 : -1.0) * (0.04 + hash(vec2(n, 3.0)) * (k < 5 ? 0.75 : 0.42)), co = cos(lean), si = sin(lean);
+    vec2 p = vec2(g.x * co + g.y * si, g.y * co - g.x * si), size = vec2(k < 5 ? 0.42 : 0.62, k < 5 ? 0.082 : 0.066), at = p / size + vec2(n * 0.37, n * 0.61), cell = floor(at);
+    at = (at - cell - 0.5) * size;
+    float h = hash(cell + n * 17.0), j = hash(cell + n * 31.0 + 7.0), thick = mix(0.006, 0.015, h * h);
+    // Where the middle of the stick is on the nest. One whose middle is on it reaches out over its edge.
+    vec2 mid = (cell + 0.5 - vec2(n * 0.37, n * 0.61)) * size;
+    mid = vec2(mid.x * co - mid.y * si, mid.y * co + mid.x * si);
+    if (blob(vec2(mid.x, mid.y > 0.0 ? mid.y * 0.45 : mid.y), vec2(0.0, -0.015), vec2(${f(NEST.wide * 0.88)}, ${f(NEST.tall * 0.86)})) > 0.0 || mid.y > 0.135 + 0.03 * h) continue;
+    float bend = (j - 0.5) * 0.09, half_ = size.x * (0.36 + 0.12 * j) - thick;
+    vec2 s = vec2(at.x, at.y - bend * (at.x * at.x / size.x - 0.06));
+    float d = seg(s, vec2(-half_, 0.0), vec2(half_, 0.0), vec2(thick, thick * 0.55), a_);
+    if (d > px * 3.0 + 0.012) continue;
+    // The stick over it throws a shadow on those under it.
+    lay(c, c.rgb * 0.35, smoothstep(0.012, 0.0, d) * 0.7 * c.a * on);
+    float w = clamp(-a_.y, -1.0, 1.0), bark = noise(vec2(s.x * 60.0 + n * 9.0, w * 2.0 + h * 40.0));
+    vec3 wood = mix(mix(vec3(0.3, 0.21, 0.14), vec3(0.74, 0.67, 0.58), j), vec3(0.42, 0.46, 0.33), 0.5 * step(0.8, h)) * (0.7 + 0.5 * bark);
+    vec3 N = vec3(-si * w, co * w, sqrt(1.0 - 0.96 * w * w));
+    vec3 ink = round_lit(wood * (0.62 + 0.38 * smoothstep(-0.28, 0.14, g.y)), N);
+    // Snow stays on the upper side of those that lie near the top or reach out.
+    ink = mix(ink, white * 0.95, uYear.x * smoothstep(0.1, 0.5, w + 0.5 * (bark - 0.5)) * smoothstep(-0.2, 0.06, g.y + 0.25 * abs(g.x) + 0.1 * (j - 0.5)));
+    lay(c, ink, clamp(0.5 - d / px, 0.0, 1.0) * on);
+  }
+}
 // The dead pines, with the nest and the bird that sits on it from spring to autumn.
 void snags(inout vec4 c, float round_, float show, float rip) {
   float z = ${f(SNAG.z)}, r = length(vec2(${f(SNAG.x)}, z)), y = eye_.y + way_.y * r, px = uPixel * r / F_, on = y < 0.0 ? show : 1.0, up_ = abs(y);
@@ -111,6 +238,8 @@ void snags(inout vec4 c, float round_, float show, float rip) {
     if (q.x < min(l.x, l.z) - 0.4 || q.x > max(l.x, l.z) + 0.4 || q.y < l.y - 0.4 && q.y < l.w - 0.4 || q.y > max(l.y, l.w) + 0.4) continue;
     float d = seg(q, l.xy, l.zw, uGirth[i], a_);
     if (d > px) continue;
+    // Close up a bough grows out of its stem: its root goes over into that.
+    float root = abs(l.z - l.x) > 0.3 && c.a > 0.5 ? mix(1.0, smoothstep(0.02, 0.16, a_.x), close_up()) : 1.0;
     // Silver, with long dark splits, and a last piece of bark at the foot.
     float w = clamp(a_.y, -1.0, 1.0), fibre = noise(vec2(w * 3.0 + float(i) * 7.0, q.y * 1.4)), split_ = noise(vec2(w * 7.0 + float(i) * 3.0, q.y * 0.9 + 4.0));
     vec3 wood = mix(vec3(0.42, 0.41, 0.4), vec3(0.78, 0.74, 0.68), fibre) * (1.0 - 0.5 * smoothstep(0.6, 0.75, split_));
@@ -118,29 +247,40 @@ void snags(inout vec4 c, float round_, float show, float rip) {
     vec3 N = vec3(w, 0.15, -sqrt(max(0.0, 1.0 - w * w)));
     vec3 ink = wood * (amb * 0.9 + beam_ * (0.1 + 0.9 * max(dot(N, lamp_), 0.0))) + glow_ * wood * smoothstep(0.3, 1.0, w * sign(lamp_.x - way_.x + 1e-4)) * 0.9 * exp(-toLamp * 0.8);
     ink = mix(ink, white * 0.92, uYear.x * step(0.3, abs(l.z - l.x)) * smoothstep(0.1, 0.7, -a_.y * sign(l.z - l.x)));
-    lay(c, night_(ink) * (y < 0.0 ? 0.75 : 1.0), clamp(0.5 - d / px, 0.0, 1.0) * on);
+    lay(c, night_(ink) * (y < 0.0 ? 0.75 : 1.0), clamp(0.5 - d / px, 0.0, 1.0) * on * root);
   }
   // The nest is a heap of sticks as wide as a man is tall is long, built on for many years.
   vec2 g = q - vec2(${f(NEST.at[0])}, ${f(NEST.at[1])});
   if (abs(g.x) < 1.2 && abs(g.y) < 1.2) {
-    float twig = noise(vec2(g.x * 13.0 + g.y * 21.0, g.y * 34.0 - g.x * 4.0)), twig2 = noise(vec2(g.x * 11.0 - g.y * 24.0, g.y * 30.0 + g.x * 5.0));
-    float heap = blob(g, vec2(0.0, 0.0), vec2(${f(NEST.wide)}, ${f(NEST.tall)})), rough = heap + 0.16 * (max(twig, twig2) - 0.62);
-    rough = max(rough, g.y - 0.2 - 0.05 * twig);
-    // The bird: a dark back, a white breast and head, and a dark band through its eye. It looks about.
-    if (uWarm > -0.1 && uLand.x < 0.1) {
-      float look = sin(floor(inTime(0.25) / TAU * 4.0) * 2.4) > 0.0 ? 1.0 : -1.0;
-      vec2 b = g - vec2(0.12, 0.22);
-      vec3 pale = vec3(0.9, 0.88, 0.83), brown = vec3(0.17, 0.12, 0.085);
-      float is_ = on * smoothstep(-0.1, 0.0, uWarm);
-      mark(c, grown(brown, 0.6), min(blob(b, vec2(0.0, 0.16), vec2(0.13, 0.24)), blob(b, vec2(-0.05, 0.0), vec2(0.1, 0.22))), px, is_);
-      mark(c, grown(pale, 0.7), blob(b, vec2(0.045 * look, 0.16), vec2(0.075, 0.19)), px, is_);
-      mark(c, grown(pale, 0.8), blob(b, vec2(0.02 * look, 0.42), vec2(0.075, 0.075)), px, is_);
-      mark(c, grown(brown, 0.4), max(blob(b, vec2(0.02 * look, 0.42), vec2(0.078, 0.078)), abs(b.y - 0.425) - 0.016), px, is_);
-      mark(c, grown(brown * 0.5, 0.2), blob(b, vec2(0.1 * look, 0.4), vec2(0.035, 0.02)), px, is_);
+    float near_ = close_up(), far_ = on * (1.0 - near_);
+    bool home_ = uWarm > -0.1 && uLand.x < 0.1;
+    if (near_ < 1.0) {
+      float twig = noise(vec2(g.x * 13.0 + g.y * 21.0, g.y * 34.0 - g.x * 4.0)), twig2 = noise(vec2(g.x * 11.0 - g.y * 24.0, g.y * 30.0 + g.x * 5.0));
+      float heap = blob(g, vec2(0.0, 0.0), vec2(${f(NEST.wide)}, ${f(NEST.tall)})), rough = heap + 0.16 * (max(twig, twig2) - 0.62);
+      rough = max(rough, g.y - 0.2 - 0.05 * twig);
+      // The bird: a dark back, a white breast and head, and a dark band through its eye. It looks about.
+      if (home_) {
+        float look = sin(floor(inTime(0.25) / TAU * 4.0) * 2.4) > 0.0 ? 1.0 : -1.0;
+        vec2 b = g - vec2(0.12, 0.22);
+        vec3 pale = vec3(0.9, 0.88, 0.83), brown = vec3(0.17, 0.12, 0.085);
+        float is_ = far_ * smoothstep(-0.1, 0.0, uWarm);
+        mark(c, grown(brown, 0.6), min(blob(b, vec2(0.0, 0.16), vec2(0.13, 0.24)), blob(b, vec2(-0.05, 0.0), vec2(0.1, 0.22))), px, is_);
+        mark(c, grown(pale, 0.7), blob(b, vec2(0.045 * look, 0.16), vec2(0.075, 0.19)), px, is_);
+        mark(c, grown(pale, 0.8), blob(b, vec2(0.02 * look, 0.42), vec2(0.075, 0.075)), px, is_);
+        mark(c, grown(brown, 0.4), max(blob(b, vec2(0.02 * look, 0.42), vec2(0.078, 0.078)), abs(b.y - 0.425) - 0.016), px, is_);
+        mark(c, grown(brown * 0.5, 0.2), blob(b, vec2(0.1 * look, 0.4), vec2(0.035, 0.02)), px, is_);
+      }
+      vec3 stick = mix(vec3(0.13, 0.1, 0.08), vec3(0.5, 0.44, 0.37), smoothstep(0.4, 0.75, max(twig, twig2)));
+      mark(c, grown(stick, 0.35 + 0.5 * smoothstep(-0.2, 0.2, g.y)), rough, px, far_);
+      mark(c, white * 0.95, max(rough, 0.1 + 0.05 * twig - g.y), px, far_ * uYear.x);
     }
-    vec3 stick = mix(vec3(0.13, 0.1, 0.08), vec3(0.5, 0.44, 0.37), smoothstep(0.4, 0.75, max(twig, twig2)));
-    mark(c, grown(stick, 0.35 + 0.5 * smoothstep(-0.2, 0.2, g.y)), rough, px, on);
-    mark(c, white * 0.95, max(rough, 0.1 + 0.05 * twig - g.y), px, on * uYear.x);
+    if (near_ > 0.0) {
+      sticks(c, g, px, on * near_);
+      // Snow lies on it in the winter, in the bowl and on the sticks.
+      float swell = 0.105 + 0.085 * sqrt(max(0.0, 1.0 - g.x * g.x / 0.36)) + 0.02 * (noise(vec2(g.x * 6.0, 3.0)) - 0.5), rag = 0.1 + 0.05 * (noise(vec2(g.x * 17.0, 7.0)) - 0.6);
+      if (uYear.x > 0.0) lay(c, mix(white, top * 1.15, 0.42 * smoothstep(0.08, 0.0, g.y - swell + 0.1)), clamp(0.5 - max(g.y - swell, max(abs(g.x) - 0.6, rag - g.y)) / px, 0.0, 1.0) * on * near_ * uYear.x);
+      if (home_) osprey(c, g - vec2(0.1, 0.165), px, on * near_ * smoothstep(-0.1, 0.0, uWarm));
+    }
   }
 }
 // Mist that lies over the water, that far away: thicker in some places and thinner in others, and it wanders.
