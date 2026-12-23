@@ -62,6 +62,12 @@ const SCENES = {
   "brink stockholm february": { ...STOCKHOLM, date: "2027-02-20", time: "16:20", weather: [0.1, 0, 0.2, { wind: 2, snow: 0.3 }] },
   "brink stockholm grey": { ...STOCKHOLM, date: "2027-07-10", time: "16:30", weather: [1, 0.6, 0.3, { wind: 4, rain: 0.5 }] },
   "brink stockholm dusk": { ...STOCKHOLM, date: "2026-08-24", time: "21:00", weather: [0.2, 0.2, 0.3, { wind: 1 }] },
+  // The marsh to the east.
+  "fen kiruna morning": { ...KIRUNA, date: "2027-06-22", time: "06:20", weather: CLEAR },
+  "fen stockholm sunrise": { ...STOCKHOLM, date: "2027-04-14", time: "06:25", weather: [0.2, 0.2, 0.3, { wind: 1 }] },
+  "fen stockholm september": { ...STOCKHOLM, date: "2026-09-24", time: "07:20", weather: [0.2, 0.1, 0.3, { wind: 2 }] },
+  "fen stockholm february": { ...STOCKHOLM, date: "2027-02-24", time: "07:40", weather: [0.1, 0, 0.2, { wind: 2, snow: 0.3 }] },
+  "fen stockholm moon": { ...STOCKHOLM, date: "2026-09-26", time: "20:30", weather: CLEAR },
   // The lake and its shores.
   "water kiruna evening": { ...KIRUNA, date: "2027-06-22", time: "19:31", weather: [0.85, 0.7, 0.4, { wind: 7 }] },
   "water kiruna glints": { ...KIRUNA, date: "2027-06-22", time: "19:31", weather: [0.45, 0.4, 0.4, { wind: 6 }] },

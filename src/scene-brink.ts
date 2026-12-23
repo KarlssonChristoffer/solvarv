@@ -25,7 +25,7 @@ export const BACKS = [
 type P3 = [number, number, number];
 /** The fallen pine: where its root, its bends and its top are, to the right, up and ahead, and how thick it is there. */
 export const FALLEN: { at: P3; thick: number }[] = [
-  { at: [2.35, 0.78, 5.75], thick: 0.19 },
+  { at: [2.35, 0.72, 5.75], thick: 0.19 },
   { at: [0.5, 0.62, 7.2], thick: 0.155 },
   { at: [-1.5, 0.36, 8.7], thick: 0.115 },
   { at: [-3.5, -0.12, 10.1], thick: 0.055 },
@@ -56,7 +56,7 @@ export const ROOTS: [number, number, number, number][] = [
 const rootsAt = (): [P3, P3, number][] => ROOTS.map(([turn, long, wind, thick]) => {
   // Across the stem, which lies toward the left and away: up, and to the side.
   const on = (t: number, l: number, back: number): P3 => { const u = Math.cos(t * 2 * Math.PI) * l, v = Math.sin(t * 2 * Math.PI) * l; return [0.62 * v + 0.78 * back, u, 0.78 * v - 0.62 * back]; };
-  return [on(turn - wind * 0.06, long * 0.62, 0.2), on(turn + wind * 0.16, long * (1 - 0.35 * Math.abs(wind)), 0.3 + 0.9 * wind * long), thick];
+  return [on(turn - wind * 0.06, long * 0.62, 0.2), on(turn + wind * 0.16, long * (1 - 0.35 * Math.abs(wind)), 0.12 + 0.45 * wind * long), thick];
 });
 type Rod = { a: P3; b: P3; from: number; to: number };
 /** A root or a bough, which bends all the way from the stem to its end, in so many pieces. */
@@ -68,8 +68,8 @@ const bent = (at: P3, m: P3, e: P3, from: number, to: number, pieces: number): R
 export const RODS: Rod[] = [
   ...FALLEN.slice(1).map((p, i) => ({ a: FALLEN[i]!.at, b: p.at, from: FALLEN[i]!.thick, to: p.thick })),
   // The stem is widest at its foot, where the roots go out from it.
-  { a: [2.0, 0.75, 6.02], b: [2.42, 0.79, 5.7], from: 0.185, to: 0.25 },
-  ...rootsAt().flatMap(([m, e, thick]) => bent(FALLEN[0]!.at, m, e, thick * 1.5, thick * 0.2, 2)),
+  { a: [2.0, 0.7, 6.02], b: [2.42, 0.73, 5.7], from: 0.185, to: 0.25 },
+  ...rootsAt().flatMap(([m, e, thick]) => bent(FALLEN[0]!.at, m, e, thick * 1.2, thick * 0.12, 3)),
   ...BOUGHS.flatMap(([k, m, e]) => { const { at, thick } = along(k); return bent(at, m, e, Math.min(0.045, thick * 0.34), 0.006, 3); }),
 ];
 

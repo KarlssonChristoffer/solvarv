@@ -4,6 +4,7 @@ import { CAMP as CAMPED, GROVE as GROWN } from "./scene-camp.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL, FLAKES } from "./scene-fall.js";
 import { ISLES, ISLES_AT, ISLES_REACH } from "./scene-islets.js";
+import { SWIMMERS } from "./scene-swim.js";
 import { BRINK, BRINK_AT, BRINK_REACH, BRINK_TOP } from "./scene-brink.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 import { SUNLIGHT } from "./scene-sun.js";
@@ -1195,6 +1196,11 @@ void main() {
       - 0.4 * (1.0 - round_) * textureLod(uNear, at_ + sunward * 2.7, 0.0).a - 0.5 * round_ * textureLod(uNear, at_ - sunward, 0.0).a);
     c = c * (1.0 - land.a) + land.rgb * mix(1.0, 0.82, wet);
   }
+  // The birds that swim are nearer than the islets and the near point. They have the part of the birds' picture that lies under the horizon.
+  if (water) {
+    vec4 swim_ = textureLod(uFowl, p, 0.0);
+    c = c * (1.0 - swim_.a) + swim_.rgb * (1.0 - 0.6 * bolt.x);
+  }
   // The shore at one's feet to the west-south-west, with its rock, its fallen pine and its reeds.
   vec4 brink_ = textureLod(uBrink, p, 0.0);
   c = c * (1.0 - brink_.a) + brink_.rgb * (1.0 - 0.6 * bolt.x);
@@ -1360,10 +1366,11 @@ export const LEDGE = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + 
 export const LIGHTS = WORLD + CURTAINS + `void main() { oColour = vec4(sqrt(clamp(curtains(vAt), 0.0, 1.0)), 1.0); }
 `;
 /** The birds alone, as the picture reads them from `uFowl`, while any are in sight: their light, and
- *  how much of each pixel they cover. */
-export const FLOCK = WORLD + LIGHT + BIRDS + `void main() {
+ *  how much of each pixel they cover. Over the horizon are those that fly, and under it those that swim. */
+export const FLOCK = WORLD + LIGHT + BIRDS + SWIMMERS + `void main() {
+  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   light();
-  oColour = flock(vAt);
+  oColour = vAt.y > SHORE ? flock(vAt) : swims(vAt);
 }
 `;
 /** The animals in the trees alone, as the picture reads them from `uWild`, while any are in sight. */

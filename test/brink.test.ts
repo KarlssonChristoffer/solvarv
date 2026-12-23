@@ -1,0 +1,56 @@
+import { expect, test } from "vitest";
+import { LANDSCAPE, LEDGE } from "../src/scene-day";
+import { BACKS, BRINK_AT, BRINK_REACH, BRINK_TOP, EYE, F, FALLEN, rockOf, RODS } from "../src/scene-brink";
+
+/** Where in the picture a place in metres is seen: how far round from straight ahead, in turns, and how high over the horizon. */
+const seen = ([x, y, z]: readonly number[]) => ({ turn: Math.atan2(x!, z!) / (2 * Math.PI), up: (F * (y! - EYE)) / Math.hypot(x!, z!) });
+const places = RODS.flatMap((r) => [r.a, r.b]);
+
+test("all of the pine and the rock lies where the shore's picture is worked out", () => {
+  for (const p of places) {
+    const { turn, up } = seen(p);
+    expect(Math.abs(turn)).toBeLessThan(BRINK_REACH);
+    expect(up).toBeLessThan(BRINK_TOP);
+  }
+  // Where the rock comes out of the water, all the way round: past that nothing of it is cut off.
+  for (let x = -9; x < 14; x += 0.1) for (let z = 1; z < 14; z += 0.1) if (rockOf(x, z) > 0) expect(Math.abs(seen([x, 0, z]).turn), `${x} ${z}`).toBeLessThan(BRINK_REACH);
+});
+
+test("the sunset stays open: the rock and the stem are under the horizon, and only bare boughs and roots stand a little way over it", () => {
+  for (const [x, z, , , tall] of BACKS) expect(seen([x!, tall! + 0.1, z!]).up).toBeLessThan(-0.05);
+  for (const p of FALLEN) expect(seen(p.at).up + p.thick / 5).toBeLessThan(-0.05);
+  for (const r of RODS) for (const [p, thick] of [[r.a, r.from], [r.b, r.to]] as const) if (seen(p).up > 0) expect(thick).toBeLessThan(0.03);
+});
+
+test("the pine rests on the rock at its foot, and its top is in the water", () => {
+  const foot = FALLEN[0]!, top = FALLEN[FALLEN.length - 1]!;
+  const under = foot.at[1] - foot.thick - rockOf(foot.at[0], foot.at[2]);
+  expect(under).toBeLessThan(0.15);
+  expect(under).toBeGreaterThan(-0.15);
+  expect(top.at[1]).toBeLessThan(0);
+  for (const p of FALLEN.slice(1, -1)) expect(p.at[1] - p.thick).toBeGreaterThan(rockOf(p.at[0], p.at[2]));
+});
+
+test("each piece begins where the one before it ends, and as thick", () => {
+  for (let i = 1; i < FALLEN.length - 1; i++) {
+    expect(RODS[i]!.a).toEqual(RODS[i - 1]!.b);
+    expect(RODS[i]!.from).toBe(RODS[i - 1]!.to);
+  }
+});
+
+test("the program draws the rock that is worked out here", () => {
+  // The same backs, in the same order, and the same shape.
+  const row = /BACK\[\d+\] = vec4\[\d+\]\((.*)\);/.exec(LEDGE)![1]!.match(/-?\d+\.\d+/g)!.map(Number);
+  BACKS.forEach((b, i) => b.slice(0, 4).forEach((v, n) => expect(row[4 * i + n]).toBeCloseTo(v, 3)));
+  const body = /\nfloat rockOf\(vec2 p\) \{([\s\S]*?)\n\}/.exec(LEDGE)![1]!;
+  for (const part of ["1.0 - 1.35 * dot(q, q)", "0.16 * sin(p.y * 2.3 + b.x), 0.12 * sin(p.x * 2.9 + b.y)", "h * 6.5 + 0.35 * sin(p.x * 1.7 + p.y * 0.6)", "k * k * 0.035", "* 0.085 * smoothstep(0.05, 0.16, h)"]) expect(body).toContain(part);
+});
+
+test("the reeds at one's feet are the shore's own, and the old ones are gone from the lake's picture", () => {
+  expect(LEDGE).toMatch(/void reedsAt\(/);
+  expect(LANDSCAPE).not.toMatch(/reeds\(/);
+  expect(LANDSCAPE).toContain("textureLod(uBrink, p, 0.0)");
+  // The shore is behind the headland, whose bushes stand in front of the rock.
+  expect(LANDSCAPE.indexOf("uBrink, p")).toBeLessThan(LANDSCAPE.indexOf("vec4 home_ = textureLod(uHome"));
+  expect(BRINK_AT).toBeGreaterThan(0.6);
+});
