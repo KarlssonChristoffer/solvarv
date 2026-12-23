@@ -263,3 +263,18 @@ test("the sun is said to go the way it goes round the horizon, also just south o
     expect(el.heading, name).toBe(way);
   }
 });
+
+test("by day it is the sun that is pulled, also while the picture is still turned to where the moon was", () => {
+  const { el, inner, run } = view("2026-12-23", 23 * 60, { lat: "-0.18", lon: "-78.47", timezone: "America/Guayaquil" });
+  expect(inner.moon().turned).toBeGreaterThan(0.5);
+  expect(el.heading).toBe(-1);
+  inner.hold(720);
+  let both = 0;
+  for (let i = 0; i < 600; i++) {
+    run(1 / 60);
+    if (el.sunSpot!.altitude < 0 || inner.moon().turned <= 0.5) continue;
+    both++;
+    expect(el.heading).toBe(1);
+  }
+  expect(both).toBeGreaterThan(10);
+});

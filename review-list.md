@@ -131,3 +131,10 @@ Before any of it goes live:
 - Northern lights and clouds as one sky (claude/day-view-smooth-a5c70b)
 - Time control sketches, not saved in git (worktrees eloquent-wozniak-a1f85a and frosty-jackson-339cab)
 - Day view as a desktop wallpaper (docs/wallpaper-plan.md)
+
+## Changed after your two recordings (23 December)
+
+- **The black hole forms inside the ring.** Hold the sun on the front page. The sun's light reddens and goes out from the
+  middle, what is behind bends round the hole, and the near side of the ring passes in front of it.
+- **The sun follows your hand.** Day view, Quito: pull the sun to the right and it goes to the right.
+- **Phone width: touching the sun no longer breaks the page.** Only the built site had this fault, not the preview.

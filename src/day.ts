@@ -490,10 +490,10 @@ export class SolvarvDay extends SolvarvPicture {
   }
 
   /** Which way the sun crosses the sky at this place on this day, 1 to the right and -1 to the left, or the moon while the
-   *  picture is turned to it. In the tropics that changes over the year: it goes to the right where it passes to the south. */
+   *  sun is down and the picture is turned to it. In the tropics that changes over the year: it goes to the right where it passes to the south. */
   get heading(): 1 | -1 {
     if (Number.isNaN(this.#minute) || Number.isNaN(this.#day)) return this.lat < 0 ? -1 : 1;
-    const { declination } = this.#over > 0.5 ? this.#moonAt() : this.#path();
+    const { declination } = this.#over > 0.5 && this.#altitude < 0 ? this.#moonAt() : this.#path();
     return (this.lat * Math.PI) / 180 < declination ? -1 : 1;
   }
 
