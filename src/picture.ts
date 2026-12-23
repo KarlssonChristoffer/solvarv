@@ -347,7 +347,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
       put("uGlassIn", glass ? within(sheet, glass, 2) : plan ? [2, 2, 2, 2] : [-9, -9, 9, 9]);
       gl.uniform2f(p.at("uGlassFar"), tile && glass ? steps(tile, glass) : 0, tile && whole ? steps(tile, whole) : 0);
       gl.uniform1f(p.at("uFar"), whole ? -Math.log2(whole.dense) : 0);
-      gl.uniform2f(p.at("uSheet"), w, h);
+      gl.uniform2f(p.at("uAcross"), w, h);
       gl.uniform1f(p.at("uDot"), dot);
       gl.uniform1f(p.at("uPixel"), tile ? dot / tile.dense : dot);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

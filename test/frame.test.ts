@@ -72,3 +72,18 @@ test("the edge of what is seen is not mixed with the empty sheet beside it", () 
   expect(placed(t, t.seen)[0] + (t.seen.of[0] + t.seen.of[2] * (1 - 0.5 / 1400)) * wide).toBeGreaterThan(x1);
   expect(FRAME).toMatch(/#define HERE\(p\) clamp\(uHere\.xy \+ \(p\) \* uHere\.zw, uHereIn\.xy, uHereIn\.zw\)/);
 });
+
+test("a value every picture is given has no other meaning in any scene", () => {
+  const files = import.meta.glob("../src/*.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>, picture = files["../src/picture.ts"]!;
+  const scenes = Object.keys(files).filter((f) => /\/(scene-.*|frame)\.ts$/.test(f));
+  expect(scenes.length).toBeGreaterThan(10);
+  const kinds = new Map<string, string>();
+  for (const [, how, name] of picture.matchAll(/gl\.uniform(1f|2f|4f)\(p\.at\("(\w+)"\)/g)) kinds.set(name!, ({ "1f": "float", "2f": "vec2", "4f": "vec4" } as Record<string, string>)[how!]!);
+  for (const [, name] of picture.matchAll(/put\("(\w+)"/g)) kinds.set(name!, "vec4");
+  expect(kinds.size).toBeGreaterThan(18);
+  const wrong: string[] = [];
+  for (const file of scenes)
+    for (const [, type, names] of files[file]!.matchAll(/\buniform\s+(?:(?:high|medium|low)p\s+)?(\w+)\s+([^;]+);/g))
+      for (const name of names!.split(",").map((one) => one.trim())) if (kinds.has(name) && kinds.get(name) !== type) wrong.push(`${file}: ${type} ${name}`);
+  expect(wrong).toEqual([]);
+});

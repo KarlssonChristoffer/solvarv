@@ -179,7 +179,7 @@ vec3 sunlight(vec3 c) {
   vec3 spill = vec3(0.0);
   if (low_ > 0.0 && r < 0.8) for (int i = 2; i < 7; i++) {
     float lod = float(i), step_ = exp2(lod) * 0.6;
-    vec2 px = step_ / uSheet;
+    vec2 px = step_ / uAcross;
     vec3 s = 0.25 * (textureLod(uScene, WHOLE(vAt + px * vec2(1.0, 0.4)), lod - uFar).rgb + textureLod(uScene, WHOLE(vAt + px * vec2(-0.4, 1.0)), lod - uFar).rgb
       + textureLod(uScene, WHOLE(vAt + px * vec2(-1.0, -0.4)), lod - uFar).rgb + textureLod(uScene, WHOLE(vAt + px * vec2(0.4, -1.0)), lod - uFar).rgb);
     spill += max(s - 0.72, 0.0);
