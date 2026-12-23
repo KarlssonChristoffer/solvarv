@@ -127,8 +127,8 @@ void cob(inout vec4 c, vec2 q, float down, float young, float salt, inout float 
     // From the shoulder small round feathers lie row over row, and further back long ones, each row longer than the one before.
     float side = smoothstep(0.2, 0.55, abs(o)), u = mix(0.44 - q.y, (0.32 * o - q.x) * k / max(abs(o), 0.45), side), w = mix(q.x, q.y - 0.17 - 0.16 * u, side), far_ = smoothstep(0.2, 0.42, u);
     vec4 small = plume(vec2(u * 17.0 + 3.0 * w, w * 21.0)), tall = plume(vec2(u * 4.6 - 1.1 + 2.6 * w, w * 24.0));
-    float near_ = 0.62 + 0.38 * small.w * smoothstep(0.0, 0.2, small.x) + 0.05 * (small.z - 0.5), back = (0.25 + 0.75 * tall.w) * (0.55 + 0.45 * smoothstep(0.0, 0.07, tall.x)) + 0.12 * (tall.z - 0.5) + 0.08 * tall.y - 0.12 * exp(-tall.y * tall.y * 90.0);
-    plumes = mix(plumes, mix(deep_, coat * 1.02, mix(near_, back, far_)), fine_ * smoothstep(0.02, 0.2, u));
+    float near_ = 0.62 + 0.38 * small.w * smoothstep(0.0, 0.2, small.x) + 0.05 * (small.z - 0.5), back = (0.25 + 0.75 * tall.w) * (0.55 + 0.45 * smoothstep(0.0, 0.05 + 9.0 * lap, tall.x)) + 0.12 * (tall.z - 0.5) + 0.08 * tall.y - 0.12 * exp(-tall.y * tall.y * 90.0);
+    plumes = mix(plumes, mix(deep_, coat * 1.02, mix(near_, back, far_)), fine_ * (1.0 - 0.5 * smoothstep(0.007, 0.013, lap)) * smoothstep(0.02, 0.2, u));
   }
   float rim = skin_(wing, plumes, S_, fuzz, lap), join = smoothstep(0.33, 0.2, q.x * k / max(abs(o), 0.3) + 0.35 * (0.3 - q.y)), ahead = smoothstep(-0.84, -0.95, face_.y);
   // The wing keeps the light from the flank below it.
