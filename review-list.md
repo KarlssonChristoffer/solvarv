@@ -64,13 +64,25 @@ For him to judge: little glitter at noon in a light breeze; glints like scribble
 Speed in Firefox at 3440x1400: first picture 12.3 s (12.2 before the water, about 10 on the live site), longest freeze 0.42 s, 88 pictures a second.
 Weak: the tests of the water mostly read its text and would miss much of what could break. Mirror images are a little too sharp on dense screens such as phones.
 
+After his review of that (49431a1): crows fly in a ring and land on the treetops without floating sideways, livelier water at the shore, and no sun on the trees from behind a mountain.
+
+The empty directions, filled (on the preview since 23 December, branch fill-the-horizon). Look at, in this order:
+1. Kiruna, 22 June, 17:10: the shore to the west-south-west, with a fallen silver pine, a rock with moss, reeds and water lilies. Wait half a minute for the swans with four young, and the diver that goes under.
+2. Kiruna, 22 June, 06:20: the marsh to the east, cotton grass, and an osprey on its nest. In spring and autumn mist lies there at dawn (Stockholm, 14 April, 06:25).
+3. Stockholm, 10 February, 12:00: drifts, a ridge of broken ice, and a fox about every two and a half minutes, in its own tracks.
+4. Stockholm, 20 September, 18:10, and 14 April, 06:25: the sunset and the sunrise are still open.
+Not built: a higher mountain to the south in Kiruna. Even a low one would hide the sun for 20 to 30 days a year, soon after it comes back in January.
+Also fixed: parts of the picture could blink away for up to half a second while another part was being made ready.
+Speed in Firefox at 3440x1400, same run: first picture 9.7 to 9.9 s, against 12.3 to 12.5 for the preview before. The camp, the islets, the shores and the birds fill in during the 3 seconds or so after it, and the picture is jerky then.
+Weak: the reeds and the tussocks are drawn blade by blade and look a little drawn up close; no moose; the tracks lie there also right after a snowfall.
+
 Queued, not to be started until Christoffer says so:
 - The fog. It looks like one flat layer over the picture, hardly changes and has little depth (seen in Kiruna, 22 December, 11:38). It should lie between things: thick in the distance and thin close by, in banks that drift, thin out and close again, round the trees and over the water, and take the light of the sun, the moon and the camp fire. The horizon shows through it now as a straight line. Best after the closer shore, which gives it trees to lie among.
 - Snow and rain that follow the real weather, hour by hour, from real data and not only from this moment. Snow builds up while it falls, stays while it is cold, and thaws and slides off the trees when it is mild, gradually over the day. What fell the day before still lies there. Rain leaves things wet and dries up. Today the picture uses only the weather of this moment, for all of today and a day or so round it, and fades to made-up weather four days off. The clouds of the coming 24 hours are fetched, but the day view does not use them. Nothing is fetched of what has been. The first step is to fetch the days round today hour by hour, and to let the time one slides to decide which hour is shown.
 - After that, a sweep of the water: go through how the lake looks in all weathers, lights and seasons, and improve it.
 
 Before any of it goes live:
-- Loading. Measured on 23 December in Firefox on Christoffer's PC: first picture after 12.2 s, live 10.1 s.
+- Loading. Measured on 23 December in Firefox on Christoffer's PC: first picture after 9.7 to 9.9 s, live 10.1 s (live measured earlier the same day).
 - Northern lights cost 1.95 ms per megapixel a frame, live 0.59. On his screen that is about 9 ms against 3; 165 Hz allows 6.
 - The measuring tool (tools/perf.mjs) can miss programs when one is very slow: it waits only 3 s for the next. 7 s finds them all.
 - Speed in each kind of weather, Chrome and WebKit, and a real phone: not measured or tried yet.
