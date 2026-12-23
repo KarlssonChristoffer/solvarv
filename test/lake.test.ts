@@ -327,3 +327,11 @@ test("an animal that is pointed at or tapped while zoomed in is named", () => {
   point("pointerup", 300, 300, finger);
   expect(name()).toBe("Osprey");
 });
+
+test("on a phone the button for looking round stands in the middle, clear of the times of sunrise and sunset at the sides", async () => {
+  // @ts-ignore Node's own types are not among the project's.
+  const { readFileSync } = await import("node:fs");
+  const css: string = readFileSync("demo/phone-day.css", "utf8"), rule = /#b-look \{([^}]*)\}/.exec(css)![1]!;
+  expect(rule).toContain("left: 50%");
+  expect(rule).not.toMatch(/right:/);
+});
