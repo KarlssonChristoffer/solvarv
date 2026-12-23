@@ -69,7 +69,8 @@ test("the birds on the lake have their feathers close up only, also in the water
 });
 
 test("the lit side of the animals does not leap over when the sun or the moon goes round behind the camera", () => {
-  for (const [src, lamp] of [[block(WILD, "void main() "), "toSun"], [block(SWIMMERS, "vec4 swims(vec2 at) "), "lamp"]] as const) {
+  for (const [text, lamp] of [[block(WILD, "void main() "), "toSun"], [block(SWIMMERS, "vec4 swims(vec2 at) "), "lamp"]] as const) {
+    const src = text.replace(/\/\/.*$/gm, "");
     expect(src).toContain(`vec2(sideOf(${lamp}.x), ${lamp}.y) / max(far_`);
     // The raw way to it would leap. Only how far off it is may be taken from that.
     expect(src.replace(`vec2 ${lamp} =`, "").match(new RegExp(`\\b${lamp}\\b(?!\\.)`, "g"))).toEqual([lamp]);
