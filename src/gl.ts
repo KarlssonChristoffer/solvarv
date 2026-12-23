@@ -62,6 +62,12 @@ function take(host: Element) {
  * asked while any of these is still in that queue.
  */
 const queued: { gl: GL; fence: WebGLSync }[] = [];
+let made = -Infinity;
+/** If the graphics card was at work on programs a moment ago. How long a picture took then says nothing about the picture. */
+const disturbed = () => {
+  if (queued.length) made = performance.now();
+  return serial && performance.now() - made < 400;
+};
 
 function clear(): boolean {
   for (let i = queued.length - 1; i >= 0; i--) {
@@ -141,6 +147,8 @@ export function alone(): () => void {
   };
 }
 let shows = 0;
+/** If something fills the screen now and making a program would be a pause in it. */
+export const occupied = () => serial && shows > 0;
 /** The component is off the page and no longer waits for its turn. */
 export const leave = (host: Element) => { turns.delete(host); };
 
@@ -269,6 +277,7 @@ export function program(gl: GL, vertex: string, fragment: string): Program {
   // known without waiting, so the program is asked about only once it has.
   const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   if (fence) queued.push({ gl, fence });
+  made = performance.now();
   flushSoon(gl);
   let checked = false;
   const check = () => {
@@ -482,8 +491,9 @@ class Meter {
   begin() {
     if (frame.now === this.#last) return;
     const gap = frame.now - this.#last;
-    this.pacer.frame(gap, frame.goal);
     this.#last = frame.now;
+    if (disturbed()) return;
+    this.pacer.frame(gap, frame.goal);
     if (this.#busy || (this.#turn++ % 3 && gap < 50)) return;
     this.#busy = true;
     queueMicrotask(() => {
@@ -502,7 +512,7 @@ class Meter {
         }
         gl.deleteSync(sync);
         this.#busy = false;
-        this.pacer.worked(worked);
+        if (!disturbed()) this.pacer.worked(worked);
       };
       setTimeout(look, 1);
     });

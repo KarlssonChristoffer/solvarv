@@ -1,5 +1,5 @@
 import { SolvarvElement, still } from "./element.js";
-import { Asked, COVER, Loop, context, contexts, drew, fit, forget, holding, leave, measure, program, setInks, settled, size, turn, veil, type GL, type Program } from "./gl.js";
+import { Asked, COVER, Loop, context, contexts, drew, fit, forget, holding, occupied, leave, measure, program, setInks, settled, size, turn, veil, type GL, type Program } from "./gl.js";
 import { placed, tiles, within, type Frame, type Tile } from "./frame.js";
 import { DAY, moonAge, solarDay, warmth } from "./sun.js";
 
@@ -245,7 +245,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
   /** If another scene than the one in use can be drawn with. The first asking starts its preparing,
    *  on the side, and the picture goes on with the scene it has. */
   protected has(scene: string, bare = false): boolean {
-    if (this.#make || !this.#asked.may(scene, holding())) return false;
+    if (this.#make || !this.#asked.may(scene, holding()) || (occupied() && !this.#own?.programs.has(scene))) return false;
     try {
       const p = this.#brush(scene, bare)?.program;
       return this.#asked.was(scene, !!p && [p, ...p.before].every((one) => one.ready()));
