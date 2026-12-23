@@ -40,6 +40,7 @@ const FIREFOX = process.env.FIREFOX ?? [
 
 const STOCKHOLM = { lat: 59.33, lon: 18.07, tz: "Europe/Stockholm" };
 const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
+const QUITO = { lat: -0.18, lon: -78.47, tz: "America/Guayaquil" };
 const JONKOPING = { lat: 57.78, lon: 14.16, tz: "Europe/Stockholm" };
 // The time played slowly: from `from` minutes after midnight on, `pace` minutes a second.
 const clock = (from, pace) => `{ const m = ${from} + t * ${pace}; e.setAttribute("time", String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(Math.floor(m % 60)).padStart(2, "0")); }`;
@@ -50,6 +51,11 @@ const CLEAR = { cloud: 0.04, temperature: -4, snow: 0.08, wind: 2 };
 /** Each film: where, what it starts at, and what is done to it each picture, as the body of a
  *  function of `e` (the picture), `t` (seconds in) and `day` (a function from a day number to a date). */
 const FILMS = {
+  // A high sun: the camera tilts up as it climbs and down as it sinks, turns round in good time under a sun that goes by overhead, and
+  // goes from the sun to a high moon.
+  "high-day": { ...QUITO, date: "2026-12-21", time: "05:40", seconds: 8, weather: { cloud: 0.3, wind: 3 }, each: clock(340, 95) },
+  "high-overhead": { ...QUITO, date: "2026-03-20", time: "10:20", seconds: 6, weather: { cloud: 0.2, wind: 3 }, each: clock(620, 40) },
+  "high-dusk": { ...QUITO, date: "2026-12-23", time: "17:20", seconds: 6, weather: { cloud: 0.05, wind: 2 }, each: clock(1040, 40) },
   // The camp fire by the inlet, on a still night and in a gale.
   "camp-calm": { ...STOCKHOLM, date: "2026-06-21", time: "02:10", seconds: 3, weather: { cloud: 0.04, wind: 1 }, each: `` },
   "camp-gale": { ...STOCKHOLM, date: "2026-08-12", time: "02:30", seconds: 3, weather: { cloud: 0.3, wind: 14 }, each: `` },

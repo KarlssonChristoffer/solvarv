@@ -1,3 +1,5 @@
+import { HIGHEST } from "./tilt.js";
+
 /** Turns from -0.5 to 0.5: the short way round. */
 const half = (turns: number) => turns - Math.round(turns);
 
@@ -135,8 +137,8 @@ export class Gaze {
   }
 }
 
-/** Where a look round is: which way in turns from north through east, 0 to 1, how high up in the picture its middle is, 0 to 1,
- *  and how many times larger things are, 1 to `NEAREST`. */
+/** Where a look round is: which way in turns from north through east, 0 to 1, how high up its middle is, in picture heights from the water at
+ *  one's feet, where the horizon is at 0.36 and straight up is at 1.96, and how many times larger things are, 1 to `NEAREST`. */
 export type Peeking = { turn: number; up: number; zoom: number };
 /** How far in one can zoom. */
 export const NEAREST = 8;
@@ -155,7 +157,7 @@ export class Peek {
   on = false;
   /** Which way it looks, in turns that go on past a whole one. Not a number until the camera has looked some way. */
   turn = NaN;
-  /** How high the middle of what is seen is in the picture, and how much of the picture is seen, across and up. */
+  /** How high the middle of what is seen is, in picture heights, and how much of a picture height is seen, across and up. */
   up = 0.5;
   size = 1;
   /** How fast it turns, in turns a second. */
@@ -163,6 +165,8 @@ export class Peek {
   #paces = [0, 0];
   #to = { turn: NaN, up: 0.5, size: 1 };
   #far = false;
+  /** How high the middle is when the camera looks by itself. */
+  #home = 0.5;
 
   /** Asks for another place. What is left out stays as it was asked for last. A value that is no number is left out. */
   ask(to: Partial<Peeking>) {
@@ -175,7 +179,7 @@ export class Peek {
     }
     if (fine(to.zoom)) this.#to.size = 1 / Math.min(NEAREST, Math.max(1, Number(to.zoom)));
     if (fine(to.up)) this.#to.up = Number(to.up);
-    this.#to.up = inside(this.#to.up, this.#to.size);
+    this.#to.up = this.#inside(this.#to.up, this.#to.size);
   }
   /** Begins, from the way the camera looks and the speed it turns with. */
   begin(look: number, speed: number) {
@@ -185,13 +189,21 @@ export class Peek {
     // A camera that was turning comes softly to rest a little further on.
     this.#to.turn = look + speed / DRAWN;
     this.#far = false;
-    this.#to.up = inside(this.up, this.size);
+    this.#to.up = this.#inside(this.up, this.size);
     this.#to.size = this.size;
   }
   /** Ends: it zooms out, and the turn is the camera's again. */
   end() {
     this.on = this.#far = false;
-    this.#to = { turn: NaN, up: 0.5, size: 1 };
+    this.#to = { turn: NaN, up: this.#home, size: 1 };
+  }
+  /** The camera tilts by itself, with the middle of what it sees so high. While one looks round it does not matter. On the way back it is gone along with. */
+  tilts(home: number) {
+    if (!this.on) {
+      this.up += home - this.#home;
+      this.#to.up = home;
+    }
+    this.#home = home;
   }
   /** The camera has a way to look, which it did not have when this began. */
   from(look: number) {
@@ -244,7 +256,7 @@ export class Peek {
     }
     this.size = Math.min(1, Math.max(1 / NEAREST, this.size));
     // The frame never leaves the picture, on the way there either.
-    this.up = inside(this.up, this.size);
+    this.up = this.#inside(this.up, this.size);
     if (this.on) {
       // After many turns it starts again from near 0, as the camera does.
       if (Math.abs(this.turn) > 16) {
@@ -255,11 +267,13 @@ export class Peek {
     }
     return more;
   }
+  /** The nearest place for the middle of what is seen that keeps all of it between the water at one's feet and straight up, or as far up as
+   *  the camera looks by itself. */
+  #inside(up: number, size: number): number { return Math.min(Math.max(HIGHEST, this.#home + 0.5) - size / 2, Math.max(size / 2, up)); }
   /** Where it is, as those who ask are told. */
   get at(): Peeking {
     const turn = Number.isNaN(this.turn) ? this.#to.turn || 0 : this.turn;
     return { turn: ((turn % 1) + 1) % 1, up: this.up, zoom: 1 / this.size };
   }
 }
-/** The nearest place for the middle of what is seen that keeps all of it in the picture. */
-const inside = (up: number, size: number) => Math.min(1 - size / 2, Math.max(size / 2, up));
+

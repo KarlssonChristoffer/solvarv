@@ -1,11 +1,14 @@
 import { beforeAll, expect, test } from "vitest";
-import { COLUMNS, cover, crests, FALLS, GOES_ON, LOW, Peaks, STRIPS, lowestSun, peaksAt, upOf } from "../src/peaks";
+import { COLUMNS, cover, crests, FALLS, GOES_ON, LOW, Peaks, STRIPS, lowestSun, peaksAt } from "../src/peaks";
+import { sunUpAt } from "../src/tilt";
 import { FAR, LANDSCAPE } from "../src/scene-day";
 import { HORIZON, parseDay, solarDay, sunDay, type Place } from "../src/sun";
 
 // The hills are worked out here by the shader's own lines, turned into JavaScript: with numbers copied into a test,
 // the test would go on passing after the picture had changed.
-const ROUND = 6.4, SHORE = 0.36, CEILING = 0.93, TREES = 1;
+const ROUND = 6.4, SHORE = 0.36, TREES = 1;
+/** How high over the horizon the sun is in the picture. */
+const upOf = (a: number) => sunUpAt(a) - SHORE;
 const js = (glsl: string) => glsl.replace(/\/\/.*/g, "").replace(/\bfloat\(/g, "(").replace(/\b(float|int|bool|vec[234]) (?=\w)/g, "let ").replace(/\.x\b/g, "[0]").replace(/\.y\b/g, "[1]").replace(/\.z\b/g, "[2]").replace(/\.w\b/g, "[3]").replace(/\bvec[234]\(/g, "V(");
 function body(name: string) {
   const from = FAR.search(new RegExp(`^(float|vec2|vec3|vec4) ${name}\\(`, "m"));
@@ -25,12 +28,12 @@ const MATHS = `
   const mod = (a, b) => a - b * Math.floor(a / b), mix = (a, b, t) => a + (b - a) * t, step = (e, x) => x < e ? 0 : 1, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const degrees = (x) => x * 180 / Math.PI, asin = Math.asin;
   const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const SPAN = ${ROUND} / 1.15, uCeil = ${CEILING}, uPeak = [1, 1, 1, 1], SHORE = ${SHORE}, uYear = [0, 0, 0, 0], uLand = [0, ${TREES}, 0, 0], broad = 0.24;
+  const SPAN = ${ROUND} / 1.15, uPeak = [1, 1, 1, 1], SHORE = ${SHORE}, uYear = [0, 0, 0, 0], uLand = [0, ${TREES}, 0, 0], broad = 0.24;
   let foot_ = 0, bay_ = 0, wet_ = 0, fore_ = false; const TAU = 2 * Math.PI, sin = Math.sin; const V = (...v) => v, ISLE_A = 0.83, ISLE_B = 0.14;
   function hash(p) { let x = f32(fract(f32(p[0] * 123.34))), y = f32(fract(f32(p[1] * 456.21))); const d = f32(x * (x + 45.32) + y * (y + 45.32)); x = f32(x + d); y = f32(y + d); return fract(f32(x * y)); }
 `;
 // Every function but the ridges' own is left as it is. That one ends in a vector times a number, which is taken apart.
-const ridges = () => body("ridges").replace(/return V\((.*?)\) \* (\(uCeil.*);/, "return [$1].map((h) => h * $2);");
+const ridges = () => body("ridges").replace(/return V\((.*?)\) \* (mix\(1\.0, smoothstep.*);/, "return [$1].map((h) => h * $2);");
 const parts = ["steps_", "oneR", "hillR", "outR", "awayR", "nearR", "bayR", "pointR", "groundR", "rowOf_", "standR", "northR", "planted"].map(body).join("\n");
 const tallest = new Function("t", `${MATHS}${parts}\n${ridges()}
   ${line("vec3 hills = ")} ${line("float h0 = ")} ${line("float h1 = ")}
@@ -44,12 +47,11 @@ const STOCKHOLM: Place = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" 
 const sunk = (() => {
   const place = /sun = vec2\(onScreen\(sunTurn\(uMinute\)\), (.*)\);/.exec(LANDSCAPE)![1]!;
   const how = /sunk = (.*);/.exec(FAR)![1]!, hidden = /hidden = max\((smoothstep\(.*?\)), shut_\);/.exec(FAR)![1]!;
-  return new Function("a", "t", "uTop", "uLat", `${MATHS}${parts}\n${ridges()}
-    const heightOf = (a) => SHORE + (a + 0.833) / uTop * (uCeil - SHORE);
+  return new Function("a", "t", "uLat", `${MATHS}${parts}\n${ridges()}
+    const DEGREE = ${ROUND} / 360, heightOf = ${/float heightOf\(float a\) \{ return (.*?); \}/.exec(LANDSCAPE)![1]!.replace(/^/, "(a) => ")};
     let ts = t, there = ridges(t), sun = [0, ${js(place)}], sunk = ${js(how)};
-    return { sunk, hidden: ${js(hidden)} };`) as (a: number, t: number, top: number, lat: number[]) => { sunk: number; hidden: number };
+    return { sunk, hidden: ${js(hidden)} };`) as (a: number, t: number, lat: number[]) => { sunk: number; hidden: number };
 })();
-const top = (p: Place) => 90 - Math.max(0, Math.abs(p.lat) - 23.44);
 const lat = (p: Place) => [Math.sin((p.lat * Math.PI) / 180), Math.cos((p.lat * Math.PI) / 180)];
 /** The top of the high ground in each column of a strip, as it was worked out, up from the horizon. */
 const peaks = new Peaks();
@@ -154,7 +156,7 @@ test("no high ground stands where the sun rises or sets, from 55 north to 61", (
       const h = mountains(d, latitude);
       if (h <= 0.0185) continue;
       // What stands higher there than the hills do is under the path of the sun on every day of the year.
-      const sun = upOf(lowestSun(latitude, d > 180 ? 360 - d : d), latitude) - HALF_SUN;
+      const sun = upOf(lowestSun(latitude, d > 180 ? 360 - d : d)) - HALF_SUN;
       expect(sun - h, `${latitude} north, ${d.toFixed(1)} degrees from north, ${h.toFixed(3)} high`).toBeGreaterThan(0);
     }
   }
@@ -170,7 +172,7 @@ test("no summit is cut off flat by the top of the picture it is worked out in", 
 test("the south is low enough for the winter sun at every latitude, and has one mountain where there is room for it", () => {
   for (const latitude of [45, 55, 57, 58.4, 59.33, 60, 61, 62, 63, 64, 65, 66, 67.85, 70]) for (let d = 160; d < 210; d += 0.25) {
     const h = mountains(d, latitude);
-    if (h > 0.0185) expect(upOf(lowestSun(latitude, 360 - d > 180 ? d : 360 - d), latitude) - HALF_SUN - h, `${latitude} north, ${d} from north`).toBeGreaterThan(0);
+    if (h > 0.0185) expect(upOf(lowestSun(latitude, 360 - d > 180 ? d : 360 - d)) - HALF_SUN - h, `${latitude} north, ${d} from north`).toBeGreaterThan(0);
   }
   const at = (d: number) => mountains(d, STOCKHOLM.lat), all = Array.from({ length: 200 }, (_, i) => 165 + i / 5), peak = all.reduce((a, b) => (at(b) > at(a) ? b : a));
   expect(at(peak)).toBeGreaterThan(0.048);
@@ -210,7 +212,7 @@ test("in Kiruna the midsummer sun comes down in the north-west and stands free d
   const behind: number[] = [];
   for (let after = 480; after <= 960; after += 1) {
     const { a, t } = sunAt("2026-06-20", KIRUNA, after), from = t * 360;
-    if (upOf(a, KIRUNA.lat) < mountains(from, KIRUNA.lat)) behind.push(after - 720);
+    if (upOf(a) < mountains(from, KIRUNA.lat)) behind.push(after - 720);
   }
   // Minutes after the sun is lowest.
   expect(Math.min(...behind)).toBeGreaterThan(15);
@@ -220,7 +222,7 @@ test("in Kiruna the midsummer sun comes down in the north-west and stands free d
 let skyline: Float32Array[] | undefined;
 /** What the wall leaves of the midsummer sun so many minutes after it is lowest. */
 function passing(p: Place, after: number) {
-  const { a, t } = sunAt("2026-06-20", p, 720 + after), up = upOf(a, p.lat) - 0.014 * (1 - Math.min(1, Math.max(0, (a + 0.833) / 1.833)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, (a + 0.833) / 1.833))));
+  const { a, t } = sunAt("2026-06-20", p, 720 + after), up = upOf(a) - 0.014 * (1 - Math.min(1, Math.max(0, (a + 0.833) / 1.833)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, (a + 0.833) / 1.833))));
   return { ...cover((skyline ??= crests(peaks.pixels)), peaksAt(p.lat), t, up, 0.034, HALF_SUN), a };
 }
 
@@ -256,7 +258,7 @@ test("the shader dims the sun by what is really covered, and never the disc itse
 test("where the noon sun stands in the north, the mountains are under it", () => {
   for (const latitude of [-20, -33.87, -41, -45, -54.8]) for (let d = -33; d <= 33; d += 0.5) {
     const h = mountains((d + 360) % 360, latitude);
-    if (h > 0.0185) expect(upOf(lowestSun(latitude, Math.abs(d)), latitude) - h, `${latitude}, ${d} from north`).toBeGreaterThan(0);
+    if (h > 0.0185) expect(upOf(lowestSun(latitude, Math.abs(d))) - h, `${latitude}, ${d} from north`).toBeGreaterThan(0);
   }
 });
 
@@ -264,7 +266,7 @@ test("the midnight sun in Kiruna is never hidden by the hills", () => {
   for (let after = 0; after < 1440; after += 5) {
     const { a, t } = sunAt("2026-06-20", KIRUNA, after);
     expect(a).toBeGreaterThan(HORIZON);
-    expect(sunk(a, t, top(KIRUNA), lat(KIRUNA)).hidden, `${after} minutes after noon, ${a.toFixed(2)} degrees up`).toBe(0);
+    expect(sunk(a, t, lat(KIRUNA)).hidden, `${after} minutes after noon, ${a.toFixed(2)} degrees up`).toBe(0);
   }
 });
 
@@ -275,7 +277,7 @@ test("in Stockholm the last of the sun goes behind the hills within a few minute
     let gone = NaN;
     for (let m = noon + 60; m < noon + 700 && Number.isNaN(gone); m += 0.5) {
       const { a, t } = sunAt(day, STOCKHOLM, m - noon);
-      if (sunk(a, t, top(STOCKHOLM), lat(STOCKHOLM)).sunk >= 0.034 / 1.22) gone = m;
+      if (sunk(a, t, lat(STOCKHOLM)).sunk >= 0.034 / 1.22) gone = m;
     }
     expect(Math.abs(gone - set), `${day}: gone ${(gone - set).toFixed(1)} minutes after`).toBeLessThanOrEqual(6);
   }
@@ -307,7 +309,7 @@ test("the fjäll in the east stands in the far north only, with a high summit to
     for (let m = -720; m < 0; m += 2) {
       const { a, t } = sunAt(day, KIRUNA, m);
       if (a < HORIZON || t < 0.105 || t > 0.33) continue;
-      const { part } = cover(lines, peaksAt(KIRUNA.lat), t, upOf(a, KIRUNA.lat), 0.034, HALF_SUN);
+      const { part } = cover(lines, peaksAt(KIRUNA.lat), t, upOf(a), 0.034, HALF_SUN);
       if (part > 0.9) hid += 2; else if (part < 0.5 && Number.isNaN(first)) first = m;
     }
     expect(hid, day).toBeLessThan(210);
@@ -315,7 +317,7 @@ test("the fjäll in the east stands in the far north only, with a high summit to
   }
   expect(seen).toBeGreaterThan(2);
   const valley = sunAt("2026-09-22", KIRUNA, 0) && Array.from({ length: 200 }, (_, i) => sunAt("2026-09-22", KIRUNA, -420 + i)).find((s) => s.a > 0.5)!;
-  expect(cover(lines, peaksAt(KIRUNA.lat), valley.t, upOf(valley.a, KIRUNA.lat), 0.034, HALF_SUN).part).toBeLessThan(0.5);
+  expect(cover(lines, peaksAt(KIRUNA.lat), valley.t, upOf(valley.a), 0.034, HALF_SUN).part).toBeLessThan(0.5);
 });
 
 test("each strip of the mountains is read to a little under its top, where nothing stands, so the foot of the next one does not show as a line in the sky", () => {

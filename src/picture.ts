@@ -355,7 +355,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
     /** Draws a scene to a sheet: the picture, or when one has zoomed in each part of it that is read. */
     const fill = (p: Program, glass: boolean) => {
       if (!plan) return paint(p, null);
-      paint(p, plan.whole);
+      if (plan.whole !== plan.seen) paint(p, plan.whole);
       if (glass && plan.glass) paint(p, plan.glass);
       paint(p, plan.seen);
       gl.viewport(0, 0, w, h);

@@ -33,7 +33,7 @@ vec3 seenSun(float low_) {
     if (low_ > 0.0) got.z += textureLod(uScene, WHOLE(sun + to * 0.045 * k), 5.0 - uFar).a / 14.0;
     all += w;
   }
-  return vec3(got.x, got.y / all, smoothstep(0.02, 0.4, got.z)) * step(abs(sun.x - 0.5), 0.5) * step(sun.y, 1.0);
+  return vec3(got.x, got.y / all, smoothstep(0.02, 0.4, got.z)) * isSeen(sun);
 }
 vec3 sunlight(vec3 c) {
   hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
@@ -69,7 +69,7 @@ vec3 sunlight(vec3 c) {
       float t = (float(i) + jit) / 36.0;
       vec2 at = mix(vAt, sun, t);
       float w = 0.6 + 0.8 * t;
-      got += w * textureLod(uScene, WHOLE(at), lod - uFar).a * step(abs(at.x - 0.5), 0.5) * step(at.y, 1.0);
+      got += w * textureLod(uScene, WHOLE(at), lod - uFar).a * isSeen(at);
       all += w;
     }
     open_ = 1.0 - got / all;
@@ -166,7 +166,7 @@ vec3 sunlight(vec3 c) {
   // piece of a rainbow on both sides of it, 22 degrees away.
   float ice = uYear.x * max(uLand.x, 0.35) * low_ * (1.0 - smoothstep(0.3, 0.7, uDeck.x)) * (1.0 - smoothstep(0.3, 0.6, uFall.z)) * smoothstep(SHORE + 0.004, SHORE + 0.05, vAt.y) * (1.0 - stands) * (1.0 - uAgainst);
   if (ice > 0.01) {
-    float tall = off.y > 0.0 ? 5.0 : 9.0, ring = 22.0 / uTop * (uCeil - SHORE), side = abs(off.x) / ring - 1.0;
+    float tall = off.y > 0.0 ? 5.0 : 9.0, ring = 22.0 * DEGREE, side = abs(off.x) / ring - 1.0;
     c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - gold * ice * smoothstep(-2.5, 0.0, a) * bell(off.x / (0.011 + 0.03 * abs(off.y))) * exp(-abs(off.y) * tall) * 0.5);
     float dog = side < 0.0 ? bell(side / 0.03) : exp(-side / 0.09), high_ = bell(off.y / 0.022);
     vec3 bow = mix(vec3(1.0, 0.42, 0.2), mix(vec3(1.0, 0.86, 0.5), vec3(0.8, 0.92, 1.0), smoothstep(0.03, 0.14, side)), smoothstep(-0.03, 0.03, side));

@@ -9,7 +9,9 @@
 
 /** What is seen: its lower left corner, and how much of the picture it is, across and up. `glass` is what the water in it mirrors, from
  *  its lower left to its upper right corner, or null without water in sight. */
-export type Frame = { x: number; y: number; size: number; glass: [number, number, number, number] | null };
+/** `all` is what is seen when one has not zoomed in: all of the picture, or more than that when the camera has tilted up to a high
+ *  sun, and then there is more of it to both sides and over it. */
+export type Frame = { x: number; y: number; size: number; glass: [number, number, number, number] | null; all?: { x: number; y: number; size: number } };
 export type Tile = {
   /** Where it lies on the sheet, in pixels: from the left, from below, width and height. */
   at: [number, number, number, number];
@@ -18,7 +20,7 @@ export type Tile = {
   /** How many of its pixels go on one of a picture that is not zoomed, up and down. */
   dense: number;
 };
-/** `screen` is what is seen as it is on the screen, and `seen` the same on a sheet. */
+/** `screen` is what is seen as it is on the screen, and `seen` the same on a sheet. When all of the picture is seen `whole` is that tile too. */
 export type Tiles = { w: number; h: number; screen: Tile; seen: Tile; whole: Tile; glass: Tile | null };
 
 /** Pixels between the tiles, so that the blurred copies of one do not take in another. */
@@ -34,11 +36,17 @@ export const coarser = (zoom: number) => { const l = Math.log2(Math.max(1, zoom)
 
 /** Lays the tiles out for a picture of `w` by `h` pixels. */
 export function tiles(w: number, h: number, frame: Frame): Tiles {
-  const part = Math.min(1, Math.max(WHOLE, LEAST / h)), small: [number, number] = [Math.max(1, Math.round(w * part)), Math.max(1, Math.round(h * part))];
+  const { x, y, size } = frame.all ?? { x: 0, y: 0, size: 1 };
+  if (frame.all && frame.size === size) {
+    // Nothing that is read lies outside of what is seen.
+    const one: Tile = { at: [0, 0, w, h], of: [x, y, size, size], dense: 1 / size };
+    return { w, h, screen: one, seen: one, whole: one, glass: null };
+  }
+  const part = Math.min(1, Math.max(WHOLE, LEAST * size / h)), small: [number, number] = [Math.max(1, Math.round(w * part)), Math.max(1, Math.round(h * part))];
   const over = h + GAP, room: [number, number] = [Math.round(w * ACROSS), Math.round(h * UP)];
   const screen: Tile = { at: [0, 0, w, h], of: [frame.x, frame.y, frame.size, frame.size], dense: 1 / frame.size };
   const less = coarser(1 / frame.size), seen: Tile = { at: [0, 0, Math.round(w * less), Math.round(h * less)], of: screen.of, dense: less / frame.size };
-  const whole: Tile = { at: [0, over, ...small], of: [0, 0, 1, 1], dense: small[1] / h };
+  const whole: Tile = { at: [0, over, ...small], of: [x, y, size, size], dense: small[1] / h / size };
   let glass: Tile | null = null;
   if (frame.glass) {
     const [x0, y0, x1, y1] = frame.glass, wide = x1 - x0, high = y1 - y0;
@@ -68,6 +76,9 @@ export const FRAME = `uniform vec4 uFrame, uHere, uHereIn, uWhole, uWholeIn, uGl
 uniform vec2 uGlassFar, uSheet; uniform float uFar, uDot;
 #define HERE(p) clamp(uHere.xy + (p) * uHere.zw, uHereIn.xy, uHereIn.zw)
 #define WHOLE(p) clamp(uWhole.xy + (p) * uWhole.zw, uWholeIn.xy, uWholeIn.zw)
+// Where a place in the picture is in all that is seen of it when one has not zoomed in, 0 to 1 across and up, and 1 if it is there at all.
+vec2 onSheet(vec2 p) { return (uWhole.xy + p * uWhole.zw - uWholeIn.xy) / (uWholeIn.zw - uWholeIn.xy); }
+float isSeen(vec2 p) { vec2 at = onSheet(p); return step(abs(at.x - 0.5), 0.5) * step(at.y, 1.0); }
 vec3 mirrored(vec2 p) {
   vec2 u = uGlass.xy + p * uGlass.zw;
   return all(greaterThanEqual(u, uGlassIn.xy)) && all(lessThanEqual(u, uGlassIn.zw)) ? vec3(u, uGlassFar.x) : vec3(WHOLE(p), uGlassFar.y);

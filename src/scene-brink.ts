@@ -135,10 +135,11 @@ float low_;
 void lamps(float mid) {
   bool bySun = a > -4.0;
   vec2 l = bySun ? sun : uLuna.xy;
-  float up_ = radians(max((l.y - SHORE) / (uCeil - SHORE) * uTop, 0.0)), aside = (l.x - 0.5) * uWide / F_ + (fract(turnAt(0.5) - mid + 0.5) - 0.5) * TAU;
+  float up_ = radians(max(degreesAt(l.y), 0.0)), aside = (l.x - 0.5) * uWide / F_ + (fract(turnAt(0.5) - mid + 0.5) - 0.5) * TAU;
   lamp_ = vec3(sin(aside) * cos(up_), sin(up_) + 0.02, cos(aside) * cos(up_));
   low_ = smoothstep(-1.5, 0.5, a) * (1.0 - smoothstep(9.0, 26.0, a)) * (1.0 - 0.8 * hidden) * (1.0 - 0.85 * veil);
-  vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.80, 0.86, 0.96), 0.65) * uLuna.z * (1.0 - day) * (1.0 - 0.8 * veil);
+  // The way to the light turns from the sun to the moon at once, so the moon's light comes only after that. The sun's has gone by then.
+  vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.80, 0.86, 0.96), 0.65) * uLuna.z * (1.0 - day) * (1.0 - smoothstep(-6.0, -4.0, a)) * (1.0 - 0.8 * veil);
   beam_ = key + silver * 0.75;
   glow_ = mix(uDusk * vec3(1.2, 0.8, 0.5), vec3(1.0, 0.94, 0.8), smoothstep(0.0, 14.0, a)) * low_ + silver * 0.3;
 }

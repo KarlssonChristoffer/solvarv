@@ -63,7 +63,7 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   // The snow lies under the trees, so where the forest is it is darker, more in some places than in others.
   snows *= 1.0 - (1.0 - warm_) * (1.0 - smoothstep(0.035, 0.075, up_ + 0.04 * (noise(vec2(X * 70.0, h * 160.0)) - 0.5))) * (0.62 + 0.22 * grain);
   // The ways to the sun and to the moon: across, up and toward the eye.
-  float sunX = (sunTurn(uMinute) - t) * TAU, sunUp = radians(max(a, 0.0)), moonX = (uLuna.x - p.x) * uWide / ROUND * TAU, moonUp = radians(max((uLuna.y - SHORE) / (uCeil - SHORE) * uTop, 0.0));
+  float sunX = (sunTurn(uMinute) - t) * TAU, sunUp = radians(max(a, 0.0)), moonX = (uLuna.x - p.x) * uWide / ROUND * TAU, moonUp = radians(max(degreesAt(uLuna.y), 0.0));
   float bySun = max(dot(n, vec3(sin(sunX) * cos(sunUp), sin(sunUp), -cos(sunX) * cos(sunUp))), 0.0), byMoon = max(dot(n, vec3(sin(moonX) * cos(moonUp), sin(moonUp), -cos(moonX) * cos(moonUp))), 0.0);
   float open_ = (0.2 + 1.05 * n.y) * (1.0 - 0.6 * deep_);
   vec3 stuff = mix(ground, vec3(0.86, 0.9, 0.96), snows), ink = stuff * (amb * open_ * 1.15 + key * bySun * 1.25);

@@ -3,7 +3,7 @@ import { SKERRIES } from "../src/scene-day";
 import { BENT_PINES, HUMPS, humpAt, ISLES_AT, ISLES_REACH, ISLETS, RESTING, rockAt } from "../src/scene-islets";
 import { HORIZON, parseDay, solarDay, sunDay, type Place } from "../src/sun";
 
-const SHORE = 0.36, CEILING = 0.93, ROUND = 6.4, LIMIT = 0.018, HEAD_UP = 0.065, rock = rockAt;
+const ROUND = 6.4, LIMIT = 0.018, HEAD_UP = 0.065, rock = rockAt;
 const LINE = Array.from({ length: 401 }, (_, n) => n / 200 - 1);
 /** How high over the horizon the rock stands that way, with the head as far down as it goes: then it stands highest. */
 const over = (turn: number) => Math.max(0, ...ISLETS.map((o, i) => { const u = ((turn - o.turn) * ROUND) / o.half; return Math.abs(u) > 1 ? 0 : rock(i, u) - o.deep * (1 - HEAD_UP); }));
@@ -12,11 +12,11 @@ const STOCKHOLM: Place = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" 
 function sunAt(day: string, p: Place, after: number) {
   const { declination: dec } = solarDay(parseDay(day), p), h = (after / 1440) * 2 * Math.PI, lat = (p.lat * Math.PI) / 180;
   const a = (Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(h)) * 180) / Math.PI;
-  const k = Math.min(1, Math.max(0, (a + 0.833) / 1.833)), top = 90 - Math.max(0, p.lat - 23.44);
+  const k = Math.min(1, Math.max(0, (a + 0.833) / 1.833));
   return {
     a, t: (0.5 + Math.atan2(Math.sin(h), Math.sin(lat) * Math.cos(h) - Math.cos(lat) * Math.tan(dec)) / (2 * Math.PI) + 1) % 1,
     // As light() has it, over the horizon.
-    y: ((a + 0.833) / top) * (CEILING - SHORE) - 0.014 * (1 - k * k * (3 - 2 * k)),
+    y: ((a + 0.833) * ROUND) / 360 - 0.014 * (1 - k * k * (3 - 2 * k)),
   };
 }
 /** The sun as it is drawn low down: how far from its middle to its edge, across and up. */

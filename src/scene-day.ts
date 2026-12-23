@@ -25,7 +25,7 @@ import { GROWN_TREES } from "./trees.js";
  *  against the sky, as a height. */
 const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
-${FRAME}uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
+${FRAME}uniform float uMinute, uTime, uWide, uPath, uPixel;
 ${SWING}
 // uShut: how much of the sun the mountains cover, from its middle to the middle of what is left of it, and how much of the moon they
 // cover. uAgainst is how much the sun's light comes from behind something tall.
@@ -68,14 +68,18 @@ float a, day, dark, lights, K, edge, veil;
 float hidden = 0.0;
 vec2 sun;
 
-float heightOf(float a) { return SHORE + (a + 0.833) / uTop * (uCeil - SHORE); }
+// Once round the horizon is ROUND picture heights, and a degree up is as far as a degree to the side: DEGREE. So everything in
+// the sky stands as high over the shore as it does out of doors.
+const float ROUND = 6.4, DEGREE = ROUND / 360.0;
+float heightOf(float a) { return SHORE + (a + 0.833) * DEGREE; }
+// How many degrees over the horizon a height in the picture is.
+float degreesAt(float y) { return (y - SHORE) / DEGREE; }
 // The camera turns to follow the sun. uLook is the way it faces, in picture heights round the
 // horizon from north through east, and it goes on past a whole turn instead of starting again at 0, so
-// what drifts (water, clouds, rain) never jumps. ROUND picture heights are once round.
+// what drifts (water, clouds, rain) never jumps.
 uniform float uLook;
 // How far the wind has carried the waves over the lake, east and north.
 uniform vec2 uWave;
-const float ROUND = 6.4;
 // The way one looks at x across the picture, 0 to 1 round the horizon from north through east.
 float turnAt(float x) { return fract(uLook / ROUND + (x - 0.5) * uWide / ROUND); }
 // Where across the picture, 0 to 1, a thing is that stands that way, the nearest way round.
@@ -883,7 +887,8 @@ float castBy(vec2 lamp, vec2 p) {
 // What the eye sees where a lamp in the sky stands: its light past the clouds and the hills in front of it. One
 // that stands outside the picture is taken to shine.
 vec3 seenAt(vec2 lamp) {
-  float in_ = (1.0 - smoothstep(0.47, 0.5, abs(lamp.x - 0.5))) * (1.0 - smoothstep(0.96, 0.99, lamp.y));
+  vec2 at_ = onSheet(lamp);
+  float in_ = (1.0 - smoothstep(0.47, 0.5, abs(at_.x - 0.5))) * (1.0 - smoothstep(0.96, 0.99, at_.y));
   return in_ <= 0.0 ? vec3(1.0) : mix(vec3(1.0), textureLod(uSky, WHOLE(lamp), 4.0 - uFar).rgb, in_);
 }
 // How open a place is, past what stands on the headland.
@@ -1008,7 +1013,7 @@ void main() {
   if (eye.y - SHORE < 0.14) edge = uPixel * (1.0 + soft * 4.0);
   // Birds fly in front of the sky and the far shore, and still water mirrors them. They are a picture
   // of their own, which is empty when none are in sight.
-  vec4 fowl = textureLod(uFowl, look_.xy, 0.0) * (water ? 0.7 * mirror * (1.0 - 0.7 * ruffle) : 1.0) * step(abs(eye.y - 0.5), 0.5);
+  vec4 fowl = textureLod(uFowl, look_.xy, 0.0) * (water ? 0.7 * mirror * (1.0 - 0.7 * ruffle) : 1.0) * step(0.0, eye.y);
   c = c * (1.0 - fowl.a) + fowl.rgb;
   shimmer = vec3(0.0);
   if (water && lights > 0.0) {
@@ -1260,25 +1265,21 @@ void main() {
   vec4 wild_ = textureLod(uWild, HERE(p), 0.0);
   c = c * (1.0 - wild_.a) + wild_.rgb * (1.0 - 0.6 * bolt.x);
   stands = max(stands, wild_.a);
-  // The sun's path, by the way one looks: the minute the sun stands that way, worked out backward
-  // from its bearing. In the tropics it can stand the same way twice in a day, so both answers are tried.
-  float al = (turnAt(vAt.x) - 0.5) * TAU, sa = sin(al), ca = cos(al), slant = uDec.x / uDec.y * uLat.y;
-  float R = max(length(vec2(ca, sa * uLat.x)), 1e-5), th = atan(sa * uLat.x, ca), k = -sa * slant / R, as_ = asin(clamp(k, -1.0, 1.0));
-  float line = 0.0, trail = 0.0;
-  for (int i = 0; i < 2; i++) {
-    float H = i == 0 ? th + as_ : th + 3.1415927 - as_;
-    // The other answer has the sun the opposite way.
-    float ok = step(abs(k), 1.0) * step(0.999, cos(atan(sin(H), uLat.x * cos(H) - slant) - al));
-    float m = mod(uNoon + H / TAU * 1440.0, 1440.0), h = heightOf(sunAt(m));
-    float tilt = dFdx(h) / uPixel, off = abs(vAt.y - h) / uPixel / sqrt(1.0 + tilt * tilt);
-    float hour = floor(m / 60.0 + 0.5) * 60.0, bead = heightOf(sunAt(hour));
-    float ring = length(vec2((vAt.x - onScreen(sunTurn(hour))) * uWide, vAt.y - bead)) / uPixel;
-    float gone = uMinute - m, behind = step(0.0, gone) * exp(-gone / 260.0) * smoothstep(-2.0, 0.0, a);
-    float mark = (1.0 - smoothstep(0.5, 1.5, off)) * (0.22 + 0.6 * behind) + exp(-off * 0.32) * 0.28 * behind;
-    mark = ok * max(mark * smoothstep(SHORE - 0.002, SHORE + 0.004, h), (1.0 - smoothstep(1.3, 2.3, ring)) * 0.85 * smoothstep(SHORE, SHORE + 0.004, bead));
-    trail = mix(trail, behind, step(line, mark));
-    line = max(line, mark);
-  }
+  // The sun's path. Round the sky's pole the sun keeps the same distance all day, so a place in the sky is on its path when it is as
+  // far from there. That holds where the path is level and where it goes straight up, as it does on the equator. The hour angle
+  // of the place says when the sun is there, or nearest to it.
+  float az_ = turnAt(vAt.x) * TAU, el_ = radians(degreesAt(vAt.y) - 0.833), flat_ = cos(el_) * cos(az_);
+  float from_path = uLat.x * sin(el_) + uLat.y * flat_ - uDec.x;
+  vec2 grows = vec2(dFdx(from_path) / dFdx(vAt.x * uWide), dFdy(from_path) / dFdy(vAt.y));
+  float off = abs(from_path) / max(length(grows), 1e-5) / uPixel;
+  float m = mod(uNoon + atan(-cos(el_) * sin(az_), uLat.y * sin(el_) - uLat.x * flat_) / TAU * 1440.0, 1440.0);
+  float hour = floor(m / 60.0 + 0.5) * 60.0, bead = heightOf(sunAt(hour));
+  float ring = length(vec2((vAt.x - onScreen(sunTurn(hour))) * uWide, vAt.y - bead)) / uPixel;
+  float gone = uMinute - m, trail = step(0.0, gone) * exp(-gone / 260.0) * smoothstep(-2.0, 0.0, a);
+  float line = (1.0 - smoothstep(0.5, 1.5, off)) * (0.22 + 0.6 * trail) + exp(-off * 0.32) * 0.28 * trail;
+  // Straight up is the end of the sky: over it the same path would come once more, seen from behind.
+  line *= 1.0 - smoothstep(-0.5, 0.5, (el_ - 1.5707963) / fwidth(el_));
+  line = max(line * smoothstep(SHORE - 0.002, SHORE + 0.004, vAt.y), (1.0 - smoothstep(1.3, 2.3, ring)) * 0.85 * smoothstep(SHORE, SHORE + 0.004, bead));
   float clear = smoothstep(0.036, 0.06, length((vAt - sun) * vec2(uWide, 1.0)));
   c = mix(c, mix(vec3(1.0), uDay + 0.1, 0.35 * trail), line * clear * uPath);
 

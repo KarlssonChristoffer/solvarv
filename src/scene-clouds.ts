@@ -372,7 +372,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   // the sun, red on the outside. uRoam.w is how much there is of it, with rain falling and the sun
   // out and low. It is strongest near the ground, where the rain is, and paler over clouds.
   if (uRoam.w > 0.003) {
-    float az = (p.x - sun.x) * uWide / ROUND * TAU, el = radians((p.y - SHORE) / max(uCeil - SHORE, 0.01) * uTop - 0.833), sa = radians(a);
+    float az = (p.x - sun.x) * uWide / ROUND * TAU, el = radians(degreesAt(p.y) - 0.833), sa = radians(a);
     float away = degrees(acos(clamp(-sin(el) * sin(sa) - cos(el) * cos(sa) * cos(az), -1.0, 1.0)));
     float t = (away - 40.2) / 2.3;
     if (t > -6.0 && t < 1.4) {
