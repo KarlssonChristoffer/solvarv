@@ -84,6 +84,9 @@ uniform vec2 uWave;
 float turnAt(float x) { return fract(uLook / ROUND + (x - 0.5) * uWide / ROUND); }
 // Where across the picture, 0 to 1, a thing is that stands that way, the nearest way round.
 float onScreen(float turn) { return 0.5 + (fract(turn - uLook / ROUND + 0.5) - 0.5) * ROUND / uWide; }
+// How far to the side a lamp is that stands d picture heights along from here. The nearest way round, and once it is far behind the
+// camera less and less, to nothing straight behind. Its light would leap from the one side of everything to the other there.
+float sideOf(float d) { float n = d - ROUND * floor(d / ROUND + 0.5); return n * (1.0 - smoothstep(2.2, 3.2, abs(n))); }
 // A place on something flat and level, the lake or the underside of the clouds, seen at x across the
 // picture and r away: as east and north on that plane, so it stays where it is as the camera turns.
 // Drawn on this plane a pattern keeps its perspective whichever way one looks. Laid on across the
@@ -229,7 +232,7 @@ vec4 shore(vec2 p, float soft) {
   // to one side the sun stands from here, 0 right behind and 1 or -1 straight out to the right or
   // the left. Only the edge toward the sun is lit, a thin rim when the sun is behind and more the
   // further round it is. A high sun lights the tops as well.
-  float side = sin(clamp((sun.x * uWide - cape - x * K) / ROUND * TAU, -1.57, 1.57));
+  float side = sin(clamp(sideOf(sun.x * uWide - cape - x * K) / ROUND * TAU, -1.57, 1.57));
   float toSun = clamp(side * 6.0, -1.0, 1.0), behind = 1.0 - abs(side), high = smoothstep(12.0, 45.0, a);
   // Light that comes through from behind is stronger than light thrown back: the rim glows.
   float glow = 1.0 + 1.6 * behind * (1.0 - high);
@@ -527,7 +530,7 @@ vec4 home(vec2 p) {
   float trees = uLand.y * (1.0 - uLand.w);
   // The forest stands thick on both sides of the gap and thins out along the shores.
   float dense = (X < 0.0 ? smoothstep(0.05, 0.062, u) : smoothstep(0.098, 0.11, u)) * (1.0 - smoothstep(0.1, 0.15, u)) * trees;
-  float toSun = clamp((sun.x - p.x) * uWide * 3.0, -1.0, 1.0);
+  float toSun = clamp(sideOf((sun.x - p.x) * uWide) * 3.0, -1.0, 1.0);
   vec3 shade_ = mix(white, top * 1.15, 0.55), air_ = mix(low, top, 0.35);
   float rag = noise(vec2(X * 190.0, y * 300.0));
   float lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
@@ -739,8 +742,10 @@ vec4 home(vec2 p) {
     float deep = SHORE - foot, grow = inl / deep, reach = deep / max(1.0 - tall / max(tan(radians(max(a, 0.5))), 0.02) * 0.5, 0.02);
     if (grow > 1.0 && inl < reach && c.a > 0.5) {
       float xs = northOf(turnAt(sun.x)) * ROUND, across = abs((X - xs) / grow - (at - xs)) / (tall * 0.017);
+      // That is so with the sun before us. From behind us it would throw them away from us, out of sight behind the trunks.
+      float before = 1.0 - smoothstep(0.9, 1.5, abs(fract((xs - at) / ROUND + 0.5) - 0.5) * ROUND);
       // Only the nearest pines are looked at, so a shadow that goes far to the side fades out.
-      c.rgb *= 1.0 - 0.5 * lowSun * (1.0 - smoothstep(0.75, 1.2, across)) * (1.0 - smoothstep(0.6, 1.0, inl / reach)) * (1.0 - smoothstep(1.3, 1.9, abs(X - at) / cw));
+      c.rgb *= 1.0 - 0.5 * lowSun * before * (1.0 - smoothstep(0.75, 1.2, across)) * (1.0 - smoothstep(0.6, 1.0, inl / reach)) * (1.0 - smoothstep(1.3, 1.9, abs(X - at) / cw));
     }
     //back>
     //<front
