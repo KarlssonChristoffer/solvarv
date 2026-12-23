@@ -1,7 +1,7 @@
 # Solvarv: what to review, in order
 
-As of 22 December 2026. Preview with everything below: http://localhost:5186
-Live: https://solvarv.xyz (main, commit 83e012c)
+As of 23 December 2026. Preview with everything below: http://localhost:5186
+Live: https://solvarv.xyz (main, commit 498a9c2)
 
 ## How it goes to main (Christoffer, 22 December)
 
@@ -53,7 +53,16 @@ Seen on the way, small, for Christoffer to judge:
 North and south (branch claude/north-and-south, on the preview since 23 December, ab3fe1d):
 - North: one great peak behind the camp, snow, a waterfall and a wider bay that mirrors it. In Kiruna the midsummer sun goes behind it for up to 114 minutes.
 - South: the lake goes on through a gap in the forest to a distant mountain. At Stockholm it cannot be higher without hiding the midwinter sun.
-- BEING FIXED: the sun goes out like a lamp when it goes behind the mountain, leaves a pale disc and no glow over the ridge (Christoffer, 23 December).
+- The sun behind the northern mountain: the ridge now cuts the disc, the last of it throws rays, and the glow follows it behind the ridge.
+
+The water and its shores (on the preview since 23 December, 2d8eb78). Look at, in this order:
+1. Kiruna, 22 June, about 19:30, mouse left and right: the light stays under the sun and rides on the waves, and the bank slides as one piece.
+2. Kiruna, 21 June, 00:50 to 01:10: the sun going behind the mountain.
+3. Stockholm, 10 July, about 21:20, a calm sunset.
+4. A gale, rain, and the moon over still water.
+For him to judge: little glitter at noon in a light breeze; glints like scribbles on calm water under a high sun; the bank's mirror image is simple dark patches; the sun's path is brighter in front of the northern mountain than beside it (it was before too).
+Speed in Firefox at 3440x1400: first picture 12.3 s (12.2 before the water, about 10 on the live site), longest freeze 0.42 s, 88 pictures a second.
+Weak: the tests of the water mostly read its text and would miss much of what could break. Mirror images are a little too sharp on dense screens such as phones.
 
 Queued, not to be started until Christoffer says so:
 - The fog. It looks like one flat layer over the picture, hardly changes and has little depth (seen in Kiruna, 22 December, 11:38). It should lie between things: thick in the distance and thin close by, in banks that drift, thin out and close again, round the trees and over the water, and take the light of the sun, the moon and the camp fire. The horizon shows through it now as a straight line. Best after the closer shore, which gives it trees to lie among.
