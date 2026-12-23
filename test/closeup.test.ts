@@ -4,7 +4,7 @@ import { CLOSE_UP } from "../src/scene-coat";
 import { CLOSE_NEST, NEST } from "../src/scene-fen";
 import { CLOSE_FOX } from "../src/scene-frost";
 
-const { CLOSE, DEADWOOD, FLOCK, FROZEN, INSECTS, MARSH, WILD } = scenes;
+const { CLOSE, DEADWOOD, FLOCK, FROZEN, OWLS, MARSH, WILD } = scenes;
 
 /** The part of a program between the braces of what begins so. */
 const block = (src: string, begins: string) => {
@@ -26,7 +26,7 @@ test("the finer animals are for when one has zoomed in: the whole picture has no
 
 /** Each animal's own function, and the program that has it. */
 const FINE = { songs: ["perched"], owls: ["watcher"], squirrels: ["scamper"], swans: ["cob"], fowl: ["loon", "golden"], fox: ["reynard"], nest: ["osprey", "sticks"] } as const;
-const PLAIN = { WILD, INSECTS, FLOCK, FROZEN, MARSH, DEADWOOD };
+const PLAIN = { WILD, OWLS, FLOCK, FROZEN, MARSH, DEADWOOD };
 /** How much is left of a program when every call has been written out where it stands, as Windows does before it builds it. The time that takes in Firefox there
  *  grew with the square of this: 1775 took 442 ms, 3077 took 1603, 4844 took 2911 and 6993 took 6733. */
 const size = (src: string) => {
@@ -82,17 +82,17 @@ test("the simple animals stay also close up until the finer ones can be drawn wi
 });
 
 test("the birds that fly, and no others, are as they were also close up", () => {
-  expect(WILD).toContain("bool fine_ = near_by > 0.0 && (B.w < 0.5 || abs(B.x - 1.0) < 0.5);");
+  expect(WILD).toContain("bool fine_ = near_by > 0.0 && B.x < 3.5 && (B.w < 0.5 || abs(B.x - 1.0) < 0.5);");
   expect(CLOSE.songs).toContain("if (!((B.x < 0.5 || abs(B.x - 3.0) < 0.5) && B.w < 0.5)) continue;");
   expect(CLOSE.owls).toContain("if (!(abs(B.x - 2.0) < 0.5 && B.w < 0.5)) continue;");
   expect(CLOSE.squirrels).toContain("if (!(abs(B.x - 1.0) < 0.5)) continue;");
 });
 
-test("the insects are drawn by their own program and by no other", () => {
-  expect(block(WILD, "void main() ")).toContain("if (uWildB[i].x > 3.5) continue;");
-  expect(WILD).not.toContain("insect(");
-  expect(INSECTS).toContain("if (uWildB[i].x < 3.5) continue;");
-  expect(INSECTS).toContain("insect(one_, q, B.x, B.z, D.w);");
+test("the owls are apart from the others, and the insects are drawn once: with the others when there are any", () => {
+  expect(block(WILD, "void main() ")).toContain("if (abs(uWildB[i].x - 2.0) < 0.5) continue;");
+  expect(WILD).not.toContain("owl(");
+  expect(OWLS).toContain("if (abs(uWildB[i].x - 2.0) > 0.5 && (uWildB[i].x < 3.5 || uBirds > 0.5)) continue;");
+  for (const src of [WILD, OWLS]) expect(src).toContain("if (B.x > 3.5) insect(one_, q, B.x, B.z, D.w);");
 });
 
 test("the osprey stands on its nest and not over it", () => {
@@ -120,7 +120,7 @@ test("a foot of the fox that is on the snow goes back under it while the fox goe
 });
 
 test("the lit side of the animals does not leap over when the sun or the moon goes round behind the camera", () => {
-  for (const [text, lamp] of [...[WILD, INSECTS, CLOSE.songs, CLOSE.owls, CLOSE.squirrels].map((src) => [block(src, "void main() "), "toSun"]), ...[CLOSE.swans, CLOSE.fowl].map((src) => [block(src, "void main() "), "lamp"])] as [string, string][]) {
+  for (const [text, lamp] of [...[WILD, OWLS, CLOSE.songs, CLOSE.owls, CLOSE.squirrels].map((src) => [block(src, "void main() "), "toSun"]), ...[CLOSE.swans, CLOSE.fowl].map((src) => [block(src, "void main() "), "lamp"])] as [string, string][]) {
     const src = text.replace(/\/\/.*$/gm, "");
     expect(src).toContain(`vec2(sideOf(${lamp}.x), ${lamp}.y) / max(far_`);
     // The raw way to it would leap. Only how far off it is may be taken from that.

@@ -128,6 +128,10 @@ void bed(inout vec4 c, float r, float n, float show, float wool) {
 ${MIST}// Laid over the dead pines, which are behind all of this and are a picture of their own.
 vec4 fen(vec2 at, vec4 c) {
 ${ROUND_ME}  float wool = smoothstep(0.55, 0.75, uWarm) * uLand.y * (1.0 - uYear.y) * (1.0 - uYear.x);
+  // The mist farthest away is behind the pines.
+  vec4 far_ = vec4(0.0);
+  mist(far_, 34.0, 1.0, dawn);
+  c += far_ * (1.0 - c.a);
   mist(c, 21.0, 2.0, dawn);
   if (at.y < SHORE + ${f(FEN_LOW)} && uLand.y > 0.0) {
     for (int i = 0; i < 6; i++) bed(c, 19.0 - 1.15 * float(i), float(i), show, wool);
@@ -155,8 +159,13 @@ ${ROUND_ME}  float wool = smoothstep(0.55, 0.75, uWarm) * uLand.y * (1.0 - uYear
   return c;
 }
 `;
+// Where none of them is, across from the largest in metres, with room for the wind on the water and for how the eye moves.
+const PLACES = [SNAG.limbs, STUBS.limbs.filter((l) => l[0] < 0), STUBS.limbs.filter((l) => l[0] > 0)].map((all) => {
+  const across = all.flatMap((l) => [l[0], l[2]]), from = Math.min(...across) - 0.6, to = Math.max(...across) + 0.6;
+  return `abs(aside - ${f((from + to) / 2)}) > ${f((to - from) / 2)}`;
+}).join(" && ");
 /** The dead pines and the nest, which the marsh is laid over. They are apart from it so that neither takes long to build. */
-export const DEAD = "uniform vec4 uLimb[" + LIMBS.length + "];\nuniform vec2 uGirth[" + LIMBS.length + "];\n" + CLOSE_UP + GROWN + MIST + `// The dead pines, with the nest and the bird that sits on it from spring to autumn.
+export const DEAD = "uniform vec4 uLimb[" + LIMBS.length + "];\nuniform vec2 uGirth[" + LIMBS.length + "];\n" + CLOSE_UP + GROWN + `// The dead pines, with the nest and the bird that sits on it from spring to autumn.
 void snags(inout vec4 c, float round_, float show, float rip) {
   float z = ${f(SNAG.z)}, r = length(vec2(${f(SNAG.x)}, z)), y = eye_.y + way_.y * r, px = uPixel * r / F_, on = y < 0.0 ? show : 1.0, up_ = abs(y);
   // Across, as far as the way there goes round.
@@ -209,8 +218,13 @@ void snags(inout vec4 c, float round_, float show, float rip) {
 }
 vec4 dead(vec2 at) {
   vec4 c = vec4(0.0);
-${ROUND_ME}  mist(c, 34.0, 1.0, dawn);
-  snags(c, round_, show, rip);
+  // Most of the picture has none of them: nothing is worked out there, not even the light.
+  stand(at, ${f(FEN_AT)});
+  float aside = (atan(way_.x, way_.z) - atan(${f(SNAG.x)}, ${f(SNAG.z)})) * length(vec2(${f(SNAG.x)}, ${f(SNAG.z)}));
+  if (${PLACES}) return c;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
+  light();
+${ROUND_ME}  snags(c, round_, show, rip);
   return c;
 }
 `;

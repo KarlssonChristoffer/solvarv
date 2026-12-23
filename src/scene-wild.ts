@@ -352,16 +352,7 @@ void scamper(inout vec4 c, vec2 q, float run, float sits, float look, inout vec3
 }
 `;
 
-/** The animals in the trees: squirrels, small birds, crows, a woodpecker and an owl, as `wildlife.ts`
- *  places them, and the insects, as `insects.ts` does. Each is a few soft shapes in its own colours, drawn in its own measure: the nose along
- *  +x, the back along +y, its feet at 0, 0, and about 1 long.
- *  uWildA: across and up in the picture, both in picture heights, how long it is, and which way its nose points.
- *  uWildB: what it is, which side its back is, its limbs, and how much it flies or sits up.
- *  uWildC: how far the wind moves what it sits on, where that stands, that tree's own number, and how much of it shows.
- *  uWildD: the stem it is behind, from it to the stem's middle and half as wide as that, or instead of the
- *  latter, below 0, how far under the horizon the ground is where it goes among the plants, how it holds its head or tail, and its coat.
- *  With 0 for the second of these the first is how steep that is which it sits on, up to the right. */
-export const WILD = UNIFORMS + `${CLOSE_UP}${SHAPES}void squirrel(inout vec4 c, vec2 q, float run, float sits, float look) {
+const SQUIRREL = `void squirrel(inout vec4 c, vec2 q, float run, float sits, float look) {
   // Red in summer, and greyer in its winter coat.
   vec3 fur = mix(vec3(0.56, 0.235, 0.085), vec3(0.42, 0.265, 0.18), uYear.x), dun = fur * 0.62;
   float hair = noise(q * vec2(34.0, 46.0)) - 0.5;
@@ -390,7 +381,8 @@ export const WILD = UNIFORMS + `${CLOSE_UP}${SHAPES}void squirrel(inout vec4 c, 
   mark(c, vec3(0.02), blob(q, head + vec2(0.045, 0.02), vec2(0.026)));
 }
 
-${DRESS}void songbird(inout vec4 c, vec2 q, float beat, float flies, float look, float coat, float pecks) {
+`;
+const SONGBIRD = `void songbird(inout vec4 c, vec2 q, float beat, float flies, float look, float coat, float pecks) {
   // Seen from the side as it flies by, or from behind and before as it goes away or comes, by look: then it is short, with a wing out to each side.
   float end_ = flies * look;
   vec2 w_ = q;
@@ -434,7 +426,8 @@ ${DRESS}void songbird(inout vec4 c, vec2 q, float beat, float flies, float look,
   mark(c, vec3(0.01), blob(q, head + vec2(0.045, 0.02), vec2(0.022)));
 }
 
-// Returns how much of it is an eye that catches the light.
+`;
+const OWL = `// Returns how much of it is an eye that catches the light.
 float owl(inout vec4 c, vec2 q, float beat, float flies, float look) {
   vec3 bark = vec3(0.4, 0.29, 0.18), pale_ = vec3(0.74, 0.56, 0.34), dun = vec3(0.12, 0.085, 0.06);
   float fleck = noise(q * vec2(40.0, 15.0));
@@ -479,63 +472,8 @@ float owl(inout vec4 c, vec2 q, float beat, float flies, float look) {
   return clamp(0.5 - eye / lap, 0.0, 1.0) * clamp(0.5 + dot_ / lap, 0.0, 1.0);
 }
 
-void main() {
-  vec4 c = vec4(0.0);
-  bool known = false;
-  float closer = close_up();
-  for (int i = 0; i < ${WILDS}; i++) {
-    if (float(i) >= uWilds) break;
-    // The insects are a picture of their own, see BUGS.
-    if (uWildB[i].x > 3.5) continue;
-    vec4 A = uWildA[i], C = uWildC[i];
-    vec2 r = vec2(vAt.x * uWide, vAt.y) - A.xy;
-    // Most of the picture is none of them: nothing is worked out there, not even the light.
-    if (max(abs(r.x), abs(r.y)) > A.z * 1.25 + C.x * 1.6) continue;
-    if (!known) { hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a; light(); known = true; }
-    vec4 B = uWildB[i], D = uWildD[i];
-    if (C.x > 0.0) r.x -= C.x * bent(C.y, C.z);
-    float s = sin(A.w), o = cos(A.w);
-    vec2 q = vec2(r.x * o + r.y * s, (r.y * o - r.x * s) * B.y) / A.z;
-    lap = uPixel / A.z * 1.2; skin = 1.0;
-    vec4 one_ = vec4(0.0);
-    float eye = 0.0, near_by = closer;
-    bool fine_ = near_by > 0.0 && (B.w < 0.5 || abs(B.x - 1.0) < 0.5);
-    // Close up those that sit, and the squirrels, have a program of their own, see closeWild.
-    if (!fine_) near_by = 0.0;
-    if (near_by == 1.0) continue;
-    if (B.x < 0.5 || abs(B.x - 3.0) < 0.5) dressed(D.w, step(2.5, B.x));
-    // The birds are asked for in one place: every call makes the program longer to build.
-    if (B.x > 0.5 && B.x < 1.5) squirrel(one_, q, B.z, B.w, D.z);
-    else if (B.x > 1.5 && B.x < 2.5) eye = owl(one_, q, B.z, B.w, D.z);
-    else songbird(one_, q, B.z, B.w, D.z, D.w, step(2.5, B.x));
-    if (one_.a < 0.004) continue;
-    // Behind a stem it is seen only to the sides of it.
-    float show = C.w * (D.y > 0.0 ? smoothstep(-0.7, 0.7, (abs(r.x - D.x) - D.y) / uPixel) : 1.0);
-${COVER}    // The sun, and at night the moon, is in front of the camera: what one sees is in shade, with a bright edge toward the light.
-    vec2 toSun = (dark > 0.5 ? vec2(uLuna.x * uWide, uLuna.y) : vec2(sun.x * uWide, sun.y)) - A.xy;
-    // From straight behind one it comes from neither side: see sideOf. What fades with how far off it is goes by the plain distance.
-    float far_ = length(toSun);
-    vec2 way_ = vec2(sideOf(toSun.x), toSun.y) / max(far_, 0.001);
-    float facing = dot(r, way_) / A.z;
-    float edge_ = smoothstep(-0.075, -0.01, skin) * smoothstep(-0.1, 0.3, facing);
-    vec3 stuff = one_.rgb / max(one_.a, 0.001);
-    vec3 col = lit(stuff, 0.16 + 0.4 * smoothstep(-0.25, 0.45, facing)) + (stuff * 0.7 + 0.12) * key * edge_ * (0.5 + 0.9 * exp(-far_ * 1.5));
-    // By night the camp fire lights those that are near it, from below, and the moon a little.
-    float X = (fract(turnAt(A.x / uWide) + 0.5) - 0.5) * ROUND;
-    vec2 toFire = vec2(HEARTH_X - asideOf(HEARTH_DEEP) - X, SHORE - HEARTH_DEEP * (1.0 + uHead.y * HEAD_UP) - A.y);
-    float near_ = exp(-dot(toFire, toFire) / 0.075);
-    vec3 fire = hearth() * near_;
-    col += stuff * fire * (0.75 + 0.5 * smoothstep(-0.5, 0.5, dot(r, normalize(toFire)) / A.z));
-    col += stuff * uNight * dark * (0.5 + 0.6 * uLuna.z) * (0.5 + edge_);
-    // Eyes throw back what light there is.
-    col += eye * dark * vec3(1.0, 0.5, 0.08) * (0.2 + 0.5 * near_);
-    lay(c, col, one_.a * show * (1.0 - near_by));
-  }
-  oColour = c;
-}
 `;
-/** The insects, laid over the other animals, whose picture they read from uWild. They are apart so that neither takes long to build. */
-export const BUGS = UNIFORMS + SHAPES + `// Something thin that one sees through, as an insect's wing.
+const INSECT = `// Something thin that one sees through, as an insect's wing.
 void veiled(inout vec4 c, vec3 stuff, float d, float on) { lay(c, stuff, clamp(0.5 - d / lap, 0.0, 1.0) * on); }
 void insect(inout vec4 c, vec2 q, float kind, float beat, float coat) {
   if (kind < 4.5) {
@@ -569,12 +507,16 @@ void insect(inout vec4 c, vec2 q, float kind, float beat, float coat) {
   }
 }
 
-void main() {
+`;
+// The animals of a picture, and those of them it does not have.
+const drawn = (skip: string, call: string) => `void main() {
+  // What is drawn already: the animals close up, or nothing. The insects fly in front of them.
   vec4 c = texelFetch(uWild, ivec2(gl_FragCoord.xy), 0);
   bool known = false;
+  float closer = close_up();
   for (int i = 0; i < ${WILDS}; i++) {
     if (float(i) >= uWilds) break;
-    if (uWildB[i].x < 3.5) continue;
+    if (${skip}) continue;
     vec4 A = uWildA[i], C = uWildC[i];
     vec2 r = vec2(vAt.x * uWide, vAt.y) - A.xy;
     // Most of the picture is none of them: nothing is worked out there, not even the light.
@@ -586,13 +528,20 @@ void main() {
     vec2 q = vec2(r.x * o + r.y * s, (r.y * o - r.x * s) * B.y) / A.z;
     lap = uPixel / A.z * 1.2; skin = 1.0;
     vec4 one_ = vec4(0.0);
+    float eye = 0.0, near_by = closer;
+    // The birds are asked for in one place: every call makes the program longer to build.
     if (B.x > 6.5) {
       // A glow-worm is only its light: a small green point, and what that lights in the grass round it.
       float far_ = length(q);
       lay(c, vec3(0.62, 1.0, 0.28), (exp(-far_ * far_ * 160.0) * 0.95 + exp(-far_ * 5.5) * 0.3 * smoothstep(1.0, 0.4, far_)) * B.z * C.w);
       continue;
     }
-    insect(one_, q, B.x, B.z, D.w);
+    bool fine_ = near_by > 0.0 && B.x < 3.5 && (B.w < 0.5 || abs(B.x - 1.0) < 0.5);
+    // Close up those that sit, and the squirrels, have a program of their own, see closeWild.
+    if (!fine_) near_by = 0.0;
+    if (near_by == 1.0) continue;
+    if (B.x > 3.5) insect(one_, q, B.x, B.z, D.w);
+    ${call}
     if (one_.a < 0.004) continue;
     // Behind a stem it is seen only to the sides of it.
     float show = C.w * (D.y > 0.0 ? smoothstep(-0.7, 0.7, (abs(r.x - D.x) - D.y) / uPixel) : 1.0);
@@ -612,11 +561,27 @@ ${COVER}    // The sun, and at night the moon, is in front of the camera: what o
     vec3 fire = hearth() * near_;
     col += stuff * fire * (0.75 + 0.5 * smoothstep(-0.5, 0.5, dot(r, normalize(toFire)) / A.z));
     col += stuff * uNight * dark * (0.5 + 0.6 * uLuna.z) * (0.5 + edge_);
-    lay(c, col, one_.a * show);
+    // Eyes throw back what light there is.
+    col += eye * dark * vec3(1.0, 0.5, 0.08) * (0.2 + 0.5 * near_);
+    lay(c, col, one_.a * show * (1.0 - near_by));
   }
   oColour = c;
 }
 `;
+/** The animals in the trees: squirrels, small birds, crows, a woodpecker and an owl, as `wildlife.ts`
+ *  places them, and the insects, as `insects.ts` does. Each is a few soft shapes in its own colours, drawn in its own measure: the nose along
+ *  +x, the back along +y, its feet at 0, 0, and about 1 long.
+ *  uWildA: across and up in the picture, both in picture heights, how long it is, and which way its nose points.
+ *  uWildB: what it is, which side its back is, its limbs, and how much it flies or sits up.
+ *  uWildC: how far the wind moves what it sits on, where that stands, that tree's own number, and how much of it shows.
+ *  uWildD: the stem it is behind, from it to the stem's middle and half as wide as that, or instead of the
+ *  latter, below 0, how far under the horizon the ground is where it goes among the plants, how it holds its head or tail, and its coat.
+ *  With 0 for the second of these the first is how steep that is which it sits on, up to the right. */
+export const WILD = UNIFORMS + CLOSE_UP + SHAPES + SQUIRREL + DRESS + SONGBIRD + INSECT + drawn("abs(uWildB[i].x - 2.0) < 0.5", `else if (B.x > 0.5 && B.x < 1.5) squirrel(one_, q, B.z, B.w, D.z);
+    else { dressed(D.w, step(2.5, B.x)); songbird(one_, q, B.z, B.w, D.z, D.w, step(2.5, B.x)); }`);
+/** The owls in the same way, apart from the others so that neither takes long to build. The insects are here too, for nights when there is nothing else:
+ *  uBirds is 1 when the others are drawn, with the insects among them. */
+export const OWLS = "uniform float uBirds;\n" + UNIFORMS + CLOSE_UP + SHAPES + OWL + INSECT + drawn("abs(uWildB[i].x - 2.0) > 0.5 && (uWildB[i].x < 3.5 || uBirds > 0.5)", "else eye = owl(one_, q, B.z, B.w, D.z);");
 
 /** What of those one sees close up, each with a program of its own. */
 export type Close = "songs" | "owls" | "squirrels";
@@ -625,7 +590,7 @@ const CLOSE: Record<Close, { mine: string; needs: string; call: string; grounds:
   owls: { mine: "abs(B.x - 2.0) < 0.5 && B.w < 0.5", needs: EYES + WATCHER, call: "watcher(two_, q, B.z, D.z, salt, D.y == 0.0 ? D.x : 0.0, glint);", grounds: false },
   squirrels: { mine: "abs(B.x - 1.0) < 0.5", needs: EYES + SCAMPER, call: "scamper(two_, q, B.z, B.w, D.z, glint);", grounds: true },
 };
-/** The program for some of them: it lays them over the simple picture of the rest, which it reads from uWild. */
+/** The program for some of them: they come before the simple picture of the rest, which is laid over them. What is drawn already it reads from uWild. */
 export const closeWild = (which: Close) => UNIFORMS + COAT + SHAPES + CLOSE[which].needs + `
 void main() {
   vec4 c = texelFetch(uWild, ivec2(gl_FragCoord.xy), 0);

@@ -17,7 +17,7 @@ import { airAt, airOf, between, dice, swims, swum, type Air } from "./air.js";
 import { GOOSE, SWIFT, birdsAt } from "./birds.js";
 import { CYGNET, DIVER, FOX, SWAN, foxAt, swimmersAt } from "./swimmers.js";
 import { SWIMS } from "./scene-swim.js";
-import { BACK, BLAZE, CAMP, CLOSE, DEADWOOD, FALLING, FAR, FLOCK, FROZEN, GROVE, HEAVENS, HOMEFRONT, HOMELAND, INSECTS as BUGS, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
+import { BACK, BLAZE, CAMP, CLOSE, DEADWOOD, FALLING, FAR, FLOCK, FROZEN, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, OWLS, SKERRIES, SUNNY, WILD } from "./scene-day.js";
 import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { FEN_AT, FEN_REACH, NEST, SNAG, STAND } from "./scene-fen.js";
 import { BRINK_AT, BRINK_REACH, EYE, F as FLAT, PINE } from "./scene-brink.js";
@@ -188,6 +188,8 @@ export class SolvarvDay extends SolvarvPicture {
     const near = this.#finely && !!this.framed(), marsh = Math.abs(this.#across(FEN_AT) - 0.5) > 0.55 + (FEN_REACH * ROUND) / this.#aspect();
     const lake = (is: (kind: number) => boolean) => near && this.#swim_[1].some((kind, i) => i % 4 === 0 && i < this.#swims * 4 && is(kind));
     const wild = (is: (kind: number) => boolean) => this.#wild[1]!.of.some((kind, i) => i % 4 === 0 && i < this.#wilds * 4 && is(kind));
+    const owls = wild((kind) => kind === OWL);
+    this.#birdy = wild((kind) => kind < BUTTERFLY && kind !== OWL) || (this.#wilds > 0 && !owls);
     // One that is not drawn keeps its place, under a name that nothing reads.
     const over = (as: string, scene: string, drawn: boolean, glass = false) => drawn ? { as, scene, glass } : { as: "uNone", scene: null };
     return [
@@ -207,14 +209,15 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uBlaze", scene: BLAZE, idle: away },
       { as: "uGrove", scene: GROVE, idle: away },
       { as: "uFowl", scene: this.#iced ? (this.#rush > 0.02 && !this.#stocked ? null : FROZEN) : this.#birds + this.#swims ? FLOCK : null, glass: true },
-      over("uFowl", CLOSE.swans, lake((kind) => !this.#iced && kind <= CYGNET), true),
+      over("uFowl", this.#iced ? CLOSE.fox : CLOSE.swans, lake((kind) => this.#iced || kind <= CYGNET), true),
       over("uFowl", CLOSE.fowl, lake((kind) => !this.#iced && kind > CYGNET), true),
-      over("uFowl", CLOSE.fox, lake(() => this.#iced), true),
-      { as: "uWild", scene: wild((kind) => kind < BUTTERFLY) ? WILD : null },
-      over("uWild", CLOSE.songs, near && wild((kind) => kind < SQUIRREL || kind === PECKER)),
-      over("uWild", CLOSE.owls, near && wild((kind) => kind === OWL)),
+      // The first of them keeps its name also when it is not drawn, and is black then: those after it read it.
+      { as: "uWild", scene: near && wild((kind) => kind < SQUIRREL || kind === PECKER) ? CLOSE.songs : null },
+      over("uWild", CLOSE.owls, near && owls),
       over("uWild", CLOSE.squirrels, near && wild((kind) => kind === SQUIRREL)),
-      over("uWild", BUGS, wild((kind) => kind >= BUTTERFLY)),
+      // The simple ones after those close up, as the insects fly in front of them. By night there are often only owls and insects.
+      over("uWild", WILD, this.#birdy),
+      over("uWild", OWLS, owls),
       // The islets to the south come a moment after the first picture, and are not drawn while one looks away from them.
       { as: "uIsles", scene: SKERRIES, idle: Math.abs(this.#across(ISLES_AT) - 0.5) > 0.55 + (ISLES_REACH * ROUND) / this.#aspect() },
       // And so does the shore at one's feet to the west-south-west.
@@ -386,6 +389,8 @@ export class SolvarvDay extends SolvarvPicture {
   /** How many of the programs for the animals close up have been made, and if all of them can be drawn with now. */
   #made = 0;
   #finely = false;
+  /** If the birds and the squirrels in the trees are drawn, and the insects with them. */
+  #birdy = false;
   /** Where in the nights it is, in days from a noon, and the day and the time from noon it was worked out from last. */
   #nightAt = NaN;
   #was = [NaN, NaN];
@@ -1289,7 +1294,7 @@ export class SolvarvDay extends SolvarvPicture {
     // Rain, birds and the northern lights are made ready in a quiet moment, one at a time, and not when
     // a day rolls by that has the first of them: the picture stands still while a program is built.
     this.#idle = moving || quiet || !this.onShow ? 0 : this.#idle + passed;
-    if (!this.#stocked && this.#idle > 1.5) this.#stocked = this.has(FALLING, true) && this.has(FLOCK, true) && (Math.abs(this.lat) < 50 || this.has(FROZEN, true)) && this.has(WILD, true) && this.has(BUGS, true) && (sight.needs > 9 || this.has(LIGHTS, true));
+    if (!this.#stocked && this.#idle > 1.5) this.#stocked = this.has(FALLING, true) && this.has(FLOCK, true) && (Math.abs(this.lat) < 50 || this.has(FROZEN, true)) && this.has(WILD, true) && this.has(OWLS, true) && (sight.needs > 9 || this.has(LIGHTS, true));
     // And after them the animals as they are close up, before one zooms in, with a pause after each, so that the page can answer in between.
     if (this.#stocked && this.#made < CLOSES.length && this.#idle > 1.5 && this.has(CLOSES[this.#made]!, true)) { this.#made++; this.#idle = 1; }
     if (roll && roll.at >= 1) this.#roll = null;
@@ -1602,6 +1607,7 @@ export class SolvarvDay extends SolvarvPicture {
   protected override extra(gl: GL, p: Program) {
     gl.uniform1f(p.at("uPath"), this.path * this.#written);
     gl.uniform1f(p.at("uFine"), this.#finely ? 1 : 0);
+    gl.uniform1f(p.at("uBirds"), this.#birdy ? 1 : 0);
     const { kp, away, wide } = this.#oval!;
     gl.uniform4f(p.at("uOval"), away, wide, 0.3 + (kp / 9) * 0.8, Math.exp(-Math.max(0, Math.abs(away) - wide) / 420));
 

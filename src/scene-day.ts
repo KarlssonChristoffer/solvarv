@@ -8,11 +8,11 @@ import { FALL, FLAKES } from "./scene-fall.js";
 import { ISLES, ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { SWIMMERS, closeSwim } from "./scene-swim.js";
 import { CLOSE_FOX, FROST } from "./scene-frost.js";
-import { CLOSE_NEST, DEAD, FEN, FEN_AT, FEN_REACH, FEN_TOP, SNAG } from "./scene-fen.js";
+import { CLOSE_NEST, DEAD, FEN, FEN_AT, FEN_LOW, FEN_REACH, FEN_TOP, SNAG } from "./scene-fen.js";
 import { BRINK, BRINK_AT, BRINK_REACH, BRINK_TOP, METRES } from "./scene-brink.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 import { SUNLIGHT } from "./scene-sun.js";
-import { BUGS, WILD as WILDLIFE, closeWild, type Close } from "./scene-wild.js";
+import { OWLS as NIGHTLY, WILD as WILDLIFE, closeWild, type Close } from "./scene-wild.js";
 import { GROWN_TREES } from "./trees.js";
 
 /** uYear: snow, autumn, bare trees, fresh leaves. uLand: ice, how tall trees grow, how much of the northern lights gets here,
@@ -1385,12 +1385,12 @@ export const LEDGE = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + 
 `;
 /** The marsh to the east with its mirror image and its mist, as the picture reads it from `uFen`. */
 export const MARSH = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + GUSTS + METRES + FEN + `void main() {
-  // Nowhere else is there anything. High up there is only the dead pine.
-  float off_ = fract(turnAt(vAt.x) - ${FEN_AT} + 0.5) - 0.5;
-  if (vAt.y > SHORE + ${FEN_TOP} || abs(off_) > ${FEN_REACH} || vAt.y > SHORE + 0.17 && abs(off_ - ${(Math.atan2(SNAG.x, SNAG.z) / (2 * Math.PI)).toFixed(5)}) > 0.013) { oColour = vec4(0.0); return; }
+  // Nowhere else is there anything. Higher up there are only the dead pines, which are drawn already, and past noon there is no mist either.
+  oColour = texelFetch(uFen, ivec2(gl_FragCoord.xy), 0);
+  if (vAt.y > SHORE + (uMinute > uNoon ? ${FEN_LOW} : 0.17) || abs(fract(turnAt(vAt.x) - ${FEN_AT} + 0.5) - 0.5) > ${FEN_REACH}) return;
   hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
-  oColour = fen(vAt, texelFetch(uFen, ivec2(gl_FragCoord.xy), 0));
+  oColour = fen(vAt, oColour);
 }
 `;
 /** The dead pines in it, which are behind the rest: the marsh is laid over them. */
@@ -1398,8 +1398,6 @@ export const DEADWOOD = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "")
   // Nowhere else is there anything. High up there is only the dead pine.
   float off_ = fract(turnAt(vAt.x) - ${FEN_AT} + 0.5) - 0.5;
   if (vAt.y > SHORE + ${FEN_TOP} || abs(off_) > ${FEN_REACH} || vAt.y > SHORE + 0.17 && abs(off_ - ${(Math.atan2(SNAG.x, SNAG.z) / (2 * Math.PI)).toFixed(5)}) > 0.013) { oColour = vec4(0.0); return; }
-  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
-  light();
   oColour = dead(vAt);
 }
 `;
@@ -1424,8 +1422,8 @@ export const FROZEN = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") +
 `;
 /** The animals in the trees alone, as the picture reads them from `uWild`, while any are in sight. */
 export const WILD = WORLD + LIGHT + GUSTS + FLOOR + WILDLIFE;
-/** The insects, laid over them. */
-export const INSECTS = WORLD + LIGHT + GUSTS + FLOOR + BUGS;
+/** The owls, laid over them. */
+export const OWLS = WORLD + LIGHT + GUSTS + FLOOR + NIGHTLY;
 /** The animals as one sees them close up, a small program for each few of them, which Firefox on Windows would else stand still for. Each lays its own over the
  *  picture that has them simply, and is drawn only while one has zoomed in. */
 const STEADY = LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "");
