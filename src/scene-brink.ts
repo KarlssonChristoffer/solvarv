@@ -188,7 +188,8 @@ vec3 stoneAt(vec2 p, float h, float px, float under_) {
   float grain = mottle(p * 0.9), rough = mottle(p * 3.6 + 7.0), fine = mottle(p * 19.0), grit = mix(0.5, noise(AWRY * p * 110.0), fade);
   vec2 bump = vec2(mottle(p * 3.6 + vec2(7.3, 7.0)) - rough, mottle(p * 3.6 + vec2(7.0, 7.3)) - rough) * 1.1 + vec2(mottle(p * 19.0 + vec2(0.4, 0.0)) - fine, mottle(p * 19.0 + vec2(0.0, 0.4)) - fine) * 0.8 * fade;
   vec3 N = normalize(vec3(-slope - bump, 1.0)).xzy;
-  float crack = cracks(p, px);
+  // They close toward the water, where the ice has worn the most.
+  float crack = cracks(p, px) * smoothstep(0.08, 0.22, h);
   // Grey granite with red in it, speckled with black and white.
   vec3 stone = mix(vec3(0.47, 0.45, 0.44), vec3(0.62, 0.49, 0.43), smoothstep(0.35, 0.65, grain + 0.2 * (fine - 0.5))) * (0.62 + 0.3 * rough + 0.25 * fine + 0.35 * (grit - 0.5));
   // Lichen in round patches with a pale rim, grey green, and a few yellow.
@@ -202,7 +203,7 @@ vec3 stoneAt(vec2 p, float h, float px, float under_) {
   N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.4 * moss));
   // Always wet along the water, and dark there.
   float wet = 1.0 - smoothstep(0.018, 0.034, h + 0.022 * (rough - 0.5) - 0.007 * sin(inTime(0.8) + p.x * 1.7));
-  stone *= 1.0 - 0.5 * wet;
+  stone *= 1.0 - 0.38 * wet;
   float direct = max(dot(N, lamp_), 0.0);
   vec3 ink = stone * (amb * (0.55 + 0.5 * N.y) * (1.0 - 0.3 * low_) + beam_ * 1.15 * direct * (1.0 - 0.6 * veil));
   // Wet or worn, it gives back a little of the sky toward a low lamp.
@@ -313,7 +314,7 @@ vec4 brink(vec2 at) {
       float depth = max(-h0, 0.0), lap = 0.011 + 0.006 * sin(inTime(0.8) + lake.x * 1.7) + 0.008 * (noise(lake * 6.0 + steadily(12.0)) - 0.5), high_ = 0.0016 / uPixel;
       float rim_ = (1.0 - smoothstep(0.5, 1.5, edge_ / max(high_ * (0.6 + 40.0 * lap), 1.0))) * (0.55 + 0.45 * noise(lake * 21.0 + 3.0)), ring = sin(depth * 95.0 - inTime(1.6) + 5.0 * noise(lake * 2.0)) * exp(-depth * 13.0);
       if (h0 < 0.0) {
-        lay(c, amb * 0.22, 0.5 * open_ * exp(-depth * 24.0));
+        lay(c, amb * 0.22, 0.28 * open_ * exp(-depth * 24.0));
         lay(c, night_(mix(low, vec3(dot(low, vec3(0.34))), 0.4) * 0.95 + beam_ * 0.35), open_ * (0.62 * rim_ + 0.07 * max(ring, 0.0)));
       }
     }

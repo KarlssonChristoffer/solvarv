@@ -633,6 +633,8 @@ vec4 home(vec2 p) {
       // It grows where its foot is on land, and by its middle whole or not at all where a beach begins. The waterline is asked for at its
       // foot too, by the slope of it here, or the edge of a mound would bend as the head moves.
       float on = smoothstep(-1.0, 1.0, (grew - g_.w * (1.0 - smoothstep(-0.1, 0.3, (gy + steep * (Xb - X) - SHORE + foot_) / metre_ - 0.8 * close_ * beachAt(Xb + mid_) + 9.0 * step(u, 0.08)))) / uPixel);
+      // None grows on the bare rock, or its top would lie there alone like something dropped.
+      if (bare_ > 0.0) on *= 1.0 - bare_ * rockyAt(vec2(p.x, SHORE - foot_ * (1.0 + e_)));
       if (on < 0.01) continue;
       float light_ = 0.4 * crisp(g_.x + (g_.y - 0.5) * 0.5 + 0.1) + 0.6 * crisp(g_.x + (g_.y - 0.5) * 0.9 - 0.2), blue = g_.z;
       // Lingonberry is green all the year. Blueberry turns red, and then only its green twigs are left.

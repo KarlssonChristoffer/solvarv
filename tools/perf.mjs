@@ -273,7 +273,7 @@ for (const [name, o] of Object.entries(SCENES)) {
   const start = performance.now();
   lastLink = start;
   // A scene is done when nothing new has been built for a few seconds.
-  while (performance.now() - Math.max(lastLink, start + 4000) < 3000 && performance.now() - start < 60000) await wait(250);
+  while (performance.now() - Math.max(lastLink, start + 4000) < 7000 && performance.now() - start < 60000) await wait(250);
   e.remove();
   await wait(300);
 }
