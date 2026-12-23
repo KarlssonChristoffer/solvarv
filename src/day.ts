@@ -175,7 +175,7 @@ export class SolvarvDay extends SolvarvPicture {
       // picture does not wait for them. The camp's fire lights the headland, so it reads the two before it.
       { as: "uCamp", scene: CAMP, idle: away },
       { as: "uGrove", scene: GROVE, idle: away },
-      { as: "uFowl", scene: this.#iced ? FROZEN : this.#birds + this.#swims ? FLOCK : null },
+      { as: "uFowl", scene: this.#iced ? (this.#rush > 0.02 && !this.#stocked ? null : FROZEN) : this.#birds + this.#swims ? FLOCK : null },
       { as: "uWild", scene: this.#wilds ? WILD : null },
       // The islets to the south come a moment after the first picture, and are not drawn while one looks away from them.
       { as: "uIsles", scene: SKERRIES, idle: Math.abs(this.#across(ISLES_AT) - 0.5) > 0.55 + (ISLES_REACH * ROUND) / this.#aspect() },
