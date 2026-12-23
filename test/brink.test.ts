@@ -1,5 +1,6 @@
+import day from "../src/day.ts?raw";
 import { expect, test } from "vitest";
-import { LANDSCAPE, LEDGE } from "../src/scene-day";
+import { HOMELAND, LANDSCAPE, LEDGE } from "../src/scene-day";
 import { BACKS, BRINK_AT, BRINK_REACH, BRINK_TOP, BUNDLES, EYE, F, FALLEN, PINE, rockOf, RODS } from "../src/scene-brink";
 
 /** Where in the picture a place in metres is seen: how far round from straight ahead, in turns, and how high over the horizon. */
@@ -103,4 +104,20 @@ test("no line on the rock follows its height, as the water's edge does: the beds
   const row = /float bed_ = h \* ([\d.]+) \+ p\.x \* ([\d.]+) - p\.y \* ([\d.]+)/.exec(LEDGE)!.map(Number);
   // Over a metre across the rock the lean counts for more than the few hands' breadths it rises on that way.
   expect(Math.hypot(row[2]!, row[3]!)).toBeGreaterThan(row[1]! * 0.35);
+});
+
+test("the bank lays none of its own water, beach stones or sedge over the rock, which would look as if it lay under the lake", () => {
+  // The bank can only know of the rock if that is drawn before it.
+  const drawn = [...day.matchAll(/\{ as: "(u\w+)"/g)].map((m) => m[1]);
+  expect(drawn).toContain("uBrink");
+  expect(drawn.indexOf("uBrink")).toBeLessThan(drawn.indexOf("uHome"));
+  expect(HOMELAND).toContain("float bare_ = up < 0.0 ? rockyAt(p) : 0.0, lake_ = open_ * (1.0 - bare_);");
+  // All that is laid for the water at the bank's edge goes by it.
+  const shallows = /if \(up < 0\.0 && bare_ < 1\.0 && out_ > -0\.3[^\n]*\{\n([\s\S]*?)\n  \}\n/.exec(HOMELAND)![1]!;
+  const laid = shallows.split("\n").filter((l) => /^\s*lay\(/.test(l));
+  expect(laid).toHaveLength(6);
+  for (const l of laid) expect(l).toMatch(/lake_|near_/);
+  expect(shallows).toContain("near_ = wave * (1.0 - bare_)");
+  // Stones and sedge stand whole or not at all, by where their foot is.
+  expect(HOMELAND).toMatch(/if \(rockyAt\(p - o \* size_ [^\n]*> 0\.5\) continue;/);
 });

@@ -188,6 +188,9 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uClear", scene: HEAVENS, need: true, glass: true },
       { as: "uSky", scene: FAR, need: true, mips: true, glass: true },
       { as: "uNear", scene: NEAR, need: true, glass: true },
+      // The shore at one's feet to the west-south-west comes a moment after the first picture. The headland reads it, so as not to
+      // lay its own shallows and stones over the rock there.
+      { as: "uBrink", scene: LEDGE, idle: Math.abs(this.#across(BRINK_AT) - 0.5) > 0.55 + (BRINK_REACH * ROUND) / this.#aspect() },
       // The headland is to the north, and is not drawn while one looks away from it.
       { as: "uHome", scene: HOMELAND, need: true, idle: away, glass: true },
       // Its pines and grass are a picture of their own, so that neither program takes long to build.
@@ -201,8 +204,6 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uWild", scene: this.#wilds ? WILD : null },
       // The islets to the south come a moment after the first picture, and are not drawn while one looks away from them.
       { as: "uIsles", scene: SKERRIES, idle: Math.abs(this.#across(ISLES_AT) - 0.5) > 0.55 + (ISLES_REACH * ROUND) / this.#aspect() },
-      // And so does the shore at one's feet to the west-south-west.
-      { as: "uBrink", scene: LEDGE, idle: Math.abs(this.#across(BRINK_AT) - 0.5) > 0.55 + (BRINK_REACH * ROUND) / this.#aspect() },
       // And the marsh to the east.
       { as: "uFen", scene: MARSH, idle: Math.abs(this.#across(FEN_AT) - 0.5) > 0.55 + (FEN_REACH * ROUND) / this.#aspect() },
     ];

@@ -514,6 +514,8 @@ void birches(inout vec4 c, float X, float y, float trees, float toSun, vec3 shad
   }
 }
 //front>
+// How much of this place the rock to the west-south-west covers, 0 to 1. What is only seen under the water there counts for nothing.
+float rockyAt(vec2 p) { return smoothstep(0.9, 1.0, textureLod(uBrink, HERE(p), 0.0).a); }
 vec4 home(vec2 p) {
   float n = northOf(turnAt(p.x)), u = abs(n), X = n * ROUND, y = p.y, up = y - SHORE, inl = max(0.0, -up);
   // As the head moves, the ground slides under the eye, most at one's feet, and what stands on it
@@ -544,7 +546,10 @@ vec4 home(vec2 p) {
   }
   // The ground, with the inlet cut into it. In the gap the ground stops short of the horizon, so
   // the lake beyond shows as a strip there, and the inlet runs out into it.
-  float gy = groundAt(u, X) - (1.0 - smoothstep(0.022, 0.04, u)) * 0.011 * (0.7 + 0.6 * one(X * 9.0 + 4.0));
+  // Out along the shores the line runs nearly straight at the eye, so what winds along the horizon hardly shows in it. There it winds
+  // to the sides as well, half a metre in and out, in small bays and points with a ragged edge.
+  float along_ = log2(inl + 0.02) * 3.4 + 9.0 * step(0.0, X), Xw = X + inl * smoothstep(0.1, 0.14, u) * smoothstep(0.0, 0.03, inl) * (0.62 * (noise(vec2(along_, 7.0)) - 0.5) + 0.26 * (noise(vec2(along_ * 3.7, 19.0)) - 0.5) + 0.1 * (noise(vec2(along_ * 13.0, 31.0)) - 0.5));
+  float gy = groundAt(abs(Xw) / ROUND, Xw) - (1.0 - smoothstep(0.022, 0.04, u)) * 0.011 * (0.7 + 0.6 * one(X * 9.0 + 4.0));
   // The waterline is uneven, the more so the nearer it is.
   gy += (0.001 + 0.075 * (SHORE - gy)) * (noise(vec2(X * 0.6 / (SHORE - gy + 0.02), 3.0)) - 0.5) * smoothstep(0.08, 0.11, u);
   // How steeply the waterline runs in the picture. It has to be asked for where every pixel has a waterline: next to one
@@ -566,24 +571,28 @@ vec4 home(vec2 p) {
   // In stretches there is a little beach, and between them the turf goes out to the edge.
   // Far along the shore one no longer tells them apart.
   float close_ = smoothstep(0.07, 0.14, inl), sandy = beachAt(X) * close_, pebble = noise(G * vec2(13.0, 2.6));
+  // To the west-south-west the bank meets bare rock and not the lake. There is no water over the rock, so nothing of it is laid there.
+  float bare_ = up < 0.0 ? rockyAt(p) : 0.0, lake_ = open_ * (1.0 - bare_);
+  // Moss and turf creep out over the rock, ragged, where the bank ends on it.
+  land *= mix(1.0, smoothstep(0.0, 0.16, -out_ - 0.5 * noise(G * 2.3 + 4.0) - 0.25 * (1.0 - uYear.x) * noise(G * 7.0)), bare_);
   // It is laid in a little under the land too, or the bright lake would shine through at the very edge.
-  if (up < 0.0 && out_ > -0.3 && out_ < 7.0 && uLand.w < 0.5) {
+  if (up < 0.0 && bare_ < 1.0 && out_ > -0.3 && out_ < 7.0 && uLand.w < 0.5) {
     // Everything in it is broken up by the small waves, which lie level.
     float chop = noise(vec2(X * 60.0 + steadily(30.0), inl * 230.0 - steadily(110.0))) - 0.5, off_ = max(out_ + chop * (0.12 + 0.3 * wave), 0.0);
     // Close in one sees the bottom through the sky's own mirror image, brown as tea and never lighter than the lake, a long way
     // out from a beach and a short way from a bank.
     float down = off_ / mix(0.3, 0.8, sandy);
     vec3 bed = mix(vec3(0.17, 0.14, 0.08), vec3(0.3, 0.27, 0.19), sandy) * (0.6 + 0.8 * pebble), mirror_ = mix(low, top, 0.6);
-    lay(c, 0.3 * lit(bed, 0.1) + mirror_ * vec3(0.36, 0.35, 0.31), mix(0.35, 0.65, smoothstep(0.04, 0.2, inl)) * exp(-down) * open_);
+    lay(c, 0.3 * lit(bed, 0.1) + mirror_ * vec3(0.36, 0.35, 0.31), mix(0.35, 0.65, smoothstep(0.04, 0.2, inl)) * exp(-down) * lake_);
     // The turf that hangs over the edge stands mirrored close under it, dark green and as uneven. Snow stands mirrored as pale as it is in the shade, and ice mirrors nothing.
-    lay(c, mix(lit(vec3(0.03, 0.055, 0.015), 0.1) + mirror_ * 0.08, mix(mirror_, shade_, 0.6) * 0.9, uYear.x), 0.7 * open_ * (1.0 - sandy) * (1.0 - smoothstep(-0.1, 0.34, off_ + 0.6 * chop - 0.16 * noise(G * 3.1 + 7.0))));
+    lay(c, mix(lit(vec3(0.03, 0.055, 0.015), 0.1) + mirror_ * 0.08, mix(mirror_, shade_, 0.6) * 0.9, uYear.x), 0.7 * lake_ * (1.0 - sandy) * (1.0 - smoothstep(-0.1, 0.34, off_ + 0.6 * chop - 0.16 * noise(G * 3.1 + 7.0))));
     // Small waves run in over the shallows, one after another, and are gone at the edge.
-    float comes = sin(out_ * 13.0 + inTime(4.2) + 4.0 * noise(G * 0.6 + 2.0) + 5.0 * chop), near_ = wave * close_ * exp(-1.1 * max(out_, 0.0)) * smoothstep(0.0, 0.15, out_) * smoothstep(0.35, 0.65, noise(vec2(X * 34.0 - steadily(40.0), inl * 60.0 + steadily(30.0))));
+    float comes = sin(out_ * 13.0 + inTime(4.2) + 4.0 * noise(G * 0.6 + 2.0) + 5.0 * chop), near_ = wave * (1.0 - bare_) * close_ * exp(-1.1 * max(out_, 0.0)) * smoothstep(0.0, 0.15, out_) * smoothstep(0.35, 0.65, noise(vec2(X * 34.0 - steadily(40.0), inl * 60.0 + steadily(30.0))));
     lay(c, mirror_ * 1.08, 0.34 * near_ * smoothstep(0.3, 1.0, comes));
     lay(c, mirror_ * 0.35, 0.26 * near_ * smoothstep(0.2, 1.0, -comes));
     // The waterline: a thin dark wet edge, and here and there a fine line of light where the water stands against it.
-    lay(c, lit(vec3(0.05, 0.04, 0.03), 0.1), 0.7 * open_ * bell(out_ / 0.03));
-    lay(c, mirror_, 0.45 * open_ * bell((out_ - 0.05) / 0.015) * crisp(2.0 * noise(G * 5.0 + 0.6 * lap) - 0.7));
+    lay(c, lit(vec3(0.05, 0.04, 0.03), 0.1), 0.7 * lake_ * bell(out_ / 0.03));
+    lay(c, mirror_, 0.45 * lake_ * bell((out_ - 0.05) / 0.015) * crisp(2.0 * noise(G * 5.0 + 0.6 * lap) - 0.7));
   }
   // The banks stand a little over the water and are dark in it.
   if (inlet > 0.0 && uLand.w < 0.5) {
@@ -627,6 +636,8 @@ vec4 home(vec2 p) {
       // It grows where its foot is on land, and by its middle whole or not at all where a beach begins. The waterline is asked for at its
       // foot too, by the slope of it here, or the edge of a mound would bend as the head moves.
       float on = smoothstep(-1.0, 1.0, (grew - g_.w * (1.0 - smoothstep(-0.1, 0.3, (gy + steep * (Xb - X) - SHORE + foot_) / metre_ - 0.8 * close_ * beachAt(Xb + mid_) + 9.0 * step(u, 0.08)))) / uPixel);
+      // None grows on the bare rock, or its top would lie there alone like something dropped.
+      if (bare_ > 0.0) on *= 1.0 - bare_ * rockyAt(vec2(p.x, SHORE - foot_ * (1.0 + e_)));
       if (on < 0.01) continue;
       float light_ = 0.4 * crisp(g_.x + (g_.y - 0.5) * 0.5 + 0.1) + 0.6 * crisp(g_.x + (g_.y - 0.5) * 0.9 - 0.2), blue = g_.z;
       // Lingonberry is green all the year. Blueberry turns red, and then only its green twigs are left.
@@ -651,7 +662,7 @@ vec4 home(vec2 p) {
     ground *= 1.0 + 0.8 * lowSun * (1.0 - uYear.x);
     // Under the forest's edge it is dark, and far off the air is in front of it.
     ground *= 1.0 - 0.45 * dense * (1.0 - smoothstep(0.0, 0.07, inl));
-    lay(c, mix(ground, air_, 0.22 * (1.0 - smoothstep(0.0, 0.05, inl))), max(land, over_ * step(0.08, u) * (1.0 - uYear.x)));
+    lay(c, mix(ground, air_, 0.22 * (1.0 - smoothstep(0.0, 0.05, inl))), max(land, over_ * step(0.08, u) * (1.0 - uYear.x) * (1.0 - bare_ * smoothstep(0.12, 0.3, out_))));
   }
   // Stones and sedge along the waterline, some on land and some out in the shallows. Only the three nearest can reach this pixel.
   if (u > 0.08 && up < 0.03 && uLand.w < 0.5) {
@@ -664,6 +675,8 @@ vec4 home(vec2 p) {
       // In snow they all stand up on land, as the snow lies out over the edge.
       float deep_ = near_ - (g2 - 0.35 - 1.2 * uYear.x) * 0.9 * near_ * near_ / 1.73, size_ = min(0.003 + 0.2 * near_, 0.038), wet_ = step(0.0, out_) * step(0.35 + uYear.x, g2) * open_;
       vec2 o = vec2(Xs - at + asideOf(deep_), ys - SHORE + deep_ * (1.0 + e_)) / size_;
+      // None stands in the water where there is rock instead: it goes by its foot, whole or not at all.
+      if (rockyAt(p - o * size_ / vec2(uWide, 1.0)) > 0.5) continue;
       // What stands in the water stands on its own mirror image, darker, shorter and broken by the ripples.
       float glass = wet_ * step(o.y, 0.0), dim = 1.0 - 0.6 * glass;
       o.x += glass * (0.03 + 0.1 * wave) * sin(o.y * 40.0 + inTime(1.6));
