@@ -5,6 +5,7 @@
 //   node tools/shots.mjs --out <folder>              every scene
 //   node tools/shots.mjs --out <folder> --only a,b   the scenes whose names contain a or b
 //   node tools/shots.mjs --out <folder> --width 1600 --height 1200
+//   node tools/shots.mjs --out <folder> --ceiling 0.7   the sun no higher than this in every picture, as on a phone
 //   node tools/shots.mjs --out <folder> --still      without motion, for a slow or busy computer: each picture is
 //                                                    drawn at once, sharp and at its own time (Chrome only)
 //
@@ -481,7 +482,7 @@ async function main() {
       e.setAttribute("timezone", ${JSON.stringify(o.tz)}); e.setAttribute("lat", ${o.lat}); e.setAttribute("lon", ${o.lon});
       e.setAttribute("date", ${JSON.stringify(o.date)}); e.setAttribute("time", ${JSON.stringify(o.time)});
       e.setAttribute("kp", ${JSON.stringify(String(o.kp ?? 0))});
-      e.setAttribute("ceiling", ${o.ceiling ?? 0.93});
+      e.setAttribute("ceiling", ${option("ceiling", "") || (o.ceiling ?? 0.93)});
       e.weather = { cloud: ${Math.max(low, mid, high)}, wind: 4, direction: 270, at: Date.now(), ahead: [{ at: Date.now(), low: ${low}, mid: ${mid}, high: ${high} }], ...${JSON.stringify(more)} };
       return true;`);
     // The first picture builds every program, and until that is done the page is white, which makes a

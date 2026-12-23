@@ -1265,25 +1265,19 @@ void main() {
   vec4 wild_ = textureLod(uWild, HERE(p), 0.0);
   c = c * (1.0 - wild_.a) + wild_.rgb * (1.0 - 0.6 * bolt.x);
   stands = max(stands, wild_.a);
-  // The sun's path, by the way one looks: the minute the sun stands that way, worked out backward
-  // from its bearing. In the tropics it can stand the same way twice in a day, so both answers are tried.
-  float al = (turnAt(vAt.x) - 0.5) * TAU, sa = sin(al), ca = cos(al), slant = uDec.x / uDec.y * uLat.y;
-  float R = max(length(vec2(ca, sa * uLat.x)), 1e-5), th = atan(sa * uLat.x, ca), k = -sa * slant / R, as_ = asin(clamp(k, -1.0, 1.0));
-  float line = 0.0, trail = 0.0;
-  for (int i = 0; i < 2; i++) {
-    float H = i == 0 ? th + as_ : th + 3.1415927 - as_;
-    // The other answer has the sun the opposite way.
-    float ok = step(abs(k), 1.0) * step(0.999, cos(atan(sin(H), uLat.x * cos(H) - slant) - al));
-    float m = mod(uNoon + H / TAU * 1440.0, 1440.0), h = heightOf(sunAt(m));
-    float tilt = dFdx(h) / uPixel, off = abs(vAt.y - h) / uPixel / sqrt(1.0 + tilt * tilt);
-    float hour = floor(m / 60.0 + 0.5) * 60.0, bead = heightOf(sunAt(hour));
-    float ring = length(vec2((vAt.x - onScreen(sunTurn(hour))) * uWide, vAt.y - bead)) / uPixel;
-    float gone = uMinute - m, behind = step(0.0, gone) * exp(-gone / 260.0) * smoothstep(-2.0, 0.0, a);
-    float mark = (1.0 - smoothstep(0.5, 1.5, off)) * (0.22 + 0.6 * behind) + exp(-off * 0.32) * 0.28 * behind;
-    mark = ok * max(mark * smoothstep(SHORE - 0.002, SHORE + 0.004, h), (1.0 - smoothstep(1.3, 2.3, ring)) * 0.85 * smoothstep(SHORE, SHORE + 0.004, bead));
-    trail = mix(trail, behind, step(line, mark));
-    line = max(line, mark);
-  }
+  // The sun's path. Round the sky's pole the sun keeps the same distance all day, so a place in the sky is on its path when it is as
+  // far from there. That holds where the path is level and where it goes straight up, as it does on the equator. The hour angle
+  // of the place says when the sun is there, or nearest to it.
+  float az_ = turnAt(vAt.x) * TAU, el_ = radians(degreesAt(vAt.y) - 0.833), flat_ = cos(el_) * cos(az_);
+  float from_path = uLat.x * sin(el_) + uLat.y * flat_ - uDec.x;
+  vec2 grows = vec2(dFdx(from_path) / dFdx(vAt.x * uWide), dFdy(from_path) / dFdy(vAt.y));
+  float off = abs(from_path) / max(length(grows), 1e-5) / uPixel;
+  float m = mod(uNoon + atan(-cos(el_) * sin(az_), uLat.y * sin(el_) - uLat.x * flat_) / TAU * 1440.0, 1440.0);
+  float hour = floor(m / 60.0 + 0.5) * 60.0, bead = heightOf(sunAt(hour));
+  float ring = length(vec2((vAt.x - onScreen(sunTurn(hour))) * uWide, vAt.y - bead)) / uPixel;
+  float gone = uMinute - m, trail = step(0.0, gone) * exp(-gone / 260.0) * smoothstep(-2.0, 0.0, a);
+  float line = (1.0 - smoothstep(0.5, 1.5, off)) * (0.22 + 0.6 * trail) + exp(-off * 0.32) * 0.28 * trail;
+  line = max(line * smoothstep(SHORE - 0.002, SHORE + 0.004, vAt.y), (1.0 - smoothstep(1.3, 2.3, ring)) * 0.85 * smoothstep(SHORE, SHORE + 0.004, bead));
   float clear = smoothstep(0.036, 0.06, length((vAt - sun) * vec2(uWide, 1.0)));
   c = mix(c, mix(vec3(1.0), uDay + 0.1, 0.35 * trail), line * clear * uPath);
 
