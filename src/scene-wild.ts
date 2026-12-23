@@ -467,7 +467,10 @@ void main() {
     }
     // The sun, and at night the moon, is in front of the camera: what one sees is in shade, with a bright edge toward the light.
     vec2 toSun = (dark > 0.5 ? vec2(uLuna.x * uWide, uLuna.y) : vec2(sun.x * uWide, sun.y)) - A.xy;
-    float far_ = length(toSun), facing = dot(r, toSun / max(far_, 0.001)) / A.z;
+    // From straight behind one it comes from neither side: see sideOf. What fades with how far off it is goes by the plain distance.
+    float far_ = length(toSun);
+    vec2 way_ = vec2(sideOf(toSun.x), toSun.y) / max(far_, 0.001);
+    float facing = dot(r, way_) / A.z;
     float edge_ = smoothstep(-0.075, -0.01, skin) * smoothstep(-0.1, 0.3, facing);
     vec3 stuff = one_.rgb / max(one_.a, 0.001);
     vec3 col = lit(stuff, 0.16 + 0.4 * smoothstep(-0.25, 0.45, facing)) + (stuff * 0.7 + 0.12) * key * edge_ * (0.5 + 0.9 * exp(-far_ * 1.5));
@@ -486,7 +489,6 @@ void main() {
       // The way each place is turned, as it is in the picture: q is turned and mirrored.
       vec3 n = normalize(nap_);
       n.xy = vec2(n.x * o - n.y * B.y * s, n.x * s + n.y * B.y * o);
-      vec2 way_ = toSun / max(far_, 0.001);
       // A lamp far to the side of what one sees is behind one, and then it shines on what is turned to one.
       float behind_ = smoothstep(1.0, 2.6, abs(toSun.x)), toward = dot(n.xy, way_), shade_ = 0.8 + 0.3 * n.y;
       col = stuff * (amb * shade_ + key * (0.12 + 0.5 * smoothstep(-0.35, 0.95, toward) + 0.35 * behind_ * n.z));

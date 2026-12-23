@@ -68,6 +68,15 @@ test("the birds on the lake have their feathers close up only, also in the water
   expect(fine).toContain("seen_ * closer");
 });
 
+test("the lit side of the animals does not leap over when the sun or the moon goes round behind the camera", () => {
+  for (const [src, lamp] of [[block(WILD, "void main() "), "toSun"], [block(SWIMMERS, "vec4 swims(vec2 at) "), "lamp"]] as const) {
+    expect(src).toContain(`vec2(sideOf(${lamp}.x), ${lamp}.y) / max(far_`);
+    // The raw way to it would leap. Only how far off it is may be taken from that.
+    expect(src.replace(`vec2 ${lamp} =`, "").match(new RegExp(`\\b${lamp}\\b(?!\\.)`, "g"))).toEqual([lamp]);
+    expect(src).toContain(`length(${lamp})`);
+  }
+});
+
 test("no name in the programs has two underscores in a row, which Windows refuses", () => {
   for (const [name, src] of Object.entries(scenes)) if (typeof src === "string") expect(src.replace(/\/\/.*$/gm, "").match(/\w*__\w*/g) ?? [], name).toEqual([]);
 });

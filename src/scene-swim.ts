@@ -288,7 +288,7 @@ vec4 swims(vec2 at) {
       vec3 stuff = one_.rgb / one_.a, n = normalize(nap_);
       // Light comes from the sun or the moon, from the sky above, and up from the bright water.
       vec2 lamp = (dark > 0.5 ? vec2(uLuna.x * uWide, uLuna.y) : vec2(sun.x * uWide, sun.y)) - A.xy;
-      float far_ = length(lamp), side = dot(n.xy, lamp / max(far_, 1e-3)), behind_ = smoothstep(1.0, 2.6, abs(lamp.x)), wash = smoothstep(0.0, -0.8, n.y);
+      float far_ = length(lamp), side = dot(n.xy, vec2(sideOf(lamp.x), lamp.y) / max(far_, 1e-3)), behind_ = smoothstep(1.0, 2.6, abs(lamp.x)), wash = smoothstep(0.0, -0.8, n.y);
       vec3 col = stuff * (amb * (0.84 + 0.3 * n.y) + dull * 0.3 * wash + key * (0.06 + 0.5 * smoothstep(-0.3, 1.0, side) + 0.4 * behind_ * max(n.z, 0.0)) + silver * (0.16 + 0.3 * max(side, 0.0)));
       col += (stuff * 0.7 + 0.04) * (key + silver * 0.4) * smoothstep(0.5, 0.95, 1.0 - n.z) * smoothstep(0.0, 0.8, side) * 0.35 * (1.0 - behind_);
       // It is wet and dark where the water reaches up on it.
