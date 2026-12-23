@@ -139,6 +139,8 @@ Before any of it goes live:
 - **The light around the hole stays lit on the way back.** It used to go out for half a second before the ring returned.
 - **The light on the clouds no longer flips.** Kiruna, 23 December, drag from 23:30 to 23:45: the moon passes straight behind you there.
   The same for the trees and the camp with the sun behind you.
+- **Look around.** The button at the bottom right of the day view stops the time. Drag to turn and look up, scroll or pinch to zoom,
+  point at an animal when zoomed in and it is named. Done or Escape goes back.
 - **The rocks and the log to the west.** One shelf of rock that you stand on, with one edge to the lake, two boulders that stand
   clear of the water, and the old pine, now snapped and hollow, lying on the rock. Look west in summer, by moonlight and in winter.
 - **The sun follows your hand.** Day view, Quito: pull the sun to the right and it goes to the right.
