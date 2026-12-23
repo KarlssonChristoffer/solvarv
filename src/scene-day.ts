@@ -858,7 +858,7 @@ const LIGHT = `void light() {
   // In the shadow of a mountain the sun still shines on all the sky over it. The ground lies in that light: it comes from
   // everywhere, cool from overhead and warm from where the sun is, and nothing there is black.
   float shadow_ = hidden * uAgainst * smoothstep(-3.0, 0.5, a) * (1.0 - smoothstep(12.0, 30.0, a)) * (1.0 - veil);
-  amb += shadow_ * (0.62 * amb + 0.2 * mix(top, vec3(dot(top, vec3(0.34))), 0.3) + 0.12 * mix(low, uDusk, 0.4));
+  amb += shadow_ * (0.85 * amb + 0.2 * mix(top, vec3(dot(top, vec3(0.34))), 0.3) + 0.12 * mix(low, uDusk, 0.4));
   white = lit(vec3(1.25), 0.45);
   white = mix(vec3(dot(white, vec3(0.34))), white, mix(0.62, 0.85, dark)) * vec3(0.97, 1.0, 1.05);
   leaf = mix(mix(mix(vec3(0.15, 0.27, 0.09), vec3(0.34, 0.46, 0.12), uYear.w), vec3(0.86, 0.4, 0.07), uYear.y), vec3(0.22, 0.17, 0.15), uYear.z);

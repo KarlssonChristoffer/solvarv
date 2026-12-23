@@ -34,51 +34,62 @@ const along = (k: number): { at: P3; thick: number } => {
   const s = Math.min(k * 3, 2.9999), i = Math.floor(s), f = s - i, a = FALLEN[i]!, b = FALLEN[i + 1]!;
   return { at: a.at.map((v, n) => v + (b.at[n]! - v) * f) as P3, thick: a.thick + (b.thick - a.thick) * f };
 };
-/** What is left of its boughs: where along the stem, and how far its elbow and its end are from there. */
-export const BOUGHS: [number, P3, P3][] = [
-  [0.34, [-0.05, 0.16, 0.04], [-0.12, 0.3, 0.05]],
-  [0.42, [-0.1, 0.5, 0.1], [-0.62, 0.86, 0.2]],
-  [0.5, [0.12, -0.12, -0.32], [-0.12, -0.55, -0.62]],
-  [0.56, [-0.05, 0.62, -0.12], [-0.42, 1.18, -0.2]],
-  [0.63, [-0.02, 0.2, -0.02], [-0.1, 0.36, 0.0]],
-  [0.68, [-0.26, 0.22, 0.2], [-0.92, 0.66, 0.36]],
-  [0.76, [0.06, 0.46, -0.16], [-0.3, 0.98, -0.36]],
-  [0.83, [-0.2, 0.22, 0.06], [-0.66, 0.74, 0.1]],
-  [0.89, [0.02, 0.32, -0.1], [-0.2, 0.66, -0.16]],
-  [0.95, [-0.16, 0.16, 0.0], [-0.46, 0.5, 0.05]],
+/** What is left of its boughs. Most broke off long ago and are short, blunt snags: where along the stem, which way they go and how
+ *  long that is, and how thick they are at the stem. */
+export const SNAGS: [number, P3, number][] = [
+  [0.24, [-0.05, 0.07, -0.09], 0.036], [0.36, [-0.07, 0.17, 0.05], 0.032], [0.5, [-0.08, 0.06, -0.08], 0.028],
+  [0.55, [-0.09, 0.1, 0.07], 0.026], [0.66, [-0.03, 0.14, -0.05], 0.022], [0.8, [-0.09, 0.08, 0.02], 0.017],
+];
+/** Three are still there. They leave the stem, sag and turn up again, thin as they are: where along it, the ways they go by, and how thick. */
+export const BOUGHS: [number, P3[], number][] = [
+  [0.44, [[-0.12, 0.1, 0.12], [-0.38, 0.2, 0.3], [-0.68, 0.24, 0.42], [-0.95, 0.4, 0.5]], 0.024],
+  [0.6, [[-0.06, 0.05, -0.16], [-0.24, -0.02, -0.4], [-0.5, -0.12, -0.56], [-0.78, -0.4, -0.66]], 0.022],
+  [0.7, [[-0.14, 0.13, 0.05], [-0.42, 0.27, 0.12], [-0.72, 0.33, 0.14], [-1.0, 0.5, 0.2]], 0.018],
 ];
 /** Its roots, torn up with it, in a wheel across the foot of the stem: which way each goes, in turns from straight up, how long
  *  it is in metres, how far it winds to the side on its way, and how thick it is. */
 export const ROOTS: [number, number, number, number][] = [
-  [0.02, 0.62, 0.5, 0.05], [0.1, 0.36, -0.7, 0.036], [0.17, 0.8, -0.35, 0.055], [0.27, 0.5, 0.6, 0.045], [0.36, 0.34, -0.5, 0.04],
-  [0.62, 0.42, 0.5, 0.045], [0.71, 0.72, -0.55, 0.055], [0.8, 0.4, 0.75, 0.036], [0.9, 0.85, 0.4, 0.05],
+  [0.02, 0.34, 0.5, 0.05], [0.09, 0.24, -0.6, 0.036], [0.15, 0.46, 0.4, 0.05], [0.21, 0.56, -0.3, 0.052], [0.27, 0.42, 0.5, 0.042], [0.36, 0.5, -0.4, 0.048], [0.44, 0.3, 0.4, 0.036],
+  [0.6, 0.34, -0.5, 0.04], [0.69, 0.6, 0.35, 0.052], [0.76, 0.44, -0.5, 0.042], [0.83, 0.5, 0.4, 0.048], [0.92, 0.3, 0.6, 0.038],
 ];
-const rootsAt = (): [P3, P3, number][] => ROOTS.map(([turn, long, wind, thick]) => {
-  // Across the stem, which lies toward the left and away: up, and to the side.
+const rootsAt = (): [P3[], number][] => ROOTS.map(([turn, long, wind, thick]) => {
+  // Across the stem, which lies toward the left and away: up, and to the side. They creep out along the plate of earth they held, and bend back.
   const on = (t: number, l: number, back: number): P3 => { const u = Math.cos(t * 2 * Math.PI) * l, v = Math.sin(t * 2 * Math.PI) * l; return [0.62 * v + 0.78 * back, u, 0.78 * v - 0.62 * back]; };
-  return [on(turn - wind * 0.06, long * 0.62, 0.2), on(turn + wind * 0.16, long * (1 - 0.35 * Math.abs(wind)), 0.12 + 0.45 * wind * long), thick];
+  // Some lie flat on the plate, and some stand out from it, away from the stem.
+  const out = 0.1 + 0.3 * ((turn * 37) % 1);
+  return [[on(turn, long * 0.26, 0.3 * out), on(turn + wind * 0.02, long * 0.5, 0.62 * out), on(turn + wind * 0.07, long * 0.72, 0.85 * out), on(turn + wind * 0.14, long * 0.9, out), on(turn + wind * 0.24, long, 0.95 * out)], thick];
 });
 type Rod = { a: P3; b: P3; from: number; to: number };
-/** A root or a bough, which bends all the way from the stem to its end, in so many pieces. */
-const bent = (at: P3, m: P3, e: P3, from: number, to: number, pieces: number): Rod[] => {
-  const on = (u: number) => at.map((v, n) => v + 2 * u * (1 - u) * m[n]! + u * u * e[n]!) as P3, thick = (u: number) => from + (to - from) * u;
-  return Array.from({ length: pieces }, (_, i) => ({ a: on(i / pieces), b: on((i + 1) / pieces), from: thick(i / pieces), to: thick((i + 1) / pieces) }));
-};
-/** Every piece of it as a round rod that gets thinner. */
-export const RODS: Rod[] = [
-  ...FALLEN.slice(1).map((p, i) => ({ a: FALLEN[i]!.at, b: p.at, from: FALLEN[i]!.thick, to: p.thick })),
-  // The stem is widest at its foot, where the roots go out from it.
-  { a: [2.0, 0.7, 6.02], b: [2.42, 0.73, 5.7], from: 0.185, to: 0.25 },
-  ...rootsAt().flatMap(([m, e, thick]) => bent(FALLEN[0]!.at, m, e, thick * 1.2, thick * 0.12, 3)),
-  ...BOUGHS.flatMap(([k, m, e]) => { const { at, thick } = along(k); return bent(at, m, e, Math.min(0.045, thick * 0.34), 0.006, 3); }),
+const plus = (a: P3, b: P3) => a.map((v, n) => v + b[n]!) as P3;
+/** A root or a bough from place to place, thinner all the way and never to a needle's point. */
+const chain = (at: P3, by: P3[], thick: number, end: number): Rod[] => by.map((b, i) => {
+  const wide = (k: number) => thick * (1 - k) ** 0.8 + end * k;
+  return { a: i ? plus(at, by[i - 1]!) : at, b: plus(at, b), from: wide(i / by.length), to: wide((i + 1) / by.length) };
+});
+/** The stem in short pieces, so that it bends softly: it was never quite straight, and swells where a bough sat. */
+const STEM: Rod[] = (() => {
+  const many = 9, on = (k: number): { at: P3; thick: number } => {
+    const { at, thick } = along(k), soft = [-0.05, 0, 0.05].map((d) => along(Math.min(1, Math.max(0, k + d))).at);
+    return { at: at.map((_, n) => soft.reduce((sum, v) => sum + v[n]! / 3, 0) + (n === 1 ? 0.03 * Math.sin(k * 11) : 0.035 * Math.sin(k * 8 + 1))) as P3, thick: thick * (1 + 0.07 * Math.sin(k * 23 + 1)) };
+  };
+  return Array.from({ length: many }, (_, i) => { const a = on(i / many), b = on((i + 1) / many); return { a: a.at, b: b.at, from: a.thick, to: b.thick }; });
+})();
+const FOOT = STEM[0]!.a;
+/** What lies close together, bundle by bundle: the stem with its flared foot, then each root, each snag and each bough. */
+const PARTS: Rod[][] = [
+  [...STEM, { a: STEM[0]!.b, b: FOOT, from: STEM[0]!.to, to: 0.235 }, { a: FOOT, b: plus(FOOT, [0.1, 0.0, -0.08]), from: 0.235, to: 0.2 }],
+  ...rootsAt().map(([by, thick]) => chain(FOOT, by, thick * 1.5, 0.007)),
+  ...SNAGS.map(([k, to, thick]) => { const { at } = along(k); return [{ a: at, b: plus(at, to.map((v) => v * 0.45) as P3), from: thick * 1.7, to: thick * 0.95 }, { a: plus(at, to.map((v) => v * 0.45) as P3), b: plus(at, plus(to, [-0.02, -0.01, 0.01])), from: thick * 0.95, to: thick * 0.3 }]; }),
+  ...BOUGHS.map(([k, by, thick]) => chain(along(k).at, by, thick, 0.005)),
 ];
-
-/** The same pieces in bundles that lie close together: the stem, then each root and each bough. A ball round every bundle, its middle and
- *  how far out it goes, says at once which of them a pixel has nothing of, so it need not try all their pieces. */
-export const BUNDLES = Array.from({ length: 1 + (RODS.length - 4) / 3 }, (_, i) => {
-  const from = i ? 1 + 3 * i : 0, to = i ? from + 3 : 4, ends = RODS.slice(from, to).flatMap((r) => [{ at: r.a, thick: r.from }, { at: r.b, thick: r.to }]);
+/** Every piece of it as a round rod that gets thinner. */
+export const RODS: Rod[] = PARTS.flat();
+/** A ball round every bundle, its middle and how far out it goes, says at once which of them a pixel has nothing of, so it need not try
+ *  all their pieces. */
+export const BUNDLES = PARTS.map((rods, i) => {
+  const from = PARTS.slice(0, i).reduce((n, p) => n + p.length, 0), ends = rods.flatMap((r) => [{ at: r.a, thick: r.from }, { at: r.b, thick: r.to }]);
   const mid = [0, 1, 2].map((n) => (Math.min(...ends.map((e) => e.at[n]!)) + Math.max(...ends.map((e) => e.at[n]!))) / 2) as P3;
-  return { from, to, mid, out: Math.max(...ends.map((e) => Math.hypot(...e.at.map((v, n) => v - mid[n]!)) + e.thick)) + 0.03 };
+  return { from, to: from + rods.length, mid, out: Math.max(...ends.map((e) => Math.hypot(...e.at.map((v, n) => v - mid[n]!)) + e.thick)) + 0.03 };
 });
 
 const step = (from: number, to: number, v: number) => { const k = Math.min(1, Math.max(0, (v - from) / (to - from))); return k * k * (3 - 2 * k); };
@@ -141,9 +152,11 @@ export const PINE = {
   uRodA: new Float32Array(RODS.flatMap((r) => [...r.a, r.from])),
   uRodB: new Float32Array(RODS.flatMap((r) => [...r.b, r.to])),
   uBundle: new Float32Array(BUNDLES.flatMap((b) => [...b.mid, b.out])),
+  // Which pieces each bundle has, from and to.
+  uSpan: new Float32Array(BUNDLES.flatMap((b) => [b.from, b.to, 0, 0])),
 };
 export const BRINK = list("vec4", "BACK", BACKS.map((b) => b.slice(0, 4))) + "const float TALL[" + BACKS.length + "] = float[" + BACKS.length + "](" + BACKS.map((b) => f(b[4]!)).join(", ") + ");\n" +
-"uniform vec4 uRodA[" + RODS.length + "], uRodB[" + RODS.length + "], uBundle[" + BUNDLES.length + "];\n" + `
+"uniform vec4 uRodA[" + RODS.length + "], uRodB[" + RODS.length + "], uBundle[" + BUNDLES.length + "], uSpan[" + BUNDLES.length + "];\n" + `
 // The noise lies in squares. Two of them, turned from each other, show none.
 const mat2 AWRY = mat2(0.82, 0.572, -0.572, 0.82);
 float mottle(vec2 p) { return 0.55 * noise(AWRY * p) + 0.45 * noise(p.yx * 1.83 * AWRY + 5.3); }
@@ -186,8 +199,8 @@ vec3 stoneAt(vec2 p, float h, float px, float under_) {
   stone = mix(stone, green, moss);
   N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.4 * moss));
   // Always wet along the water, and dark there.
-  float wet = 1.0 - smoothstep(0.02, 0.13, h + 0.05 * (rough - 0.5));
-  stone *= 1.0 - 0.62 * wet;
+  float wet = 1.0 - smoothstep(0.018, 0.034, h + 0.022 * (rough - 0.5) - 0.007 * sin(inTime(0.8) + p.x * 1.7));
+  stone *= 1.0 - 0.5 * wet;
   float direct = max(dot(N, lamp_), 0.0);
   vec3 ink = stone * (amb * (0.55 + 0.5 * N.y) * (1.0 - 0.3 * low_) + beam_ * 1.15 * direct * (1.0 - 0.6 * veil));
   // Wet or worn, it gives back a little of the sky toward a low lamp.
@@ -276,7 +289,15 @@ vec4 brink(vec2 at) {
       // Close by the rock one sees it go on down under the water, brown and then green, until it is lost.
       float sees = exp(min(h0, 0.0) * 5.0) * open_ * smoothstep(0.12, 0.34, -m);
       vec3 bed_ = mix(vec3(0.3, 0.24, 0.13), vec3(0.08, 0.13, 0.09), smoothstep(0.0, 0.5, -h0)) * (0.6 + 0.5 * noise(lake * 5.0)) * (amb * 0.8 + beam_ * 0.4 * max(lamp_.y, 0.0));
-      if (h0 < 0.0) lay(c, night_(bed_), 0.75 * sees);
+      if (h0 < 0.0) lay(c, night_(bed_), 0.6 * sees);
+      // Where the water ends against the rock there is an edge to see: it creeps up and draws back, bright on its rim, and small rings go
+      // out from it. So it is never in doubt what stands over the water and what lies under it.
+      float depth = max(-h0, 0.0), lap = 0.011 + 0.006 * sin(inTime(0.8) + lake.x * 1.7) + 0.008 * (noise(lake * 6.0 + steadily(12.0)) - 0.5), fine_ = 0.004 + 0.35 * pw;
+      float rim_ = smoothstep(lap + 0.012 + fine_, lap, depth) * (0.55 + 0.45 * noise(lake * 21.0 + 3.0)), ring = sin(depth * 95.0 - inTime(1.6) + 5.0 * noise(lake * 2.0)) * exp(-depth * 13.0);
+      if (h0 < 0.0) {
+        lay(c, amb * 0.22, 0.5 * open_ * exp(-depth * 24.0));
+        lay(c, night_(mix(low, vec3(dot(low, vec3(0.34))), 0.4) * 0.95 + beam_ * 0.35), open_ * (0.62 * rim_ + 0.16 * max(ring, 0.0)));
+      }
     }
     if (rockR < 1e3) {
       rockY = eye_.y + m * rockR;
@@ -335,25 +356,36 @@ vec4 brink(vec2 at) {
     vec3 past = cross(uBundle[g].xyz * vec3(1.0, up_ ? 1.0 : -1.0, 1.0) - eye_, way_);
     float ball = uBundle[g].w + (up_ ? 0.0 : 0.1 * blown);
     if (dot(past, past) > ball * ball * dot(way_, way_)) continue;
-    for (int n = g == 0 ? 0 : 1 + 3 * g; n < 4 + 3 * g; n++) {
+    for (int n = int(uSpan[g].x); n < int(uSpan[g].y); n++) {
     vec4 A = uRodA[n], B = uRodB[n];
     vec3 fold = vec3(1.0, up_ ? 1.0 : -1.0, 1.0), way = up_ ? way_ : vec3(way_.x + rip * blown * 0.016, way_.y, way_.z);
     vec4 hit = rodAt(way, A.xyz * fold, B.xyz * fold, vec2(A.w, B.w));
     float px = uPixel * hit.z / F_, y = eye_.y + way.y * hit.z;
     if (hit.y > px || hit.z < 0.5 || (up_ ? y < 0.0 || hit.z > rockR + 0.02 && rockY > 0.0 : y > 0.0 || show < 0.01)) continue;
-    float r = mix(A.w, B.w, hit.x), w = clamp(hit.w, -1.0, 1.0), len = dot(mix(A.xyz, B.xyz, hit.x), vec3(-0.74, 0.7, 0.6)) + step(3.5, float(n)) * floor(float(n) * 0.5) * 3.7;
+    float r = mix(A.w, B.w, hit.x), w = clamp(hit.w, -1.0, 1.0), len = dot((eye_ + way * hit.z) * fold, vec3(-0.76, -0.1, 0.64)) + 3.7 * float(g);
     vec3 stem = B.xyz - A.xyz, U = normalize(cross(stem, way));
     U *= U.y < 0.0 ? -1.0 : 1.0;
-    vec3 N = U * w - normalize(way) * sqrt(max(0.0, 1.0 - w * w));
-    // Bare wood that the weather has bleached: silver, with long dark splits that go a little round the stem, and here and there a last piece of red bark.
-    float girth_ = asin(w) * r, fibre = noise(vec2(len * 3.0, (girth_ + len * 0.05) * 90.0)), split_ = noise(vec2(len * 1.3 + 5.0, (girth_ + len * 0.05) * 34.0)), bark = smoothstep(0.7, 0.78, noise(vec2(len * 1.7, girth_ * 7.0 + 3.0)) + 0.35 * (fibre - 0.5)) * step(0.1, r);
-    vec3 wood = mix(vec3(0.66, 0.645, 0.62), vec3(0.92, 0.88, 0.81), fibre) * (1.0 - 0.6 * smoothstep(0.62, 0.74, split_));
-    wood = mix(wood, vec3(0.34, 0.2, 0.13) * (0.6 + 0.8 * fibre), bark);
-    wood *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.09, abs(y)));
-    float direct = max(dot(N, lamp_), 0.0);
-    vec3 ink = wood * (amb * (0.85 + 0.35 * N.y) + beam_ * (0.12 + 1.05 * direct) * (1.0 - 0.5 * veil));
-    ink += glow_ * (0.35 + 0.65 * fibre) * smoothstep(0.35, 0.95, dot(U * sign(w), lamp_) * abs(w));
+    // Bare wood that the weather has bleached. Its grain winds slowly round the stem, fine and faint, with a few long cracks that open
+    // along it, and it is never one grey: silver on top, brown and damp below.
+    float girth_ = asin(w) * r + len * 0.09, near_ = 1.0 - smoothstep(0.002, 0.009, px), tone = mottle(vec2(len * 1.9, girth_ * 6.0));
+    float fibre = mix(noise(vec2(len * 2.6, girth_ * 42.0)), 0.6 * noise(vec2(len * 5.0, girth_ * 85.0)) + 0.4 * noise(vec2(len * 9.0, girth_ * 210.0)), near_), line = noise(vec2(len * 1.3 + 5.0, girth_ * 26.0));
+    float crack = 0.7 * (1.0 - smoothstep(0.01, 0.045 + 2.0 * px, abs(line - 0.5))) * smoothstep(0.45, 0.7, noise(vec2(len * 1.6 + 30.0, girth_ * 5.0))) * step(0.03, r);
+    vec3 N = normalize(U * (w + 0.35 * (fibre - 0.5) + 0.3 * (tone - 0.5)) - normalize(way) * sqrt(max(0.0, 1.0 - w * w)));
+    vec3 wood = mix(vec3(0.6, 0.565, 0.53), vec3(0.94, 0.9, 0.84), 0.25 + 0.75 * tone) * (0.78 + 0.44 * fibre) * (1.0 - 0.62 * crack);
+    wood = mix(wood, wood * vec3(0.72, 0.6, 0.48), smoothstep(0.1, -0.9, w) * 0.7);
+    // A little of the bark is left near the foot, and moss has come up on it from the rock.
+    float foot_ = smoothstep(0.13, 0.21, r), flake = smoothstep(0.56, 0.62, mottle(vec2(len * 4.0, girth_ * 13.0) + 9.0)) * foot_;
+    wood = mix(wood, vec3(0.25, 0.18, 0.14) * (0.6 + 0.8 * mottle(vec2(len * 16.0, girth_ * 30.0))), 0.45 * flake);
+    float mossy = foot_ * smoothstep(0.5, 0.62, mottle(vec2(len * 3.1, girth_ * 5.0) + 21.0) + 0.3 * (N.y - 0.7)) * uLand.y * (1.0 - uYear.x);
+    wood = mix(wood, mix(vec3(0.14, 0.2, 0.06), vec3(0.28, 0.34, 0.1), noise(vec2(len, girth_) * 90.0)), 0.8 * mossy);
+    // The torn-up roots are darker than the stem, with earth on them yet.
+    wood *= g > 0 && g <= ${ROOTS.length} ? vec3(0.62, 0.52, 0.43) : vec3(1.0);
+    wood *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.05, abs(y)));
+    float direct = max(dot(N, lamp_), 0.0), round2 = 0.5 + 0.5 * w;
+    vec3 ink = wood * (amb * (0.5 + 0.85 * round2 * round2 + 0.12 * N.y) + beam_ * (0.06 + 1.1 * direct) * (1.0 - 0.5 * veil));
+    ink += glow_ * wood * (0.5 + 0.5 * fibre) * smoothstep(0.35, 0.95, dot(U * sign(w), lamp_) * abs(w)) * 1.3;
     ink = mix(ink, mix(mix(white, top * 1.15, 0.55), white, clamp(1.5 * direct, 0.0, 1.0)), uYear.x * smoothstep(0.35, 0.6, N.y + 0.3 * (fibre - 0.5)));
+    hit.y += r * 0.16 * (noise(vec2(len * 7.0, sign(w) * 3.0 + 6.0)) - 0.4);
     lay(c, night_(ink) * (up_ ? 1.0 : 0.75), clamp(0.5 - hit.y / px, 0.0, 1.0) * (up_ ? 1.0 : show * 0.9));
     }
   }
