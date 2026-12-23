@@ -8,7 +8,7 @@
 // stretched red and is gone in less than a thousandth of a second. The dark then goes out over the page no faster
 // than the light did. The shadow is 2.6 times as wide as the horizon, and the disk ends 3 horizons out. What is not:
 // the sun is too light to end like this, its hole would be 3 km across its radius where the sun is 696 000, so one
-// part in 235 000 and not the third it is here, and nothing gives back what it has taken.
+// part in 235 000 and not the fifth it is here at first, and nothing gives back what it has taken.
 import { still } from "../src/element";
 import { alone } from "../src/gl";
 import type { SolvarvYear } from "../src/index";
@@ -22,8 +22,9 @@ import { sunOf } from "./sun";
 //       towards the sun, and what happened on its days comes loose and goes down in a spiral. The words lean that way
 //  1.6  until here it has to be held. Let go before, and all of it runs back
 //  1.9  the weave of the ring comes undone from the inside, and its days go down as threads
-//  2.3  the sun is as small as it will be seen, and goes out. A thin ring of light is left, and the dark goes out
-//       from it behind everything
+//  2.3  the sun is as small as it will be seen. Its light reddens and goes out from the middle, the rim last, and what
+//       is left dark is the hole. It sends a ripple out through the ring, and the dark goes out behind everything.
+//       The hole is drawn in among the ring, so what is behind goes round it and what is nearer goes in front
 //  2.6  the words and what else there is break loose, the nearest first, each straining and shaking before it lets go
 //  3.5  the ring has tipped over into the plane of a disk, and its light becomes that disk
 //  5.3  the last of the ring, and then the last corners of the page
@@ -68,9 +69,20 @@ export function live(t: number): Pull {
     pull: 0.2 * start * (1 - part) + part ** 1.7,
     wind: 0.10 * start + 2.3 * part ** 2.5 + 2.5 * on + 0.35 * on * on,
     sun: Math.max(0.2, fall(part ** 0.8) * (1 - 0.06 * start)),
-    lit: (1 + 0.25 * start + 0.5 * part ** 2) * (1 - ramp(t, FALL - 0.3, FALL - 0.02)),
+    lit: (1 + 0.25 * start + 0.5 * part ** 2) * (1 - ramp(t, FALL, FALL + 0.6)),
     fall: Math.min(1, Math.max(0, (at - UNDONE) / (GONE - UNDONE))) ** 1.25,
     tip: ramp(t, UNDONE - 0.3, GONE - 1.2),
+  };
+}
+
+/** The hole as the ring knows it, for as long as there is one: at first it is as large as the sun is by then. */
+export function pit(t: number, sizes: Sizes): Pull["hole"] {
+  if (t < FALL - 0.06 || t > MORNING + 0.25) return undefined;
+  const size = moment(t, sizes).uHole, rising = t >= RISE;
+  return {
+    size, bend: 1.55 * size * ramp(t, FALL, FALL + 0.9) * (1 - ramp(t, MORNING - 0.6, MORNING)),
+    ripple: rising ? 0 : Math.max(0, t - FALL) * 700,
+    light: rising ? ramp(t, MORNING - 0.15, MORNING + 0.2) : 1 - ramp(t, FALL - 0.04, FALL + 0.8),
   };
 }
 
@@ -88,7 +100,10 @@ export function moment(t: number, { hole, full, far }: Sizes) {
     uAmbient: 0.62 - 0.42 * ramp(t, HOLD, FALL + 0.2) + 0.56 * ramp(t, FALL, OPEN + 1) - 0.6 * ramp(t, EMPTY, EMPTY + 1.5) + 0.6 * back, // what there is to see by without it
     uOut: 1 - ramp(t, MORNING, MORNING + 0.6), // the sun is out
     uHole: hole + (full - hole) * grown, // the radius of the shadow, more for all it eats
-    uRing: ramp(t, FALL, FALL + 0.12) * (1 - ramp(t, MORNING + 0.1, MORNING + 0.5)), // the ring of light
+    uRing: ramp(t, GONE - 1.4, GONE) * (1 - ramp(t, RISE, RISE + 1.2)), // the ring of light. With the ring of days about, that has its own
+    uSolid: t > GONE && t < RISE ? 1 : 0, // if the shadow is drawn here
+    uKindle: ramp(t, FALL + 1.1, FALL + 2.2) * (1 - ramp(t, RISE + 0.9, MORNING - 0.5)), // the light of the disk. Close to the small hole there is only the ring's own
+    uVeil: ramp(t, GONE - 1.4, GONE) * (1 - ramp(t, RISE, RISE + 1.2)), // how much the disk hides of what is behind
     uBend: mass * mass * ramp(t, OPEN, OPEN + 0.5), // how much the mass bends the light that passes it
     uFeed: ramp(t, LET_GO + 0.5, GONE) * (1 - ramp(t, RISE - 1.7, RISE - 0.3)) + 0.85 * ramp(t, RISE, RISE + 0.5) * (1 - ramp(t, MORNING - 0.9, MORNING - 0.15)), // how much matter there is in the disk
     uLift: 0.10 + 0.24 * ramp(t, LET_GO, RISE), // we rise a little over the disk while it turns
@@ -262,7 +277,7 @@ function leaning(at: Sun, year: Element): (t?: number) => void {
   };
 }
 
-const holeSize = (sun: number) => Math.max(8, sun * 0.3); // far too large still, but one that was true could not be seen
+const holeSize = (sun: number) => Math.max(8, sun * 0.2); // far too large still, but one that was true could not be seen
 const fullSize = (sun: number) => Math.max(1.25 * holeSize(sun), Math.min(innerWidth * 0.13, innerHeight * 0.13));
 const sharpest = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(6e6 / (innerWidth * innerHeight)));
 
@@ -273,6 +288,7 @@ async function show(run: Run): Promise<void> {
   const root = document.documentElement.style, sizes = sizesOf(at, scene);
   const line = words(at, sizes.full), paper = paperOf(year);
   const light = (paper.match(/[\d.]+/g) ?? []).slice(0, 3).reduce((sum, v) => sum + Number(v), 0) > 380;
+  const act = (at: number) => pulled.set(year, { ...live(at), hole: pit(at, sizes) });
   let t = 0, waited = 0, letGo = Infinity, scale = sharpest(), slow = 0;
   hand.addEventListener("abort", () => (letGo = performance.now()), { once: true });
   // The pictures of the words are taken twice: as they lean when the sun goes out, and as they are when they come back.
@@ -314,19 +330,19 @@ async function show(run: Run): Promise<void> {
         again = "asked";
         lean();
         see("covered");
-        pulled.set(year, live(END));
+        act(END);
         // The names around the ring are put in their places first.
         requestAnimationFrame(() => requestAnimationFrame(() => take(() => { again = "done"; }).catch(fail)));
       }
       if (again === "asked") t = Math.min(t, RISE - 0.05);
       jobs.shift()?.(); // one heavy job a frame
       if (first !== "done") {
-        pulled.set(year, live(t));
+        act(t);
         return true;
       }
       if (again !== "asked") {
         see(t >= BACK ? "page" : t > GONE && t < RISE ? "nothing" : "ring");
-        pulled.set(year, live(t));
+        act(t);
       }
       const m = moment(t, sizes);
       root.background = t >= BACK ? "" : night(at, scene.far, m, paper);

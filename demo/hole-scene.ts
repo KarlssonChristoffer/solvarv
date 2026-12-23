@@ -172,7 +172,7 @@ void main() {
 
 const SKY_F = `${SPACE}${NOISE} in vec2 vAt; out vec4 oColour;
 uniform sampler2D uImage, uDisk;
-uniform float uFlash, uRing, uBend, uFeed, uWave, uSwell, uPage, uStars, uShow, uOld, uFront, uDust;
+uniform float uFlash, uRing, uSolid, uVeil, uKindle, uBend, uFeed, uWave, uSwell, uPage, uStars, uShow, uOld, uFront, uDust;
 vec3 stars(vec2 p, float wide) {
   vec2 g = p / wide, i = floor(g);
   float h = hash(i + 4.0), size = fract(h * 91.7);
@@ -216,10 +216,13 @@ void main() {
   float px = fwidth(r), lit = smoothstep(uHole - px, uHole + px * 0.5, r);
   if (uHole > 0.3) {
     float unit = uHole / 2.6, ring = r / uHole;
-    c = mix(c, vec4(0.0, 0.0, 0.0, 1.0), (1.0 - lit) * smoothstep(0.0, 0.5, uRing));
+    // While there is a ring on the page the shadow is drawn there, in among it, and here it is left clear.
+    c = mix(c * lit, vec4(0.0, 0.0, 0.0, 1.0), (1.0 - lit) * uSolid);
     vec2 q = roll(d) / unit;
     vec2 at = vec2(q.x, -q.y) / vec2(20.0, 12.0) + 0.5, in_ = step(abs(q), vec2(10.0, 6.0));
     vec4 disk = textureLod(uDisk, at, 0.0) * in_.x * in_.y;
+    // It hides nothing of the ring that it is made of, only adds its light to it.
+    disk *= vec4(vec3(uKindle), uVeil);
     c = vec4(1.0 - exp(-1.25 * disk.rgb), disk.a) + c * (1.0 - disk.a);
     // What is too bright spills over, near and far. The smaller copies of the picture are its glow.
     vec3 spill = vec3(0.0);
@@ -232,9 +235,11 @@ void main() {
     // The ring of light that has gone around the hole, stronger where the matter comes towards us.
     // It is light and not a drawn line: uneven around the hole, and with a glow outside it.
     float uneven = 0.5 + noise(way * 1.9 + 3.0 + uTime * 0.07) * 0.7 + noise(way * 6.0 - uTime * 0.11) * 0.4;
-    float thin = max(0.011, 0.75 * px / uHole) * (0.75 + 0.5 * uneven), lean = (1.0 - 0.38 * roll(way).x) * uneven;
-    float line = exp(-pow((ring - 1.018) / thin, 2.0)) + (0.16 + 0.2 * uneven) * exp(-max(0.0, ring - 1.018) * 9.0) * step(1.018, ring);
-    c.rgb += mix(DAY, vec3(1.0), 0.5) * line * lean * uRing;
+    // An even line all the way round would look drawn. So it is a hair where the matter goes away from us, and broad and hot
+    // where it comes, and what is just outside is not dark but full of light that has nearly gone round.
+    float side = 0.5 - 0.5 * roll(way).x, thin = max(mix(0.005, 0.013, side), 0.6 * px / uHole) * (0.7 + 0.6 * uneven), lean = mix(0.16, 1.15, side * side) * uneven;
+    float past = max(0.0, ring - 1.012), line = exp(-pow((ring - 1.012) / thin, 2.0)) + (0.30 * exp(-past * 14.0) + 0.17 * exp(-past * 3.6) * (0.55 + 0.9 * noise(vec2(ring * 26.0, way.x * 1.3 + uTime * 0.2)))) * step(1.012, ring);
+    c.rgb += mix(mix(DUSK, DAY, 0.35), mix(DAY, vec3(1.0), 0.5), side) * line * lean * uRing;
     c.rgb += DUSK * uFeed * 0.13 * exp(-length(vec2(q.x, q.y * 1.7)) / 5.0) * step(1.0, ring);
   }
   // When the sun lights again it is too bright to look at, for a moment.

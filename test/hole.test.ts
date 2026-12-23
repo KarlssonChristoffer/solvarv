@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { enough, live, moment } from "../demo/hole";
+import ring from "../src/ring.ts?raw";
+import { enough, live, moment, pit } from "../demo/hole";
 
 const sizes = { sun: 82, hole: 25, full: 110, far: 1200 };
 const END = 14.9;
@@ -52,4 +53,34 @@ test("on a page that stutters it is the time it was held that counts", () => {
   expect(enough(0.4, 700)).toBe(false);
   expect(enough(0.4, 1900)).toBe(true);
   expect(enough(1.8, 0)).toBe(true);
+});
+
+test("the sun turns into the hole: it is there at once, as large as the sun is by then, and full of its light", () => {
+  const first = pit(2.29, sizes)!;
+  expect(pit(2.2, sizes)).toBeUndefined();
+  expect(first.light).toBeGreaterThan(0.95);
+  expect(first.size).toBeCloseTo(moment(2.29, sizes).uHole, 5);
+  // The light goes out little by little: a black disc that was there from one picture to the next looked laid on.
+  for (let t = 2.25; t < 3.2; t += 1 / 60) {
+    const a = pit(t, sizes)!, b = pit(t + 1 / 60, sizes)!;
+    expect(a.light - b.light).toBeLessThan(0.05);
+    expect(b.light).toBeLessThanOrEqual(a.light);
+  }
+  expect(pit(3.2, sizes)!.light).toBe(0);
+});
+
+test("the shadow is drawn in one place at a time: in among the ring while there is one, and else on its own", () => {
+  for (let t = 2.3; t < 13.6; t += 1 / 60) {
+    const ring = t <= 5.3 || t >= 11.4;
+    expect(moment(t, sizes).uSolid, `at ${t.toFixed(2)} s`).toBe(ring ? 0 : 1);
+    if (ring) expect(pit(t, sizes), `at ${t.toFixed(2)} s`).toBeDefined();
+  }
+  expect(pit(END, sizes)).toBeUndefined();
+});
+
+test("what is on this side of the hole goes in front of it", () => {
+  // The hole is drawn with the sun, which the cloth of the ring can be in front of, and the light of the threads comes after it.
+  const draw = ring.slice(ring.indexOf("  draw(f: Frame")), sun = draw.indexOf("this.#common(this.#sun, f)");
+  expect(draw.indexOf("cloth();")).toBeLessThan(sun);
+  expect(draw.indexOf('s.at("uGlow"), 1)')).toBeGreaterThan(sun);
 });

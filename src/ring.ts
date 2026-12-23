@@ -56,6 +56,9 @@ uniform vec2 uLat;            // sine and cosine
 uniform vec2 uSpan;           // first and last day edge on the surface
 uniform float uMorph, uTurn, uPull, uFall;
 float gone = 0.0; // how far down in the sun the last point that onRing was asked for is
+// A sun that has fallen in: how large its shadow is, how far round it light is bent, how much of its own light is left, and
+// where the ripple it sent out has got to. Lengths are as in the ring, at the distance of the sun.
+uniform vec4 uHole;
 uniform vec4 uRect;           // the flat map on the canvas: left, top, right, bottom
 uniform vec3 uEye, uRight, uUp, uForward; uniform vec2 uLens;
 const float TAU = 6.2831853;
@@ -95,11 +98,27 @@ float share(float day) {
   float m = clamp(uMorph * 1.7 - u * 0.7, 0.0, 1.0);
   return m * m * (3.0 - 2.0 * m);
 }
+// Light from behind the hole goes round it on the way here, so what is there is seen further out. What is nearer than the hole
+// is where it is, and between them the bend grows with the distance. z is how far off it is.
+vec2 bent(vec2 at, float z) {
+  if (uHole.x <= 0.0) return at;
+  vec2 q = at * 5.4 / uLens;
+  float b = max(1e-4, length(q)), e = uHole.y * uHole.y * smoothstep(-0.05, 0.55, z - 5.4), ripple = (b - uHole.w) / 0.16;
+  float to = 0.5 * (b + sqrt(b * b + 4.0 * e)) + 0.045 * exp(-ripple * ripple) * exp(-uHole.w * 1.1) * step(0.001, uHole.w);
+  return q / b * to * uLens / 5.4;
+}
+// How much is seen of something at a place in the room and in the picture: nothing that is behind the shadow, and nothing that
+// has come down to the hole, on this side of it either.
+float clearOf(vec3 world, vec2 at, float z) {
+  if (uHole.x <= 0.0) return 1.0;
+  float down = smoothstep(1.0, 1.45, length(world) / uHole.x);
+  return z < 5.4 ? down : down * smoothstep(0.985, 1.03, length(at) / uHole.x);
+}
 vec4 place(float day, float minute, float off, out vec3 world) {
   world = onRing(day, minute, off);
   vec3 d = world - uEye;
   float z = dot(d, uForward);
-  vec3 a = vec3(dot(d, uRight) * uLens.x / z, dot(d, uUp) * uLens.y / z, (z - 5.4) / 3.2);
+  vec3 a = vec3(bent(vec2(dot(d, uRight) * uLens.x, dot(d, uUp) * uLens.y) / z, z), (z - 5.4) / 3.2);
   float u = (day - uSpan.x) / (uSpan.y - uSpan.x);
   vec3 b = vec3(mix(uRect.x, uRect.z, u), mix(uRect.y, uRect.w, minute / 1440.0), 0.1 - off * 0.1);
   float m = share(day);
@@ -110,16 +129,17 @@ vec4 place(float day, float minute, float off, out vec3 world) {
 
 const SURFACE_V = `${PLACE}
 layout(location = 0) in vec2 aAt;
-out vec2 vDay; out vec3 vWorld; out float vFlat, vGone;
+out vec2 vDay; out vec3 vWorld, vSpot; out float vFlat, vGone;
 void main() {
   vDay = vec2(mix(uSpan.x, uSpan.y, aAt.x), aAt.y * 1440.0);
   gl_Position = place(vDay.x, vDay.y, 0.0, vWorld);
+  vSpot = vec3(gl_Position.xy * 5.4 / uLens, gl_Position.z * 3.2 + 5.4);
   vFlat = share(vDay.x);
   vGone = gone;
 }`;
 
 const SURFACE_F = `${PLACE}${INKS}${NOISE}
-in vec2 vDay; in vec3 vWorld; in float vFlat, vGone;
+in vec2 vDay; in vec3 vWorld, vSpot; in float vFlat, vGone;
 uniform sampler2D uCells; uniform vec4 uGrid;  // first day, weeks, cell width and height in px
 uniform float uCellsOn, uField, uShown, uPicked, uPickedOn, uBeat, uLit, uGlow;
 out vec4 oColour;
@@ -234,7 +254,7 @@ void main() {
   c += mix(uDusk, uDay, 0.5) * 1.0 * exp(-(uShown - u) * 80.0) * step(uShown, 1.0) * uDark;
   // Unrolling, the part that moves catches the light.
   c += spark(a) * vFlat * (1.0 - vFlat) * 1.1 * uDark;
-  float cover = 1.0;
+  float cover = 1.0, seen = clearOf(vWorld, vSpot.xy, vSpot.z);
   if (uFall > 0.0) {
     // The weave comes undone: every day is a thread by itself, thinner and hotter the further down it is, with
     // dark between them. The cloth itself fades to nothing, and what glows is light on top of all of it.
@@ -245,12 +265,16 @@ void main() {
     line = mix(1.0, line, smoothstep(0.0, 0.28, vGone));
     float heat = smoothstep(0.10, 0.75, vGone);
     vec3 hot = mix(uDusk * vec3(1.25, 0.78, 0.50), mix(uDay, vec3(1.0), 0.4), smoothstep(0.35, 0.95, vGone)) * mix(0.55 + 0.9 * own, 1.0, smoothstep(0.20, 0.5, fine));
+    // Close in there are so many of them that together they would be nothing but white.
+    float crowd = uHole.x > 0.0 ? mix(0.22, 1.0, smoothstep(1.2, 6.0, length(vWorld) / uHole.x)) : 1.0;
     if (uGlow > 0.5) {
-      oColour = vec4(mix(c, hot, smoothstep(0.0, 0.5, heat)) * heat * line * (0.42 + 0.3 * uDark) * (1.0 - smoothstep(0.93, 0.985, vGone)), 0.0);
+      oColour = vec4(mix(c, hot, smoothstep(0.0, 0.5, heat)) * heat * line * (0.42 + 0.3 * uDark) * (1.0 - smoothstep(0.93, 0.985, vGone)) * seen * crowd, 0.0);
       return;
     }
     cover = 1.0 - smoothstep(0.0, 0.8, heat);
     c *= (1.0 + 0.4 * loose) * line * cover;
+    // In front of the shadow what has come undone lets black through, and not the page.
+    if (length(vSpot.xy) < uHole.x) cover = 1.0;
   }
   oColour = vec4(c, cover);
 }`;
@@ -276,7 +300,7 @@ void main() {
     float k = 1.0 - drop * drop, s = -2.6 * drop * drop;
     world = vec3(cos(s) * world.x - sin(s) * world.z, world.y * k, sin(s) * world.x + cos(s) * world.z) * k;
     vec3 e = world - uEye; float ez = dot(e, uForward);
-    gl_Position = vec4(dot(e, uRight) * uLens.x / ez, dot(e, uUp) * uLens.y / ez, (ez - 5.4) / 3.2, 1.0);
+    gl_Position = vec4(bent(vec2(dot(e, uRight) * uLens.x, dot(e, uUp) * uLens.y) / ez, ez), (ez - 5.4) / 3.2, 1.0);
   }
   float m = share(day), loose = m * (1.0 - m) * 0.5;
   gl_Position.xy += loose * vec2(fract(aMoment.w * 17.3) - 0.5, fract(aMoment.w * 5.7));
@@ -285,6 +309,7 @@ void main() {
   float near_ = mix(5.4 / max(1.0, z), 1.0, m);
   // The sun hides what is behind it.
   float clear = z > 5.4 ? smoothstep(0.92, 1.06, length(vec2(dot(d, uRight), dot(d, uUp))) / z * 5.4 / (${SUN} * uSun)) : 1.0;
+  if (uHole.x > 0.0) clear = clearOf(world, gl_Position.xy * 5.4 / uLens, z);
   float l = clamp((a + 6.0) / 12.0, 0.0, 1.0);
   vec3 c = l < 0.5 ? mix(uNight, uDusk, l * 2.0) : mix(uDusk, uDay, l * 2.0 - 1.0);
   float night = smoothstep(2.0, -5.0, a);
@@ -317,7 +342,7 @@ void main() {
   gl_Position = vec4(q * uWide * uLens / z, (z - 5.4) / 3.2, 1.0);
 }`;
 const SUN_F = `${INKS}${NOISE}
-in vec2 vAt; uniform float uTime, uMorph, uLit, uWide, uSun; out vec4 oColour;
+in vec2 vAt; uniform float uTime, uMorph, uLit, uWide, uSun, uFall; uniform vec4 uHole; out vec4 oColour;
 const float TURN = 6.2831853;
 float wrap(float a) { return mod(a + 3.1415927, TURN) - 3.1415927; }
 // Noise on the ball itself, so what is on it can turn without a seam or smearing.
@@ -424,6 +449,31 @@ void main() {
     vec3 air = mix(vec3(1.0, 0.66, 0.28), vec3(0.95, 0.38, 0.14), min(1.0, flame * 1.5));
     oColour = vec4(mix(air, paint, disc) * al, al);
   }
+  if (uHole.x > 0.0) {
+    // What is left of it. Seen from here it never gets all the way in: its light goes redder and out, first in the middle, where
+    // it falls the fastest, and last at the rim, where light has gone round it more than once.
+    float x = r / uHole.x, px = fwidth(r) / uHole.x, in_ = 1.0 - smoothstep(1.0 - px, 1.0 + px, x), depth = sqrt(max(0.0, 1.0 - x * x));
+    vec2 way = vAt / max(r, 1e-4);
+    float grain = noise(way * 2.3 + 5.0 + t * 0.4) * 0.6 + noise(way * 7.0 - t * 0.7) * 0.4;
+    float patch_ = noise(vAt / uHole.x * 2.6 + vec2(t * 0.8, 3.0));
+    float left = clamp(uHole.z * (1.55 - 0.55 * depth) - (1.0 - uHole.z) * (0.75 * depth + 0.9 * grain + 0.5 * patch_ - 0.1), 0.0, 1.0);
+    vec3 ember = mix(uDusk * vec3(0.55, 0.12, 0.05), uDusk * vec3(1.3, 0.62, 0.3), smoothstep(0.08, 0.4, left));
+    ember = mix(ember, mix(uDay, vec3(1.0), 0.6) * 1.7, smoothstep(0.4, 0.95, left)) * smoothstep(0.0, 0.12, left);
+    // Then the rim lives on what goes by: faint at first, and brighter with all that comes down. It is stronger on the side
+    // where that comes towards us, and never even.
+    float fed = smoothstep(0.02, 0.55, uFall), beam = mix(1.0 - 0.55 * way.x, 0.12 + 1.1 * pow(0.5 - 0.5 * way.x, 2.0), fed), round_ = max(0.0, x - 1.0);
+    float rim = exp(-pow((x - 1.012) / (0.012 + px), 2.0)) * (0.2 + 1.1 * grain) + 0.35 * exp(-round_ * 7.0) * step(1.0, x) * grain;
+    vec3 fire = mix(uDusk * vec3(1.2, 0.6, 0.35), mix(uDay, vec3(1.0), 0.45), smoothstep(0.1, 0.7, max(fed, uHole.z))) * rim * beam * max(0.9 * uHole.z, 0.12 + 0.95 * fed);
+    // The gas of its outer parts missed the hole, and goes round it in a torn swirl, near the plane that the ring will fall in to.
+    // What is on this side of the hole goes in front of it.
+    vec2 q = vec2(vAt.x * 0.955 - vAt.y * 0.296, (vAt.x * 0.296 + vAt.y * 0.955) / 0.40) / uHole.x;
+    float far_ = length(q), turn = atan(q.y, q.x) + 2.6 * log(max(far_, 0.5)) + 2.8 * t;
+    vec2 arm = vec2(cos(turn), sin(turn));
+    float torn = pow(noise(arm * 1.5 + 9.0) * 0.6 + noise(arm * 4.1 + far_ * 0.9) * 0.4, 2.2), fine_ = 0.35 + 1.1 * noise(vec2(far_ * 6.5 + 1.8 * sin(turn), 7.0 + arm.x));
+    float gas = smoothstep(1.15, 1.7, far_) * exp(-max(0.0, far_ - 1.6) * 0.62) * torn * fine_ * smoothstep(0.0, 0.45, 1.0 - uHole.z) * (1.0 - fed) * (1.0 - in_ * step(0.0, q.y));
+    fire += mix(uDusk * vec3(1.3, 0.55, 0.28), mix(uDay, vec3(1.0), 0.4), smoothstep(0.1, 0.55, gas)) * gas * 4.2 * (1.0 - 0.45 * way.x);
+    oColour = vec4(mix(oColour.rgb, ember, in_) + fire, max(oColour.a, in_));
+  }
 }`;
 
 // The ray from the sun to the noon of the picked day.
@@ -502,6 +552,8 @@ export type Frame = {
   /** How large the sun is, of what it should be, how hard it pulls at the ring, 0 as it should be and 1 at the most,
    *  and how much of the ring has gone down in it. */
   sun: number; pull: number; fall: number;
+  /** The hole it leaves, see `uHole`: all 0 while there is none. */
+  hole: readonly [number, number, number, number];
   /** And how bright the far stars are, 0 to 1. */
   stars: number;
   picked: number; pickedOn: number; grid: [number, number, number, number];
@@ -673,6 +725,7 @@ export class Ring {
     gl.uniform1f(p.at("uSun"), f.sun);
     gl.uniform1f(p.at("uPull"), f.pull);
     gl.uniform1f(p.at("uFall"), f.fall);
+    gl.uniform4fv(p.at("uHole"), f.hole);
   }
 
   /** Draws to the lower left corner of the canvas, `w` by `h` pixels, or to all of it. */
@@ -711,16 +764,9 @@ export class Ring {
     gl.uniform1f(s.at("uGlow"), 0);
     if (f.fall <= 0) cloth();
     else if (f.fall < 1) {
-      // First what is left of the cloth, then the light of its threads, which nothing is in the way of.
       gl.disable(gl.BLEND);
       cloth();
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE);
-      gl.disable(gl.DEPTH_TEST);
-      gl.uniform1f(s.at("uGlow"), 1);
-      cloth();
-      gl.enable(gl.DEPTH_TEST);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
 
     gl.depthMask(false);
@@ -729,6 +775,18 @@ export class Ring {
       gl.uniform1f(this.#sun.at("uWide"), 1.7);
       gl.bindVertexArray(this.#none);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (f.fall > 0 && f.fall < 1) {
+        // The light of the threads. Nothing is in its way but the hole, and what is on this side of that goes in front of it.
+        s.use();
+        gl.bindVertexArray(this.#mesh);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.disable(gl.DEPTH_TEST);
+        gl.uniform1f(s.at("uGlow"), 1);
+        cloth();
+        gl.enable(gl.DEPTH_TEST);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.bindVertexArray(this.#none);
+      }
       this.#common(this.#ray, f);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
