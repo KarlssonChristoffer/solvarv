@@ -78,3 +78,10 @@ test("those that swim have the lower half of the birds' picture, which the lake 
   expect(FLOCK).toContain("vAt.y > SHORE ? flock(vAt) : swims(vAt)");
   expect(LANDSCAPE).toMatch(/if \(water\) \{\s+vec4 swim_ = textureLod\(uFowl, HERE\(p\), 0\.0\);/);
 });
+
+test("each keeps its own time when it turns its head, and none but the diver breaks the water", () => {
+  const all = swimmersAt(START, sky({ warm: 0.9 })).filter((o) => o.kind !== DIVER), own = all.map((o) => o.since);
+  expect(all.length).toBeGreaterThan(7);
+  expect(new Set(own).size).toBe(own.length);
+  expect(Math.min(...own)).toBeGreaterThanOrEqual(99);
+});

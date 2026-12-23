@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import * as scenes from "../src/scene-day";
 import { FEN, NEST } from "../src/scene-fen";
 import { WILD } from "../src/scene-wild";
+import { SWIMMERS } from "../src/scene-swim";
 import { COAT } from "../src/scene-coat";
 
 /** The part of a program between the braces of what begins so. */
@@ -50,6 +51,21 @@ test("the animals in the trees have their feathers and fur close up only, and th
   // Each is laid over the picture by as much as one is close, and the simple one by the rest.
   expect(main).toContain("one_.a * show * (1.0 - near_by)");
   expect(main).toContain("two_.a * show * near_by");
+});
+
+test("the birds on the lake have their feathers close up only, also in the water's mirror", () => {
+  const swims = block(SWIMMERS, "vec4 swims(vec2 at) "), fine = block(swims, "if (closer > 0.0) "), plain = block(swims, "if (closer < 1.0) ");
+  expect(swims).toContain("closer = close_up()");
+  for (const one of ["cob(", "loon(", "golden("]) {
+    expect(fine).toContain(one);
+    expect(swims.replace(fine, "")).not.toContain(one);
+  }
+  for (const one of ["swan(", "diver(", "duck("]) {
+    expect(plain).toContain(one);
+    expect(swims.replace(plain, "")).not.toContain(one);
+  }
+  expect(plain).toContain("seen_ * (1.0 - closer)");
+  expect(fine).toContain("seen_ * closer");
 });
 
 test("no name in the programs has two underscores in a row, which Windows refuses", () => {

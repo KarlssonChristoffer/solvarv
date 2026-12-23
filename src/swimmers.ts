@@ -18,7 +18,8 @@ export interface Swimmer {
   down: number;
   /** How fast it swims, in metres a second. */
   pace: number;
-  /** For a diver, how many seconds ago it broke the water, going under or coming up. */
+  /** For a diver, how many seconds ago it broke the water, going under or coming up. The others never do: theirs is 99 and more, another
+   *  number for each, by which it keeps its own time when it turns its head or shakes itself. */
   since: number;
   show: number;
 }
@@ -112,8 +113,8 @@ export function swimmersAt(seconds: number, sky: SwimSky): Swimmer[] {
   if (open <= 0) return all;
   const w = WATERS.swans, young = ease(0.42, 0.55, sky.warm);
   all.push({ ...on(w, seconds, 0, 0), kind: SWAN, down: feeds(seconds, 1), since: 99, show: open });
-  for (let i = 0; i < 4 && young > 0; i++) all.push({ ...on(w, seconds, 1.45 + 0.72 * i, 0.3 * Math.sin(i * 2.4 + seconds * 0.05)), kind: CYGNET, down: 0.7 * feeds(seconds, 20 + i), since: 99, show: open * young });
-  all.push({ ...on(w, seconds, young > 0 ? 5.1 : 2.4, young > 0 ? -0.4 : 1.2), kind: SWAN, down: feeds(seconds, 5), since: 99, show: open });
+  for (let i = 0; i < 4 && young > 0; i++) all.push({ ...on(w, seconds, 1.45 + 0.72 * i, 0.3 * Math.sin(i * 2.4 + seconds * 0.05)), kind: CYGNET, down: 0.7 * feeds(seconds, 20 + i), since: 101 + i, show: open * young });
+  all.push({ ...on(w, seconds, young > 0 ? 5.1 : 2.4, young > 0 ? -0.4 : 1.2), kind: SWAN, down: feeds(seconds, 5), since: 100, show: open });
   const summer = ease(0.1, 0.3, sky.warm);
   if (summer > 0) {
     const t = ((seconds % (UP + UNDER)) + UP + UNDER) % (UP + UNDER), at = on(WATERS.diver, seconds, 0, 0);
@@ -126,6 +127,6 @@ export function swimmersAt(seconds: number, sky: SwimSky): Swimmer[] {
       all.push({ ...gone, pace: 0, kind: DIVER, down: 1, since: t - UP, show: summer * open });
     }
   }
-  for (let i = 0; i < 3; i++) all.push({ ...on(WATERS.goldeneyes, seconds, i * 1.5, 0.9 * Math.sin(i * 2.1 + seconds * 0.021)), kind: GOLDENEYE + (i === 1 ? 0.5 : 0), down: 0, since: 99, show: open * (1 - ease(0.4, 0.9, sky.wind)) });
+  for (let i = 0; i < 3; i++) all.push({ ...on(WATERS.goldeneyes, seconds, i * 1.5, 0.9 * Math.sin(i * 2.1 + seconds * 0.021)), kind: GOLDENEYE + (i === 1 ? 0.5 : 0), down: 0, since: 105 + i, show: open * (1 - ease(0.4, 0.9, sky.wind)) });
   return all.sort((a, b) => a.deep - b.deep);
 }

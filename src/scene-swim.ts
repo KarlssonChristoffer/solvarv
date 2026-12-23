@@ -1,3 +1,4 @@
+import { COAT } from "./scene-coat.js";
 /** As many that swim are drawn at once at most. */
 export const SWIMS = 12;
 
@@ -5,7 +6,7 @@ export const SWIMS = 12;
  *  lower than one's own eyes, so all of it lies under the horizon.
  *  uSwimA: across and up in the picture where it meets the water, in picture heights, how long a metre is there, and the way it swims.
  *  uSwimB: what it is, how far its neck is down or it has gone under, how fast it swims, and how much of it shows.
- *  uSwimC: how long ago it broke the water, in seconds. */
+ *  uSwimC: how long ago it broke the water, in seconds, or for one that never does 99 and more, another number for each. */
 export const SWIMMERS = `uniform vec4 uSwimA[${SWIMS}], uSwimB[${SWIMS}];
 uniform float uSwimC[${SWIMS}], uSwims;
 float lap;
@@ -61,8 +62,165 @@ void duck(inout vec4 c, vec2 q, float o, float hen) {
   mark(c, vec3(0.95), max(blob(q, vec2(0.235 * o, 0.185), vec2(0.022)), hen - 0.5));
   ink(c, vec3(0.05), rod(q, vec2(0.24 * o, 0.19), vec2(0.3 * o, 0.18), vec2(0.022, 0.01)));
 }
+${COAT}// Close up the birds are round. face_ is the way one swims: how much of it is to the right, and how much is away from one. body_ puts a place on
+// the bird in the picture: so far forward, so far to its right, and so high.
+vec2 face_;
+vec2 body_(float f, float r, float h) { return vec2(f * face_.x + r * face_.y, h); }
+// The way the surface there is turned as the bird itself has it: forward, to its right, and up. head is the way it looks.
+vec3 own_(vec2 head) { return vec3(nap_.x * head.x - nap_.z * head.y, nap_.x * head.y + nap_.z * head.x, nap_.y); }
+float ink_(float d) { return clamp(0.5 - d / lap, 0.0, 1.0); }
+// The eye that is turned to one, at e forward, to the side and up from the middle of the head, which looks toward head.
+void gaze(inout vec4 c, vec2 q, vec2 head, vec3 e, float size, vec3 iris, float pupil, inout float glint) {
+  float k = abs(head.x) > 0.35 ? sign(head.x) : sign(q.x * head.y + 1e-5);
+  vec2 v = q - vec2(e.x * head.x + k * e.y * head.y, e.z);
+  float seen_ = k * e.y * head.x - e.x * head.y, d = length(v / vec2(0.45 + 0.55 * abs(head.x), 1.0)), on = smoothstep(0.0, 0.012, seen_) * c.a;
+  lay(c, vec3(0.012), ink_(d - size * 1.2) * on);
+  lay(c, iris, ink_(d - size) * on);
+  lay(c, vec3(0.004), ink_(d - size * pupil) * on);
+  glint = max(glint, ink_(length(v - size * vec2(0.25, 0.4)) - size * 0.3) * on);
+}
+// A whooper swan, or one of its young. In metres from the middle of it at the water.
+void cob(inout vec4 c, vec2 q, float down, float young, float salt, inout float glint) {
+  float o = face_.x, k = step(0.0, o) * 2.0 - 1.0, S_ = 52.0, fine_ = smoothstep(0.03, 0.011, lap) * (1.0 - young), up_ = 1.0 - smoothstep(0.0, 0.3, down);
+  float ruffle = now_(29.0, salt, 0.4, 0.08) * sin(uTime * 31.0), wag = 0.02 * now_(13.0, salt + 2.0, 0.5, 0.14) * sin(uTime * 21.0), fuzz = young * 0.012 * (noise(q * vec2(70.0, 55.0)) - 0.5);
+  vec3 coat = mix(vec3(0.9, 0.895, 0.875), vec3(0.6, 0.57, 0.53), young), deep_ = coat * mix(vec3(0.66, 0.7, 0.78), vec3(0.75), young);
+  // The neck goes up from the breast in an S, or curves over and down into the water. The head turns on it.
+  vec2 b = mix(body_(0.43, 0.0, 0.5), body_(0.7, 0.0, 0.44), down), d = mix(body_(0.47, 0.0, 0.8), body_(0.92, 0.0, 0.22), down), e = mix(body_(0.52, 0.0, 0.89), body_(0.97, 0.0, 0.03), down);
+  float squat = mix(vec3(0.8, 0.72, 0.7), vec3(1.0), 1.0 - young).x, turn_ = up_ * (0.75 * mood_(5.3, salt) + 0.35 * mood_(1.9, salt + 7.0)), ho = cos(turn_), hs = sin(turn_);
+  b.y *= squat; d.y *= mix(1.0, 0.72, young); e.y *= mix(1.0, 0.7, young);
+  vec2 head = vec2(o * ho - face_.y * hs, face_.y * ho + o * hs), nod = vec2(1.0, mix(-0.2 + 0.12 * mood_(3.1, salt + 4.0), -2.6, smoothstep(0.0, 1.0, down)));
+  nod /= length(nod);
+  vec2 bill = vec2(head.x * nod.x, nod.y + 0.22 * max(-head.y, 0.0) * up_ * -1.0), crown = mix(e + bill * 0.03, e, down);
+  float ball = mix(0.058, 0.078, young);
+  // Body, breast and tail.
+  vec4 low_ = vec4(0.0), wing = vec4(0.0);
+  flesh(q, body_(-0.34, 0.0, 0.15), body_(0.28, 0.0, 0.14), vec2(0.16, 0.19), S_);
+  flesh(q, body_(-0.38, 0.0, 0.2), body_(-0.64, 0.0, 0.265 + wag), vec2(0.12, 0.034), S_);
+  flesh(q, body_(0.36, 0.0, 0.15), body_(0.41, 0.0, 0.2), vec2(0.18, 0.15), S_);
+  flesh(q, body_(0.44, 0.0, 0.26), b, vec2(0.1, 0.058), S_);
+  flesh(q, b, d, vec2(0.056, 0.046), S_);
+  flesh(q, d, e, vec2(0.045, 0.05), S_);
+  flesh(q, e, crown, vec2(ball), S_);
+  float t = dot(q - crown, bill) / max(dot(bill, bill), 0.03), v = (q.y - crown.y - bill.y * t) * mix(1.0, abs(head.x), 0.0);
+  float beak = rod(q, crown, crown + bill * mix(0.19, 0.17, young), vec2(ball * 0.66, 0.013));
+  // A yellow wedge from the eye to past the nostril, and the rest black. The young have it dull pink with a dark tip.
+  vec3 horn = mix(vec3(0.93, 0.68, 0.07), vec3(0.03), smoothstep(-0.006, 0.006, t - 0.135 + 2.2 * abs(v + 0.006)));
+  horn = mix(horn, mix(vec3(0.52, 0.36, 0.34), vec3(0.09, 0.07, 0.07), smoothstep(0.1, 0.13, t)), young);
+  horn *= 0.75 + 0.25 * smoothstep(-0.02, 0.02, v) - 0.35 * exp(-pow((v + 0.007) / 0.003, 2.0)) * smoothstep(0.05, 0.08, t);
+  float hind = smoothstep(0.15, 0.4, head.y);
+  lay(low_, horn, ink_(beak) * hind);
+  float grain = noise(q * vec2(46.0, 60.0)) - 0.5;
+  skin_(low_, coat * (1.0 + mix(0.04, 0.16, young) * grain) * mix(vec3(1.0), vec3(1.0, 0.955, 0.86), (1.0 - young) * smoothstep(0.55, 0.85, q.y)), S_, fuzz, lap);
+  if (ink_(beak) * (1.0 - hind) > 0.0) nap_ = mix(nap_, normalize(vec3(bill.x * 0.1, v * 26.0, 0.8)), ink_(beak) * (1.0 - hind));
+  lay(low_, horn, ink_(beak) * (1.0 - hind));
+  gaze(low_, q - crown, head, vec3(0.034, ball * 0.8, 0.014), mix(0.0095, 0.0125, young), vec3(0.03, 0.02, 0.015), 0.6, glint);
+  vec3 n = nap_;
+  // The folded wings, arched over the back, with the long feathers crossed over the tail.
+  float full = mix(1.0, 0.6, young), open_ = 0.012 * abs(ruffle);
+  q.y -= 0.01 * ruffle * smoothstep(0.0, -0.4, q.x * k);
+  flesh(q, body_(0.17, 0.09 * k, 0.225), body_(-0.12, 0.095 * k, 0.262), vec2(0.115, 0.155) * full + open_, S_);
+  flesh(q, body_(-0.12, 0.095 * k, 0.262), body_(-0.36, 0.08 * k, 0.28), vec2(0.15, 0.1) * full + open_, S_);
+  flesh(q, body_(-0.36, 0.09 * k, 0.28), body_(-0.7, 0.02 * k, 0.315), vec2(0.098, 0.014) * full, S_);
+  flesh(q, body_(0.14, -0.095 * k, 0.25), body_(-0.4, -0.08 * k, 0.29), vec2(0.15, 0.1) * full + open_, S_);
+  vec3 plumes = coat * (1.0 + mix(0.04, 0.16, young) * grain);
+  if (fine_ > 0.0) {
+    // From the shoulder small round feathers lie row over row, and further back long ones, each row longer than the one before.
+    float side = smoothstep(0.2, 0.55, abs(o)), u = mix(0.44 - q.y, (0.32 * o - q.x) * k / max(abs(o), 0.45), side), w = mix(q.x, q.y - 0.17 - 0.16 * u, side), far_ = smoothstep(0.2, 0.42, u);
+    vec4 small = plume(vec2(u * 17.0 + 3.0 * w, w * 21.0)), tall = plume(vec2(u * 4.6 - 1.1 + 2.6 * w, w * 24.0));
+    float near_ = 0.62 + 0.38 * small.w * smoothstep(0.0, 0.2, small.x) + 0.05 * (small.z - 0.5), back = (0.25 + 0.75 * tall.w) * (0.55 + 0.45 * smoothstep(0.0, 0.07, tall.x)) + 0.12 * (tall.z - 0.5) + 0.08 * tall.y - 0.12 * exp(-tall.y * tall.y * 90.0);
+    plumes = mix(plumes, mix(deep_, coat * 1.02, mix(near_, back, far_)), fine_ * smoothstep(0.02, 0.2, u));
+  }
+  float rim = skin_(wing, plumes, S_, fuzz, lap), join = smoothstep(0.33, 0.2, q.x * k / max(abs(o), 0.3) + 0.35 * (0.3 - q.y)), ahead = smoothstep(-0.84, -0.95, face_.y);
+  // The wing keeps the light from the flank below it.
+  low_.rgb *= 1.0 - 0.3 * smoothstep(0.07, 0.0, rim) * smoothstep(0.34, 0.2, q.y) * (1.0 - ahead) * join;
+  // From in front the breast and the neck are before the wings, and else the wings are before them.
+  // Where the wing begins at the shoulder it goes over into the breast without an edge.
+  float a_ = wing.a * mix(join, 1.0, smoothstep(0.8, 0.95, abs(face_.y)));
+  vec3 white_ = low_.rgb / max(low_.a, 1e-4), quill = wing.rgb / max(wing.a, 1e-4), w_ = nap_;
+  wing.rgb *= 1.0 - 0.38 * ahead * smoothstep(0.34, 0.16, length((q - vec2(0.0, 0.17)) * vec2(1.0, 0.9)));
+  lay(wing, white_, low_.a);
+  lay(low_, quill, a_);
+  c = mix(low_, wing, ahead); nap_ = mix(mix(n, w_, a_), mix(w_, n, clamp(low_.a, 0.0, 1.0)), ahead);
+}
+// The black-throated diver close up: a black back with windows of white, a pale grey hood, a black throat, and fine stripes down its neck.
+void loon(inout vec4 c, vec2 q, float salt, inout float glint) {
+  float o = face_.x, S_ = 95.0, peer = now_(9.0, salt, 0.45, 0.4), turn_ = 0.8 * mood_(3.3, salt) * (1.0 - peer), ho = cos(turn_), hs = sin(turn_);
+  vec2 head = vec2(o * ho - face_.y * hs, face_.y * ho + o * hs), h = mix(body_(0.32, 0.0, 0.28), body_(0.41, 0.0, 0.12), peer);
+  vec2 nod = vec2(1.0, mix(0.1, -0.9, peer)), bill = vec2(head.x * nod.x, nod.y - 0.3 * max(-head.y, 0.0)) / length(nod);
+  float hind = smoothstep(0.15, 0.4, head.y), beak = rod(q, h + bill * 0.03, h + bill * 0.155, vec2(0.02, 0.0035));
+  vec3 horn = vec3(0.035, 0.037, 0.045);
+  lay(c, horn, ink_(beak) * hind);
+  flesh(q, body_(-0.26, 0.0, 0.015), body_(0.2, 0.0, 0.025), vec2(0.105, 0.125), S_);
+  flesh(q, body_(-0.26, 0.0, 0.03), body_(-0.38, 0.0, 0.02), vec2(0.075, 0.012), S_);
+  flesh(q, body_(0.25, 0.0, 0.04), body_(0.285, 0.0, 0.13), vec2(0.082, 0.052), S_);
+  flesh(q, body_(0.285, 0.0, 0.13), h - vec2(head.x * 0.012, 0.01), vec2(0.05, 0.043), S_);
+  flesh(q, h - vec2(head.x * 0.016, 0.0), h + vec2(head.x * 0.034, 0.0), vec2(0.049, 0.03), S_);
+  float grain = noise(q * vec2(90.0, 120.0)) - 0.5;
+  float whole = ink_(skin_(c, vec3(0.86), S_, 0.0, lap));
+  vec3 t = own_(face_), g = own_(head);
+  // How far up the neck, and whether it is neck at all and not back.
+  float y = mix(q.y, 0.05 + 0.16 * (length(q - body_(0.26, 0.0, 0.05)) / 0.2), peer), front = smoothstep(0.13 * abs(o) - 0.02, 0.17 * abs(o), q.x * sign(o + 1e-4)), nape = max(front, smoothstep(0.13, 0.15, q.y));
+  vec3 stuff = vec3(0.86);
+  // Its back.
+  float u = q.x / max(abs(o), 0.35) * (step(0.0, o) * 2.0 - 1.0), back = smoothstep(0.035, 0.045, q.y + 0.02 * smoothstep(-0.1, 0.2, u) - 0.02 * smoothstep(-0.2, -0.3, u));
+  vec2 cell = vec2(u * 34.0, asin(clamp(q.y / 0.155, 0.0, 1.0)) * 7.5), w = abs(fract(cell) - 0.5);
+  float panes = smoothstep(0.34, 0.28, max(w.x, w.y * 0.95)) * step(0.075, q.y) * max(step(abs(u - 0.09), 0.105 - 0.4 * (0.14 - q.y)), 0.0) * smoothstep(0.02, 0.01, lap);
+  float dots = smoothstep(0.3, 0.2, length(fract(vec2(u * 60.0, q.y * 62.0)) - 0.5)) * step(abs(u + 0.13), 0.09) * step(0.06, q.y) * smoothstep(0.012, 0.006, lap);
+  vec3 black = vec3(0.028, 0.03, 0.036) * (1.0 + 0.5 * grain) + 0.02 * smoothstep(0.35, 0.5, abs(fract(u * 16.0 + 0.6 * sin(q.y * 60.0)) - 0.5));
+  stuff = mix(stuff, mix(black, vec3(0.85), max(panes, dots * 0.6)), back * (1.0 - nape));
+  // Stripes run down the side of the neck, from the throat to the breast.
+  float round_ = atan(t.x, abs(t.y) + 1e-3), line = smoothstep(-0.25, 0.25, sin(round_ * 13.0)), sides = smoothstep(0.95, 0.75, round_) * smoothstep(-0.75, -0.6, round_) * smoothstep(0.03, 0.06, y);
+  vec3 throat = mix(vec3(0.86), vec3(0.03), line * sides * smoothstep(0.016, 0.005, lap) + 0.45 * sides * smoothstep(0.005, 0.016, lap));
+  vec3 hood = vec3(0.43, 0.445, 0.475) * (1.0 + 0.12 * grain) * (1.0 - 0.45 * smoothstep(0.35, 0.9, g.x) * smoothstep(0.24, 0.27, y));
+  throat = mix(throat, hood, max(smoothstep(-0.5, -0.65, round_), smoothstep(0.225, 0.245, y + 0.02 * t.x)));
+  throat = mix(throat, vec3(0.018, 0.015, 0.03), smoothstep(0.32, 0.42, round_) * smoothstep(0.115, 0.13, y) * smoothstep(0.262, 0.25, y));
+  stuff = mix(stuff, throat, nape);
+  c.rgb = mix(c.rgb, stuff * c.a, whole);
+  lay(c, horn + 0.05 * smoothstep(0.0, 0.01, q.y - h.y - bill.y * 0.08), ink_(beak) * (1.0 - hind));
+  gaze(c, q - h, head, vec3(0.03, 0.036, 0.012 - 0.012 * peer), 0.0088, vec3(0.3, 0.025, 0.02), 0.5, glint);
+}
+// A goldeneye close up: the drake with a peaked head that shines green, a round white spot by the bill and black lines over its white side, and
+// the duck brown and grey with a white collar. In spring the drake throws its head back over its tail.
+void golden(inout vec4 c, vec2 q, float hen, float salt, inout float glint) {
+  float o = face_.x, S_ = 120.0, k = step(0.0, o) * 2.0 - 1.0, show_ = (1.0 - hen) * smoothstep(0.1, 0.4, uYear.w) * now_(12.0, salt, 0.6, 0.22), wag = 0.012 * now_(10.0, salt + 2.0, 0.5, 0.15) * sin(uTime * 23.0);
+  float turn_ = 0.8 * mood_(3.7, salt) * (1.0 - show_), ho = cos(turn_), hs = sin(turn_);
+  vec2 head = vec2(o * ho - face_.y * hs, face_.y * ho + o * hs), h = mix(body_(0.17, 0.0, 0.195), body_(-0.03, 0.0, 0.215), show_);
+  vec2 nod = vec2(1.0, mix(-0.12, 3.0, show_)), bill = vec2(head.x * nod.x, nod.y - 0.3 * max(-head.y, 0.0) * (1.0 - show_)) / length(nod);
+  float hind = smoothstep(0.15, 0.4, head.y), beak = rod(q, h + bill * 0.04, h + bill * 0.118, vec2(0.023, 0.0105)), at_ = dot(q - h, bill);
+  vec3 horn = mix(vec3(0.03), mix(vec3(0.05), vec3(0.75, 0.42, 0.1), smoothstep(0.092, 0.097, at_) * smoothstep(0.114, 0.111, at_)), hen);
+  lay(c, horn, ink_(beak) * hind);
+  flesh(q, body_(-0.12, 0.0, 0.04), body_(0.09, 0.0, 0.045), vec2(0.088, 0.1), S_);
+  flesh(q, body_(-0.13, 0.0, 0.065), body_(-0.27, 0.0, 0.085 + wag), vec2(0.055, 0.01), S_);
+  flesh(q, body_(-0.06, 0.0, 0.07), body_(0.02, 0.0, 0.075), vec2(0.082, 0.085), S_);
+  flesh(q, body_(0.12, 0.0, 0.05), body_(0.15, 0.0, 0.1), vec2(0.082, 0.056), S_);
+  flesh(q, body_(0.14, 0.0, 0.1), h, vec2(0.05, 0.045), S_);
+  flesh(q, h + vec2(-0.012 * head.x, -0.008), h + vec2(0.014 * head.x, -0.008), vec2(0.058, 0.05), S_);
+  flesh(q, h + vec2(-0.012 * head.x, 0.0), h + vec2(0.006 * head.x, 0.038), vec2(0.058, 0.034), S_);
+  float whole = ink_(skin_(c, vec3(0.9), S_, 0.0, lap));
+  float grain = noise(q * vec2(95.0, 120.0)) - 0.5, u = q.x * k / max(abs(o), 0.4), near_ = smoothstep(0.02, 0.008, lap);
+  vec4 scale_ = plume(vec2((0.13 - u) * 24.0 + 8.0 * q.y, q.y * 32.0));
+  // The body: white with a black back, or grey with paler edges to its feathers.
+  float back = smoothstep(0.104, 0.112, q.y - 0.1 * max(-u - 0.06, 0.0) + 0.075 * smoothstep(-0.13, -0.2, u)), bars = smoothstep(0.1, 0.3, abs(fract((u + 0.75 * q.y) * 27.0) - 0.5)) ;
+  vec3 drake = mix(vec3(0.88, 0.88, 0.86) * (1.0 + 0.08 * grain), vec3(0.025, 0.026, 0.03) * (1.0 + grain), max(back, (1.0 - bars) * smoothstep(0.072, 0.082, q.y) * step(-0.14, u) * step(u, 0.07) * near_));
+  vec3 duck_ = mix(vec3(0.36, 0.365, 0.375), vec3(0.25, 0.25, 0.26), smoothstep(0.08, 0.13, q.y)) * mix(1.0, (0.65 + 0.35 * scale_.w) * (0.9 + 0.2 * scale_.z) + 0.35 * smoothstep(0.22, 0.05, scale_.x), near_);
+  duck_ = mix(duck_, vec3(0.82), 0.9 * smoothstep(0.35, 0.6, abs(o)) * ink_(blob(vec2(u, q.y), vec2(-0.06, 0.084 + 0.004 * sin(u * 160.0)), vec2(0.062, 0.0095))));
+  vec3 stuff = mix(drake, duck_, hen);
+  // The neck and the head.
+  float far_ = length((q - h) / vec2(1.0, 1.15)), neck_ = q.y - mix(0.0, 0.1, show_);
+  float up_ = smoothstep(0.088, 0.076, far_) * smoothstep(0.128, 0.138, mix(q.y, 0.2, show_));
+  vec3 g = own_(head), dark_ = mix(vec3(0.012, 0.03, 0.024), vec3(0.02, 0.15, 0.09), smoothstep(0.1, 0.8, g.z) * (0.5 + 0.5 * g.x)) + vec3(0.03, 0.01, 0.05) * smoothstep(0.2, -0.5, g.z), brown = vec3(0.21, 0.115, 0.065) * (1.0 + 0.35 * grain);
+  stuff = mix(stuff, vec3(0.84), hen * smoothstep(0.1, 0.112, q.y) * max(smoothstep(0.075, 0.09, u), smoothstep(0.7, 0.4, abs(o)) * step(face_.y, 0.0)) * (1.0 - show_));
+  stuff = mix(stuff, mix(dark_, brown, hen), up_);
+  float spot = k * step(0.35, abs(head.x)) * sign(head.x) * k + (1.0 - step(0.35, abs(head.x))) * sign((q.x - h.x) * head.y + 1e-5);
+  vec2 at = q - h - vec2(0.041 * head.x + spot * 0.036 * head.y, -0.016);
+  stuff = mix(stuff, vec3(0.93), (1.0 - hen) * (1.0 - show_) * ink_(length(at / vec2(0.5 + 0.5 * abs(head.x), 1.15)) - 0.0145) * smoothstep(0.0, 0.01, spot * 0.036 * head.x - 0.041 * head.y));
+  c.rgb = mix(c.rgb, stuff * c.a, whole);
+  lay(c, horn, ink_(beak) * (1.0 - hind));
+  gaze(c, q - h, head, vec3(0.024, 0.044, 0.016 + 0.01 * show_), 0.0078, mix(vec3(0.95, 0.7, 0.1), vec3(0.88, 0.8, 0.5), hen), 0.42, glint);
+}
 vec4 swims(vec2 at) {
   vec4 c = vec4(0.0);
+  float closer = close_up();
   if (at.y > SHORE) return c;
   float deep_ = (SHORE - at.y) / (1.0 + uHead.y * HEAD_UP);
   vec3 bright = mix(low, top, 0.18) * 1.12, dull = mix(top, low, 0.2) * 0.5;
@@ -101,22 +259,46 @@ vec4 swims(vec2 at) {
     q.y += rock * q.x;
     if (max(abs(q.x), q.y) > 1.25) continue;
     lap = px * 1.2;
-    vec4 one_ = vec4(0.0);
-    if (kind < 0.5) swan(one_, q, o, B.y, 0.0);
-    else if (kind < 1.5) swan(one_, q / 0.42, o, B.y, 1.0);
-    else if (kind < 2.5) {
-      // It tips over and goes under head first.
-      float tip = 0.9 * B.y * o, a_ = cos(tip), b_ = sin(tip);
-      vec2 w = q + vec2(0.0, 0.16 * B.y);
-      diver(one_, vec2(w.x * a_ - w.y * b_, w.y * a_ + w.x * b_), o);
-    } else duck(one_, q, o, step(0.25, fract(B.x)));
-    if (one_.a < 0.004) continue;
-    vec3 stuff = one_.rgb / one_.a;
     // The lamp is in front of the camera and shines through the edges and on the back.
     vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.80, 0.86, 0.96), 0.65) * uLuna.z * (1.0 - day);
-    vec3 col = stuff * (amb * 1.15 + key * (0.24 + 0.5 * smoothstep(0.1, 0.5, q.y / size)) + silver * 0.3);
-    if (wet) col = mix(col * 0.72, dull, 0.18);
-    lay(c, col, one_.a * B.w * (wet ? 0.8 * (1.0 - 0.6 * uFall.z) * (1.0 - 0.5 * uFall.x) * (1.0 - 0.5 * smoothstep(0.0, 0.9, q.y)) : 1.0));
+    float seen_ = B.w * (wet ? 0.8 * (1.0 - 0.6 * uFall.z) * (1.0 - 0.5 * uFall.x) * (1.0 - 0.5 * smoothstep(0.0, 0.9, q.y)) : 1.0);
+    // It tips over and goes under head first.
+    float tip = 0.9 * B.y * o, a_ = cos(tip), b_ = sin(tip);
+    vec2 w = q + vec2(0.0, 0.16 * B.y);
+    w = vec2(w.x * a_ - w.y * b_, w.y * a_ + w.x * b_);
+    if (closer < 1.0) {
+      vec4 one_ = vec4(0.0);
+      if (kind < 0.5) swan(one_, q, o, B.y, 0.0);
+      else if (kind < 1.5) swan(one_, q / 0.42, o, B.y, 1.0);
+      else if (kind < 2.5) diver(one_, w, o);
+      else duck(one_, q, o, step(0.25, fract(B.x)));
+      vec3 stuff = one_.rgb / max(one_.a, 0.004);
+      vec3 col = stuff * (amb * 1.15 + key * (0.24 + 0.5 * smoothstep(0.1, 0.5, q.y / size)) + silver * 0.3);
+      if (wet) col = mix(col * 0.72, dull, 0.18);
+      lay(c, col, one_.a * seen_ * (1.0 - closer));
+    }
+    if (closer > 0.0) {
+      vec4 one_ = vec4(0.0);
+      float glint = 0.0, young = step(0.5, kind) * step(kind, 1.5), salt = kind > 1.5 && kind < 2.5 ? 21.0 : uSwimC[i];
+      face_ = vec2(o, s); nap_ = vec3(0.0, 0.0, 1.0);
+      if (kind < 1.5) { float of_ = mix(1.0, 0.42, young); lap /= of_; cob(one_, q / of_, B.y, young, salt, glint); lap *= of_; }
+      else if (kind < 2.5) loon(one_, w, salt, glint);
+      else golden(one_, q, step(0.25, fract(B.x)), salt, glint);
+      if (one_.a < 0.004) continue;
+      vec3 stuff = one_.rgb / one_.a, n = normalize(nap_);
+      // Light comes from the sun or the moon, from the sky above, and up from the bright water.
+      vec2 lamp = (dark > 0.5 ? vec2(uLuna.x * uWide, uLuna.y) : vec2(sun.x * uWide, sun.y)) - A.xy;
+      float far_ = length(lamp), side = dot(n.xy, lamp / max(far_, 1e-3)), behind_ = smoothstep(1.0, 2.6, abs(lamp.x)), wash = smoothstep(0.0, -0.8, n.y);
+      vec3 col = stuff * (amb * (0.84 + 0.3 * n.y) + dull * 0.3 * wash + key * (0.06 + 0.5 * smoothstep(-0.3, 1.0, side) + 0.4 * behind_ * max(n.z, 0.0)) + silver * (0.16 + 0.3 * max(side, 0.0)));
+      col += (stuff * 0.7 + 0.04) * (key + silver * 0.4) * smoothstep(0.5, 0.95, 1.0 - n.z) * smoothstep(0.0, 0.8, side) * 0.35 * (1.0 - behind_);
+      // It is wet and dark where the water reaches up on it.
+      col *= 0.7 + 0.3 * smoothstep(0.0, 0.05 * size, q.y - 0.02 * size + 0.04 * size * noise(vec2(q.x * 11.0 / size + inTime(0.6), 9.0)));
+      col = mix(col, low * 0.85 + amb * 0.6 + key * 0.35, min(glint, 1.0) * 0.9);
+      if (wet) col = mix(col * 0.72, dull, 0.18);
+      lay(c, col, one_.a * seen_ * closer);
+      // A thin bright line lies on the water along its side.
+      if (wet) lay(c, bright, 0.4 * one_.a * B.w * closer * exp(-pow((q.y - 0.008 * size * (0.3 + 1.6 * noise(vec2(q.x * 17.0 + inTime(0.7), 4.0)))) / (0.005 * size + lap * 0.4), 2.0)));
+    }
   }
   return c;
 }
