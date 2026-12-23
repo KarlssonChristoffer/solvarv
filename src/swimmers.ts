@@ -7,7 +7,7 @@ const clamp = (v: number, from = 0, to = 1) => Math.min(to, Math.max(from, v));
 const ease = (from: number, to: number, v: number) => { const k = clamp((v - from) / (to - from)); return k * k * (3 - 2 * k); };
 const dice = (n: number, salt: number) => { const v = Math.sin(n * 127.1 + salt * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-export const SWAN = 0, CYGNET = 1, DIVER = 2, GOLDENEYE = 3;
+export const SWAN = 0, CYGNET = 1, DIVER = 2, GOLDENEYE = 3, FOX = 5;
 export interface Swimmer {
   /** The way to it, in turns from north through east, and how far under the horizon the water is there, which is how near it is. */
   turn: number; deep: number;
@@ -75,6 +75,35 @@ function feeds(seconds: number, salt: number): number {
 }
 /** The diver's time: so long on the water and so long under it, in seconds. */
 export const UP = 38, UNDER = 24;
+
+/** The way the fox takes over the ice, from the spruce island to the reeds, in metres to the right of and ahead of due south, and how that
+ *  line winds, which the program with its prints reads too: metres to the side, s metres along it. */
+export const FOX_WAY = { from: [-30, 24] as const, to: [9.5, 9.5] as const, winds: "(1.1 * sin(s * 0.21) + 0.35 * sin(s * 0.67 + 1.0))" };
+const winds = (s: number) => 1.1 * Math.sin(s * 0.21) + 0.35 * Math.sin(s * 0.67 + 1);
+/** How often it comes by, how long it takes over it, and how fast it trots: seconds, and metres a second. */
+export const FOX_EVERY = 150;
+const TROT = 1.35, STEP = 0.72;
+/** The fox, if it is on the ice at that moment. It goes there one time and back the next, and stops twice on the way to listen and to dig. */
+export function foxAt(seconds: number, sky: SwimSky): Swimmer[] {
+  const show = ease(0.55, 0.7, sky.ice) * (1 - ease(0.7, 1, sky.wind));
+  if (show <= 0) return [];
+  const [ax, az] = FOX_WAY.from, [bx, bz] = FOX_WAY.to, long = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / long, dz = (bz - az) / long;
+  const n = Math.floor(seconds / FOX_EVERY), t = seconds - n * FOX_EVERY, back = ((n % 2) + 2) % 2 === 1;
+  let went = 0, left = t, down = 0, still = 0;
+  // It trots, stands still with its nose in the snow, and goes on.
+  for (const [until, wait] of [[0.3 + 0.12 * dice(n, 3), 6], [0.62 + 0.12 * dice(n, 4), 9], [1, 0]] as const) {
+    const metres = until * long - went, takes = metres / TROT;
+    if (left < takes) { went += left * TROT; left = 0; break; }
+    went += metres; left -= takes;
+    if (left < wait) { down = ease(0.4, 1.2, left) * (1 - ease(wait - 1, wait - 0.2, left)); still = 1; left = 0; break; }
+    left -= wait;
+  }
+  if (left > 0) return [];
+  const place_ = (s: number) => { const w = winds(s); return [ax + dx * s + dz * w, az + dz * s - dx * w] as const; };
+  const s = back ? long - went : went, [x, z] = place_(s), [x2, z2] = place_(s + (back ? -0.1 : 0.1)), r = Math.hypot(x, z);
+  // Its legs go by how far it has come, so its feet do not slide. since is that way in steps, and pace turns it into a swing.
+  return [{ turn: 0.5 + Math.atan2(x, z) / TAU, deep: 1.73 / r, heading: Math.atan2(z2 - z, x2 - x) + Math.atan2(x, z), kind: FOX, down, pace: still ? 0 : TAU / STEP, since: went % STEP, show: show * ease(0, 1.5, went) * (1 - ease(long - 1.5, long, went)) }];
+}
 
 /** Those on the lake at a moment, the farthest first, as those near one are drawn over them. */
 export function swimmersAt(seconds: number, sky: SwimSky): Swimmer[] {

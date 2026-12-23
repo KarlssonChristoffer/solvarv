@@ -5,6 +5,7 @@ import { CLOUDS } from "./scene-clouds.js";
 import { FALL, FLAKES } from "./scene-fall.js";
 import { ISLES, ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { SWIMMERS } from "./scene-swim.js";
+import { FROST } from "./scene-frost.js";
 import { FEN, FEN_AT, FEN_REACH, FEN_TOP, SNAG } from "./scene-fen.js";
 import { BRINK, BRINK_AT, BRINK_REACH, BRINK_TOP, METRES } from "./scene-brink.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
@@ -1386,6 +1387,13 @@ export const FLOCK = WORLD + LIGHT + BIRDS + SWIMMERS + `void main() {
   hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   light();
   oColour = vAt.y > SHORE ? flock(vAt) : swims(vAt);
+}
+`;
+/** The same when the lake is frozen: the birds that fly, and under the horizon what lies on the ice, and the fox. */
+export const FROZEN = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + BIRDS + SWIMMERS.slice(0, SWIMMERS.indexOf("// A swan")) + METRES + FROST + `void main() {
+  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  light();
+  oColour = vAt.y > SHORE ? flock(vAt) : frost(vAt);
 }
 `;
 /** The animals in the trees alone, as the picture reads them from `uWild`, while any are in sight. */

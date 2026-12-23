@@ -13,9 +13,9 @@ import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
 import { airAt, airOf, between, dice, swims, swum, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
-import { swimmersAt } from "./swimmers.js";
+import { foxAt, swimmersAt } from "./swimmers.js";
 import { SWIMS } from "./scene-swim.js";
-import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
+import { BACK, CAMP, FALLING, FAR, FLOCK, FROZEN, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
 import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { FEN_AT, FEN_REACH } from "./scene-fen.js";
 import { BRINK_AT, BRINK_REACH } from "./scene-brink.js";
@@ -175,7 +175,7 @@ export class SolvarvDay extends SolvarvPicture {
       // picture does not wait for them. The camp's fire lights the headland, so it reads the two before it.
       { as: "uCamp", scene: CAMP, idle: away },
       { as: "uGrove", scene: GROVE, idle: away },
-      { as: "uFowl", scene: this.#birds + this.#swims ? FLOCK : null },
+      { as: "uFowl", scene: this.#iced ? FROZEN : this.#birds + this.#swims ? FLOCK : null },
       { as: "uWild", scene: this.#wilds ? WILD : null },
       // The islets to the south come a moment after the first picture, and are not drawn while one looks away from them.
       { as: "uIsles", scene: SKERRIES, idle: Math.abs(this.#across(ISLES_AT) - 0.5) > 0.55 + (ISLES_REACH * ROUND) / this.#aspect() },
@@ -355,6 +355,8 @@ export class SolvarvDay extends SolvarvPicture {
   /** Those that swim on the lake. */
   #swim_ = [new Float32Array(SWIMS * 4), new Float32Array(SWIMS * 4), new Float32Array(SWIMS)] as const;
   #swims = 0;
+  /** If the lake is frozen, and has what lies on the ice instead of them. */
+  #iced = false;
   /** The animals in the trees, four numbers of each in each. */
   #wild = ["uWildA", "uWildB", "uWildC", "uWildD"].map((name) => ({ name, of: new Float32Array(WILDS * 4) }));
   #wilds = 0;
@@ -1102,7 +1104,7 @@ export class SolvarvDay extends SolvarvPicture {
     // Rain, birds and the northern lights are made ready in a quiet moment, one at a time, and not when
     // a day rolls by that has the first of them: the picture stands still while a program is built.
     this.#idle = moving || quiet || !this.onShow ? 0 : this.#idle + passed;
-    if (!this.#stocked && this.#idle > 1.5) this.#stocked = this.has(FALLING, true) && this.has(FLOCK, true) && this.has(WILD, true) && (sight.needs > 9 || this.has(LIGHTS, true));
+    if (!this.#stocked && this.#idle > 1.5) this.#stocked = this.has(FALLING, true) && this.has(FLOCK, true) && (Math.abs(this.lat) < 50 || this.has(FROZEN, true)) && this.has(WILD, true) && (sight.needs > 9 || this.has(LIGHTS, true));
     if (roll && roll.at >= 1) this.#roll = null;
     return { day: this.#day, minute: this.#shown, moving };
   }
@@ -1330,7 +1332,9 @@ export class SolvarvDay extends SolvarvPicture {
     const trees = (1 - ramp(70, 74, north)) * ramp(35, 37, north);
     // And those that swim on the lake.
     let s = 0;
-    for (const one of swimmersAt(seconds, { ice: Math.max(iced(warm, north), ramp(78, 84, north)), warm, wind: this.#fall[2]!, north })) {
+    const lake = { ice: Math.max(iced(warm, north), ramp(78, 84, north)), warm, wind: this.#fall[2]!, north };
+    this.#iced = lake.ice > 0.5;
+    for (const one of this.#iced ? foxAt(seconds, lake) : swimmersAt(seconds, lake)) {
       const metre = one.deep / 1.7, across = x(one.turn * ROUND, one.deep), show = one.show * (1 - this.#rush);
       if (s === SWIMS || show < 0.004 || across < -9 * metre || across > wide + 9 * metre) continue;
       this.#swim_[0].set([across, 0.36 - one.deep + moved(one.deep)[1], metre, one.heading], s * 4);

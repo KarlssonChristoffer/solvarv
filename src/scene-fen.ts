@@ -177,7 +177,7 @@ vec4 fen(vec2 at) {
       float foot = blob(vec2(x, up_), vec2(0.0, -0.02), vec2((0.46 + 0.1 * sin(own * 50.0)) * t.w, 0.21)) + 0.07 * (noise(vec2(x * 9.0, up_ * 7.0) + own * 40.0) - 0.5);
       if (y < 0.0) lay(c, night_(vec3(0.02, 0.025, 0.02) + amb * 0.05), 0.5 * show * smoothstep(0.25, 0.0, foot));
       vec3 peat = mix(vec3(0.12, 0.085, 0.055), mix(vec3(0.2, 0.26, 0.07), vec3(0.4, 0.23, 0.1), uYear.y), smoothstep(0.03, 0.12, up_ + 0.12 * (noise(vec2(x * 22.0, up_ * 22.0)) - 0.5)));
-      lay(c, mix(grown(peat, 0.4), mix(white, top * 1.15, 0.35), uYear.x * smoothstep(0.02, 0.1, up_)), clamp(0.5 - foot / px, 0.0, 1.0) * on);
+      lay(c, mix(grown(peat, 0.4), mix(white, top * 1.15, 0.35), uYear.x), clamp(0.5 - foot / px, 0.0, 1.0) * on);
       fan(c, vec2(x, up_ - 0.09), t.z, t.w, own + 0.05, px, wool, on * step(0.09, up_));
       // Old straw hangs down round it.
       fan(c, vec2(x, 0.36 - up_), 0.38, t.w * 0.72, own + 0.41, px, 0.0, on * 0.85 * step(up_, 0.36) * smoothstep(0.36, 0.26, up_));
