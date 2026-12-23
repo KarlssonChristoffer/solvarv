@@ -106,6 +106,7 @@ vec4 frost(vec2 at) {
     vec3 stuff = one_.rgb / one_.a;
     lay(c, night_(stuff * (amb * 1.2 + beam_ * (0.2 + 0.5 * smoothstep(0.2, 0.5, q.y))) + glow_ * stuff * 1.4 * smoothstep(0.3, 0.5, q.y) * toward), one_.a * G.w);
   }
-  return c * uLand.x * uYear.x;
+  // Far to the sides it thins out, and does not end at a line.
+  return c * uLand.x * uYear.x * smoothstep(1.6, 1.3, abs(round_));
 }
 `;

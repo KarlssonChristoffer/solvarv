@@ -189,7 +189,7 @@ vec3 stoneAt(vec2 p, float h, float px, float under_) {
 // A row of reeds that far away. Every one is a stem with a leaf or two that hang from it, and some have a brown club at the top.
 void reedsAt(inout vec4 c, float round_, float r, float n, float show) {
   float y = eye_.y + way_.y * r, up_ = abs(y), px = uPixel * r / F_;
-  if (up_ > 2.5 || (y < 0.0 && show < 0.01)) return;
+  if (up_ > 2.5 || (y < -0.3 && show < 0.01)) return;
   float x = (round_ + uHead.x * 0.22 * ${f(EYE)} / r) * r, many = 15.0;
   // The bed has a ragged end toward the open water, and thins out.
   vec3 straw = mix(mix(vec3(0.17, 0.27, 0.07), vec3(0.6, 0.45, 0.17), max(uYear.y, uYear.z)), vec3(0.64, 0.55, 0.42), uYear.x);
@@ -213,6 +213,9 @@ void reedsAt(inout vec4 c, float round_, float r, float n, float show) {
     vec3 ink = stuff * (amb + beam_ * (0.25 + 0.35 * t)) + (club < 0.0 ? 0.25 : 1.0) * glow_ * straw * (0.35 + 0.5 * t) * exp(-abs(atan(lamp_.x, lamp_.z) - round_) * 1.4);
     lay(c, night_(ink) * (y < 0.0 ? 0.72 : 1.0), on);
   }
+  // In the winter snow has drifted up round their feet.
+  float side_ = x / r, heap = (0.05 + 0.2 * noise(vec2(x * 1.3, n * 2.7))) * smoothstep(-0.74, -0.55, side_) * (1.0 - smoothstep(-0.42, -0.22, side_));
+  lay(c, mix(white, top * 1.15, 0.55 - 0.4 * smoothstep(0.0, 0.2, y)), uYear.x * uLand.x * smoothstep(0.0, 0.05, heap - y) * smoothstep(-0.3, 0.02, y) * smoothstep(0.01, 0.06, heap));
 }
 vec4 brink(vec2 at) {
   vec4 c = vec4(0.0);

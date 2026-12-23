@@ -47,7 +47,7 @@ float toLamp = 0.0;
 vec3 grown(vec3 stuff, float tip) { return night_(stuff * (amb * (0.55 + 0.6 * tip) + beam_ * (0.18 + 0.4 * tip)) + glow_ * stuff * (0.3 + 1.5 * tip) * exp(-toLamp * 1.3)); }
 // Sedge in a fan from one foot: blades that go up and hang out to the sides. q is in metres from the foot, tall and wide how large it is.
 void fan(inout vec4 c, vec2 q, float tall, float wide, float own, float px, float wool, float on) {
-  if (q.y > tall * 1.1 || abs(q.x) > wide * 1.15) return;
+  if (q.y <= 0.0 || q.y > tall * 1.1 || abs(q.x) > wide * 1.15) return;
   float up_ = q.y / tall, blow = gustAt(vAt.x * uWide) * 0.16 + 0.02 * sin(inTime(1.2) + own * 6.0);
   for (int k = 0; k < 3; k++) {
     float n = float(k), many = 30.0 - 6.0 * n;
@@ -171,7 +171,7 @@ vec4 fen(vec2 at) {
       vec4 t = TUFT[i];
       float r = length(t.xy - eye_.xz), y = eye_.y + m * r, px = uPixel * r / F_, x = (round_ - atan(t.x - eye_.x, t.y - eye_.z)) * r, own = float(i) * 0.137;
       if (abs(x) > t.w * 1.25 || abs(y) > t.z * 1.3 + 0.2) continue;
-      float on = y < 0.0 ? show * 0.8 : 1.0, up_ = abs(y);
+      float on = y < 0.0 ? show * 0.8 * step(uLand.x, 0.6) : 1.0, up_ = abs(y);
       x += y < 0.0 ? rip * 0.06 : 0.0;
       // It stands on a foot of old roots and moss, dark and wet at the water.
       float foot = blob(vec2(x, up_), vec2(0.0, -0.02), vec2((0.46 + 0.1 * sin(own * 50.0)) * t.w, 0.21)) + 0.07 * (noise(vec2(x * 9.0, up_ * 7.0) + own * 40.0) - 0.5);
@@ -181,6 +181,9 @@ vec4 fen(vec2 at) {
       fan(c, vec2(x, up_ - 0.09), t.z, t.w, own + 0.05, px, wool, on * step(0.09, up_));
       // Old straw hangs down round it.
       fan(c, vec2(x, 0.36 - up_), 0.38, t.w * 0.72, own + 0.41, px, 0.0, on * 0.85 * step(up_, 0.36) * smoothstep(0.36, 0.26, up_));
+      // In the winter the snow lies up round it.
+      float heap = blob(vec2(x, y - 0.05 * noise(vec2(x * 5.0, own * 30.0))), vec2(0.05 * t.w, -0.02), vec2(1.2 * t.w, 0.2));
+      lay(c, mix(white, top * 1.15, 0.15 + 0.2 * smoothstep(0.16, -0.04, y)) + 0.12 * glow_ * smoothstep(0.02, 0.16, y), uYear.x * min(1.0, 1.7 * uLand.x) * smoothstep(0.0, -0.09, heap) * smoothstep(-0.21, -0.03, y));
       if (i == 6) mist(c, 8.5, 4.0, dawn * 0.8);
     }
   }

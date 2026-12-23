@@ -1390,7 +1390,7 @@ export const FLOCK = WORLD + LIGHT + BIRDS + SWIMMERS + `void main() {
 }
 `;
 /** The same when the lake is frozen: the birds that fly, and under the horizon what lies on the ice, and the fox. */
-export const FROZEN = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + BIRDS + SWIMMERS.slice(0, SWIMMERS.indexOf("// A swan")) + METRES + FROST + `void main() {
+export const FROZEN = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + BIRDS + SWIMMERS.slice(0, SWIMMERS.indexOf("void swan(")) + METRES + FROST + `void main() {
   hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   light();
   oColour = vAt.y > SHORE ? flock(vAt) : frost(vAt);
