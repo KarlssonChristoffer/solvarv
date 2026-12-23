@@ -50,6 +50,9 @@ function lend(): GL | null {
   return (common = context(document.createElement("canvas")));
 }
 
+/** Years that are drawn without their sun and its light, for the showcase to take a picture of. */
+export const sunless = new WeakSet<Element>();
+
 /** A year of days against the light: a ring around the sun, or unrolled into a map.
  *
  * @tag solvarv-year
@@ -820,7 +823,7 @@ export class SolvarvYear extends SolvarvElement {
       morph: this.#morph, cells: this.#cellsOn, shown, field: this.#field,
       // In a small picture the sparks shrink with it, or they would cover it.
       dot: this.#dot * (clamp(Math.min(w, h) / 760, 0.42, 1) * (1 - this.#morph) + clamp(pw / 900, 0.6, 1) * this.#morph),
-      picked: this.#hand, pickedOn: Math.min(1, shown * 8), beat: quiet ? 9 : calm ? Math.min(3, beat) : beat, lit,
+      picked: this.#hand, pickedOn: Math.min(1, shown * 8), beat: quiet ? 9 : calm ? Math.min(3, beat) : beat, lit: sunless.has(this) ? 0 : lit, stars: Math.min(1, lit),
       grid: [monday_, weeks, pw / weeks, ph / 24],
     }, from_ && cw, from_ && ch);
     if (from_) {

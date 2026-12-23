@@ -5,7 +5,7 @@ import type { Shot } from "./hole-page";
 
 const SPACE = `uniform vec2 uSize, uAt; uniform float uFar, uHole, uTime;
 const vec3 NIGHT = vec3(0.490, 0.514, 0.933), DUSK = vec3(0.941, 0.592, 0.424), DAY = vec3(0.961, 0.827, 0.569);
-const float ROLL = -0.30, LIFT = 0.23; // how the disk leans, and how far it is opened towards us
+const float ROLL = -0.30; // how the disk leans
 vec2 roll(vec2 d) { float c = cos(ROLL), s = sin(ROLL); return vec2(d.x * c - d.y * s, d.x * s + d.y * c); }
 vec2 unroll(vec2 d) { float c = cos(ROLL), s = sin(ROLL); return vec2(d.x * c + d.y * s, -d.x * s + d.y * c); }`;
 
@@ -41,20 +41,29 @@ const SHEET_V = `${FALL} uniform float uSheet;
 void main() {
   int cell = gl_VertexID / 6;
   vec2 at = vec2(cell % ${SHEET[0]}, cell / ${SHEET[0]}), cells = vec2(${SHEET[0]}.0, ${SHEET[1]}.0);
-  vUv = (at + corner(gl_VertexID % 6)) / cells;
+  // It breaks into shards, each with a moment of its own, and the shards into splinters. Space shows in the cracks.
+  // A shard is half of a square of three cells by three, cut from corner to corner one way or the other, and every
+  // other row is set off.
+  vec2 set = vec2(mod(floor(at.y / 3.0), 2.0), 0.0), shard = floor((at + set) / 3.0), in_ = at + set - shard * 3.0, c = corner(gl_VertexID % 6);
+  bool other = hash(shard + 77.0) > 0.5;
+  if (other) { in_.x = 2.0 - in_.x; c.x = 1.0 - c.x; }
+  // The net itself is uneven, so that no two shards have the same shape. Its edges stay where they are.
+  vec2 knot = at + c, pin = min(knot, cells - knot);
+  knot += (vec2(hash(knot + 0.5), hash(knot + 60.5)) - 0.5) * 0.7 * step(0.5, min(pin.x, pin.y));
+  knot += (vec2(noise(knot * 0.23 + 31.0), noise(knot * 0.23 + 87.0)) - 0.5) * 5.0 * smoothstep(0.0, 6.0, min(pin.x, pin.y));
+  vUv = knot / cells;
   vec2 p = vUv * uSize, d = p - uAt;
   float a = atan(d.y, d.x);
   // Uneven around the hole, so that it goes in as tongues and not as a shrinking picture.
   float streams = noise(vec2(cos(a), sin(a)) * 2.6 + 5.0) * 0.55 + noise(vec2(cos(a), sin(a)) * 9.0 + 9.0) * 0.24;
   float away = length(d) / uFar * (0.72 + 0.7 * streams);
-  // It breaks into shards, each with a moment of its own, and the shards into splinters. Space shows in the cracks.
-  // A shard is half of a square of three cells by three, cut from corner to corner, and every other row is set off.
-  vec2 set = vec2(mod(floor(at.y / 3.0), 2.0), 0.0), shard = floor((at + set) / 3.0), in_ = at + set - shard * 3.0;
   float side = in_.x > in_.y ? 0.0 : in_.x < in_.y ? 1.0 : float(gl_VertexID % 6 / 3);
   float luck = hash(shard * 2.0 + side + 11.0), crack = 0.42 * luck + 0.08 * hash(at + 3.0);
   float pre = uSheet - tide(away) - crack, takes = ${TAKES};
   // A shard tumbles about its own middle as it goes.
-  vec2 middle = (shard * 3.0 - set + mix(vec2(2.0, 1.0), vec2(1.0, 2.0), side)) / cells * uSize;
+  vec2 half_ = mix(vec2(2.0, 1.0), vec2(1.0, 2.0), side);
+  if (other) half_.x = 3.0 - half_.x;
+  vec2 middle = (shard * 3.0 - set + half_) / cells * uSize;
   float spin = (luck - 0.5) * 5.0 * smoothstep(0.0, 0.7, pre / takes);
   p = middle + mat2(cos(spin), sin(spin), -sin(spin), cos(spin)) * (p - middle);
   put(p, pre, takes, uSheet, 2.4);
@@ -73,17 +82,23 @@ void main() {
   put(p, pre, aFrom.w * clamp(pow(near, 1.9), 0.3, 3.0), uThings, 2.8);
 }`;
 const FALL_F = `${SPACE}${NOISE}
-in vec2 vUv, vFrom, vNow; in float vGo; uniform sampler2D uImage; uniform float uThings, uSheet, uFront, uAmbient, uFeed, uOld, uFlat, uDent, uShrink, uCool, uDark, uOut; out vec4 oColour;
+in vec2 vUv, vFrom, vNow; in float vGo; uniform sampler2D uImage, uUnlit; uniform float uThings, uSheet, uFront, uAmbient, uFeed, uOld, uFlat, uDent, uShrink, uCool, uDark, uOut; out vec4 oColour;
 void main() {
-  // The sun in the page's own picture, measured in its own radii. It falls in on itself and what is around it
-  // follows, so this is seen where it is, and was is where it came from.
+  // The sun in the page's own picture, measured in its own radii. It falls in on itself and its light follows,
+  // so sr is where this is seen, and was is where it came from. The ring stays where it is: it is on a picture
+  // of its own, taken without the sun, and what the sun adds to that is all that moves.
   vec2 off = (vFrom - uAt) / uOld;
   float sr = length(off), pull = mix(1.0, mix(uShrink, 1.0, smoothstep(uShrink, 2.4, sr)), uFlat), was = sr / pull;
   float disc = (1.0 - smoothstep(0.98, 1.015, was)) * uFlat;
-  // At the first touch its corona gives a little and is drawn in towards it.
-  float dent = uDent * uFlat * smoothstep(1.0, 1.3, sr) * (1.0 - smoothstep(1.4, 2.6, sr));
-  vec4 c = texture(uImage, vUv + (off * (1.0 / pull - 1.0) + off / max(sr, 0.01) * 0.045 * dent) * uOld / uSize);
-  c.rgb *= 1.0 - 0.12 * dent;
+  vec4 c = texture(uImage, vUv);
+  vec3 shine = vec3(0.0);
+  if (uFlat > 0.5) {
+    // At the first touch its corona gives a little and is drawn in towards it.
+    float dent = uDent * smoothstep(1.0, 1.3, sr) * (1.0 - smoothstep(1.4, 2.6, sr));
+    vec2 at = vUv + (off * (1.0 / pull - 1.0) + off / max(sr, 0.01) * 0.045 * dent) * uOld / uSize;
+    shine = max(texture(uImage, at).rgb - texture(uUnlit, at).rgb - 0.01, 0.0) * (1.0 - 0.12 * dent);
+    c = texture(uUnlit, vUv);
+  }
   // Letters are drawn out so far that one look for each pixel gives their edges teeth.
   vec2 dx = dFdx(vUv), dy = dFdy(vUv);
   if (uFlat < 0.5 && vGo > -0.3) {
@@ -98,12 +113,13 @@ void main() {
   // Squeezed, it is hotter: whiter and brighter. At the last its light is stretched red, and then there is none.
   if (disc > 0.0) {
     float hot = 1.0 / uShrink - 1.0;
-    vec3 face = mix(c.rgb, vec3(0.93, 0.96, 1.0) * c.a, min(0.7, 0.5 * hot)) * (1.0 + 0.35 * min(hot, 2.0)) * (1.0 - 0.5 * uCool * was * was);
+    vec3 face = mix(shine, vec3(0.93, 0.96, 1.0) * max(shine.r, max(shine.g, shine.b)), min(0.7, 0.5 * hot)) * (1.0 + 0.35 * min(hot, 2.0)) * (1.0 - 0.5 * uCool * was * was);
     face *= pow(vec3(0.8), uCool * 14.0 * vec3(0.5, 1.5, 3.0)) * (1.0 - smoothstep(0.5, 1.0, uCool));
-    c.rgb = mix(c.rgb, face, disc);
+    shine = mix(shine, face, disc);
   }
   // Its corona and the ray to today go out after it.
-  c.rgb *= mix(1.0, smoothstep(1.0, 3.0, was), (uFlat - disc) * uOut);
+  shine *= mix((1.0 + 0.5 * min(1.0 / uShrink - 1.0, 2.0) * exp(-max(0.0, was - 1.0) * 2.0)) * (1.0 - uOut), 1.0, disc);
+  c.rgb += shine;
   // The day ends from the sun and out, through the same colours as on the ring: day, dusk, night.
   float r = length(vNow - uAt), h = max(clamp((uFront - r / uFar) / 0.5, 0.0, 1.0), clamp((r / uFar - uDark) / 0.45, 0.0, 1.0));
   vec3 light = mix(NIGHT * uAmbient, DUSK * 0.8, smoothstep(0.0, 0.42, h));
@@ -127,7 +143,7 @@ void main() {
 
 // The disk is followed ray by ray around the mass, so its far side shows above and below the shadow as it should.
 // The unit is the Schwarzschild radius. The shadow is 2.6 of them wide.
-const DISK_F = `${SPACE}${NOISE} in vec2 vAt; uniform float uFeed; out vec4 oColour;
+const DISK_F = `${SPACE}${NOISE} in vec2 vAt; uniform float uFeed, uLift; out vec4 oColour;
 vec4 matter(vec3 p, vec3 ray, vec3 up) {
   float r = length(p), edge = mix(4.5, 9.2, uFeed);
   if (r < 2.9 || r > edge) return vec4(0.0);
@@ -138,17 +154,19 @@ vec4 matter(vec3 p, vec3 ray, vec3 up) {
   // Inner lanes go faster. Two turns of the pattern take over from each other before either is wound up.
   for (int i = 0; i < 2; i++) {
     float age = fract(uTime / 5.0 + 0.5 * float(i));
-    float b = a - age * 5.0 * 5.2 * pow(r, -1.5) + float(i) * 2.0;
-    vec2 q = vec2(cos(b), sin(b));
-    float n = noise(vec2(r * 4.2, 3.0) + q * 1.7) * 0.6 + noise(vec2(r * 11.0, 9.0) + q * 2.6) * 0.4;
+    float b = a - (age + 0.35) * 5.0 * 5.2 * pow(r, -1.5) + float(i) * 2.0;
+    // Clouds that the turning has drawn out: long the way it turns, and frayed.
+    vec2 q = vec2(cos(b), sin(b)), w = q * 2.1 + vec2(r * 1.5, 3.0);
+    w += (vec2(noise(w * 1.7 + 11.0), noise(w * 1.7 + 47.0)) - 0.5) * 0.9;
+    float n = noise(w * 1.6) * 0.46 + noise(w * 3.9 + 20.0) * 0.36 + noise(w * 8.3 + 50.0) * 0.18;
     grain += n * (1.0 - abs(2.0 * age - 1.0));
   }
   float body = smoothstep(2.9, 3.5, r) * (1.0 - smoothstep(edge * 0.45, edge, r)) * smoothstep(0.0, 0.25, uFeed);
-  float heat = shift * pow(3.0 / r, 0.62), bright = pow(shift, 2.6) * pow(3.2 / r, 1.1) * (0.35 + 1.4 * grain * grain * 1.6) * 1.35;
+  float heat = shift * pow(3.0 / r, 0.62), bright = pow(shift, 2.8) * pow(3.2 / r, 1.25) * (0.30 + 5.0 * grain * grain * grain) * 2.2;
   vec3 c = mix(mix(NIGHT, DUSK, 0.55) * 0.5, DUSK, smoothstep(0.28, 0.58, heat));
   c = mix(c, DAY, smoothstep(0.6, 0.95, heat));
   c = mix(c, vec3(1.0, 0.975, 0.92), smoothstep(0.9, 1.3, heat));
-  float dense = body * (0.45 + 0.55 * smoothstep(0.2, 0.6, grain));
+  float dense = body * (0.55 + 0.45 * smoothstep(0.28, 0.6, grain));
   return vec4(c * bright * dense, dense * 0.85);
 }
 void main() {
@@ -156,11 +174,11 @@ void main() {
   float away = dot(b, b);
   oColour = vec4(0.0);
   if (away > 100.0 || uFeed < 0.002) return;
-  vec3 p = vec3(b, sqrt(100.5 - away)), v = vec3(0.0, 0.0, -1.0), up = vec3(0.0, cos(LIFT), sin(LIFT));
+  vec3 p = vec3(b, sqrt(100.5 - away)), v = vec3(0.0, 0.0, -1.0), up = vec3(0.0, cos(uLift), sin(uLift));
   float side = dot(p, up);
   int seen = 0;
-  for (int i = 0; i < 110; i++) {
-    float r = length(p), step_ = clamp(0.075 * r, 0.04, 0.6);
+  for (int i = 0; i < 150; i++) {
+    float r = length(p), step_ = clamp(0.055 * r, 0.03, 0.6);
     v += -1.5 * away * p / (r * r * r * r * r) * step_;
     vec3 next = p + v * step_;
     float other = dot(next, up);
@@ -172,18 +190,26 @@ void main() {
     p = next;
     if (r < 1.1 || (dot(p, p) > 101.0)) break;
   }
-  oColour.rgb = 1.0 - exp(-1.35 * oColour.rgb);
 }`;
 
 const SKY_F = `${SPACE}${NOISE} in vec2 vAt; out vec4 oColour;
 uniform sampler2D uImage, uDisk;
-uniform float uStream, uFlash, uRing, uBend, uFeed, uWave, uSwell, uPage, uStars, uShow, uOld;
-vec3 stars(vec2 p) {
-  vec2 g = p / 34.0, i = floor(g);
+uniform float uStream, uFlash, uRing, uBend, uFeed, uWave, uSwell, uPage, uStars, uShow, uOld, uFront, uDust;
+vec3 stars(vec2 p, float wide) {
+  vec2 g = p / wide, i = floor(g);
   float h = hash(i + 4.0), size = fract(h * 91.7);
   vec2 spot = 0.2 + 0.6 * vec2(hash(i + 3.1), hash(i + 7.7));
-  float d = length(g - i - spot) * 34.0;
+  float d = length(g - i - spot) * wide;
   return mix(NIGHT, vec3(1.0, 0.95, 0.88), fract(h * 37.3)) * step(0.8, h) * (0.18 + 0.82 * size * size) * exp(-d * d * 1.3);
+}
+// The band of our own galaxy, behind the hole, so that its light has to go around it.
+vec3 galaxy(vec2 d) {
+  vec2 q = vec2(d.x * 0.80 + d.y * 0.60, -d.x * 0.60 + d.y * 0.80) / 620.0;
+  float cloud = fbm(q * vec2(2.2, 4.4) + 40.0), wisp = fbm(q * vec2(6.0, 13.0) + cloud * 2.5 + 12.0);
+  float across = q.y + (cloud - 0.5) * 0.34, band = exp(-across * across * 10.0), core = exp(-across * across * 46.0 - q.x * q.x * 0.8);
+  float lane = smoothstep(0.40, 0.68, wisp) * exp(-pow((across - 0.03) * 6.0, 2.0));
+  vec3 c = mix(NIGHT * vec3(0.16, 0.20, 0.27), NIGHT * vec3(0.46, 0.36, 0.34), smoothstep(0.35, 0.7, cloud)) * band * (0.25 + 0.95 * wisp) + mix(DUSK, DAY, 0.35) * core * 0.15 * (0.4 + wisp);
+  return c * (1.0 - 0.85 * lane);
 }
 vec4 page(vec2 p) { return texture(uImage, vec2(p.x, uSize.y - p.y) / uSize); }
 void main() {
@@ -198,7 +224,9 @@ void main() {
   from = mix(from, 0.5 * (from + least + sqrt((from - least) * (from - least) + 100.0)), smoothstep(0.0, 0.02 * uOld * uOld, uBend));
   from += uSwell * exp(-pow((r - uWave) / 70.0, 2.0)) * sin((r - uWave) / 26.0);
   vec2 seen = uAt + way * from;
-  vec3 c = vec3(0.027, 0.031, 0.059) + stars(seen) * uStars;
+  vec3 c = vec3(0.027, 0.031, 0.059);
+  if (uStars > 0.0) c += (stars(seen, 34.0) + (stars(seen + 900.0, 19.0) + stars(seen + 500.0, 9.0) * 0.8) * 0.6 * uDust) * uStars;
+  if (uDust > 0.002) c += galaxy(seen - uAt) * uDust;
   if (uPage > 0.0) {
     vec4 s = page(clamp(seen, vec2(0.5), uSize - 0.5)) * uPage;
     c = s.rgb + c * (1.0 - s.a);
@@ -223,8 +251,17 @@ void main() {
     float unit = uHole / 2.6, ring = r / uHole;
     c *= mix(1.0, lit, smoothstep(0.9, 1.0, uRing)); // by now the sun's face is as dark as this
     vec2 q = roll(d) / unit;
-    vec4 disk = texture(uDisk, vec2(q.x, -q.y) / vec2(20.0, 12.0) + 0.5) * step(abs(q.x), 10.0) * step(abs(q.y), 6.0);
-    c = disk.rgb + c * (1.0 - disk.a);
+    vec2 at = vec2(q.x, -q.y) / vec2(20.0, 12.0) + 0.5, in_ = step(abs(q), vec2(10.0, 6.0));
+    vec4 disk = textureLod(uDisk, at, 0.0) * in_.x * in_.y;
+    c = 1.0 - exp(-1.25 * disk.rgb) + c * (1.0 - disk.a);
+    // What is too bright spills over, near and far. The smaller copies of the picture are its glow.
+    vec3 spill = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec2 o = (vec2(i & 1, i >> 1) - 0.5) * vec2(0.05, 0.0833);
+      spill += textureLod(uDisk, at + o * 0.35, 3.5).rgb * 0.08 + textureLod(uDisk, at + o, 5.0).rgb * 0.10;
+    }
+    vec2 edge = smoothstep(vec2(10.0, 6.0), vec2(5.0, 2.6), abs(q));
+    c += (1.0 - c) * (1.0 - exp(-spill * edge.x * edge.y * mix(0.35, 1.0, lit)));
     // The ring of light that has gone around the hole, stronger where the matter comes towards us.
     // It is light and not a drawn line: uneven around the hole, and with a glow outside it.
     float uneven = 0.5 + noise(way * 1.9 + 3.0 + uTime * 0.07) * 0.7 + noise(way * 6.0 - uTime * 0.11) * 0.4;
@@ -235,7 +272,14 @@ void main() {
   }
   // When the sun lights again it is too bright to look at, for a moment.
   float glare = uFlash * (exp(-pow(r / (1.5 * uOld), 2.0)) + 0.45 * exp(-r / (2.4 * uOld)) * (0.6 + 0.8 * noise(way * 7.0 + uTime * 0.3)));
-  c = 1.0 - (1.0 - c) * (1.0 - min(mix(DAY, vec3(1.0), 0.6) * glare, 1.0));
+  vec3 blaze = mix(DUSK * vec3(1.0, 0.55, 0.35), mix(DAY, vec3(1.0), 0.6), smoothstep(0.05, 0.6, glare));
+  c = 1.0 - (1.0 - c) * (1.0 - min(blaze * glare, 1.0));
+  // The first light goes out as a shell, frayed where it runs ahead.
+  if (uFront > 0.0 && uFront < 1.5) {
+    float ahead = r / uFar - uFront * 0.95 * (0.93 + 0.14 * noise(way * 1.6 + 3.0));
+    float shell = (exp(-ahead * ahead * 3500.0) * 0.55 + exp(min(0.0, ahead) * 9.0) * smoothstep(0.02, -0.02, ahead) * 0.42 * pow(noise(way * 13.0) * 0.6 + noise(way * 37.0) * 0.4, 1.5)) * exp(-uFront * 2.2);
+    c = 1.0 - (1.0 - c) * (1.0 - min(mix(DUSK, DAY, 0.4) * shell, 1.0));
+  }
   c += (hash(p) - 0.5) / 255.0;
   oColour = vec4(clamp(c, 0.0, 1.0), 1.0) * uShow;
 }`;
@@ -245,14 +289,18 @@ export class Scene {
   #canvas: HTMLCanvasElement;
   #programs: Record<"sheet" | "things" | "disk" | "sky", Program>;
   #sheet: WebGLTexture;
+  #unlit: WebGLTexture;
   #things: WebGLTexture;
   #view: { tex: WebGLTexture; frame: WebGLFramebuffer };
   #disk: { tex: WebGLTexture; frame: WebGLFramebuffer };
+  #fine: { frame: WebGLFramebuffer; pixels: WebGLRenderbuffer; samples: number }; // for even edges on what falls
   #boxes: WebGLVertexArrayObject;
   #bare: WebGLVertexArrayObject;
   #words: WebGLBuffer;
   #headlines = 0;
   #fed = false;
+  #deep: boolean;
+  #wide = 0; // how many pixels the disk has across
   #count = 0;
   #atlas = [1, 1];
   #size = [1, 1] as [number, number];
@@ -272,10 +320,13 @@ export class Scene {
       sheet: program(gl, SHEET_V, FALL_F), things: program(gl, THING_V, FALL_F),
       disk: program(gl, COVER, DISK_F), sky: program(gl, COVER, SKY_F),
     };
+    this.#deep = !!gl.getExtension("EXT_color_buffer_float");
     this.#sheet = this.#texture();
+    this.#unlit = this.#texture();
     this.#things = this.#texture();
     this.#view = this.#target(1, 1);
-    this.#disk = this.#target(400, 240);
+    this.#disk = this.#target(1, 1);
+    this.#fine = { frame: gl.createFramebuffer()!, pixels: gl.createRenderbuffer()!, samples: Math.min(4, (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA8, gl.SAMPLES) as Int32Array | null)?.[0] ?? 0) };
     this.#boxes = gl.createVertexArray()!;
     this.#bare = gl.createVertexArray()!;
     this.#words = gl.createBuffer()!;
@@ -307,6 +358,17 @@ export class Scene {
     this.#canvas.height = h;
     gl.bindTexture(gl.TEXTURE_2D, this.#view.tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, this.#fine.pixels);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.#fine.samples, gl.RGBA8, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.#fine.frame);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.#fine.pixels);
+    // The disk is the dearest to draw, so it has its own size. It keeps what is brighter than white, for its glow.
+    this.#wide = Math.round(Math.min(1000, 800 * scale) / 20) * 20;
+    gl.bindTexture(gl.TEXTURE_2D, this.#disk.tex);
+    if (this.#deep) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, this.#wide, this.#wide * 0.6, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, this.#wide, this.#wide * 0.6, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    this.#fed = true;
   }
 
   #upload(texture: WebGLTexture, image: HTMLCanvasElement) {
@@ -320,6 +382,7 @@ export class Scene {
     if (fine) gl.texParameteri(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   }
   setSheet(shot: Shot) { this.#upload(this.#sheet, shot.sheet); }
+  setUnlit(shot: Shot) { this.#upload(this.#unlit, shot.unlit); }
   /** Each lets go when the tide reaches its nearest corner, a headline as soon as a full stop. */
   setThings({ things, pieces }: Shot, sharp: number) {
     const gl = this.#gl;
@@ -368,10 +431,14 @@ export class Scene {
     const { width, height } = this.#canvas;
     gl.activeTexture(gl.TEXTURE0);
     if (m.uPage > 0) {
-      onto(this.#view.frame, width, height);
+      onto(this.#fine.frame, width, height);
       use(sheet);
       gl.uniform1f(sheet.at("uFlat"), 1);
       gl.bindVertexArray(this.#bare);
+      gl.uniform1i(sheet.at("uUnlit"), 1);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.#unlit);
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.#sheet);
       gl.drawArrays(gl.TRIANGLES, 0, SHEET[0] * SHEET[1] * 6);
       use(things);
@@ -383,13 +450,18 @@ export class Scene {
       this.#drop(0, big, 96, 28);
       // The fewer they are, the finer each can be cut.
       this.#drop(big, small, Math.round(Math.min(96, Math.max(14, 8000 / (small || 1)))), 6);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.#fine.frame);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.#view.frame);
+      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     }
     gl.bindVertexArray(this.#bare);
     if (m.uFeed > 0 || this.#fed) {
       this.#fed = m.uFeed > 0; // once more when it is empty, so that nothing of it is left
-      onto(this.#disk.frame, 400, 240);
+      onto(this.#disk.frame, this.#wide, this.#wide * 0.6);
       use(disk);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindTexture(gl.TEXTURE_2D, this.#disk.tex);
+      gl.generateMipmap(gl.TEXTURE_2D);
     }
     onto(null, width, height);
     use(sky);

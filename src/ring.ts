@@ -390,11 +390,11 @@ void main() {
   gl_Position = mix(a, b, vAt.x);
   gl_Position.xy += normalize(vec2(-along.y, along.x) + 1e-6) / shape * vAt.y * 0.07 * uLens.y / 3.2;
 }`;
-const RAY_F = `${INKS} in vec2 vAt; in vec3 vSeen; uniform float uBeat, uPickedOn, uMorph; out vec4 oColour;
+const RAY_F = `${INKS} in vec2 vAt; in vec3 vSeen; uniform float uBeat, uPickedOn, uMorph, uLit; out vec4 oColour;
 void main() {
   float across = 0.5 * exp(-vAt.y * vAt.y * 6.0) + exp(-vAt.y * vAt.y * 160.0);
   float beat = exp(-pow((vAt.x - mod(uBeat, 4.5) * 6.0) * 2.2, 2.0));
-  float light = across * (1.0 - vAt.y * vAt.y) * (1.0 - 0.45 * vAt.x) * (0.75 + 1.2 * beat) * uPickedOn * max(0.0, 1.0 - uMorph * 5.0);
+  float light = across * (1.0 - vAt.y * vAt.y) * (1.0 - 0.45 * vAt.x) * (0.75 + 1.2 * beat) * uPickedOn * min(1.0, uLit) * max(0.0, 1.0 - uMorph * 5.0);
   // On its way to a day on the far side it starts behind the sun.
   if (vSeen.z > 5.4) light *= smoothstep(0.97, 1.12, length(vSeen.xy));
   oColour = vec4(mix(uDay, vec3(1.0), 0.35) * light, (1.0 - uDark) * light * 0.5);
@@ -452,6 +452,8 @@ export type Frame = {
   beat: number;
   /** How bright the sun is: 0 before it is lit, 1 as it stays. */
   lit: number;
+  /** And how bright the far stars are, 0 to 1. */
+  stars: number;
   picked: number; pickedOn: number; grid: [number, number, number, number];
 };
 type Target = { frame: WebGLFramebuffer; texture: WebGLTexture; w: number; h: number };
@@ -637,7 +639,7 @@ export class Ring {
     if (f.dark && f.morph < 1) {
       const p = this.#far;
       this.#common(p, f);
-      gl.uniform2f(p.at("uStar"), f.scale, (1 - f.morph) * Math.min(1, f.lit));
+      gl.uniform2f(p.at("uStar"), f.scale, (1 - f.morph) * f.stars);
       gl.depthMask(false);
       gl.bindVertexArray(this.#none);
       gl.drawArrays(gl.POINTS, 0, 2400);

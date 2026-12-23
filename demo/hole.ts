@@ -25,14 +25,16 @@ import { sunOf } from "./sun";
 //  3.15 the page breaks up and goes in, the nearest first: the ring, then words, buttons and shards of the pictures,
 //       each straining and shaking before it lets go. Their light builds the disk
 //  5.8  the last corners of the page
-//  8.3  quiet, while the disk burns out
-// 10.0  it all runs backwards. The page comes out of the hole again and is put together from the corners in
-// 12.0  the sun lights and swells to what it was, with a flash
-// 12.2  and its light goes out over the page
-const HOLD = 1.8, FALL = 2.5, OPEN = 2.85, LET_GO = 3.15, EMPTY = 8.3, RISE = 10, MORNING = 12, BACK = 13.2, END = 13.5;
+//       The hole grows by what it takes, until it is larger than the sun was
+//  8.3  quiet. The disk turns, and the light of the galaxy behind goes around it all. Then the disk burns out
+// 11.4  it all runs backwards. The page comes out of the hole again and is put together from the corners in
+// 13.4  the sun lights and swells to what it was, with a flash
+// 13.6  and its light goes out over the page
+const HOLD = 1.8, FALL = 2.5, OPEN = 2.85, LET_GO = 3.15, EMPTY = 8.3, RISE = 11.4, MORNING = 13.4, BACK = 14.6, END = 14.9;
 
 type Sun = ReturnType<typeof sunOf>;
-type Sizes = { sun: number; hole: number; far: number };
+/** Radii: the sun, the hole it becomes and the hole when it has had all of the page. `far` is to the farthest corner. */
+type Sizes = { sun: number; hole: number; full: number; far: number };
 
 /** How large a star in free fall is, of what it was, when this part of its fall has passed. A cycloid. */
 function fall(part: number): number {
@@ -51,7 +53,7 @@ const ramp = (t: number, from: number, to: number) => {
 };
 
 /** Everything the drawing needs to know about one moment. Lengths are in CSS pixels. */
-export function moment(t: number, { sun, hole, far }: Sizes) {
+export function moment(t: number, { sun, hole, full, far }: Sizes) {
   const out = 1 - ramp(t, MORNING, MORNING + 0.6); // 1 until the sun lights again
   const small = hole / sun, fallen_ = Math.max(small, fall(Math.min(1, Math.max(0, t) / FALL) ** 0.8));
   const shrunk = 1 - (1 - fallen_) * out; // how large the sun is, of what it was
@@ -59,21 +61,23 @@ export function moment(t: number, { sun, hole, far }: Sizes) {
   const back = ramp(t, RISE, MORNING); // how much of the page the hole has given back
   const fallen = t < RISE ? t - LET_GO : 5.2 * (1 - back); // the seconds of falling that are not undone
   const grown = ramp(t, LET_GO + 0.6, EMPTY - 0.4) * (1 - ramp(t, RISE + 0.3, MORNING - 0.2));
-  const mass = hole * (0.5 * ramp(t, OPEN, OPEN + 0.6) * (1 - ramp(t, MORNING - 0.5, MORNING)) + 0.5 * grown); // as a radius. It is small at first
+  const mass = (hole + (full - hole) * grown) * (0.5 * ramp(t, OPEN, OPEN + 0.6) * (1 - ramp(t, MORNING - 0.5, MORNING)) + 0.5 * grown); // as a radius. It is small at first
   return {
     uTime: t,
     uFront: front, // how far out the new sunlight reaches: 0 is the star, 1 the farthest corner
     uDark: -0.6 + 2.6 * Math.min(1, Math.max(0, (t - FALL + 0.1) / 1.3)), // and how far out the dark has got, at the one speed there is
-    uAmbient: 0.62 - 0.42 * ramp(t, HOLD, FALL + 0.2) + 0.56 * ramp(t, FALL, OPEN + 1) - 0.6 * ramp(t, EMPTY, RISE - 0.2) + 0.6 * back, // what there is to see by without it
+    uAmbient: 0.62 - 0.42 * ramp(t, HOLD, FALL + 0.2) + 0.56 * ramp(t, FALL, OPEN + 1) - 0.6 * ramp(t, EMPTY, EMPTY + 1.5) + 0.6 * back, // what there is to see by without it
     uStream: ramp(t, 0.05, 0.7) * (1 - ramp(t, 1.6, FALL)), // light running in towards the sun
     uDent: (1 - Math.exp(-t / 0.07)) * out, // the corona gives at the first touch
     uShrink: shrunk,
     uCool: ramp(t, FALL - 0.32, FALL + 0.1) * out, // its light is stretched red, and then there is none
     uOut: ramp(t, HOLD, FALL) * out, // its corona is out
-    uHole: sun * shrunk + hole * 0.25 * grown, // the radius of the shadow: the sun's own edge, and a little more for what it eats
+    uHole: sun * shrunk + (full - hole) * grown, // the radius of the shadow: the sun's own edge, and more for all it eats
     uRing: ramp(t, FALL - 0.33, FALL - 0.03) * (1 - ramp(t, MORNING + 0.1, MORNING + 0.5)), // the ring of light
     uBend: mass * mass * ramp(t, OPEN, OPEN + 0.5), // how much the mass bends the light that passes it
-    uFeed: ramp(t, LET_GO + 0.3, LET_GO + 2.4) * (1 - ramp(t, EMPTY - 0.2, RISE - 0.5)) + 0.85 * ramp(t, RISE, RISE + 0.5) * (1 - ramp(t, MORNING - 0.9, MORNING - 0.15)), // how much matter there is in the disk
+    uFeed: ramp(t, LET_GO + 0.3, LET_GO + 2.4) * (1 - ramp(t, RISE - 1.7, RISE - 0.3)) + 0.85 * ramp(t, RISE, RISE + 0.5) * (1 - ramp(t, MORNING - 0.9, MORNING - 0.15)), // how much matter there is in the disk
+    uLift: 0.10 + 0.24 * ramp(t, LET_GO, RISE), // we rise a little over the disk while it turns
+    uDust: ramp(t, LET_GO + 0.8, EMPTY - 0.8) * (1 - ramp(t, RISE + 0.2, MORNING - 0.6)), // the galaxy behind
     uWave: t < MORNING ? (t - OPEN) * 1000 : front * far, // the radius of the ripple
     uSwell: t < OPEN ? 0 : t < MORNING ? 26 * ramp(t, OPEN, OPEN + 0.2) * Math.exp(-(t - OPEN) * 1.3) : 12 * ramp(t, MORNING, MORNING + 0.25) * (1 - ramp(t, MORNING + 0.5, BACK - 0.1)),
     uThings: fallen, // seconds since the first word let go
@@ -86,7 +90,7 @@ export function moment(t: number, { sun, hole, far }: Sizes) {
 }
 
 /** What a show is given. `hand` is aborted when the sun is let go. */
-type Run = { layer: HTMLElement; at: Sun; hand: AbortSignal; sure: boolean; rest(on: boolean): void; over(): boolean };
+type Run = { layer: HTMLElement; year: SolvarvYear; at: Sun; hand: AbortSignal; sure: boolean; rest(on: boolean): void; over(): boolean };
 let running = false;
 
 /** Runs for as long as the sun is held, and to the end once it has been held for long enough. */
@@ -125,7 +129,7 @@ export async function open(year: SolvarvYear, hand: AbortSignal, sure = false): 
   // The ring stands still meanwhile, so that it is where it was when it comes back.
   const turning = !year.hasAttribute("calm");
   year.toggleAttribute("calm", true);
-  const run: Run = { layer, at: sunOf(year), hand, sure, rest, over: () => over };
+  const run: Run = { layer, year, at: sunOf(year), hand, sure, rest, over: () => over };
   try {
     const playing = still() ? calm(run) : show(run).catch((error) => {
       console.warn(error);
@@ -184,22 +188,23 @@ async function stage(at: Sun, over: () => boolean) {
   canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
   const scene = new Scene(canvas, at);
   await frames(() => !over() && !scene.ready);
-  return { canvas, scene, sizes: { sun: at.r, hole: holeSize(at.r), far: scene.far } };
+  return { canvas, scene, sizes: { sun: at.r, hole: holeSize(at.r), full: fullSize(at.r), far: scene.far } };
 }
 
 const holeSize = (sun: number) => Math.max(8, sun * 0.3); // far too large still, but one that was true could not be seen
+const fullSize = (sun: number) => Math.max(1.25 * holeSize(sun), Math.min(innerWidth * 0.13, innerHeight * 0.13));
 const sharpest = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(3e6 / (innerWidth * innerHeight)));
 
-async function show({ layer, at, hand, sure, rest, over }: Run): Promise<void> {
+async function show({ layer, at, year, hand, sure, rest, over }: Run): Promise<void> {
   const { canvas, scene, sizes } = await stage(at, over);
   try {
     if (over()) return;
     let scale = sharpest(), slow = 0;
-    const shot = await shoot(scale);
+    const shot = await shoot(scale, year);
     // One heavy job a frame, before anything moves.
-    const jobs = [() => scene.setSheet(shot), () => scene.setThings(shot, sharpest()), () => scene.sharpness(scale)];
+    const jobs = [() => scene.setSheet(shot), () => scene.setUnlit(shot), () => scene.setThings(shot, sharpest()), () => scene.sharpness(scale)];
     await frames(() => !over() && (jobs.shift()?.(), jobs.length > 0));
-    const line = words(at, at.r * 0.8);
+    const line = words(at, sizes.full);
     layer.append(canvas, line);
     let t = 0;
     await frames((_, passed) => {
@@ -214,7 +219,7 @@ async function show({ layer, at, hand, sure, rest, over }: Run): Promise<void> {
       }
       scene.draw(moment(t, sizes), sizes.sun);
       rest(t > 0.27 && t < BACK - 0.06);
-      line.style.opacity = String(ramp(t, EMPTY + 0.3, EMPTY + 0.9) * (1 - ramp(t, RISE - 0.3, RISE + 0.2)));
+      line.style.opacity = String(ramp(t, EMPTY + 0.4, EMPTY + 1.1) * (1 - ramp(t, RISE - 0.5, RISE)));
       return t < END;
     });
   } finally {
@@ -235,7 +240,7 @@ function words(at: Sun, hole: number): HTMLElement {
 async function calm({ layer, at, hand, sure, over }: Run): Promise<void> {
   await frames((t) => !sure && !hand.aborted && !over() && t < HOLD);
   if (hand.aborted || over()) return;
-  const r = holeSize(at.r), line = words(at, at.r * 0.8);
+  const r = holeSize(at.r), line = words(at, fullSize(at.r));
   let scene: Scene | undefined;
   layer.style.opacity = "0";
   try {
