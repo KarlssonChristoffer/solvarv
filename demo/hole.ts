@@ -89,6 +89,10 @@ export function moment(t: number, { sun, hole, full, far }: Sizes) {
   };
 }
 
+/** If the sun has been held for long enough: until it is two thirds of what it was, or for `held` ms, as long as that takes. */
+export const enough = (t: number, held: number) => t >= HOLD || held >= HOLD * 1000;
+const PATIENCE = 3000; // ms. How long after it was let go it may still begin
+
 /** What a show is given. `hand` is aborted when the sun is let go. */
 type Run = { layer: HTMLElement; year: SolvarvYear; at: Sun; hand: AbortSignal; sure: boolean; rest(on: boolean): void; over(): boolean };
 let running = false;
@@ -196,9 +200,16 @@ const fullSize = (sun: number) => Math.max(1.25 * holeSize(sun), Math.min(innerW
 const sharpest = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(3e6 / (innerWidth * innerHeight)));
 
 async function show({ layer, at, year, hand, sure, rest, over }: Run): Promise<void> {
-  const { canvas, scene, sizes } = await stage(at, over);
+  // Getting ready takes a while the first time, longest while the rest of the page is being made, and that was held too.
+  const since = performance.now();
+  let letGo = Infinity;
+  if (hand.aborted) letGo = since;
+  else hand.addEventListener("abort", () => (letGo = performance.now()), { once: true });
+  // Let go too soon, or too long ago, nobody is waiting for it, and the page must not be held up.
+  const gone = () => over() || (!sure && letGo < Infinity && (!enough(0, letGo - since) || performance.now() - letGo > PATIENCE));
+  const { canvas, scene, sizes } = await stage(at, gone);
   try {
-    if (over()) return;
+    if (gone()) return;
     let scale = sharpest(), slow = 0;
     const shot = await shoot(scale, year);
     // One heavy job a frame, before anything moves.
@@ -208,7 +219,7 @@ async function show({ layer, at, year, hand, sure, rest, over }: Run): Promise<v
     layer.append(canvas, line);
     let t = 0;
     await frames((_, passed) => {
-      if (t >= HOLD) sure = true;
+      if (enough(t, Math.min(performance.now(), letGo) - since)) sure = true;
       t += (Math.min(passed, 60) / 1000) * (sure || !hand.aborted ? 1 : -2);
       if (over() || t < 0) return false;
       if (scene.lost) throw new Error("solvarv: the graphics were lost");

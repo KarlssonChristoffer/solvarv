@@ -91,12 +91,18 @@ void main() {
   float sr = length(off), pull = mix(1.0, mix(uShrink, 1.0, smoothstep(uShrink, 2.4, sr)), uFlat), was = sr / pull;
   float disc = (1.0 - smoothstep(0.98, 1.015, was)) * uFlat;
   vec4 c = texture(uImage, vUv);
-  vec3 shine = vec3(0.0);
+  vec3 shine = vec3(0.0), body = vec3(0.0);
   if (uFlat > 0.5) {
     // At the first touch its corona gives a little and is drawn in towards it.
     float dent = uDent * smoothstep(1.0, 1.3, sr) * (1.0 - smoothstep(1.4, 2.6, sr));
     vec2 at = vUv + (off * (1.0 / pull - 1.0) + off / max(sr, 0.01) * 0.045 * dent) * uOld / uSize;
-    shine = max(texture(uImage, at).rgb - texture(uUnlit, at).rgb - 0.01, 0.0) * (1.0 - 0.12 * dent);
+    // On a light page the sun is darker than what is behind it, so this can be less than nothing. Where the ring is
+    // in front of the sun there is no difference, and nothing of the sun.
+    body = texture(uImage, at).rgb;
+    shine = body - texture(uUnlit, at).rgb;
+    float differs = max(abs(shine.r), max(abs(shine.g), abs(shine.b)));
+    disc *= smoothstep(0.02, 0.10, differs);
+    shine *= smoothstep(0.004, 0.03, differs) * (1.0 - 0.12 * dent);
     c = texture(uUnlit, vUv);
   }
   // Letters are drawn out so far that one look for each pixel gives their edges teeth.
@@ -113,13 +119,12 @@ void main() {
   // Squeezed, it is hotter: whiter and brighter. At the last its light is stretched red, and then there is none.
   if (disc > 0.0) {
     float hot = 1.0 / uShrink - 1.0;
-    vec3 face = mix(shine, vec3(0.93, 0.96, 1.0) * max(shine.r, max(shine.g, shine.b)), min(0.7, 0.5 * hot)) * (1.0 + 0.35 * min(hot, 2.0)) * (1.0 - 0.5 * uCool * was * was);
+    vec3 face = mix(body, vec3(0.93, 0.96, 1.0), min(0.7, 0.5 * hot)) * (1.0 + 0.35 * min(hot, 2.0)) * (1.0 - 0.5 * uCool * was * was);
     face *= pow(vec3(0.8), uCool * 14.0 * vec3(0.5, 1.5, 3.0)) * (1.0 - smoothstep(0.5, 1.0, uCool));
-    shine = mix(shine, face, disc);
+    c = mix(c, vec4(face, 1.0), disc);
   }
   // Its corona and the ray to today go out after it.
-  shine *= mix((1.0 + 0.5 * min(1.0 / uShrink - 1.0, 2.0) * exp(-max(0.0, was - 1.0) * 2.0)) * (1.0 - uOut), 1.0, disc);
-  c.rgb += shine;
+  c.rgb += shine * (1.0 + 0.5 * min(1.0 / uShrink - 1.0, 2.0) * exp(-max(0.0, was - 1.0) * 2.0)) * (1.0 - uOut) * (1.0 - disc);
   // The day ends from the sun and out, through the same colours as on the ring: day, dusk, night.
   float r = length(vNow - uAt), h = max(clamp((uFront - r / uFar) / 0.5, 0.0, 1.0), clamp((r / uFar - uDark) / 0.45, 0.0, 1.0));
   vec3 light = mix(NIGHT * uAmbient, DUSK * 0.8, smoothstep(0.0, 0.42, h));
