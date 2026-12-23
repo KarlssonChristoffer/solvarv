@@ -189,6 +189,27 @@ float bent(float x, float h) {
   return across * push * (1.0 + 0.55 * wave) + push * push * 0.1 * sin(inTime(7.0 + 4.0 * h) + h * 90.0);
 }`;
 
+/** Where the sun reaches what grows on the headland, which its ground, its bushes and its ferns all go by. */
+const SUNFALL = `// A place on the headland, in metres east and north of the eye, by where it is along the horizon and how far under it.
+vec2 onGround(float X, float deep) { float b = X / ROUND * TAU; return 1.73 / deep * vec2(sin(b), cos(b)); }
+// The way to the sun along the ground from where one stands.
+vec2 sunward() { float b = turnAt(sun.x) * TAU; return vec2(sin(b), cos(b)); }
+// How much of the sun comes down between the crowns at a place, 0 to 1. A high sun makes round patches, and a low one long
+// bars of light and shade that run straight away from it. The crowns move a little.
+float sunfall(vec2 P) {
+  vec2 s = sunward();
+  vec2 q = vec2(dot(P, vec2(s.y, -s.x)), dot(P, s) * mix(0.13, 1.0, smoothstep(3.0, 40.0, a))) + 0.05 * vec2(sin(inTime(0.5)), cos(inTime(0.37)));
+  return smoothstep(0.3, 0.52, 0.72 * noise(q * 0.8 + 40.0) + 0.28 * noise(q * 2.3 + 9.0));
+}
+// How much the sun lights something that faces n: across to the right, up, and toward the eye. A leaf also lets
+// it through from behind, by thin.
+float facing(vec3 n, float X, float thin) {
+  float b = turnAt(sun.x) * TAU - X / ROUND * TAU, e = radians(max(a, 1.0));
+  vec3 s = vec3(sin(b) * cos(e), sin(e), -cos(b) * cos(e));
+  return min(smoothstep(-0.05, 0.75, dot(normalize(n), s)) + thin * max(-s.z, 0.0), 1.3);
+}
+`;
+
 const FLOOR = `// Lingonberry and blueberry cover the ground, knee high, in low mounds, row in front of row. This is row r
 // at a place Xs along the horizon and under it in the picture. A mound stands up from the ground, so as the head
 // moves the whole of it slides as far as its foot. Returns how far inside a mound that is, in picture heights,
@@ -629,7 +650,7 @@ vec4 home(vec2 p) {
     float sand = sandy * (1.0 - smoothstep(0.5, 0.9, 0.7 * (pebble - 0.5) - out_));
     soil = mix(soil, mix(vec3(0.2, 0.17, 0.12), vec3(0.36, 0.31, 0.23), crisp(pebble)), sand);
     soil *= 1.0 - 0.35 * (1.0 - smoothstep(0.05, 0.25, -out_));
-    float tips = 0.0, line_ = rowOf(inl), over_ = 0.0;
+    float tips = 0.0, line_ = rowOf(inl), over_ = 0.0, face_ = 0.6;
     for (int k = 1; k < 3; k++) {
       vec4 g_;
       float r = line_ + float(k), foot_ = exp2(r / 6.0) - 0.02, Xb = Xs + asideOf(foot_), grew = growth(Xs, SHORE - ys, r, g_);
@@ -647,19 +668,22 @@ vec4 home(vec2 p) {
       vec2 b = vec2(Xb, SHORE - ys - foot_ * e_) / g_.w * 6.0, ib = floor(b);
       float ripe = max(smoothstep(0.02, 0.2, uYear.y), uYear.z * (1.0 - blue)), few = hash(ib + r);
       bush = mix(bush, mix(vec3(0.7, 0.04, 0.03), vec3(0.09, 0.11, 0.3), blue), ripe * step(0.8, few) * (1.0 - smoothstep(0.2, 0.32, length(fract(b) - 0.5 - 0.3 * (few * 5.0 - 4.5)))));
+      // Each mound is round, with leaves that turn this way and that. Against the sun its middle is dark and the leaves along its top shine.
+      float side_ = -mid_ / (1.6 * g_.w);
+      face_ = mix(face_, facing(vec3(2.6 * side_ + 1.1 * (g_.y - 0.5), 1.1 * g_.x + 0.9 * (g_.y - 0.5), 0.75), X, 1.15 * smoothstep(0.55, 0.95, g_.x + 0.5 * (g_.y - 0.5) + 0.5 * side_ * side_)), on);
       soil = mix(soil, bush, on); tips = mix(tips, light_, on); over_ = max(over_, on);
     }
     // Under the trees the light comes down between the crowns in patches, which move a little.
-    float dapple = smoothstep(0.035, 0.07, u) * trees * (1.0 - veil) * smoothstep(1.0, 12.0, a) * (1.0 - hidden);
-    float sunny = smoothstep(0.38, 0.62, noise(g * 2.6 + toward * 0.4 + 0.05 * vec2(sin(inTime(0.5)), cos(inTime(0.37)))));
-    float direct = (0.3 + 0.3 * lowSun + 0.45 * smoothstep(8.0, 40.0, a)) * (1.0 + lean * (0.5 + 1.3 * lowSun)) * mix(1.0, 0.45 + 1.15 * sunny, dapple);
-    direct = mix(direct, 0.4, 0.7 * sand);
+    float dapple = smoothstep(0.035, 0.07, u) * trees * (1.0 - veil) * smoothstep(-0.5, 3.0, a) * (1.0 - hidden);
+    float sunny = sunfall(onGround(X, max(inl, 0.01)));
+    float direct = (0.3 + 0.3 * lowSun + 0.45 * smoothstep(8.0, 40.0, a)) * (1.0 + lean * (0.5 + 1.3 * lowSun)) * mix(1.0, 0.35 + 1.25 * sunny, dapple) * mix(1.0, 0.35 + 1.15 * face_, over_ * (1.0 - veil) * smoothstep(-0.5, 3.0, a) * (1.0 - hidden));
+    direct = min(mix(direct, 0.4, 0.7 * sand), 1.25);
     vec3 snow_ = mix(shade_, white, clamp(0.3 + 0.4 * smoothstep(0.3, 0.7, patch_) + lean * (0.35 + 0.5 * lowSun) + dapple * (sunny - 0.55) * 0.5, 0.0, 1.0));
     // When the lake is frozen and no snow has come, there is rime on the ground, most on what stands up.
     float rime = uLand.x * (0.1 + 0.22 * tips);
     vec3 ground = mix(lit(soil, max(direct, 0.0)), snow_, max(uYear.x, rime));
-    // A low sun lights the moss from behind, so the ground is not black against it.
-    ground *= 1.0 + 0.8 * lowSun * (1.0 - uYear.x);
+    // A low sun lights the moss from behind where it reaches it, so the ground is not black against it.
+    ground *= 1.0 + 0.8 * lowSun * (1.0 - uYear.x) * mix(1.0, sunny * mix(1.0, 0.15 + min(face_, 0.95), over_), dapple);
     // Under the forest's edge it is dark, and far off the air is in front of it.
     ground *= 1.0 - 0.45 * dense * (1.0 - smoothstep(0.0, 0.07, inl));
     lay(c, mix(ground, air_, 0.22 * (1.0 - smoothstep(0.0, 0.05, inl))), max(land, over_ * step(0.08, u) * (1.0 - uYear.x) * (1.0 - bare_ * smoothstep(0.12, 0.3, out_))));
@@ -1344,7 +1368,7 @@ const HOME_MAIN = `void main() {
 /** The headland one stands on, with its ground, its forest and the shadows of its pines, drawn once
  *  a frame for the picture to read from `uHome`. It is a program of its own so that neither it nor
  *  the point's takes long to build. */
-export const HOMELAND = WORLD + LIGHT + GUSTS + half("back") + HOME_MAIN;
+export const HOMELAND = WORLD + LIGHT + GUSTS + SUNFALL + half("back") + HOME_MAIN;
 /** What stands in front on the headland, the pines and the grass at one's feet, for the picture to
  *  read from `uFront` and lay over `uHome`. Apart from the rest for the same reason. */
 export const HOMEFRONT = WORLD + LIGHT + GUSTS + half("front") + HOME_MAIN;
@@ -1354,7 +1378,7 @@ export const CAMP = WORLD + LIGHT + CAMPED;
 /** The camp's fire alone, as `GROVE` reads it from `uBlaze`. */
 export const BLAZE = WORLD + LIGHT + GUSTS + FIRE;
 /** What grows round the camp, with the camp and its fire in among it, as the picture reads it from `uGrove`. */
-export const GROVE = WORLD + LIGHT + GUSTS + GROWN(GROUND_AT);
+export const GROVE = WORLD + LIGHT + GUSTS + SUNFALL + GROWN(GROUND_AT);
 const SKYLINE = `void main() {
   // Under the horizon there is no sky.
   if (vAt.y < SHORE - 0.03) { oColour = vec4(0.0, 0.0, 0.0, 1.0); return; }

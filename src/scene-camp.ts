@@ -627,22 +627,38 @@ void main() {
   edge = uPixel * 0.9;
   shoreside(c, X0, flame, gust, toSun, lowSun);
   bool laid = false;
-  if (vAt.y < SHORE + 0.05) for (int j = 0; j < 8; j++) {
+  // The sun: how much of it there is, which way it stands, and how long a shadow is for one metre up. What is under this pixel is
+  // a place on the ground, and a shadow there is looked for toward the sun from it.
+  float inl0 = (SHORE - vAt.y) / (1.0 + uHead.y * HEAD_UP), Xg = X0 + asideOf(max(inl0, 0.0));
+  vec2 sunward_ = sunward(), place = onGround(Xg, max(inl0, 0.02));
+  float sunlit = smoothstep(-0.5, 2.5, a) * (1.0 - hidden) * (1.0 - veil), long_ = 1.0 / tan(radians(clamp(a, 2.5, 80.0))), reaches = length(place), against = dot(sunward_, place / reaches);
+  float casts = inl0 > 0.045 && abs(Xg) < 0.2 * ROUND && inl0 > SHORE - groundAt(abs(Xg) / ROUND, Xg) && !drowned(Xg, inl0) ? sunlit * (0.25 + 0.75 * sunfall(place)) : 0.0;
+  // First the shadows of all the rows, and then the rows themselves, by the same code: written twice it would take twice as long to build.
+  if (vAt.y < SHORE + 0.05) for (int j_ = 0; j_ < 16; j_++) {
     // Each row is nearer than the one before.
+    bool shadow = j_ < 8;
+    // The loop always starts at 0: where it began at 8 without shadows, Windows' compiler cut the tops off all the plants.
+    if (shadow && casts < 0.02) continue;
+    int j = shadow ? j_ : j_ - 8;
     float n = float(j), row_ = j < 4 ? 0.058 + 0.015 * n : 0.138 + 0.021 * (n - 4.0);
-    if (j == 4) {
+    if (j_ == 12) {
       // What the camp's picture has where nothing of the camp is, is light on the ground, and not on what grows in front of that.
       c = vec4(c.rgb * (1.0 - camp_.a) + camp_.rgb * mix(1.0 - c.a, 1.0, smoothstep(0.56, 0.75, camp_.a)), 1.0 - (1.0 - c.a) * (1.0 - camp_.a));
       laid = true;
     }
     float X = X0 + asideOf(row_), y = vAt.y - SHORE + row_ * (1.0 + uHead.y * HEAD_UP), m = row_ / 1.7;
     // None is taller than this, in metres.
-    if (y < -0.2 * m || y > 1.1 * m) continue;
+    if (shadow) {
+      float off_ = 1.73 / row_ - reaches;
+      if (abs(off_) > 5.0) continue;
+      vec2 from_ = place + sunward_ * clamp(off_ * against / (against * against + 0.05) + 0.9 * (1.0 - against * against), 0.0, 5.0);
+      X = atan(from_.x, from_.y) / TAU * ROUND;
+    } else if (y < -0.2 * m || y > 1.1 * m) continue;
     float cw = (j < 4 ? 0.85 : 0.7) * m, cell = floor(X / cw);
     for (int k = -1; k < 2; k++) {
       float i = cell + float(k), h = hash(vec2(i, n + 31.0)), at = (i + 0.5 + (h - 0.5) * 0.7) * cw;
       // Most are known at once to be out of reach.
-      if (abs(X - at) > 1.05 * m) continue;
+      if (!shadow && abs(X - at) > 1.05 * m) continue;
       float g = hash(vec2(i, n + 47.0)), e = hash(vec2(i, n + 63.0)), deep = row_ + 0.009 * (e - 0.5), ua = abs(at) / ROUND;
       // They stand on dry land, and not where one sits, lies or walks.
       if (ua > 0.2 || drowned(at, deep) || (deep < 0.185 && ua < 0.032)) continue;
@@ -662,10 +678,20 @@ void main() {
         kind = 1.0;
       }
       float tall = (kind < 0.5 ? 0.45 + 0.65 * e * e : kind < 1.5 ? 0.42 + 0.35 * e : 0.34 + 0.24 * e) * (1.0 - 0.35 * uYear.x) * deep / 1.7;
-      vec2 q = vec2(X0 + asideOf(deep) - at, vAt.y - SHORE + deep * (1.0 + uHead.y * HEAD_UP)) / tall;
-      if (abs(q.x) > 1.4 || q.y > 1.12 || q.y < -0.2) continue;
+      vec2 q = vec2(X0 + asideOf(deep) - at, vAt.y - SHORE + deep * (1.0 + uHead.y * HEAD_UP)) / tall, stands_ = onGround(at, deep);
+      float dark_ = 0.0;
+      if (shadow) {
+        // How far along its shadow this is, 0 at the foot and 1 at the end, and how far to the side, in its own heights. It is ragged as the leaves are, and softer the further out.
+        vec2 to_ = (place - stands_) / (tall * 1.7 / deep);
+        float t = -dot(to_, sunward_) / min(long_, 5.0 / (tall * 1.7 / deep)), aside = dot(to_, vec2(sunward_.y, -sunward_.x));
+        if (t < -0.15 || t > 1.0 || abs(aside) > 1.1) continue;
+        float ragged = noise(vec2(aside * 7.0 + h * 50.0, t * 5.0));
+        dark_ = (1.0 - smoothstep(0.55 - 0.3 * t, 0.75 + 0.25 * t, abs(aside) / (kind == 1.0 ? 0.5 : 0.95) + 0.7 * (ragged - 0.5))) * smoothstep(-0.15, 0.05, t) * (1.0 - smoothstep(0.4, 1.0, t));
+        if (dark_ < 0.01) continue;
+      } else if (abs(q.x) > 1.4 || q.y > 1.12 || q.y < -0.2) continue;
       // Where the shore is takes long to find out, so it is asked last.
       if (deep < SHORE - groundAt(ua, at) + 0.012) continue;
+      if (shadow) { c = mix(c, vec4(amb * 0.04, 1.0), 0.62 * casts * dark_ * (1.0 - 0.45 * uYear.x)); continue; }
       // It is dark on the ground under it.
       c = mix(c, vec4(0.0, 0.0, 0.0, 1.0), 0.4 * bell(length(vec2(q.x / 0.75, q.y / 0.13))) * (1.0 - 0.5 * uYear.x));
       q.x -= 0.2 * gust * q.y * q.y * (0.7 + 0.6 * h);
@@ -697,8 +723,10 @@ void main() {
       }
       vec3 through = mix(stuff, stuff * vec3(1.5, 1.35, 0.6), 1.0 - beyond);
       float takes = mix(kind < 1.5 ? 0.8 : 0.5, 1.0, beyond) * sideways * out_ * (0.75 + 0.5 * l.z);
-      vec3 ink = stuff * out_ * (amb * (0.85 + 0.6 * l.y) + key * (0.12 + 0.5 * l.y * smoothstep(4.0, 35.0, a)))
-        + stuff * key * lowSun * vec3(1.3, 1.0, 0.55) * out_ * (0.35 + 0.45 * l.z) * (0.6 + 0.4 * l.w * toSun)
+      // The sun lights the side it is on. Against it a plant is dark, and only its thin tips let the light through. In under a crown no sun comes.
+      float gets = mix(1.0, 0.12 + 1.05 * sunfall(stands_), sunlit), face_ = facing(vec3(1.3 * q.x + 0.5 * l.w, 0.25 + 0.9 * q.y, 0.8), at, 1.5 * smoothstep(0.2, 0.8, l.y) * smoothstep(0.05, 0.6, q.y) * (0.55 + 0.45 * abs(l.w)));
+      vec3 ink = stuff * out_ * (amb * (0.85 + 0.6 * l.y) * mix(1.0, 0.85, sunlit) + key * gets * (0.12 + mix(0.5 * l.y, 0.85 * face_, sunlit) * smoothstep(4.0, 35.0, a)))
+        + (stuff * vec3(1.3, 1.0, 0.55) + vec3(0.1, 0.085, 0.01) * smoothstep(0.7, 1.3, face_) * (1.0 - uYear.x)) * key * lowSun * gets * (0.05 + 1.35 * face_)
         + soft(through * flame * reach(far_) * (1.0 - 0.7 * smoothstep(4.0, 11.0, far_)) * (takes * 2.1 + (1.0 - beyond) * (2.6 - 1.8 * uYear.x) * (1.0 - smoothstep(0.0, kind < 2.5 ? 0.03 : 0.14, l.x)) * (0.3 + l.z) * smoothstep(0.3, 0.8, l.y)));
       c = mix(c, vec4(ink, 1.0), on);
     }
