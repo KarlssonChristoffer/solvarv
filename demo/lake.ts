@@ -5,10 +5,12 @@
 // of places to go takes the picture there in plain sight and says in a sentence what it did.
 
 import { legs } from "./trip";
+import { HIGHEST, ROUND } from "../src/tilt";
 import {
   altitudes, clockTime, duration, isoDay, moonName, parseDay, summerTime, sunDay, wallClock,
   type AuroraSight, type DayNumber, type Place, type SolvarvDay, type SolvarvMonth,
 } from "../src/index";
+import type { Animal } from "../src/day";
 import { MINE } from "./find";
 import { covered, foggy, outside } from "./out";
 
@@ -33,6 +35,14 @@ const dayOf = (y: number, m: number, n: number) => Date.UTC(y, m, n) / 86_400_00
 const daysIn = (y: number, m: number) => parts(dayOf(y, m + 1, 0)).n;
 const named = (d: number) => `${MONTHS[parts(d).m]} ${parts(d).n}`;
 
+/** What an animal in the picture is called. */
+const ANIMALS: Record<Animal, string> = {
+  skein: "Geese or cranes", swift: "Swift", gull: "Gull", raven: "Raven", osprey: "Osprey", swan: "Whooper swan", cygnet: "Cygnet",
+  diver: "Diver", goldeneye: "Goldeneye", fox: "Fox", squirrel: "Squirrel", tit: "Tit", bullfinch: "Bullfinch", chaffinch: "Chaffinch",
+  crow: "Crow", owl: "Owl", woodpecker: "Woodpecker", butterfly: "Butterfly", moth: "Moth", dragonfly: "Dragonfly", bee: "Bumblebee",
+  "glow-worm": "Glow-worm",
+};
+const WAYS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 /** The sun has to be this far under the horizon, in degrees, before the picture shows northern lights. */
 const DARK = -8;
 /** How strong the storm is set, and the word the sentence has for it. */
@@ -793,6 +803,216 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   el.addEventListener("solvarv-weather", weather);
 
+  // ---- Looking around. The time is held, and a layer over the picture takes the hand: a pull turns
+  // the camera and the picture goes with it, the wheel and two fingers zoom in towards where they
+  // are, and an animal that is pointed at is named. Done, or Escape, gives the picture back. ----
+  type Look = NonNullable<SolvarvDay["peeking"]>;
+  const layer = $("look"), view = $("look-view"), name = $("look-name");
+  /** Where it was last asked to look, which the picture is on its way to. Null when one does not look around. */
+  let look: Look | null = null;
+  /** The place in what is seen that an animal is looked for at, in parts from the top left, and until when. A finger is less exact. */
+  let pointed: { x: number; y: number; until: number; finger: boolean } | null = null;
+  /** The mouse, while it is over the picture: the keys zoom towards it. */
+  let mouse: { x: number; y: number } | null = null;
+  /** What is down on the picture, where it went down and is now. */
+  const hands = new Map<number, { x: number; y: number }>();
+  /** How one hand has moved since it went down: to tell a tap from a pull, and how fast it let go. */
+  let grip = { far: 0, two: false, trail: [] as [number, number, number][] };
+
+  function ask(to: Look) {
+    // Not past the water or straight up, or the hand would have to come all that way back.
+    to.up = clamp(to.up, 0.5 / to.zoom, HIGHEST - 0.5 / to.zoom);
+    look = to;
+    el.peek({ ...to });
+  }
+  /** A pull of so many pixels: the picture goes with the hand. */
+  function pull(dx: number, dy: number) {
+    const { height } = view.getBoundingClientRect(), { turn, up, zoom } = look!;
+    ask({ turn: turn - dx / height / zoom / ROUND, up: up + dy / height / zoom, zoom });
+  }
+  /** Zooms so that the place at `x`, `y` of what is seen stays where it is. */
+  function zoomAt(x: number, y: number, to: number) {
+    const { width, height } = view.getBoundingClientRect(), { turn, up, zoom } = look!;
+    const next = clamp(to, 1, 8), by = 1 / zoom - 1 / next;
+    ask({ turn: turn + ((x - 0.5) * (width / height) * by) / ROUND, up: up + (0.5 - y) * by, zoom: next });
+  }
+  /** A place on the screen in parts of the picture. */
+  function spot(e: { clientX: number; clientY: number }) {
+    const box = view.getBoundingClientRect();
+    return { x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height };
+  }
+
+  /** Says which animal is where one points, beside it, or nothing. */
+  function sayAnimal() {
+    let found: ReturnType<SolvarvDay["within"]> = null;
+    if (pointed && performance.now() < pointed.until && el.peeking && el.peeking.zoom > 1.05) {
+      const { width, height } = view.getBoundingClientRect();
+      // Round a finger too, as far as it may be off.
+      const slip = pointed.finger ? [[0, 0], [0, -18], [0, 18], [-18, 0], [18, 0]] : [[0, 0]];
+      for (const [dx, dy] of slip) if (!found) found = el.within(pointed.x + dx! / width, pointed.y + dy! / height);
+      if (found) {
+        name.textContent = ANIMALS[found.kind];
+        name.hidden = false;
+        const half = (name.offsetWidth || 0) / 2 + 8, above = (found.y - found.size) * height - 8;
+        // Under it where there is no room above.
+        const under = above < (name.offsetHeight || 0) + 8;
+        const top = clamp(under ? (found.y + found.size) * height + 8 : above, 8, height - 8);
+        name.style.left = `${clamp(found.x * width, half, width - half).toFixed(1)}px`;
+        name.style.top = `${top.toFixed(1)}px`;
+        name.style.translate = under ? "-50% 0" : "-50% -100%";
+        // A tapped animal is gone along with while it moves.
+        if (pointed.finger) pointed = { ...pointed, x: found.x, y: found.y };
+      }
+    }
+    if (!found) name.hidden = true;
+  }
+
+  function startLook() {
+    if (look || el.minute === null) return;
+    closePick();
+    stopAll();
+    el.peek({});
+    look = { ...el.peeking! };
+    pointed = mouse = null;
+    hands.clear();
+    name.hidden = true;
+    layer.hidden = false;
+    lake.classList.add("looking");
+    sayWay();
+    view.focus({ preventScroll: true });
+  }
+  function endLook(back = false) {
+    if (!look) return;
+    look = null;
+    pointed = null;
+    hands.clear();
+    name.hidden = true;
+    el.peek(null);
+    layer.hidden = true;
+    lake.classList.remove("looking");
+    if (back) $("b-look").focus({ preventScroll: true });
+    say();
+  }
+  function sayWay() {
+    const at = el.peeking;
+    if (!at) return;
+    const text = `Looking ${WAYS[Math.round(at.turn * 8) % 8]}`;
+    if ($("look-way").textContent !== text) $("look-way").textContent = text;
+  }
+  el.addEventListener("solvarv-peek", sayWay);
+  $("b-look").addEventListener("click", startLook);
+  $("look-done").addEventListener("click", () => endLook(true));
+
+  view.addEventListener("pointerdown", (e) => {
+    if (!look || e.button) return;
+    e.preventDefault();
+    view.focus({ preventScroll: true });
+    try { view.setPointerCapture(e.pointerId); } catch { /* A pointer the page made up cannot be captured. */ }
+    if (!hands.size) {
+      grip = { far: 0, two: false, trail: [[e.timeStamp, e.clientX, e.clientY]] };
+      // A picture that still glides stops under the hand.
+      ask({ ...el.peeking! });
+    } else grip.two = true;
+    hands.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  });
+  view.addEventListener("pointermove", (e) => {
+    if (!look) return;
+    const had = hands.get(e.pointerId);
+    if (e.pointerType === "mouse") {
+      mouse = spot(e);
+      pointed = hands.size ? null : { ...mouse, until: Infinity, finger: false };
+    }
+    if (!had) return sayAnimal();
+    const now = { x: e.clientX, y: e.clientY };
+    if (hands.size === 1) {
+      grip.far += Math.abs(now.x - had.x) + Math.abs(now.y - had.y);
+      grip.trail.push([e.timeStamp, now.x, now.y]);
+      while (grip.trail.length > 2 && e.timeStamp - grip.trail[0]![0] > 90) grip.trail.shift();
+      hands.set(e.pointerId, now);
+      pointed = null;
+      pull(now.x - had.x, now.y - had.y);
+    } else {
+      // Two fingers: what is between them goes along, and grows as they part.
+      const other = [...hands].find(([id]) => id !== e.pointerId)![1];
+      const apart = (a: typeof other) => Math.hypot(a.x - other.x, a.y - other.y);
+      const was = apart(had), is = apart(now);
+      hands.set(e.pointerId, now);
+      pull((now.x - had.x) / 2, (now.y - had.y) / 2);
+      const mid = spot({ clientX: (now.x + other.x) / 2, clientY: (now.y + other.y) / 2 });
+      if (was > 0) zoomAt(mid.x, mid.y, look.zoom * (is / was));
+    }
+    sayAnimal();
+  });
+  view.addEventListener("pointerup", (e) => {
+    if (!look || !hands.delete(e.pointerId)) return;
+    if (hands.size) {
+      // The finger that stays goes on alone, from where it is.
+      grip.trail = [];
+      return;
+    }
+    if (grip.two) return;
+    if (grip.far < (e.pointerType === "mouse" ? 4 : 10)) {
+      pointed = { ...spot(e), until: e.pointerType === "mouse" ? Infinity : performance.now() + 3000, finger: e.pointerType !== "mouse" };
+      return sayAnimal();
+    }
+    // Let go while it moves, and it goes on a quarter of a second of that, and comes softly to rest.
+    const first = grip.trail[0], last = grip.trail[grip.trail.length - 1];
+    if (still() || !first || !last || last[0] - first[0] <= 10 || e.timeStamp - last[0] >= 80) return;
+    const on = 250 / (last[0] - first[0]), { height } = view.getBoundingClientRect();
+    // Never so far that the picture takes it for a long way to go.
+    const wide = 0.07 * ROUND * look.zoom * height, high = (0.3 * height) / look.zoom;
+    pull(clamp((last[1] - first[1]) * on, -wide, wide), clamp((last[2] - first[2]) * on, -high, high));
+  });
+  for (const type of ["pointercancel", "lostpointercapture"]) view.addEventListener(type, (e) => hands.delete((e as PointerEvent).pointerId));
+  view.addEventListener("pointerleave", (e) => {
+    if ((e as PointerEvent).pointerType !== "mouse" || hands.size) return;
+    mouse = pointed = null;
+    sayAnimal();
+  });
+  view.addEventListener("contextmenu", (e) => e.preventDefault());
+  layer.addEventListener("wheel", (e) => {
+    if (!look) return;
+    // The page stays where it is. A pinch on a trackpad comes as a wheel with Ctrl, in small steps.
+    e.preventDefault();
+    const by = e.deltaY * (e.deltaMode ? 33 : 1) * (e.ctrlKey ? 0.01 : 0.002);
+    const at = spot(e);
+    zoomAt(at.x, at.y, look.zoom * Math.exp(-clamp(by, -0.5, 0.5)));
+    mouse = at;
+    pointed = { ...at, until: Infinity, finger: false };
+  }, { passive: false });
+  // Safari on a Mac says a pinch in its own way, and would else zoom the whole page.
+  let pinched = 1;
+  layer.addEventListener("gesturestart", (e) => {
+    e.preventDefault();
+    pinched = look?.zoom ?? 1;
+  });
+  layer.addEventListener("gesturechange", (e) => {
+    e.preventDefault();
+    const { scale, clientX, clientY } = e as Event & { scale: number; clientX: number; clientY: number };
+    // On a touch screen the two fingers are followed already.
+    if (!look || hands.size) return;
+    const at = spot({ clientX, clientY });
+    zoomAt(at.x, at.y, pinched * scale);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!look || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Escape") return endLook(true);
+    const { turn, up, zoom } = look, at = mouse ?? { x: 0.5, y: 0.5 };
+    const turned = (by: number) => ask({ turn: turn + by / zoom / ROUND, up, zoom });
+    const raised = (by: number) => ask({ turn, up: up + by / zoom, zoom });
+    const acts: Record<string, () => void> = {
+      ArrowLeft: () => turned(-0.25), ArrowRight: () => turned(0.25), ArrowUp: () => raised(0.12), ArrowDown: () => raised(-0.12),
+      "+": () => zoomAt(at.x, at.y, zoom * 1.5), "=": () => zoomAt(at.x, at.y, zoom * 1.5),
+      "-": () => zoomAt(at.x, at.y, zoom / 1.5), _: () => zoomAt(at.x, at.y, zoom / 1.5),
+      // Space would take the page on from under the look round. On the button it presses it.
+      ...(e.target === $("look-done") ? {} : { " ": () => {} }),
+    };
+    const act = acts[e.key];
+    if (!act) return;
+    e.preventDefault();
+    act();
+  });
+
   // ---- The picture is only followed while it is in sight. ----
   let seen = false, looping = 0;
   /** Asked for before the picture had drawn: then it goes to the lights as soon as it has. */
@@ -804,6 +1024,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     runSun();
     sayTime();
     sayMoon();
+    if (look) sayAnimal();
     if (wanted && el.minute !== null) {
       wanted = false;
       showLights();
@@ -812,6 +1033,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   new IntersectionObserver(([entry]) => {
     seen = entry!.isIntersecting;
+    // Left behind, it does not stay held.
+    if (!seen) endLook();
     if (seen && !looping) looping = requestAnimationFrame(frame);
   }).observe(lake);
 
@@ -851,6 +1074,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       if (now === at) return;
       at = now;
       closePick();
+      endLook();
       stopAll();
       el.look();
       $("w-place").textContent = o.name();
@@ -861,6 +1085,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     },
     /** Goes to where the northern lights show. */
     lights() {
+      endLook();
       if (el.minute === null) wanted = true;
       else showLights();
     },

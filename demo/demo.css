@@ -274,7 +274,7 @@ th { color: var(--soft); font-weight: 400; }
 .word, .word:hover { appearance: none; min-height: 0; padding: 0; margin: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-shadow: inherit; white-space: nowrap; border-radius: 6px; pointer-events: auto; text-decoration: underline; text-decoration-thickness: max(1.5px, .05em); text-underline-offset: .16em; text-decoration-color: rgb(255 255 255 / .55); }
 .word::after { content: ""; display: inline-block; width: .26em; height: .26em; margin: 0 .1em 0 .2em; vertical-align: .2em; border: solid currentColor; border-width: 0 max(1.5px, .07em) max(1.5px, .07em) 0; rotate: 45deg; opacity: .8; }
 .word:hover, .word[aria-expanded="true"] { text-decoration-color: #fff; }
-.word:focus-visible, .day-steps button:focus-visible, .lake-acts button:focus-visible, .pop button:focus-visible { outline: 1.5px solid #fff; outline-offset: 2px; }
+.word:focus-visible, .day-steps button:focus-visible, .lake-acts button:focus-visible, .look-bar button:focus-visible, .pop button:focus-visible { outline: 1.5px solid #fff; outline-offset: 2px; }
 /* The day of the month can be pressed too, but it is the month that shows it. */
 .word.bare { text-decoration: none; }
 .word.bare::after { display: none; }
@@ -307,8 +307,8 @@ th { color: var(--soft); font-weight: 400; }
 .lake-acts { position: absolute; z-index: 2; left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; pointer-events: none; }
 .lake-acts .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .lake-acts .row > span { margin-right: 6px; font-size: 14px; font-weight: 600; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
-.lake-acts button { display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 36px; padding: 0 14px; border-radius: 18px; font-size: 14px; color: #f3f2f8; background: rgb(16 17 29 / .72); pointer-events: auto; }
-.lake-acts button:hover { background: rgb(16 17 29 / .9); }
+.lake-acts button, .look-bar button { display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 36px; padding: 0 14px; border-radius: 18px; font-size: 14px; color: #f3f2f8; background: rgb(16 17 29 / .72); pointer-events: auto; }
+.lake-acts button:hover, .look-bar button:hover { background: rgb(16 17 29 / .9); }
 .lake-acts button[aria-pressed="true"], .lake-acts .strong, .lake-acts .strong:hover { background: #f3f2f8; color: #07080f; }
 .lake-acts button[hidden] { display: none; }
 .lake-acts svg { width: 11px; height: 11px; fill: currentColor; }
@@ -334,6 +334,23 @@ th { color: var(--soft); font-weight: 400; }
 .sun-hold em { position: absolute; top: 74px; left: 0; translate: -50% 0; white-space: nowrap; font-size: 13px; font-style: normal; color: rgb(255 255 255 / .85); text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); transition: opacity .3s; }
 .sun-used .sun-hold em, .sun-hold.led em { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .sun-hold, .sun-hold b, .sun-hold em { transition: none; } }
+
+/* ---- Looking around: the words and the handle step aside, and a layer over the picture takes the hand. ---- */
+.lake-head, .lake-acts { transition: opacity .25s; }
+/* Only the way out waits to be hidden: coming back, they can be given the focus at once. */
+.lake.looking .lake-head, .lake.looking .lake-acts { opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+.lake.looking .sun-hold { display: none; }
+.look { position: absolute; z-index: 4; inset: 0; }
+.look[hidden], .look-name[hidden] { display: none; }
+.look-view { position: absolute; inset: 0; border-radius: inherit; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.look-view:active { cursor: grabbing; }
+.look-view:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
+.look { border-radius: inherit; }
+.look-bar { position: absolute; left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 16px; pointer-events: none; }
+.look-bar p { margin: 0; font-size: 14px; font-weight: 600; }
+.look-bar p, .look-name { text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+.look-name { position: absolute; margin: 0; white-space: nowrap; font-size: 15px; line-height: 18px; font-weight: 600; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .lake-head, .lake-acts, .lake.looking .lake-head, .lake.looking .lake-acts { transition: none; } }
 
 /* ---- Trying out: the picture in a box instead of edge to edge ---- */
 /* One screen, with the picture in a box inside it. The lift keeps its own lane on the right. */
