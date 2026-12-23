@@ -10,8 +10,8 @@ const one = (x: number) => { const i = Math.floor(x); return mix(hash(i, 7), has
 const line = (from: RegExp) => { const found = from.exec(HOMELAND); expect(found, String(from)).not.toBeNull(); return found![1]!; };
 
 test("the bottom seen by the bank is never lighter than the lake, and is gone within a few metres", () => {
-  const down = line(/float down = off_ \/ (.+?);/), cover = line(/lay\(c, .+?lit\(bed, .+?vec3\(.+?\), (mix\(.+? \* open_)\);\n/);
-  const at = new Function("off_", "sandy", "inl", "mix", "exp", "smoothstep", `const open_ = 1, down = off_ / ${down}; return ${cover};`) as (...all: unknown[]) => number;
+  const down = line(/float down = off_ \/ (.+?);/), cover = line(/lay\(c, .+?lit\(bed, .+?vec3\(.+?\), (mix\(.+? \* lake_)\);\n/);
+  const at = new Function("off_", "sandy", "inl", "mix", "exp", "smoothstep", `const lake_ = 1, down = off_ / ${down}; return ${cover};`) as (...all: unknown[]) => number;
   for (const sandy of [0, 1]) for (const inl of [0.05, 0.12, 0.25]) {
     let last = Infinity;
     for (let out = 0; out < 7; out += 0.02) {
@@ -89,5 +89,5 @@ test("the low growth on the point leaves no line on the lake where it ends", () 
 
 test("ice mirrors no bank, and a snowy bank is not mirrored as dark turf", () => {
   const image = /The turf that hangs over the edge[^\n]*\n\s*lay\(c, ([^\n]*)/.exec(HOMELAND)![1]!;
-  expect(image).toMatch(/, uYear\.x\), 0\.7 \* open_ \*/);
+  expect(image).toMatch(/, uYear\.x\), 0\.7 \* lake_ \*/);
 });

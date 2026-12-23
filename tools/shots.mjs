@@ -78,6 +78,15 @@ const SCENES = {
   "brink stockholm february": { ...STOCKHOLM, date: "2027-02-20", time: "16:20", weather: [0.1, 0, 0.2, { wind: 2, snow: 0.3 }] },
   "brink stockholm grey": { ...STOCKHOLM, date: "2027-07-10", time: "16:30", weather: [1, 0.6, 0.3, { wind: 4, rain: 0.5 }] },
   "brink stockholm dusk": { ...STOCKHOLM, date: "2026-08-24", time: "21:00", weather: [0.2, 0.2, 0.3, { wind: 1 }] },
+  // The same shore looked down at, with the rock nearest one and the bank beside it whole in the picture.
+  "ledge summer": { ...KIRUNA, date: "2027-06-22", time: "17:10", weather: [0.3, 0.2, 0.3, { wind: 2 }], peek: { turn: 0.745, zoom: 1 } },
+  "ledge close": { ...KIRUNA, date: "2027-06-22", time: "17:10", weather: [0.3, 0.2, 0.3, { wind: 2 }], peek: { turn: 0.775, up: 0.05, zoom: 2.2 } },
+  "ledge bank": { ...KIRUNA, date: "2027-06-22", time: "17:10", weather: [0.3, 0.2, 0.3, { wind: 2 }], peek: { turn: 0.82, up: 0.05, zoom: 2.2 } },
+  "ledge october": { ...STOCKHOLM, date: "2026-10-12", time: "16:10", weather: [0.2, 0.1, 0.3, { wind: 5 }], peek: { turn: 0.745, zoom: 1 } },
+  "ledge snow": { ...STOCKHOLM, date: "2027-02-20", time: "16:20", weather: [0.1, 0, 0.2, { wind: 2, snow: 0.3 }], peek: { turn: 0.745, zoom: 1 } },
+  "ledge bank snow": { ...STOCKHOLM, date: "2027-02-20", time: "16:20", weather: [0.1, 0, 0.2, { wind: 2, snow: 0.3 }], peek: { turn: 0.8, up: 0.05, zoom: 2.2 } },
+  "ledge grey": { ...STOCKHOLM, date: "2027-07-10", time: "16:30", weather: [1, 0.6, 0.3, { wind: 4, rain: 0.5 }], peek: { turn: 0.745, zoom: 1 } },
+  "ledge moon": { ...STOCKHOLM, date: "2026-10-25", time: "23:20", kp: 0, weather: [0.05, 0, 0.05, { wind: 1 }], peek: { turn: 0.745, zoom: 1 } },
   // The frozen lake to the south.
   "frost stockholm noon": { ...STOCKHOLM, date: "2027-02-10", time: "12:00", weather: [0.1, 0, 0.2, { wind: 2, snow: 0.3 }] },
   "frost kiruna noon": { ...KIRUNA, date: "2027-01-28", time: "12:00", weather: [0.1, 0.1, 0.2, { wind: 2, snow: 0.6 }] },

@@ -1,5 +1,6 @@
+import day from "../src/day.ts?raw";
 import { expect, test } from "vitest";
-import { LANDSCAPE, LEDGE } from "../src/scene-day";
+import { HOMELAND, LANDSCAPE, LEDGE } from "../src/scene-day";
 import { BACKS, BRINK_AT, BRINK_REACH, BRINK_TOP, BUNDLES, EYE, F, FALLEN, PINE, rockOf, RODS } from "../src/scene-brink";
 
 /** Where in the picture a place in metres is seen: how far round from straight ahead, in turns, and how high over the horizon. */
@@ -44,7 +45,7 @@ test("the program draws the rock that is worked out here", () => {
   const row = /BACK\[\d+\] = vec4\[\d+\]\((.*)\);/.exec(LEDGE)![1]!.match(/-?\d+\.\d+/g)!.map(Number);
   BACKS.forEach((b, i) => b.slice(0, 4).forEach((v, n) => expect(row[4 * i + n]).toBeCloseTo(v, 3)));
   const body = /\nfloat rockOf\(vec2 p\) \{([\s\S]*?)\n\}/.exec(LEDGE)![1]!;
-  for (const part of ["1.0 - 1.35 * dot(q, q)", "0.16 * sin(p.y * 2.3 + b.x), 0.12 * sin(p.x * 2.9 + b.y)", "h * 6.5 + 0.35 * sin(p.x * 1.7 + p.y * 0.6)", "k * k * 0.035", "* 0.085 * smoothstep(0.05, 0.16, h)"]) expect(body).toContain(part);
+  for (const part of ["1.0 - 1.35 * dot(q, q)", "0.16 * sin(p.y * 2.3 + b.x), 0.12 * sin(p.x * 2.9 + b.y)", "h * 4.2 + 0.75 * p.x - 0.4 * p.y + 0.3 * sin(p.x * 1.7 + p.y * 0.6) + 0.35", "k * k * 0.035", "* 0.05 * smoothstep(0.05, 0.16, h)"]) expect(body).toContain(part);
 });
 
 test("the reeds at one's feet are the shore's own, and the old ones are gone from the lake's picture", () => {
@@ -79,4 +80,20 @@ test("a rock that stands over the water is dry and light, and only a thin band a
   // The lowest rock that stands over the water is dry on most of its height.
   expect(to!).toBeLessThan(Math.min(...BACKS.map((b) => b[4]!)) / 4);
   expect(from!).toBeGreaterThan(0);
+});
+
+test("the bank lays none of its own water, beach stones or sedge over the rock, which would look as if it lay under the lake", () => {
+  // The bank can only know of the rock if that is drawn before it.
+  const drawn = [...day.matchAll(/\{ as: "(u\w+)"/g)].map((m) => m[1]);
+  expect(drawn).toContain("uBrink");
+  expect(drawn.indexOf("uBrink")).toBeLessThan(drawn.indexOf("uHome"));
+  expect(HOMELAND).toContain("float bare_ = up < 0.0 ? rockyAt(p) : 0.0, lake_ = open_ * (1.0 - bare_);");
+  // All that is laid for the water at the bank's edge goes by it.
+  const shallows = /if \(up < 0\.0 && bare_ < 1\.0 && out_ > -0\.3[^\n]*\{\n([\s\S]*?)\n  \}\n/.exec(HOMELAND)![1]!;
+  const laid = shallows.split("\n").filter((l) => /^\s*lay\(/.test(l));
+  expect(laid).toHaveLength(6);
+  for (const l of laid) expect(l).toMatch(/lake_|near_/);
+  expect(shallows).toContain("near_ = wave * (1.0 - bare_)");
+  // Stones and sedge stand whole or not at all, by where their foot is.
+  expect(HOMELAND).toMatch(/if \(rockyAt\(p - o \* size_ [^\n]*> 0\.5\) continue;/);
 });
