@@ -428,7 +428,7 @@ async function main() {
     const take = () => (CHROME ? send("Page.captureScreenshot", { format: "png" }) : send("browsingContext.captureScreenshot", { context, origin: "viewport" }));
     for (let i = 0; first && i < 45 && ((await take()).result?.data?.length ?? 0) < 60000; i++) await sleep(1000);
     // What the first picture does not wait for, such as the camp and the islets, is built after it.
-    await sleep(STILL ? (first ? 6000 : 1200) : 3500);
+    await sleep(first ? 9000 : STILL ? 1200 : 3500);
     first = false;
     // The clouds and the light take their time to become what they are to be, and longer on a busy computer. Held before
     // that, the sun's light would be missing in every picture.

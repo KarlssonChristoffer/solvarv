@@ -15,8 +15,9 @@ import { airAt, airOf, between, dice, swims, swum, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
 import { swimmersAt } from "./swimmers.js";
 import { SWIMS } from "./scene-swim.js";
-import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LEDGE, LIGHTS, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
+import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
 import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
+import { FEN_AT, FEN_REACH } from "./scene-fen.js";
 import { BRINK_AT, BRINK_REACH } from "./scene-brink.js";
 import { HIGH, sunlit } from "./scene-sun.js";
 import { insectsAt } from "./insects.js";
@@ -180,6 +181,8 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uIsles", scene: SKERRIES, idle: Math.abs(this.#across(ISLES_AT) - 0.5) > 0.55 + (ISLES_REACH * ROUND) / this.#aspect() },
       // And so does the shore at one's feet to the west-south-west.
       { as: "uBrink", scene: LEDGE, idle: Math.abs(this.#across(BRINK_AT) - 0.5) > 0.55 + (BRINK_REACH * ROUND) / this.#aspect() },
+      // And the marsh to the east.
+      { as: "uFen", scene: MARSH, idle: Math.abs(this.#across(FEN_AT) - 0.5) > 0.55 + (FEN_REACH * ROUND) / this.#aspect() },
     ];
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them, and the sun's light in the air by day. */

@@ -127,7 +127,7 @@ void lamps(float mid) {
 vec3 night_(vec3 ink) { return mix(vec3(dot(ink, vec3(0.33))) * vec3(0.84, 0.95, 1.24), ink, 0.3 + 0.7 * day); }
 `;
 
-export const BRINK = METRES + list("vec4", "BACK", BACKS.map((b) => b.slice(0, 4))) + "const float TALL[" + BACKS.length + "] = float[" + BACKS.length + "](" + BACKS.map((b) => f(b[4]!)).join(", ") + ");\n" +
+export const BRINK = list("vec4", "BACK", BACKS.map((b) => b.slice(0, 4))) + "const float TALL[" + BACKS.length + "] = float[" + BACKS.length + "](" + BACKS.map((b) => f(b[4]!)).join(", ") + ");\n" +
   list("vec4", "ROD_A", RODS.map((r) => [...r.a, r.from])) + list("vec4", "ROD_B", RODS.map((r) => [...r.b, r.to])) + `
 // The noise lies in squares. Two of them, turned from each other, show none.
 const mat2 AWRY = mat2(0.82, 0.572, -0.572, 0.82);

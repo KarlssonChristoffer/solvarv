@@ -5,7 +5,8 @@ import { CLOUDS } from "./scene-clouds.js";
 import { FALL, FLAKES } from "./scene-fall.js";
 import { ISLES, ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { SWIMMERS } from "./scene-swim.js";
-import { BRINK, BRINK_AT, BRINK_REACH, BRINK_TOP } from "./scene-brink.js";
+import { FEN, FEN_AT, FEN_REACH, FEN_TOP, SNAG } from "./scene-fen.js";
+import { BRINK, BRINK_AT, BRINK_REACH, BRINK_TOP, METRES } from "./scene-brink.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 import { SUNLIGHT } from "./scene-sun.js";
 import { WILD as WILDLIFE } from "./scene-wild.js";
@@ -29,7 +30,7 @@ uniform vec4 uShut; uniform float uAgainst;
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
 uniform vec3 uGusts; uniform float uFlakes[${FLAKES.length}]; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
 uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, last, have run. The waves lie on the lake and follow uWave
-uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl, uWild, uIsles, uBrink; uniform mat3 uTurn;
+uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl, uWild, uIsles, uBrink, uFen; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;
 // The far shores' picture keeps two things in its last part under what it draws: how far under the horizon the water's
@@ -1205,6 +1206,10 @@ void main() {
   vec4 brink_ = textureLod(uBrink, p, 0.0);
   c = c * (1.0 - brink_.a) + brink_.rgb * (1.0 - 0.6 * bolt.x);
   stands = max(stands, brink_.a * smoothstep(SHORE, SHORE + 0.006, p.y));
+  // And the marsh to the east. Its mist is not in the way of the sun.
+  vec4 fen_ = textureLod(uFen, p, 0.0);
+  c = c * (1.0 - fen_.a) + fen_.rgb * (1.0 - 0.6 * bolt.x);
+  stands = max(stands, smoothstep(0.5, 0.9, fen_.a) * smoothstep(SHORE, SHORE + 0.006, p.y));
   // The headland one stands on, to the north, is in front of all of it.
   if (abs(fract(turnAt(p.x) + 0.5) - 0.5) < 0.29) {
     vec4 home_ = textureLod(uHome, p, 0.0);
@@ -1353,12 +1358,22 @@ export const SKERRIES = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "")
 }
 `;
 /** The shore at one's feet to the west-south-west with its mirror image, as the picture reads it from `uBrink`. */
-export const LEDGE = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + GUSTS + BRINK + `void main() {
+export const LEDGE = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + GUSTS + METRES + BRINK + `void main() {
   // Nowhere else is there anything: nothing is worked out there, not even the light.
   if (vAt.y > SHORE + ${BRINK_TOP} || abs(fract(turnAt(vAt.x) - ${BRINK_AT} + 0.5) - 0.5) > ${BRINK_REACH}) { oColour = vec4(0.0); return; }
   hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   light();
   oColour = brink(vAt);
+}
+`;
+/** The marsh to the east with its mirror image and its mist, as the picture reads it from `uFen`. */
+export const MARSH = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + GUSTS + METRES + FEN + `void main() {
+  // Nowhere else is there anything. High up there is only the dead pine.
+  float off_ = fract(turnAt(vAt.x) - ${FEN_AT} + 0.5) - 0.5;
+  if (vAt.y > SHORE + ${FEN_TOP} || abs(off_) > ${FEN_REACH} || vAt.y > SHORE + 0.17 && abs(off_ - ${(Math.atan2(SNAG.x, SNAG.z) / (2 * Math.PI)).toFixed(5)}) > 0.013) { oColour = vec4(0.0); return; }
+  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  light();
+  oColour = fen(vAt);
 }
 `;
 /** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim
