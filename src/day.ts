@@ -11,7 +11,7 @@ import { rise } from "./rise.js";
 import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
-import { airAt, airOf, between, dice, swum, type Air } from "./air.js";
+import { airAt, airOf, between, dice, swims, swum, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
 import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
 import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
@@ -1031,7 +1031,7 @@ export class SolvarvDay extends SolvarvPicture {
     [side * (0.3 + gale), side * (0.04 + 0.25 * gale), side * 0.35].forEach((pace, i) => (this.#gusts[i] = lull ? 20 * pace : (this.#gusts[i]! + passed * pace) % 256));
     this.#blown = lull ? 100 * side * gale : this.#blown + passed * side * gale * 5;
     // The waves on the lake go the way the wind does over the land, whichever way the camera faces.
-    const run = passed * (0.012 + 0.05 * this.#fall[2]!) * (1 + 2 * this.#rush), going = 2 * Math.PI * air.toward;
+    const run = passed * swims(this.#fall[2]!) * (1 + 2 * this.#rush), going = 2 * Math.PI * air.toward;
     this.#swim = quiet ? [20, 20] : [swum(this.#swim[0]! + run * Math.sin(going)), swum(this.#swim[1]! + run * Math.cos(going))];
     // The clouds of an afternoon are not those of the morning. As the hours on show go by, by
     // themselves or by hand, the clouds travel with the wind, the high ones in a wind of their own,

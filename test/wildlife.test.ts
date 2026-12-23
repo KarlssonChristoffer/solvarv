@@ -143,3 +143,27 @@ describe("the land the animals stand on", () => {
     for (let X = -1.6; X < 1.6; X += 0.013) expect(groundAt(Math.abs(X) / 6.4, X)).toBeCloseTo(drawn(Math.abs(X) / 6.4, X, 0.36, smoothstep, Math.pow, one), 6);
   });
 });
+
+describe("the crows", () => {
+  /** The first crow as it flies, 30 times a second, over many flights. */
+  const flights = Array.from({ length: 12 }, (_, n) => Array.from({ length: 435 }, (_, k) => wildlifeAt(Math.ceil(START / 38) * 38 + n * 38 + 0.01 + k / 30, sky()).filter((one) => one.coat === CROW)[0]!));
+  it("fly in a ring that comes nearer and goes further off, not to and fro on a line", () => {
+    for (const flight of flights) {
+      const sizes = flight.map((one) => one.size);
+      expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(1.2);
+      // They are seen from the side and from the end, and turn from one side to the other only when seen from the end.
+      expect(Math.max(...flight.map((one) => one.look))).toBeGreaterThan(0.95);
+      flight.slice(1).forEach((one, i) => { if (one.back !== flight[i]!.back) expect(one.look).toBeGreaterThan(0.8); });
+    }
+  });
+  it("leave a tree at once and do not hang in the air", () => {
+    for (const flight of flights) {
+      expect(Math.hypot(flight[9]!.x - flight[0]!.x, flight[9]!.y - flight[0]!.y)).toBeGreaterThan(0.012);
+      for (let i = 60; i < 300; i++) {
+        const a = flight[i]!, b = flight[i + 6]!;
+        // Across the picture, or toward the eye and away.
+        expect(Math.hypot(a.x - b.x, a.y - b.y) + (a.look > 0.6 ? 0.02 : 0)).toBeGreaterThan(0.008);
+      }
+    }
+  });
+});

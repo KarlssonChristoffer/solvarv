@@ -62,6 +62,10 @@ void squirrel(inout vec4 c, vec2 q, float run, float sits, float look) {
 }
 
 void songbird(inout vec4 c, vec2 q, float beat, float flies, float look, float coat, float pecks) {
+  // Seen from the side as it flies by, or from behind and before as it goes away or comes, by look: then it is short, with a wing out to each side.
+  float end_ = flies * look;
+  vec2 w_ = q;
+  q.x /= 1.0 - 0.6 * end_;
   vec3 back_ = vec3(0.3, 0.36, 0.2), front_ = vec3(0.86, 0.72, 0.16), cap = vec3(0.04, 0.04, 0.06), wing_ = vec3(0.24, 0.31, 0.38), cheek = vec3(0.9), bar = vec3(0.8);
   if (coat > 0.5) { back_ = vec3(0.42, 0.45, 0.5); front_ = vec3(0.86, 0.24, 0.16); wing_ = vec3(0.07, 0.07, 0.1); cheek = front_; }
   if (coat > 1.5) { back_ = vec3(0.4, 0.26, 0.17); front_ = vec3(0.74, 0.42, 0.3); cap = vec3(0.34, 0.43, 0.52); wing_ = vec3(0.13, 0.1, 0.09); cheek = front_; bar = vec3(0.92); }
@@ -78,9 +82,11 @@ void songbird(inout vec4 c, vec2 q, float beat, float flies, float look, float c
   } else if (flies < 0.5) {
     ink(c, vec3(0.2, 0.14, 0.12), min(rod(q, vec2(-0.02, 0.18), vec2(0.0), vec2(0.012)), rod(q, vec2(0.05, 0.18), vec2(0.06, 0.0), vec2(0.012))));
   }
-  vec2 arm = vec2(0.08, 0.05), hand = arm + vec2(-0.5 * (1.0 - abs(beat)) - 0.16, 0.7 * beat);
-  float broad = (coat > 2.5 ? 0.34 : 0.28) * (0.35 + 0.65 * abs(beat));
-  if (flies > 0.5) ink(c, wing_ * 0.7, wing(q, arm, hand + vec2(0.24, 0.05), broad).x);
+  // A wing is as long all through its beat. One looks up at it a little, so the near one hangs lower and the far one higher.
+  vec2 arm = vec2(0.08 - 0.06 * end_, 0.05);
+  float level = sqrt(1.0 - 0.8 * beat * beat), out_ = 0.72 * level * end_, hang = 0.26 * level * (1.0 - end_), back2 = -0.17 * (1.0 - end_);
+  float broad = (coat > 2.5 ? 0.32 : 0.27) * (1.0 - 0.62 * end_);
+  if (flies > 0.5) ink(c, wing_ * 0.7, wing(w_, arm, arm + vec2(back2 + 0.1 * (1.0 - end_) - out_, 0.64 * beat + hang), broad).x);
   ink(c, wing_, rod(q, rump, tip, vec2(0.065, 0.045)));
   float body = min(rod(q, rump, breast, vec2(0.12, 0.155)), rod(q, breast, head, vec2(0.13, 0.115)));
   ink(c, back_, body);
@@ -94,7 +100,7 @@ void songbird(inout vec4 c, vec2 q, float beat, float flies, float look, float c
   if (pecks > 0.5) mark(c, vec3(0.8, 0.08, 0.06), blob(q, head + vec2(-0.05, 0.1), vec2(0.07, 0.045)));
   ink(c, vec3(0.13, 0.12, 0.12), rod(q, nose, bill, vec2(0.035, 0.008)));
   if (flies > 0.5) {
-    vec3 near_ = wing(q, arm, hand, broad);
+    vec3 near_ = wing(w_, arm, arm + vec2(back2 + out_, 0.64 * beat - hang), broad);
     ink(c, wing_, near_.x);
     mark(c, bar, max(near_.x, abs(near_.z - 0.13) - (coat > 2.5 ? 0.0 : 0.02)));
   } else {

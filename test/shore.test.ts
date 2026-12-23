@@ -89,5 +89,5 @@ test("the low growth on the point leaves no line on the lake where it ends", () 
 
 test("ice mirrors no bank, and a snowy bank is not mirrored as dark turf", () => {
   const image = /The turf that hangs over the edge[^\n]*\n\s*lay\(c, ([^\n]*)/.exec(HOMELAND)![1]!;
-  expect(image).toMatch(/, uYear\.x\), 0\.85 \* open_ \*/);
+  expect(image).toMatch(/, uYear\.x\), 0\.7 \* open_ \*/);
 });

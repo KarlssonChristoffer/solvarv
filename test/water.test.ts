@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { swum } from "../src/air";
+import { swims, swum } from "../src/air";
 import { FALLING, LANDSCAPE, SUNNY } from "../src/scene-day";
 
 const main = LANDSCAPE.slice(LANDSCAPE.lastIndexOf("void main() {"));
@@ -71,4 +71,13 @@ test("the waves do not jump when the wind turns back past where they began", () 
   for (let at = -20; at < 20; at += 0.5) expect(swum(at)).toBeCloseTo(at, 6);
   // Nor do they run off: the shader's numbers stay small.
   for (const at of [2100, 5000, -2100, -9000]) expect(Math.abs(swum(at))).toBeLessThanOrEqual(2048);
+});
+
+test("the waves at one's feet run like water and not like syrup", () => {
+  // As `waves` moves them: how many waves of the size seen there go by in a second. In a light breeze it once was one in six seconds.
+  const [, half, slower] = /P - ([\d.]+) \* exp2\(-([\d.]+) \* n\)/.exec(LANDSCAPE)!.map(Number), n = 5.4;
+  const pass = (wind: number) => swims(wind) * half! * 2 ** (n * (1 - slower!));
+  expect(pass(0.2)).toBeGreaterThan(0.35);
+  expect(pass(1)).toBeLessThan(1.2);
+  expect(pass(0.6)).toBeGreaterThan(pass(0.2));
 });

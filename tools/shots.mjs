@@ -15,6 +15,9 @@
 //                                                    --lift -1,0,1 does the same up and down.
 //                                                    --point -1,0,1 moves a real pointer there and holds nothing, so what the
 //                                                    page itself places by the eye, such as the animals, moves too.
+//   node tools/shots.mjs --out <folder> --only a --clock 1800000000,0.25,24
+//                                                    each scene 24 times, a quarter of a second apart on the clock that the
+//                                                    animals go by, from that second on: how a bird flies shows.
 //
 // Where there is no Firefox, set CHROME to the path of Chrome and it is used instead. Chrome builds the
 // shaders another way than Firefox, so its pictures say how it looks, not how long it takes.
@@ -357,6 +360,7 @@ async function main() {
     return true;`);
   // --sway: every value the picture is drawn from is held, but for where the eye is.
   const SWAY = option("sway", ""), LIFT = option("lift", ""), PLACES = [...SWAY.split(",").filter(Boolean).map((v) => [Number(v), 0]), ...LIFT.split(",").filter(Boolean).map((v) => [0, Number(v)])];
+  const CLOCK = option("clock", "").split(",").filter(Boolean).map(Number);
   const POINTS = option("point", "").split(",").filter(Boolean).map(Number);
   if (PLACES.length) await run(`
     const P = WebGL2RenderingContext.prototype, names = new WeakMap(), last = new WeakMap();
@@ -431,6 +435,16 @@ async function main() {
       writeFileSync(file, Buffer.from(data, "base64"));
       shots.push({ name: at, data });
       console.log(`${at}: ${file}`);
+    }
+    if (CLOCK.length) {
+      for (let k = 0; k < CLOCK[2]; k++) {
+        await run(`Date.now = () => ${Math.round((CLOCK[0] + k * CLOCK[1]) * 1000)}; for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r)); return true;`);
+        const data = (await take()).result?.data, at = `${name} clock ${String(k).padStart(3, "0")}`, file = join(OUT, `${at.replace(/\s+/g, "-")}.png`);
+        if (!data) throw new Error(`no picture of ${at}`);
+        writeFileSync(file, Buffer.from(data, "base64"));
+        shots.push({ name: at, data });
+      }
+      continue;
     }
     if (PLACES.length) { await run("window.held = null; return true;"); continue; }
     for (const aside of POINTS) {

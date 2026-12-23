@@ -41,6 +41,8 @@ vec3 sunlight(vec3 c) {
   float up_ = smoothstep(-3.0, 0.5, a) * (1.0 - smoothstep(0.6, ${OVERCAST}, uDeck.x));
   // When the last of the sun has gone behind the hills its rays go out in a few minutes: only the sky is lit after that.
   up_ *= smoothstep(-1.5, -0.8, a);
+  // Nor is there any of it down here while a mountain stands before the sun: its light then goes over one's head, from the ridge.
+  up_ *= 1.0 - uAgainst;
   if (up_ < 0.004) return c;
   float low_ = 1.0 - smoothstep(9.0, ${HIGH}.0, a);
   // Where the mountains have a part of it, its light comes from the middle of what is left.
@@ -120,7 +122,7 @@ vec3 sunlight(vec3 c) {
 
   // What is in the air of a still summer's evening or morning lights up against a low sun, the more
   // the nearer to it one looks: down from seeds that drifts by, and swarms of midges over the shore.
-  float glint = smoothstep(-1.0, 2.0, a) * (1.0 - smoothstep(9.0, 20.0, a)) * (1.0 - hidden) * (1.0 - veil) * (1.0 - uYear.x) * (1.0 - uLand.x) * (1.0 - uKind.w) * open_ * open_
+  float glint = smoothstep(-1.0, 2.0, a) * (1.0 - smoothstep(9.0, 20.0, a)) * (1.0 - hidden) * (1.0 - uAgainst) * (1.0 - veil) * (1.0 - uYear.x) * (1.0 - uLand.x) * (1.0 - uKind.w) * open_ * open_
     * exp(-length((vAt - sun) * vec2(uWide, 1.0)) * 2.4);
   if (glint > 0.01) {
     vec2 w = vec2(vAt.x * uWide + uLook, vAt.y);
@@ -162,7 +164,7 @@ vec3 sunlight(vec3 c) {
 
   // On a cold still day flat crystals of ice hang in the air: they draw a low sun out to a pillar, and light up a
   // piece of a rainbow on both sides of it, 22 degrees away.
-  float ice = uYear.x * max(uLand.x, 0.35) * low_ * (1.0 - smoothstep(0.3, 0.7, uDeck.x)) * (1.0 - smoothstep(0.3, 0.6, uFall.z)) * smoothstep(SHORE + 0.004, SHORE + 0.05, vAt.y) * (1.0 - stands);
+  float ice = uYear.x * max(uLand.x, 0.35) * low_ * (1.0 - smoothstep(0.3, 0.7, uDeck.x)) * (1.0 - smoothstep(0.3, 0.6, uFall.z)) * smoothstep(SHORE + 0.004, SHORE + 0.05, vAt.y) * (1.0 - stands) * (1.0 - uAgainst);
   if (ice > 0.01) {
     float tall = off.y > 0.0 ? 5.0 : 9.0, ring = 22.0 / uTop * (uCeil - SHORE), side = abs(off.x) / ring - 1.0;
     c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - gold * ice * smoothstep(-2.5, 0.0, a) * bell(off.x / (0.011 + 0.03 * abs(off.y))) * exp(-abs(off.y) * tall) * 0.5);

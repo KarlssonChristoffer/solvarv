@@ -52,3 +52,10 @@ test("the mist and the sun's haze lie behind the hammock, as they do behind the 
   expect(nearer).toContain("uFront");
   expect(nearer).toContain("uGrove");
 });
+
+test("no beams, no glow and no lit edges on the trees while a mountain stands before the sun", () => {
+  // They once shone round the camp's pine as if the mountain behind it was not there.
+  expect(SUNNY).toMatch(/up_ \*= 1\.0 - uAgainst;/);
+  expect(/float glint = [^;]*;/.exec(SUNNY)![0]).toContain("(1.0 - uAgainst)");
+  expect(/float rimmed = [^;]*;/.exec(LANDSCAPE)![0]).toContain("(1.0 - uAgainst)");
+});

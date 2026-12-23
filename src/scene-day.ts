@@ -549,7 +549,7 @@ vec4 home(vec2 p) {
   vec2 G = vec2(X * 1.7, 1.73) / (inl + 0.02);
   // The water laps in and out along it when it blows, and lies still in a calm.
   // Snow lies out over the edge in lobes.
-  float lap = 0.09 * wave * sin(inTime(0.8) + 9.0 * noise(G * 0.4)) + 0.6 * uYear.x * smoothstep(0.1, 0.22, inl) * (noise(G * vec2(2.2, 1.0)) - 0.5), out_ = u > 0.08 ? (y - gy) / metre_ - lap : -9.0;
+  float lap = wave * (0.1 * sin(inTime(1.3) + 9.0 * noise(G * 0.4)) + 0.05 * sin(inTime(2.9) + 14.0 * noise(G * 0.9 + 5.0))) + 0.6 * uYear.x * smoothstep(0.1, 0.22, inl) * (noise(G * vec2(2.2, 1.0)) - 0.5), out_ = u > 0.08 ? (y - gy) / metre_ - lap : -9.0;
   float land = under((y - gy - lap * metre_) / sqrt(1.0 + steep * steep)) * (1.0 - inlet) * (1.0 - uLand.w);
   // In stretches there is a little beach, and between them the turf goes out to the edge.
   // Far along the shore one no longer tells them apart.
@@ -557,14 +557,18 @@ vec4 home(vec2 p) {
   // It is laid in a little under the land too, or the bright lake would shine through at the very edge.
   if (up < 0.0 && out_ > -0.3 && out_ < 7.0 && uLand.w < 0.5) {
     // Everything in it is broken up by the small waves, which lie level.
-    float chop = noise(vec2(X * 24.0, inl * 230.0 - steadily(20.0))) - 0.5, off_ = max(out_ + chop * (0.12 + 0.3 * wave), 0.0);
+    float chop = noise(vec2(X * 60.0 + steadily(30.0), inl * 230.0 - steadily(110.0))) - 0.5, off_ = max(out_ + chop * (0.12 + 0.3 * wave), 0.0);
     // Close in one sees the bottom through the sky's own mirror image, brown as tea and never lighter than the lake, a long way
     // out from a beach and a short way from a bank.
     float down = off_ / mix(0.3, 0.8, sandy);
     vec3 bed = mix(vec3(0.17, 0.14, 0.08), vec3(0.3, 0.27, 0.19), sandy) * (0.6 + 0.8 * pebble), mirror_ = mix(low, top, 0.6);
     lay(c, 0.3 * lit(bed, 0.1) + mirror_ * vec3(0.36, 0.35, 0.31), mix(0.35, 0.65, smoothstep(0.04, 0.2, inl)) * exp(-down) * open_);
     // The turf that hangs over the edge stands mirrored close under it, dark green and as uneven. Snow stands mirrored as pale as it is in the shade, and ice mirrors nothing.
-    lay(c, mix(lit(vec3(0.03, 0.055, 0.015), 0.1) + mirror_ * 0.08, mix(mirror_, shade_, 0.6) * 0.9, uYear.x), 0.85 * open_ * (1.0 - sandy) * (1.0 - smoothstep(-0.12, 0.08, off_ + 0.5 * chop - 0.4 * noise(G * 3.1 + 7.0))));
+    lay(c, mix(lit(vec3(0.03, 0.055, 0.015), 0.1) + mirror_ * 0.08, mix(mirror_, shade_, 0.6) * 0.9, uYear.x), 0.7 * open_ * (1.0 - sandy) * (1.0 - smoothstep(-0.1, 0.34, off_ + 0.6 * chop - 0.16 * noise(G * 3.1 + 7.0))));
+    // Small waves run in over the shallows, one after another, and are gone at the edge.
+    float comes = sin(out_ * 13.0 + inTime(4.2) + 4.0 * noise(G * 0.6 + 2.0) + 5.0 * chop), near_ = wave * close_ * exp(-1.1 * max(out_, 0.0)) * smoothstep(0.0, 0.15, out_) * smoothstep(0.35, 0.65, noise(vec2(X * 34.0 - steadily(40.0), inl * 60.0 + steadily(30.0))));
+    lay(c, mirror_ * 1.08, 0.34 * near_ * smoothstep(0.3, 1.0, comes));
+    lay(c, mirror_ * 0.35, 0.26 * near_ * smoothstep(0.2, 1.0, -comes));
     // The waterline: a thin dark wet edge, and here and there a fine line of light where the water stands against it.
     lay(c, lit(vec3(0.05, 0.04, 0.03), 0.1), 0.7 * open_ * bell(out_ / 0.03));
     lay(c, mirror_, 0.45 * open_ * bell((out_ - 0.05) / 0.015) * crisp(2.0 * noise(G * 5.0 + 0.6 * lap) - 0.7));
@@ -1188,7 +1192,7 @@ void main() {
   bool bySun = a > -1.5;
   vec2 lamp_ = bySun ? sun : uLuna.xy;
   float from_ = length((vAt - lamp_) * vec2(uWide, 1.0));
-  float rimmed = max(0.0, (bySun ? smoothstep(-1.5, 1.0, a) * (1.0 - smoothstep(14.0, 28.0, a)) * (1.0 - hidden)
+  float rimmed = max(0.0, (bySun ? smoothstep(-1.5, 1.0, a) * (1.0 - smoothstep(14.0, 28.0, a)) * (1.0 - hidden) * (1.0 - uAgainst)
     : 0.5 * min(1.0, uLuna.z * 1.6) * (1.0 - smoothstep(-6.0, -1.5, a)) * smoothstep(SHORE, SHORE + 0.03, uLuna.y)) * (1.0 - veil) * exp(-from_ * 4.5) - 0.06) * 1.2 * smoothstep(SHORE - 0.008, SHORE + 0.02, vAt.y);
   vec3 rim_ = (bySun ? mix(uDusk * vec3(1.15, 0.8, 0.55), vec3(1.0, 0.94, 0.8), smoothstep(0.0, 14.0, a)) : uNight * 0.5 + 0.5) * rimmed;
   // A few pixels toward the lamp from here, and a few more: the light is strongest at the very edge.

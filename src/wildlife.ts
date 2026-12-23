@@ -220,9 +220,15 @@ function squirrel(seconds: number, own: number, row: Pine[], sky: Wilds, show: n
     mood: Math.max(step(17.7, 18, t) * (1 - step(18.2, 18.5, t)), step(22.5, 22.9, t) * (1 - step(26.6, 27, t)), step(31.5, 31.8, t) * (1 - step(32, 32.3, t))), show });
 }
 
+/** How far something that flies has come, `k` of the time through: it gathers speed in the first tenth and brakes in the last quarter. */
+const off = (k: number) => {
+  const at = clamp(k), a = 0.1, b = 0.25, top = 1 / (1 - (a + b) / 2);
+  return at < a ? (top * at * at) / (2 * a) : at > 1 - b ? 1 - (top * (1 - at) ** 2) / (2 * b) : top * (at - a / 2);
+};
 /** From one perch to another: where it is, `k` of the way, how far up the way goes over the straight line, and which way it goes. */
 function between(a: Perch, b: Perch, k: number, arc: number) {
-  const e = ease(k), hang = Math.max(0, 1 - k * 5), take = Math.max(0, k * 5 - 4);
+  // It is up to speed at once, and slows down only as it gets there.
+  const e = off(k), hang = Math.max(0, 1 - k * 5), take = Math.max(0, k * 5 - 4);
   return { x: mix(a.x, b.x, e), y: mix(a.y, b.y, e) + arc * 4 * e * (1 - e), deep: mix(a.deep, b.deep, e),
     sway: a.sway * hang + b.sway * take, gust: k < 0.5 ? a.gust : b.gust, own: k < 0.5 ? a.own : b.own };
 }
@@ -249,8 +255,10 @@ function songbird(seconds: number, i: number, sky: Wilds, show: number, out: Cre
   if (t < time && far > 0) {
     const k = t / time, p = between(a, b, k, 0.02 + 0.07 * far);
     // It beats its wings a few times and then shuts them, so its way goes in waves.
-    const wave = Math.sin(seconds * 9 + i), flap = ramp(-0.3, 0.2, wave);
-    out.push({ ...at0, ...p, kind: SONGBIRD, y: p.y + 0.0035 * Math.sin(k * Math.PI) * Math.cos(seconds * 9 + i), size: metre(p.deep) * 0.25, turn: b.x < a.x ? Math.PI : 0, back: b.x < a.x ? -1 : 1, limb: flap * Math.sin(seconds * TAU * 8), mood: 1, coat, show });
+    const wave = Math.sin(seconds * 9 + i), flap = ramp(-0.3, 0.2, wave), next = between(a, b, Math.min(1, k + 0.02), 0.02 + 0.07 * far);
+    // Its nose points the way it goes.
+    const nose = 0.7 * Math.atan2(next.y - p.y, Math.abs(next.x - p.x) + 0.002);
+    out.push({ ...at0, ...p, kind: SONGBIRD, y: p.y + 0.0035 * Math.sin(k * Math.PI) * Math.cos(seconds * 9 + i), size: metre(p.deep) * 0.25, turn: b.x < a.x ? Math.PI - nose : nose, back: b.x < a.x ? -1 : 1, limb: flap * Math.sin(seconds * TAU * 8), mood: 1, coat, show });
     return;
   }
   const flip = dice(Math.floor(seconds / 1.7) + i * 17, 73) < 0.5 ? -1 : 1;
@@ -283,24 +291,37 @@ function pecker(seconds: number, show: number, out: Creature[]) {
 
 /** As many crows live on the near point. */
 const CROWS = 5;
-/** Crows in the tops of the point's spruces. Now and then something starts them: they go up, round over the trees, and settle again. */
+/** Crows in the tops of the point's spruces. Now and then something starts them: they go up, round over the trees, and settle again.
+ *  They fly in a ring that one sees from the side: nearer and larger on this side of it, further off and smaller on the other. */
 function crow(seconds: number, i: number, sky: Wilds, show: number, out: Creature[]) {
   const long = 38, n = Math.floor(seconds / long), t = seconds - n * long - i * 0.35;
   const seat = (k: number) => TOPS[(Math.floor(dice(k, 91) * TOPS.length) + i) % TOPS.length]!;
-  const a = seat(n - 1), b = seat(n), K = sky.point, size = 0.0092 * K;
-  const lift = Math.min(ease(t / 2.5), 1 - ease((t - 11) / 3.5)), e = ease(t / 13);
-  const base = { ...at0, kind: SONGBIRD, coat: CROW, deep: POINT_DEEP, size, show };
+  const a = seat(n - 1), b = seat(n), K = sky.point, size = 0.0092 * K, END = 14.5;
+  const base = { ...at0, kind: SONGBIRD, coat: CROW, deep: POINT_DEEP, show };
+  /** How much it is in the ring and not at a tree: it throws itself off, and brakes as it comes in. */
+  const ring = (T: number) => { const on = 1 - (1 - clamp(T / 2.8)) ** 2, w = clamp((END - T) / 3.8); return Math.min(on, w ** 1.5 * (2.5 - 1.5 * w)); };
+  const wide = 0.15 + 0.02 * i, high = 0.27 + 0.013 * i;
   const place = (T: number) => {
-    const up = Math.min(ease(T / 2.5), 1 - ease((T - 11) / 3.5)), k = ease(T / 13), turn = T * 0.95 + i * 0.55;
-    return { x: mix(a.x, b.x, k) * (1 - up) + up * (0.1 + (0.15 + 0.02 * i) * Math.sin(turn)), y: mix(a.y, b.y, k) * (1 - up) + up * (0.21 + 0.014 * i + 0.035 * Math.cos(turn * 1.3)) };
+    const up = ring(T), k = ease(T / 13), round = T * (1 - 0.03 * i) + 0.12 * Math.sin(T * 0.9 + i * 2) + i * 0.5 - 0.6;
+    const near = up * wide * Math.cos(round), scale = 1 / (1 - near);
+    // In this measure the point is 1 away. What is over the horizon goes up in the picture as it comes nearer.
+    const x = mix(mix(a.x, b.x, k), 0.1 + wide * Math.sin(round), up), y = mix(mix(a.y, b.y, k), high + 0.02 * Math.sin(T * 0.8 + i), up);
+    return { x: 0.1 + (x - 0.1) * scale, y: POINT_DEEP + (y - POINT_DEEP) * scale, near, scale };
   };
-  if (lift > 0 && t > 0) {
-    const p = place(t), q = place(t + 0.05), way = q.x < p.x ? -1 : 1;
-    out.push({ ...base, x: CAPE * ROUND + p.x * K, y: SHORE - POINT_DEEP + p.y * K, turn: way < 0 ? Math.PI : 0, back: way, limb: Math.sin(seconds * TAU * 3.1 + i * 2), mood: 1 });
+  if (t > 0 && t < END) {
+    const p = place(t), q = place(Math.min(END, t + 0.06)), r = place(Math.max(0, t - 0.06));
+    const over = q.x - r.x, rise = q.y - r.y, comes = q.near - r.near, flat = Math.hypot(over, comes) + 1e-6, left = over < 0;
+    // It leans into the ring. From behind that is a wing down on the side it turns to, and from before on the other.
+    const lean = -0.45 * (comes / flat) * ring(t), nose = 0.8 * Math.atan2(rise, flat);
+    // It works hard on its way up and to brake, and in the ring it rows a while and then sails a moment.
+    const work = Math.max(1 - ramp(2.2, 3.4, t), ramp(END - 2.6, END - 1.8, t), ramp(-0.55, -0.2, Math.sin(t * 1.25 + i * 1.9))), beat = TAU * (3.7 + 0.14 * i) * seconds + i * 2;
+    // The wings go down harder than they come up, and each stroke lifts it.
+    const limb = mix(0.2, Math.sin(beat + 0.4 * Math.sin(beat)), work);
+    out.push({ ...base, size: size * p.scale, x: CAPE * ROUND + p.x * K, y: SHORE - POINT_DEEP + p.y * K - 0.09 * size * work * Math.sin(beat), turn: (left ? Math.PI - nose : nose) + lean, back: left ? -1 : 1, limb, look: Math.abs(comes) / flat, mood: 1 });
     return;
   }
-  const s = e > 0.5 ? b : a, way = dice(Math.floor(seconds / 6) + i * 19, 92) < 0.5 ? -1 : 1;
-  out.push({ ...base, x: CAPE * ROUND + s.x * K, y: SHORE - POINT_DEEP + s.y * K, turn: way < 0 ? Math.PI : 0, back: way, look: glance(seconds, 93 + i, 2.3), sway: s.sway * K, gust: CAPE * ROUND + s.at * K, own: s.own });
+  const s = t >= END ? b : a, way = dice(Math.floor(seconds / 6) + i * 19, 92) < 0.5 ? -1 : 1;
+  out.push({ ...base, size, x: CAPE * ROUND + s.x * K, y: SHORE - POINT_DEEP + s.y * K, turn: way < 0 ? Math.PI : 0, back: way, look: glance(seconds, 93 + i, 2.3), sway: s.sway * K, gust: CAPE * ROUND + s.at * K, own: s.own });
 }
 
 /** The owl sits long on one bough and looks about, and then glides to another without a sound. Most

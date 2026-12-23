@@ -95,6 +95,8 @@ export function airOf(weather: Weather | null, cloud: number, day: number, south
   return { fall: [Math.min(1, Math.sqrt(weather.rain / 5)), Math.min(1, Math.sqrt(weather.snowfall / 2)), wind, across], deck, kind: [tower, thunder, ripple, fog], toward };
 }
 
+/** How fast a wind of that strength, 0 to 1, carries the waves over the lake, in the measure of `waves` in scene-day.ts, a second. */
+export const swims = (wind: number): number => 0.04 + 0.1 * wind;
 /** How far the wind has carried the waves, kept to numbers the shader can be exact with. The waves are turned and scaled before they are read,
  *  so they do not come round here: each time it starts over they jump. It starts at 0, so that lies as far from there as it can, many hours off. */
 export const swum = (at: number): number => ((((at + 2048) % 4096) + 4096) % 4096) - 2048;
