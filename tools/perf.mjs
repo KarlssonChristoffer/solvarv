@@ -8,6 +8,7 @@
 //   npm run perf -- --no-base         this checkout only
 //   npm run perf -- --only builds     builds, first, frames (comma-separated)
 //   npm run perf -- --scenes camp     only the scenes whose names contain this (comma-separated)
+//   npm run perf -- --programs shore  builds only the programs whose names contain this (comma-separated)
 //
 // It measures:
 //   builds  every program the picture builds, cold: the fastest of three builds, each from a changed source so no cache helps
@@ -279,11 +280,12 @@ for (const m of made) {
 /** What a program draws, from the functions it has. */
 const label = (fs) => {
   const has = (f) => new RegExp("\\b(?:vec[234]|float|void)\\s+" + f + "\\s*\\(").test(fs);
-  const named = [["curtains", "northern lights"], ["falling", "rain, snow, fog"], ["clouds", "clouds"], ["behind", "sky"], ["sky", "sky"], ["far", "far shores"], ["reeds", "lake and land"], ["shore", "near point"], ["spruces", "headland"], ["pine", "headland pines and grass"], ["flock", "birds"], ["squirrel", "animals in the trees"], ["cloth", "camp"], ["isles", "islets"], ["plant", "undergrowth and fire"]].filter(([f]) => has(f)).map(([, n]) => n);
+  const named = [["curtains", "northern lights"], ["falling", "rain, snow, fog"], ["clouds", "clouds"], ["behind", "sky"], ["sky", "sky"], ["far", "far shores"], ["castBy", "lake and land"], ["brink", "west shore"], ["fen", "marsh"], ["shore", "near point"], ["spruces", "headland"], ["pine", "headland pines and grass"], ["flock", "birds"], ["squirrel", "animals in the trees"], ["cloth", "camp"], ["isles", "islets"], ["plant", "undergrowth and fire"]].filter(([f]) => has(f)).map(([, n]) => n);
   return [...new Set(named)].join(" + ") || "other";
 };
 const result = [];
 for (const p of unique.values()) {
+  if (PROGRAMS.length && !PROGRAMS.some((n) => label(p.fs).includes(n))) continue;
   const times = [];
   let error = "";
   for (let i = 0; i < 3; i++) {
@@ -438,7 +440,7 @@ for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on s
 return result;
 `;
 
-const MEASURES = { builds: [BUILDS, 600000], steps: [STEPS, 180000], frames: [FRAMES, 400000] };
+const MEASURES = { builds: [`const PROGRAMS = ${JSON.stringify(option("programs", "").split(",").filter(Boolean))};\n${BUILDS}`, 600000], steps: [STEPS, 180000], frames: [FRAMES, 400000] };
 const wanted = (name) => (name === "steps" ? ONLY.has("first") || ONLY.has("steps") : ONLY.has(name));
 
 /** One measurement, in a Firefox of its own. */

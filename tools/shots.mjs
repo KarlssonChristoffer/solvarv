@@ -55,6 +55,13 @@ const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
 const CLEAR = [0.05, 0, 0.05, { wind: 1 }];
 /** name: where, when, the weather as low, middle and high cloud and the rest, and the storm. */
 const SCENES = {
+  // The shore at one's feet to the west-south-west.
+  "brink kiruna summer": { ...KIRUNA, date: "2027-06-22", time: "17:10", weather: CLEAR },
+  "brink stockholm september": { ...STOCKHOLM, date: "2026-09-20", time: "18:10", weather: [0.3, 0.2, 0.3, { wind: 3 }] },
+  "brink stockholm october": { ...STOCKHOLM, date: "2026-10-12", time: "16:10", weather: [0.2, 0.1, 0.3, { wind: 5 }] },
+  "brink stockholm february": { ...STOCKHOLM, date: "2027-02-20", time: "16:20", weather: [0.1, 0, 0.2, { wind: 2, snow: 0.3 }] },
+  "brink stockholm grey": { ...STOCKHOLM, date: "2027-07-10", time: "16:30", weather: [1, 0.6, 0.3, { wind: 4, rain: 0.5 }] },
+  "brink stockholm dusk": { ...STOCKHOLM, date: "2026-08-24", time: "21:00", weather: [0.2, 0.2, 0.3, { wind: 1 }] },
   // The lake and its shores.
   "water kiruna evening": { ...KIRUNA, date: "2027-06-22", time: "19:31", weather: [0.85, 0.7, 0.4, { wind: 7 }] },
   "water kiruna glints": { ...KIRUNA, date: "2027-06-22", time: "19:31", weather: [0.45, 0.4, 0.4, { wind: 6 }] },

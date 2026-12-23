@@ -4,6 +4,7 @@ import { CAMP as CAMPED, GROVE as GROWN } from "./scene-camp.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL, FLAKES } from "./scene-fall.js";
 import { ISLES, ISLES_AT, ISLES_REACH } from "./scene-islets.js";
+import { BRINK, BRINK_AT, BRINK_REACH, BRINK_TOP } from "./scene-brink.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 import { SUNLIGHT } from "./scene-sun.js";
 import { WILD as WILDLIFE } from "./scene-wild.js";
@@ -27,7 +28,7 @@ uniform vec4 uShut; uniform float uAgainst;
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
 uniform vec3 uGusts; uniform float uFlakes[${FLAKES.length}]; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
 uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, last, have run. The waves lie on the lake and follow uWave
-uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl, uWild, uIsles; uniform mat3 uTurn;
+uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl, uWild, uIsles, uBrink; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;
 // The far shores' picture keeps two things in its last part under what it draws: how far under the horizon the water's
@@ -107,13 +108,12 @@ float sunTurn(float minute) {
   float h = (minute - uNoon) / 1440.0 * TAU;
   return fract(0.5 + atan(sin(h), uLat.x * cos(h) - uLat.y * uDec.x / uDec.y) / TAU);
 }
-// The near point stands to the southeast and the reeds to the southwest: these are the ways to the
-// point's foot and to the reeds' edge. cape and bed are how far those are from the picture's left edge.
-const float CAPE = 0.336, BED = 0.664;
+// The near point stands to the southeast: this is the way to its foot, and cape how far that is from the picture's left edge.
+const float CAPE = 0.336;
 // The two long points on the far shore: one to the north-west, where the sun sets at midsummer just to its right, and one
 // to the north-east, where it rises.
 const float ISLE_A = 0.83, ISLE_B = 0.14;
-float cape, bed;
+float cape;
 float one(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash(vec2(i, 7.0)), hash(vec2(i + 1.0, 7.0)), f); }
 float hill(float x) { return one(x) * 0.55 + one(x * 2.3 + 5.0) * 0.28 + one(x * 5.1 + 9.0) * 0.17; }
 float row(float x) { float i = floor(x), h = hash(vec2(i, 3.0)); return (0.3 + 0.7 * h) * max(0.0, 1.0 - abs(fract(x) - 0.35 - 0.3 * h) * 2.9); }
@@ -784,37 +784,6 @@ vec4 home(vec2 p) {
   return c * (1.0 - smoothstep(0.215, 0.28, abs(northOf(turnAt(p.x)))));
 }`;
 
-/** Reeds at the viewer's feet, in the right corner. */
-const REEDS = `vec4 reeds(vec2 p) {
-  vec4 c = vec4(0.0);
-  // With the head up one looks down on them, and they stand lower in the picture.
-  float far = (bed - p.x * uWide) / K, ry = p.y + uHead.y * HEAD_UP * 0.3;
-  if (ry > 0.25 * K || far > 0.62 || far < -0.36 || uLand.y == 0.0) return c;
-  vec3 straw = mix(mix(vec3(0.16, 0.24, 0.08), vec3(0.62, 0.44, 0.18), max(uYear.y, uYear.z)), vec3(0.7, 0.62, 0.52), uYear.x * 0.6);
-  for (int i = 0; i < 3; i++) {
-    float n = float(i), many = 46.0 - 9.0 * n;
-    float x = far * many + n * 0.37, y = ry / K;
-    for (int j = -1; j < 2; j++) {
-      float cell = floor(x) + float(j), h = hash(vec2(cell, n + 11.0));
-      float tall = (0.07 + 0.15 * h) * (1.0 - smoothstep(0.12, 0.6, cell / many + 0.16 * h)) * smoothstep(-0.36, -0.06, cell / many + 0.1 * h) * (0.72 + 0.14 * n) * uLand.y;
-      float t = y / max(tall, 0.001);
-      if (t > 1.0 || tall < 0.025) continue;
-      // Each reed stands its own way in a calm. Wind lays them over, gust by gust, and sets them
-      // swaying, and in a gale they shiver.
-      float push = gustAt(bed - cell / many * K + n * 0.13);
-      float lean = (h - 0.45) * 1.1 * (1.0 - 0.5 * min(1.0, push)) - uFall.w * push * 0.95
-        + (smoothstep(0.0, 0.1, uFall.z) * (0.08 + 0.22 * push) * sin(inTime(0.8 + 1.2 * uFall.z) + cell * 0.35 + h * 3.0)
-        + push * push * 0.1 * sin(inTime(9.0) + cell * 1.9)) * (1.0 - uYear.x * 0.6);
-      lean = clamp(lean, -1.45, 1.45);
-      float off = abs(x - cell - 0.5 - lean * t * t) / many;
-      float head = step(0.62, h) * smoothstep(0.74, 0.78, t) * (1.0 - smoothstep(0.93, 0.97, t)) * 0.0022;
-      float on = 1.0 - smoothstep(0.0, uPixel / K * 1.3, off - 0.0013 * (1.0 - t) - head);
-      lay(c, lit(head > 0.0 ? vec3(0.16, 0.09, 0.05) : straw * (0.4 + 0.25 * n) * (1.0 + uYear.x), 0.3 + 0.2 * t), on);
-    }
-  }
-  return c;
-}`;
-
 /** The birds in the air, which the day view works out and hands over: for each, where it is in the
  *  picture, how wide its wings are in picture heights and where they are in their beat, and then how it
  *  banks, what kind it is, how pale, and how much of it shows. */
@@ -866,8 +835,6 @@ const LIGHT = `void light() {
   K = clamp(uWide * 0.55, 0.8, 1.2);
   BASE = baseNow();
   cape = onScreen(CAPE) * uWide - asideOf(POINT_DEEP);
-  // The reeds are at one's feet, and move the most.
-  bed = onScreen(BED) * uWide - asideOf(0.3);
   day = smoothstep(-7.0, 4.0, a);
   dark = 1.0 - smoothstep(-17.0, -7.0, a);
   lights = (1.0 - smoothstep(-12.0, -5.0, a)) * uLand.z;
@@ -1228,6 +1195,10 @@ void main() {
       - 0.4 * (1.0 - round_) * textureLod(uNear, at_ + sunward * 2.7, 0.0).a - 0.5 * round_ * textureLod(uNear, at_ - sunward, 0.0).a);
     c = c * (1.0 - land.a) + land.rgb * mix(1.0, 0.82, wet);
   }
+  // The shore at one's feet to the west-south-west, with its rock, its fallen pine and its reeds.
+  vec4 brink_ = textureLod(uBrink, p, 0.0);
+  c = c * (1.0 - brink_.a) + brink_.rgb * (1.0 - 0.6 * bolt.x);
+  stands = max(stands, brink_.a * smoothstep(SHORE, SHORE + 0.006, p.y));
   // The headland one stands on, to the north, is in front of all of it.
   if (abs(fract(turnAt(p.x) + 0.5) - 0.5) < 0.29) {
     vec4 home_ = textureLod(uHome, p, 0.0);
@@ -1265,13 +1236,10 @@ void main() {
     // Under the horizon the ground is not in the way of anything, but what stands on it is.
     stands = max(stands, max(mix(max(fore_.a, camp_.a) * smoothstep(0.215, 0.25, p.y), home_.a, smoothstep(SHORE + 0.004, SHORE + 0.02, p.y)), 0.0));
   }
-  // The animals sit in front of the trees they are in, and behind the reeds.
+  // The animals sit in front of the trees they are in.
   vec4 wild_ = textureLod(uWild, p, 0.0);
   c = c * (1.0 - wild_.a) + wild_.rgb * (1.0 - 0.6 * bolt.x);
-  vec4 front = reeds(p);
-  front.rgb *= 1.0 - 0.6 * bolt.x;
-  c = mix(c, front.rgb, front.a);
-  stands = max(stands, max(wild_.a, front.a));
+  stands = max(stands, wild_.a);
   // The sun's path, by the way one looks: the minute the sun stands that way, worked out backward
   // from its bearing. In the tropics it can stand the same way twice in a day, so both answers are tried.
   float al = (turnAt(vAt.x) - 0.5) * TAU, sa = sin(al), ca = cos(al), slant = uDec.x / uDec.y * uLat.y;
@@ -1307,7 +1275,7 @@ ${LAST}}`;
  *  The picture is drawn as a few small programs, each to a picture of its own that the next one
  *  reads, and not as one large program. The graphics card takes far longer to build one large
  *  program than the same work in parts, and a browser can draw nothing else meanwhile. */
-export const LANDSCAPE = WORLD + LIGHT + GUSTS + REEDS + ALL;
+export const LANDSCAPE = WORLD + LIGHT + ALL;
 /** The near point and the headland one stands on, light and cover, as the picture reads them from
  *  `uNear`: the point for itself, for its mirror image, and for the shadow it throws over the lake,
  *  the headland only for itself. Clear where neither is.
@@ -1376,6 +1344,15 @@ export const SKERRIES = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "")
   light();
   edge = uPixel * 0.8;
   oColour = isles(vAt);
+}
+`;
+/** The shore at one's feet to the west-south-west with its mirror image, as the picture reads it from `uBrink`. */
+export const LEDGE = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + GUSTS + BRINK + `void main() {
+  // Nowhere else is there anything: nothing is worked out there, not even the light.
+  if (vAt.y > SHORE + ${BRINK_TOP} || abs(fract(turnAt(vAt.x) - ${BRINK_AT} + 0.5) - 0.5) > ${BRINK_REACH}) { oColour = vec4(0.0); return; }
+  hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
+  light();
+  oColour = brink(vAt);
 }
 `;
 /** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim
