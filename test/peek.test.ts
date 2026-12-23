@@ -257,7 +257,6 @@ test("an animal is found where it is drawn, whatever is seen of the picture", ()
   el.peek({ turn: 0.27 });
   run(4);
   // The osprey sits on its nest in the marsh to the east.
-  const wide = 1680 / 1266;
   const near = (kind: string) => {
     for (let y = 0.3; y < 0.8; y += 0.01) for (let x = 0; x < 1; x += 0.01) {
       const one = el.within(x, y);
@@ -268,7 +267,7 @@ test("an animal is found where it is drawn, whatever is seen of the picture", ()
   const small = near("osprey")!;
   expect(small.y).toBeGreaterThan(0.2);
   expect(small.y).toBeLessThan(0.64);
-  el.peek({ zoom: 6, up: 1 - small.y, turn: 0.27 + ((small.x - 0.5) * wide) / 6.4 });
+  el.peek({ zoom: 6, up: 1 - small.y, turn: 0.27 + (small.x - 0.5) * el.breadth });
   run(4);
   const large = el.within(0.5, 0.5)!;
   expect(large.kind).toBe("osprey");

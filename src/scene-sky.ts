@@ -20,7 +20,9 @@ float grey(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
 vec3 screen_(vec3 c, vec3 l) { return 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(l, 0.0, 1.0)); }
 `;
 // What both halves of the sky start from: the air of the hour, and where the moon is.
-const AIR = `  float e = clamp((p.y - SHORE) / (1.0 - SHORE), 0.0, 1.0);
+const AIR = `  // How high in the sky: 1 where the picture ends when the camera stands as near as it goes, and 2.5 right overhead.
+  // high_ is that for the clouds, which lie in perspective all the way up. The colour of the air changes less and less up there.
+  float high_ = max(0.0, (p.y - SHORE) / (1.0 - SHORE)), e = high_ < 1.0 ? high_ : 1.35 - 0.35 * exp((1.0 - high_) / 0.35);
   // q goes with the world as the camera turns, d is how far from the sun on the picture.
   vec2 q = vec2(p.x * uWide + uLook, p.y), d = (p - sun) * vec2(uWide, 1.0);
   float rise = smoothstep(-13.0, -1.0, a), golden = rise * (1.0 - smoothstep(9.0, 30.0, a));
@@ -63,7 +65,7 @@ const AIR = `  float e = clamp((p.y - SHORE) / (1.0 - SHORE), 0.0, 1.0);
   }
   // Away from the sun the shadow of the earth rises dark blue from the horizon as the sun goes
   // down, with a pink belt over it where the last red light still reaches the air.
-  float edge_ = clamp((0.6 - a) / uTop * 2.2, 0.0, 0.3), belt = smoothstep(-7.5, -4.0, a) * (1.0 - smoothstep(0.0, 3.0, a)) * away;
+  float edge_ = clamp((0.6 - a) * DEGREE / (1.0 - SHORE), 0.0, 0.3), belt = smoothstep(-7.5, -4.0, a) * (1.0 - smoothstep(0.0, 3.0, a)) * away;
   c = screen_(c, vec3(0.95, 0.52, 0.60) * bell((e - edge_ - 0.10) / 0.10) * 0.26 * belt);
   c = mix(c, vec3(0.20, 0.28, 0.46) * grey(c) / 0.35, (1.0 - smoothstep(edge_ - 0.07, edge_ + 0.10, e)) * 0.5 * belt * smoothstep(0.5, 2.5, -a));
   }
@@ -94,7 +96,7 @@ const AIR = `  float e = clamp((p.y - SHORE) / (1.0 - SHORE), 0.0, 1.0);
   // The moon looks larger low down, where the air presses it flat as it does the sun. s is the place on its
   // face, 1 at its edge. It hides the stars behind it, also the part of it that is in shadow.
   vec2 l = (p - uLuna.xy) * vec2(uWide, 1.0);
-  float moonUp = (uLuna.y - SHORE) / (uCeil - SHORE) * uTop, lr = length(l), face = mix(0.042, 0.036, smoothstep(2.0, 24.0, moonUp));
+  float moonUp = degreesAt(uLuna.y), lr = length(l), face = mix(0.042, 0.036, smoothstep(2.0, 24.0, moonUp));
   vec2 s = l / face * vec2(1.0, mix(1.2, 1.0, smoothstep(0.0, 7.0, moonUp)));
   float on = (1.0 - smoothstep(1.0 - uPixel * 1.6 / face, 1.0, length(s))) * smoothstep(0.0, 0.02, p.y - SHORE) * (1.0 - uAir.w);
   // Its light comes from the part that is lit: share is how much that is, and off_ how far this is from it.
@@ -169,7 +171,7 @@ ${AIR}  shimmer = vec3(0.0);
 export const AHEAD = `vec3 sky(vec2 p, float soft) {
 ${AIR}  c = textureLod(uBack, HERE(p), 0.0).rgb;
   vec3 back = c;
-  c = clouds(c, p, q, e, near, golden, side, thin);
+  c = clouds(c, p, q, high_, near, golden, side, thin);
   // The moon behind the clouds. They are lit by it already: wool is what they give of their own light here, and
   // bare is how much of the sky behind them shows. The eye sees less of a cloud's light close to a lamp as bright as
   // the moon, so there it is held back, and the moon's face stands out from it.
@@ -199,7 +201,7 @@ ${AIR}  c = textureLod(uBack, HERE(p), 0.0).rgb;
   // sharp and a little red on the inside, fading outward, and broken where the cloud is.
   float icy = smoothstep(0.15, 0.5, uDeck.z) * (1.0 - smoothstep(0.25, 0.6, uDeck.x)) * (1.0 - smoothstep(0.4, 0.8, uDeck.y)) * (1.0 - wet);
   if (icy > 0.003) {
-    float ring = 22.0 / uTop * (uCeil - SHORE), patchy = 0.45 + 0.55 * smoothstep(0.25, 0.7, noise(q * 2.4 + vec2(uDeck.w * 0.01, 5.0)));
+    float ring = 22.0 * DEGREE, patchy = 0.45 + 0.55 * smoothstep(0.25, 0.7, noise(q * 2.4 + vec2(uDeck.w * 0.01, 5.0)));
     float off = (r - ring) / ring, far_ = (lr - ring) / ring;
     float sunny = smoothstep(2.0, 10.0, a) * 0.11;
     c = screen_(c, mix(vec3(1.0, 0.80, 0.66), vec3(0.90, 0.95, 1.0), smoothstep(-0.03, 0.06, off)) * (off < 0.0 ? bell(off / 0.035) : bell(off / 0.16)) * sunny * icy * patchy);
@@ -269,7 +271,7 @@ ${PEAKS}// How high over the far shore the three ridges stand that way, the fart
 // does the moon, and a hill as tall as a finger's width would take the last hour of the day away. What the sun is
 // hidden by is asked here too, so the two can't come apart.
 vec3 ridges(float t) {
-  return vec3(0.003 + 0.0145 * smoothstep(0.22, 0.8, hillR(t, 1.25, 40.0)), 0.002 + 0.0125 * smoothstep(0.22, 0.8, hillR(t, 2.1, 3.0)), 0.0015 + 0.0085 * smoothstep(0.25, 0.8, hillR(t, 2.9, 21.0))) * (uCeil - SHORE) / 0.57 * mix(1.0, smoothstep(0.026, 0.05, abs(t - 0.514)), 0.97) * mix(1.0, 0.3 * uPeak.x + 1.0 - uPeak.x, smoothstep(0.012, 0.03, t) * (1.0 - smoothstep(0.07, 0.088, t)));
+  return vec3(0.003 + 0.0145 * smoothstep(0.22, 0.8, hillR(t, 1.25, 40.0)), 0.002 + 0.0125 * smoothstep(0.22, 0.8, hillR(t, 2.1, 3.0)), 0.0015 + 0.0085 * smoothstep(0.25, 0.8, hillR(t, 2.9, 21.0))) * mix(1.0, smoothstep(0.026, 0.05, abs(t - 0.514)), 0.97) * mix(1.0, 0.3 * uPeak.x + 1.0 - uPeak.x, smoothstep(0.012, 0.03, t) * (1.0 - smoothstep(0.07, 0.088, t)));
 }
 ${WOODS}vec3 far(vec2 p, vec4 rock) {
 ${AIR}  c = textureLod(uClear, HERE(p), 0.0).rgb;

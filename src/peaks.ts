@@ -3,9 +3,10 @@
  *  to them, so what is seen of them is one picture for good, which way every slope leans, how deep every gully is and how
  *  far off it stands, and the shader has only the light to lay on it. */
 
-/** Picture heights once round the horizon, as `ROUND` in the scene. A height so many picture heights up is as many
- *  parts of its distance high, by `FLAT`. */
-const ROUND = 6.4, FLAT = ROUND / (2 * Math.PI);
+import { DEGREE, ROUND } from "./stand.js";
+
+/** A height so many picture heights up is as many parts of its distance high, by this. */
+const FLAT = ROUND / (2 * Math.PI);
 
 /** A corner of a ridge as it is seen: along the horizon from the middle of its strip, up from the horizon, both in picture heights,
  *  and how many kilometres off it stands. */
@@ -238,19 +239,20 @@ export function lowestSun(lat: number, from: number): number {
   const f = lat * rad, c = Math.cos(f) * Math.cos(from * rad), R = Math.hypot(Math.sin(f), c), dec = Math.sin(23.44 * rad) * (from < 90 ? 1 : -1);
   return (Math.asin(clamp(dec / R, -1, 1)) - Math.atan2(c, Math.sin(f))) / rad;
 }
-/** Where a height of the sun is in the picture, up from the horizon, with the midsummer sun at 0.93. */
-export const upOf = (a: number, lat: number) => ((a + 0.833) / (90 - Math.max(0, Math.abs(lat) - 23.44))) * 0.57;
+/** How much room there is under the sun for what stands there, up from the horizon, when it is `a` degrees up. It is never more than how high
+ *  the sun is seen, and in most places less: the mountains keep the size they were given and leave some sky over them. */
+const roomUnder = (a: number, lat: number) => (a + 0.833) * Math.min(DEGREE, 0.57 / (90 - Math.max(0, Math.abs(lat) - 23.44)));
 /** How tall the mountains stand at a latitude, as a part of what they are drawn: the wall to the right of north, what is to the left of
  *  it, and the mountain in the south, as far as it stands over `LOW`, and last where the range
  *  goes on to the right of the wall, which the summer sunrise reaches first. After them the fjäll in the east, which stands in the far north
  *  only: further south the sunrise is there on every day of the year, and is left open. Where the noon sun stands in the north they stay under its path. In the far north the summer sun comes
  *  down over the left ones, so those are not there; the wall is, and the sun goes behind it for a while after midnight. */
 export function peaksAt(lat: number): [wall: number, left: number, south: number, right: number, east: number] {
-  const north = Math.abs(lat) < 50 || lat < 0 ? clamp((upOf(lowestSun(lat, 14), lat) - 0.06) / 0.262) : 1;
+  const north = Math.abs(lat) < 50 || lat < 0 ? clamp((roomUnder(lowestSun(lat, 14), lat) - 0.06) / 0.262) : 1;
   // Where it is warm all year they are hills with a forest on them.
   const warm = 1 - 0.6 * (1 - step(35, 37, Math.abs(lat))), left = lat > 0 ? 1 - step(61, 61.8, lat) : 1;
   // What is in the south stands right under the path of the lowest noon sun.
-  const south = lat > -60 ? clamp((upOf(lowestSun(lat, 170), lat) - 0.0288 - LOW) / 0.082, 0.03, 1) : 0.03;
+  const south = lat > -60 ? clamp((roomUnder(lowestSun(lat, 170), lat) - 0.0288 - LOW) / 0.082, 0.03, 1) : 0.03;
   return [Math.min(north, warm), Math.min(north, warm) * left, lat < 0 ? Math.min(1, south) : south, Math.min(north, warm) * (lat > 0 ? 1 - step(59.8, 60.8, lat) : 1), step(61.5, 66.5, lat)];
 }
 

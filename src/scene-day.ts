@@ -25,7 +25,7 @@ import { GROWN_TREES } from "./trees.js";
  *  against the sky, as a height. */
 const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
-${FRAME}uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
+${FRAME}uniform float uMinute, uTime, uWide, uPath, uPixel;
 ${SWING}
 // uShut: how much of the sun the mountains cover, from its middle to the middle of what is left of it, and how much of the moon they
 // cover. uAgainst is how much the sun's light comes from behind something tall.
@@ -68,14 +68,18 @@ float a, day, dark, lights, K, edge, veil;
 float hidden = 0.0;
 vec2 sun;
 
-float heightOf(float a) { return SHORE + (a + 0.833) / uTop * (uCeil - SHORE); }
+// Once round the horizon is ROUND picture heights, and a degree up is as far as a degree to the side: DEGREE. So everything in
+// the sky stands as high over the shore as it does out of doors.
+const float ROUND = 6.4, DEGREE = ROUND / 360.0;
+float heightOf(float a) { return SHORE + (a + 0.833) * DEGREE; }
+// How many degrees over the horizon a height in the picture is.
+float degreesAt(float y) { return (y - SHORE) / DEGREE; }
 // The camera turns to follow the sun. uLook is the way it faces, in picture heights round the
 // horizon from north through east, and it goes on past a whole turn instead of starting again at 0, so
-// what drifts (water, clouds, rain) never jumps. ROUND picture heights are once round.
+// what drifts (water, clouds, rain) never jumps.
 uniform float uLook;
 // How far the wind has carried the waves over the lake, east and north.
 uniform vec2 uWave;
-const float ROUND = 6.4;
 // The way one looks at x across the picture, 0 to 1 round the horizon from north through east.
 float turnAt(float x) { return fract(uLook / ROUND + (x - 0.5) * uWide / ROUND); }
 // Where across the picture, 0 to 1, a thing is that stands that way, the nearest way round.
@@ -883,7 +887,8 @@ float castBy(vec2 lamp, vec2 p) {
 // What the eye sees where a lamp in the sky stands: its light past the clouds and the hills in front of it. One
 // that stands outside the picture is taken to shine.
 vec3 seenAt(vec2 lamp) {
-  float in_ = (1.0 - smoothstep(0.47, 0.5, abs(lamp.x - 0.5))) * (1.0 - smoothstep(0.96, 0.99, lamp.y));
+  vec2 at_ = onSheet(lamp);
+  float in_ = (1.0 - smoothstep(0.47, 0.5, abs(at_.x - 0.5))) * (1.0 - smoothstep(0.96, 0.99, at_.y));
   return in_ <= 0.0 ? vec3(1.0) : mix(vec3(1.0), textureLod(uSky, WHOLE(lamp), 4.0 - uFar).rgb, in_);
 }
 // How open a place is, past what stands on the headland.
@@ -1008,7 +1013,7 @@ void main() {
   if (eye.y - SHORE < 0.14) edge = uPixel * (1.0 + soft * 4.0);
   // Birds fly in front of the sky and the far shore, and still water mirrors them. They are a picture
   // of their own, which is empty when none are in sight.
-  vec4 fowl = textureLod(uFowl, look_.xy, 0.0) * (water ? 0.7 * mirror * (1.0 - 0.7 * ruffle) : 1.0) * step(abs(eye.y - 0.5), 0.5);
+  vec4 fowl = textureLod(uFowl, look_.xy, 0.0) * (water ? 0.7 * mirror * (1.0 - 0.7 * ruffle) : 1.0) * step(0.0, eye.y);
   c = c * (1.0 - fowl.a) + fowl.rgb;
   shimmer = vec3(0.0);
   if (water && lights > 0.0) {

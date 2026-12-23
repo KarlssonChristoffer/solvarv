@@ -84,7 +84,7 @@ vec4 isles(vec2 at) {
   // The light comes from the sun, or by night from the moon. The way to it is across, up and toward the eye.
   bool bySun = a > -4.0;
   vec2 lamp = bySun ? sun : uLuna.xy;
-  float up_ = radians(max((lamp.y - SHORE) / (uCeil - SHORE) * uTop, 0.0)), aside = (lamp.x - at.x) * uWide / ROUND * TAU;
+  float up_ = radians(max(degreesAt(lamp.y), 0.0)), aside = (lamp.x - at.x) * uWide / ROUND * TAU;
   vec3 way = vec3(sin(aside) * cos(up_), sin(up_), -cos(aside) * cos(up_));
   float lowSun = smoothstep(-1.5, 0.5, a) * (1.0 - smoothstep(9.0, 26.0, a)) * (1.0 - 0.8 * hidden) * (1.0 - 0.85 * veil);
   vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.80, 0.86, 0.96), 0.65) * uLuna.z * (1.0 - day) * (1.0 - 0.8 * veil), beam = key + silver * 1.7;
