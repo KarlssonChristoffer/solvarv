@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import * as scenes from "../src/scene-day";
 import { FEN, NEST } from "../src/scene-fen";
 import { WILD } from "../src/scene-wild";
+import { FROST } from "../src/scene-frost";
 import { SWIMMERS } from "../src/scene-swim";
 import { COAT } from "../src/scene-coat";
 
@@ -66,6 +67,25 @@ test("the birds on the lake have their feathers close up only, also in the water
   }
   expect(plain).toContain("seen_ * (1.0 - closer)");
   expect(fine).toContain("seen_ * closer");
+});
+
+test("the fox has its fur close up only, and none of it is in the program of the birds", () => {
+  const frost = block(FROST, "vec4 frost(vec2 at) "), fine = block(frost, "if (closer > 0.0) "), plain = block(frost, "if (closer < 1.0) ");
+  expect(frost).toContain("closer = close_up()");
+  expect(fine).toContain("reynard(one_, q, ");
+  expect(frost.replace(fine, "")).not.toContain("reynard(");
+  expect(plain).toContain("fox(one_, q, cos(F.w), G.z * uSwimC[i], G.y);");
+  expect(frost.replace(plain, "")).not.toMatch(/\bfox\(/);
+  expect(plain).toContain("one_.a * G.w * (1.0 - closer)");
+  expect(SWIMMERS).not.toContain("reynard");
+});
+
+test("a foot of the fox that is on the snow goes back under it while the fox goes on", () => {
+  const [, far_] = /swing = ([\d.]+) \* sin\(phase\) \* go/.exec(FROST)!.map(Number);
+  expect(FROST).toMatch(/lift = [\d.]+ \* max\(0\.0, cos\(phase\)\) \* go/);
+  // Where it is down, cos(phase) is below 0 and sin(phase) gets smaller, so the foot goes back. In half a stride of 0.72 m it is to go 0.36 m at most.
+  expect(2 * far_!).toBeGreaterThan(0.2);
+  expect(2 * far_!).toBeLessThanOrEqual(0.36);
 });
 
 test("the lit side of the animals does not leap over when the sun or the moon goes round behind the camera", () => {

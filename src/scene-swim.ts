@@ -2,6 +2,95 @@ import { COAT } from "./scene-coat.js";
 /** As many that swim are drawn at once at most. */
 export const SWIMS = 12;
 
+/** What the animals on the lake and on its ice share close up: the way one goes, where a part of it is in the picture, and its eyes. */
+const BODY = `// Close up the animals are round. face_ is the way one goes: how much of it is to the right, and how much is away from one. body_ puts a place on
+// the animal in the picture: so far forward, so far to its right, and so high.
+vec2 face_;
+vec2 body_(float f, float r, float h) { return vec2(f * face_.x + r * face_.y, h); }
+// The way the surface there is turned as the bird itself has it: forward, to its right, and up. head is the way it looks.
+vec3 own_(vec2 head) { return vec3(nap_.x * head.x - nap_.z * head.y, nap_.x * head.y + nap_.z * head.x, nap_.y); }
+float ink_(float d) { return clamp(0.5 - d / lap, 0.0, 1.0); }
+// The eye that is turned to one, at e forward, to the side and up from the middle of the head, which looks toward head.
+void gaze(inout vec4 c, vec2 q, vec2 head, vec3 e, float size, vec3 iris, float pupil, inout float glint) {
+  float k = abs(head.x) > 0.35 ? sign(head.x) : sign(q.x * head.y + 1e-5);
+  vec2 v = q - vec2(e.x * head.x + k * e.y * head.y, e.z);
+  float seen_ = k * e.y * head.x - e.x * head.y, d = length(v / vec2(0.45 + 0.55 * abs(head.x), 1.0)), on = smoothstep(0.0, 0.012, seen_) * c.a;
+  lay(c, vec3(0.012), ink_(d - size * 1.2) * on);
+  lay(c, iris, ink_(d - size) * on);
+  lay(c, vec3(0.004), ink_(d - size * pupil) * on);
+  glint = max(glint, ink_(length(v - size * vec2(0.25, 0.4)) - size * 0.3) * on);
+}
+`;
+/** The fox on the ice close up, for the program of the frozen lake, which has the first part of SWIMMERS and not the birds themselves. */
+export const REYNARD = COAT + BODY + `// The fox close up, in its winter coat: a deep red back, white from its cheeks to its belly, black stockings and ears, and a brush as long as itself
+// nearly. In metres from under its middle. gait is how far it is in its stride, and go is 1 while it trots.
+void reynard(inout vec4 c, vec2 q, float gait, float go, float down, inout float glint) {
+  float o = face_.x, k = step(0.0, o) * 2.0 - 1.0, S_ = 62.0, u = q.x / max(abs(o), 0.35) * k;
+  // Its hair lies back along it, and stands out a little at the edge.
+  float hair = noise(vec2(u * 30.0 + q.y * 40.0, q.y * 150.0 - u * 26.0)) - 0.5, clump = noise(vec2(u * 9.0 + q.y * 12.0, q.y * 42.0 - u * 8.0)) - 0.5, rough = 0.009 * hair;
+  float bob = 0.008 * go * cos(gait * 2.0), dig = down * (1.0 - go) * sin(uTime * 13.0) * step(0.2, fract(uTime * 0.31));
+  vec3 red = vec3(0.56, 0.235, 0.085) * (1.0 + 0.5 * hair + 0.2 * clump), white_ = vec3(0.84, 0.81, 0.76) * (1.0 + 0.2 * hair), sock = vec3(0.045, 0.036, 0.034) * (1.0 + 0.6 * hair);
+  q.y -= bob;
+  // It looks round while it stands, and ahead while it trots. With its nose down it does neither.
+  float turn_ = (1.0 - down) * mix(0.9, 0.3, go) * mood_(2.3, 6.0), ho = cos(turn_), hs = sin(turn_);
+  vec2 head = vec2(o * ho - face_.y * hs, face_.y * ho + o * hs), h = mix(body_(0.385, 0.0, 0.468), body_(0.44, 0.0, 0.183), down);
+  vec2 nod = normalize(vec2(1.0, mix(-0.24, -1.35, down))), snout = vec2(head.x * nod.x, nod.y - 0.12 * max(-head.y, 0.0)), tip = h + snout * 0.15;
+  // The brush, straight out behind while it trots and lower while it stands.
+  vec2 t0 = body_(-0.26, 0.0, 0.345), t1 = body_(-0.48, 0.02 * sin(gait), mix(0.22, 0.3, go) + 0.012 * sin(gait + 1.0)), t2 = body_(-0.76, 0.05 * sin(gait - 0.8), mix(0.09, 0.27, go) + 0.02 * sin(gait));
+  flesh(q, t0, t1, vec2(0.038, 0.076), S_);
+  flesh(q, t1, t2, vec2(0.078, 0.022), S_);
+  float end_ = smoothstep(-0.61, -0.64, u + 0.05 * hair + 0.03 * clump);
+  skin_(c, mix(red * (0.92 - 0.5 * smoothstep(0.25, 0.0, abs(u + 0.4) + 0.4 * clump) * smoothstep(0.32, 0.36, q.y)), white_, end_), S_, rough * 1.8, lap);
+  // Four legs, those on the far side first. Those across from each other go together, and a foot on the snow stays where it is while the body goes on.
+  for (int j = 0; j < 4; j++) {
+    float n = float(j), near_ = step(1.5, n), fore = mod(n, 2.0), way = (near_ * 2.0 - 1.0) * k, phase = gait + 3.1416 * abs(near_ - fore), swing = 0.135 * sin(phase) * go, lift = 0.062 * max(0.0, cos(phase)) * go;
+    if (near_ > 0.5 && fore < 0.5) {
+      // The body lies between them.
+      flesh(q, body_(-0.19, 0.0, 0.35), body_(0.16, 0.0, 0.345 - 0.03 * down), vec2(0.088, 0.1), S_);
+      flesh(q, body_(0.17, 0.0, 0.35 - 0.04 * down), h - vec2(0.0, 0.02), vec2(0.105, 0.062), S_);
+      // White goes down its throat and over its breast. How far under the middle of its neck a place is says where that begins.
+      vec2 neck = along_(q, body_(0.17, 0.0, 0.35 - 0.04 * down), h);
+      float low_ = smoothstep(0.31, 0.265, q.y + 0.05 * clump - 0.05 * smoothstep(0.1, 0.3, u)), bib = smoothstep(-0.02, 0.05, neck.x + 0.03 * clump) * smoothstep(-0.004, -0.024, neck.y * k + 0.02 * hair - 0.03 * max(-face_.y, 0.0));
+      skin_(c, mix(mix(red, vec3(0.4, 0.3, 0.23) * (1.0 + 0.5 * hair), 0.55 * smoothstep(0.38, 0.3, q.y + 0.06 * clump) * smoothstep(0.2, -0.1, u)), white_, max(low_ * 0.8, bib)), S_, rough, lap);
+    }
+    vec2 top_ = body_(mix(-0.185, 0.185, fore), 0.045 * way, mix(0.32, 0.29, fore)), foot = body_(mix(-0.2, 0.2, fore) + swing + 0.03 * fore * near_ * dig, 0.045 * way, 0.016 + lift + 0.02 * max(0.0, dig) * fore * near_);
+    vec2 knee = mix(top_, foot, mix(0.52, 0.5, fore)) + vec2(o * mix(-0.055, 0.012 + 0.5 * lift, fore), 0.012 + 0.25 * lift);
+    flesh(q, top_, knee, mix(vec2(0.068, 0.023), vec2(0.045, 0.021), fore), 90.0);
+    flesh(q, knee, foot, vec2(0.018, 0.0145), 90.0);
+    flesh(q, foot, foot + vec2(0.024 * o, -0.002), vec2(0.0175, 0.013), 90.0);
+    vec4 leg = vec4(0.0);
+    vec3 n_ = nap_;
+    float black = smoothstep(0.215, 0.165, q.y + 0.05 * hair - 0.4 * lift);
+    skin_(leg, mix(red * 0.95, sock, black) * mix(0.62, 1.0, near_), 90.0, rough * 0.5, lap);
+    // At the top it goes over into the body, and the foot is a little way down in the snow.
+    float on = leg.a * mix(1.0, smoothstep(0.37, 0.27, q.y), near_) * smoothstep(-0.004, 0.012, q.y + bob - 0.5 * lift + 0.012 * hair);
+    nap_ = mix(n_, nap_, on);
+    lay(c, leg.rgb / max(leg.a, 1e-4), on);
+  }
+  // Ears that stand up, black behind, with pale hair in them when they are turned to one.
+  vec2 up_ = normalize(vec2(-snout.y * k * 0.35, 1.0)), at = h + up_ * 0.036 - head * vec2(0.022, 0.0), side = vec2(head.y * 0.034, 0.0);
+  float ear = min(rod(q, at + side, at + side * 1.55 + up_ * 0.085, vec2(0.031, 0.003)), rod(q, at - side, at - side * 1.55 + up_ * 0.085, vec2(0.031, 0.003))) + rough * 0.4;
+  float open_ = min(rod(q, at + side + up_ * 0.01, at + side * 1.5 + up_ * 0.066, vec2(0.018, 0.002)), rod(q, at - side + up_ * 0.01, at - side * 1.5 + up_ * 0.066, vec2(0.018, 0.002)));
+  float facing = smoothstep(0.35, -0.3, head.y);
+  nap_ = mix(nap_, vec3(0.0, 0.35, 0.9), ink_(ear));
+  lay(c, mix(sock * 1.2, red * 0.9, facing * 0.65), ink_(ear));
+  lay(c, mix(sock, white_ * 0.62, facing), ink_(open_) * facing * c.a);
+  // The head: broad over the cheeks, with a narrow muzzle and a black nose.
+  flesh(q, h - snout * 0.012, h + snout * 0.03, vec2(0.066, 0.054), 100.0);
+  flesh(q, h + snout * 0.035, tip, vec2(0.036, 0.0145), 100.0);
+  vec2 a = q - h, across_ = vec2(-snout.y, snout.x) * sign(head.x + 1e-4) / max(length(snout), 0.3);
+  float fwd = dot(a, snout) / max(dot(snout, snout), 0.12), rise = dot(a, across_), pale = smoothstep(0.006, -0.008, rise + 0.012 * smoothstep(0.03, 0.12, fwd) - 0.02 * smoothstep(0.0, -0.05, fwd) + 0.012 * hair);
+  vec3 stuff = mix(red * (1.02 - 0.25 * smoothstep(0.03, 0.13, fwd)), white_, pale);
+  // A dark line from the corner of the eye down to the muzzle, and the mouth under it.
+  stuff *= 1.0 - 0.6 * exp(-pow((rise - 0.004 + 0.1 * (fwd - 0.05)) / 0.006, 2.0)) * smoothstep(0.045, 0.06, fwd) * smoothstep(0.12, 0.1, fwd);
+  stuff *= 1.0 - 0.75 * exp(-pow((rise + 0.0125) / 0.0024, 2.0)) * smoothstep(0.06, 0.08, fwd);
+  skin_(c, stuff, 100.0, rough * 0.5, lap);
+  lay(c, vec3(0.014), ink_(blob(q, tip + across_ * 0.004, vec2(0.0145, 0.0125))));
+  // Whiskers are too fine to be seen from any further off.
+  gaze(c, a, head, vec3(0.044, 0.034, mix(0.014, 0.004, down)), 0.0098, vec3(0.62, 0.33, 0.06), 0.45, glint);
+}
+`;
+
 /** The birds that swim on the lake, as `swimmers.ts` places them, with their mirror images and the waves they leave. All of them are
  *  lower than one's own eyes, so all of it lies under the horizon.
  *  uSwimA: across and up in the picture where it meets the water, in picture heights, how long a metre is there, and the way it swims.
@@ -62,24 +151,7 @@ void duck(inout vec4 c, vec2 q, float o, float hen) {
   mark(c, vec3(0.95), max(blob(q, vec2(0.235 * o, 0.185), vec2(0.022)), hen - 0.5));
   ink(c, vec3(0.05), rod(q, vec2(0.24 * o, 0.19), vec2(0.3 * o, 0.18), vec2(0.022, 0.01)));
 }
-${COAT}// Close up the birds are round. face_ is the way one swims: how much of it is to the right, and how much is away from one. body_ puts a place on
-// the bird in the picture: so far forward, so far to its right, and so high.
-vec2 face_;
-vec2 body_(float f, float r, float h) { return vec2(f * face_.x + r * face_.y, h); }
-// The way the surface there is turned as the bird itself has it: forward, to its right, and up. head is the way it looks.
-vec3 own_(vec2 head) { return vec3(nap_.x * head.x - nap_.z * head.y, nap_.x * head.y + nap_.z * head.x, nap_.y); }
-float ink_(float d) { return clamp(0.5 - d / lap, 0.0, 1.0); }
-// The eye that is turned to one, at e forward, to the side and up from the middle of the head, which looks toward head.
-void gaze(inout vec4 c, vec2 q, vec2 head, vec3 e, float size, vec3 iris, float pupil, inout float glint) {
-  float k = abs(head.x) > 0.35 ? sign(head.x) : sign(q.x * head.y + 1e-5);
-  vec2 v = q - vec2(e.x * head.x + k * e.y * head.y, e.z);
-  float seen_ = k * e.y * head.x - e.x * head.y, d = length(v / vec2(0.45 + 0.55 * abs(head.x), 1.0)), on = smoothstep(0.0, 0.012, seen_) * c.a;
-  lay(c, vec3(0.012), ink_(d - size * 1.2) * on);
-  lay(c, iris, ink_(d - size) * on);
-  lay(c, vec3(0.004), ink_(d - size * pupil) * on);
-  glint = max(glint, ink_(length(v - size * vec2(0.25, 0.4)) - size * 0.3) * on);
-}
-// A whooper swan, or one of its young. In metres from the middle of it at the water.
+${COAT}${BODY}// A whooper swan, or one of its young. In metres from the middle of it at the water.
 void cob(inout vec4 c, vec2 q, float down, float young, float salt, inout float glint) {
   float o = face_.x, k = step(0.0, o) * 2.0 - 1.0, S_ = 52.0, fine_ = smoothstep(0.03, 0.011, lap) * (1.0 - young), up_ = 1.0 - smoothstep(0.0, 0.3, down);
   float ruffle = now_(29.0, salt, 0.4, 0.08) * sin(uTime * 31.0), wag = 0.02 * now_(13.0, salt + 2.0, 0.5, 0.14) * sin(uTime * 21.0), fuzz = young * 0.012 * (noise(q * vec2(70.0, 55.0)) - 0.5);
