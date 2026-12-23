@@ -8,7 +8,7 @@
 const PLACES = `const vec3 FIRE = vec3(HEARTH_X * 1.7, 0.0, 1.73) / HEARTH_DEEP, PINE_A = vec3(CAMP_X * 1.7, 0.0, 1.73) / CAMP_DEEP, PINE_B = vec3((CAMP_X + CAMP_SPAN) * 1.7, 0.0, 1.73) / CAMP_DEEP;
 // How strong the fire's light is that far from it, in metres.
 float band(float x, float n) { float q = x * n, f = fract(q); return (floor(q) + smoothstep(0.42, 0.58, f)) / n; }
-float reach(float d) { return 3.1 / (1.0 + d * d / 6.5); }
+float reach(float d) { return 4.4 / (1.0 + d * d / 4.6); }
 // Light from the fire is never cut off at white: it only comes nearer and nearer to it.
 vec3 soft(vec3 c) { return 1.0 - exp(-c * 1.15); }
 `;
@@ -367,7 +367,7 @@ void main() {
   open_ = mix(1.0, open_, smoothstep(0.2, 0.4, strong));
 
   float facing = clamp((dot(n, toLamp) + wrap) / (1.0 + wrap), 0.0, 1.0);
-  if (thing) facing = 0.12 + 0.88 * band(facing, 3.0);
+  if (thing) facing = 0.05 + 0.95 * mix(facing, band(facing, 3.0), 0.25);
   vec4 c = vec4(0.0);
   if (thing) {
     float side = 0.5 + 0.5 * n.y, sunny = max(dot(n, normalize(vec3((sun.x - vAt.x) * uWide, max(sin(radians(a)), 0.0), 0.7))), 0.0);
@@ -384,10 +384,10 @@ void main() {
   } else if (onTree < 0.5) {
     // Only its light, to lay on the ground that is drawn there, and the dark close by what stands on it.
     float shade_ = 0.55 * (1.0 - close_) * smoothstep(2.4, 1.9, length(vec2(at.x - clamp(at.x, FIRE.x - 3.4, FIRE.x + 2.5), (at.z - FIRE.z - 1.0) * 0.6)));
-    float pool = reach(far_) * 0.55; pool = band(sqrt(clamp(pool + 0.10 * (noise(at.xz * vec2(1.6, 2.6)) - 0.5), 0.0, 1.0)), 5.0);
+    float pool = reach(far_) * 0.55;
     // Out from the trodden ground it falls on what grows there, in that one's own colours.
     stuff = mix(mix(vec3(0.33, 0.22, 0.13), min(home_.rgb / max(home_.a, 0.05) / hues, vec3(0.6)) * 1.25, smoothstep(2.0, 3.0, length(at.xz - FIRE.xz))), vec3(0.88, 0.9, 0.94), uYear.x);
-    vec3 more = stuff * flame * pool * pool / 0.55 * mix(facing, 1.0, 0.12) * (0.06 + 0.94 * open_) * (2.7 - 1.6 * uYear.x);
+    vec3 more = stuff * flame * pool * mix(facing, 1.0, 0.12) * (0.06 + 0.94 * open_) * (2.7 - 1.6 * uYear.x);
     c = vec4(soft(more + glow), shade_) * home_.a * (1.0 - fore_.a);
   } else {
     // How a tree takes the light is read from how it is drawn: what is lighter than the place next to
@@ -615,7 +615,7 @@ void main() {
   // The fire, by the place in metres from the middle of it. Above the plants and away from it there is nothing to add.
   float metre = HEARTH_DEEP / 1.7;
   vec2 f = vec2(X0 + asideOf(HEARTH_DEEP) - HEARTH_X, vAt.y - SHORE + HEARTH_DEEP * (1.0 + uHead.y * HEAD_UP)) / metre;
-  bool by_fire = abs(f.x) < 4.5 && f.y > -1.5 && f.y < 6.5;
+  bool by_fire = abs(f.x) < 5.0 && f.y > -2.5 && f.y < 7.0;
   if (vAt.y >= SHORE + 0.05 && !by_fire) return;
   hidden = textureLod(uSky, vec2(0.5, SHORE + HIDDEN_AT), 0.0).a;
   light();
@@ -706,65 +706,8 @@ void main() {
   if (!laid) c = vec4(c.rgb * (1.0 - camp_.a) + camp_.rgb, 1.0 - (1.0 - c.a) * (1.0 - camp_.a));
 
   if (by_fire) {
-    float burn = 1.0 - 0.45 * uFall.x, blow = uFall.w * gustAt(HEARTH_X - uLook);
-    // Smoke: it rolls up, widens and goes with the wind, lit from under by the flames.
-    float rise = max(f.y - 0.5, 0.0) / 5.0;
-    float drift = f.x - blow * 4.0 * rise * rise - uFall.w * uFall.z * 1.5 * rise - 0.55 * rise * (noise(vec2(f.y * 0.8 - steadily(55.0), 2.0)) - 0.5) * 2.0;
-    if (rise > 0.0 && rise < 1.0) {
-      vec2 s = vec2(drift * 2.0, f.y * 1.1 - steadily(85.0));
-      s += (noise(s * 1.1 + 5.0) - 0.5) * 1.1;
-      float puff = noise(s) * 0.6 + noise(s * 2.3 + 9.0) * 0.4;
-      float thick = bell(drift / (0.16 + 1.0 * rise)) * smoothstep(0.02, 0.16, rise) * (1.0 - smoothstep(0.35, 1.0, rise)) * smoothstep(0.3, 0.75, puff);
-      c = mix(c, vec4(lit(vec3(0.6), 0.45) + flame * 0.55 * exp(-rise * 5.0), 1.0), thick * (0.34 + 0.12 * day) * (0.7 + 0.5 * uFall.x));
-    }
-    // The flames: two sheets of them, one behind the other. Each is a body of hot gas that is pulled
-    // up in tongues, that are torn off at their tips. The noise runs up through it, faster than it bends.
-    // A hard wind lays them over, the way it bends the trees, even when it blows mostly toward the eye.
-    float lean = (uFall.w < 0.0 ? -1.0 : 1.0) * min(1.0, max(abs(uFall.w), 0.35) * gustAt(HEARTH_X - uLook));
-    if (abs(f.x - lean * 0.6) < 1.3 && f.y > 0.0 && f.y < 2.1) for (int i = 0; i < 2; i++) {
-      float n = float(i), tall = (1.55 - 0.3 * n) * burn * (1.0 - 0.3 * abs(lean)) * (0.9 + 0.2 * noise(vec2(steadily(170.0), 21.0 + 9.0 * n))), h = f.y / tall;
-      vec2 q = vec2(f.x - (0.1 * n - 0.05) - lean * (0.45 * min(h, 1.3) + 0.5 * min(h * h, 1.7)), f.y);
-      q.x += (noise(vec2(q.x * 2.2 + 13.0 * n, q.y * 2.1 - steadily(250.0 + 40.0 * n))) - 0.5) * 0.66 * smoothstep(0.05, 0.9, h);
-      // The coarse tear is nearly as tall as it is wide, so that a tip is pinched through and goes up alone.
-      float lick = noise(vec2(q.x * 7.5 + 31.0 * n, q.y * 3.4 - steadily(470.0 + 60.0 * n))), curl = noise(vec2(q.x * 15.0 - 7.0 * n, q.y * 6.5 - steadily(750.0)));
-      float wide = 0.36 * pow(max(1.0 - 0.85 * h, 0.0), 0.7) * (0.6 + 0.75 * smoothstep(0.0, 0.25, h));
-      float hot = 1.0 - abs(q.x) / max(wide, 0.03) - (1.0 - lick * 0.7 - curl * 0.3) * (0.4 + 1.95 * h) + 0.22 * (1.0 - h);
-      // Nothing is left far above the fire, or it would stand there as a thin bright thread.
-      hot = (hot - smoothstep(0.8, 1.12, h)) * smoothstep(0.04, 0.26, f.y + 0.16 * lick - 0.1 * abs(f.x));
-      float on = smoothstep(0.03, 0.08, hot);
-      // Gold only deep inside and low down: the edges and the tips are orange and red.
-      float heat = band(clamp(hot * 1.4 + 0.27 - 0.5 * h - 0.12 * n + (lick - 0.55) * 0.3, 0.0, 1.0), 3.0);
-      vec3 gas = mix(vec3(0.72, 0.09, 0.012), vec3(1.0, 0.33, 0.025), smoothstep(0.02, 0.24, heat));
-      gas = mix(gas, vec3(1.0, 0.68, 0.13), smoothstep(0.24, 0.55, heat));
-      gas = mix(gas, vec3(1.0, 0.93, 0.66), smoothstep(0.62, 0.98, heat));
-      // A little blue where the gas has just caught fire, low at the sides.
-      gas = mix(gas, vec3(0.25, 0.3, 0.75), 0.18 * (1.0 - smoothstep(0.1, 0.3, f.y)) * (1.0 - smoothstep(0.1, 0.4, heat)));
-      // At the root it is thin, and the logs show through it.
-      float thick = smoothstep(0.02, 0.5, f.y);
-      on *= 0.45 + 0.55 * thick;
-      c = vec4(c.rgb * (1.0 - on * (0.45 + 0.43 * thick)) + gas * on, 1.0 - (1.0 - c.a) * (1.0 - on * (0.5 + 0.5 * thick)));
-    }
-    // Embers breathe among the logs under the flames.
-    float coals = bell(f.x / 0.3) * bell((f.y - 0.09) / 0.07);
-    if (coals > 0.02) c.rgb += vec3(1.0, 0.3, 0.035) * coals * smoothstep(0.42, 0.8, noise(vec2(f.x * 17.0, f.y * 11.0 + steadily(60.0)))) * burn * (1.0 - 0.6 * day);
-    // Sparks go up with the heat in bursts, as when a log gives way, swing about, and cool from
-    // yellow to red. Each of four bunches has its own time, and some of its turns are nearly empty.
-    float dusk = 1.0 - 0.75 * day;
-    if (abs(f.x - blow * 1.5) < 2.0 && f.y < 4.2) for (int i = 0; i < 20; i++) {
-      float n = float(i), bunch = mod(n, 4.0), when_ = uTime * (0.27 + 0.055 * bunch) + bunch * 0.29 + 0.17 * fract(n * 0.618), turn_ = mod(floor(when_), 512.0), age = fract(when_), h = hash(vec2(n, turn_)), much = hash(vec2(bunch + 40.0, turn_));
-      if (h > 0.08 + 0.9 * much * much) continue;
-      float fast = fract(h * 29.0), up_ = (1.3 + 2.8 * fast) * age * (1.35 - 0.35 * age), swing = (fract(h * 53.0) - 0.5);
-      vec2 way_ = vec2(swing * 0.9 * age + 0.13 * sin(age * 9.0 + h * 40.0) * age + blow * 1.6 * age * age, 0.35 + up_);
-      vec2 o = f - way_;
-      // Each is a short streak along the way it goes.
-      o.x -= o.y * (swing * 0.5 + 0.35 * cos(age * 9.0 + h * 40.0) * age + blow * age);
-      float size_ = max(0.011, uPixel / metre * 0.75);
-      float dot_ = exp(-(o.x * o.x + o.y * o.y * 0.34) / (size_ * size_)) + 0.05 * exp(-dot(o, o) / 0.012);
-      c.rgb += mix(vec3(1.0, 0.72, 0.3), vec3(0.9, 0.2, 0.03), smoothstep(0.15, 0.8, age)) * dot_ * (1.0 - age) * smoothstep(0.0, 0.08, age) * 1.7 * burn * dusk;
-    }
-    // The air round it glows, further out where there is something in the air.
-    float r = length(f - vec2(0.0, 0.55)), haze = clamp(uKind.w + 0.6 * uFall.x + 0.6 * uFall.y, 0.0, 1.0);
-    c.rgb += flame * (0.3 * exp(-r * r * 1.7) + (0.055 + 0.13 * haze) * exp(-r * 0.85) * smoothstep(4.5, 2.5, r));
+    vec4 fire_ = textureLod(uBlaze, vAt, 0.0);
+    c = vec4(c.rgb * (1.0 - fire_.a) + fire_.rgb, 1.0 - (1.0 - c.a) * (1.0 - fire_.a));
   }
   oColour = c;
 }

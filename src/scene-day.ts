@@ -1,6 +1,7 @@
 import { INKS, NOISE, SKY, SUN, SWING } from "./gl.js";
 import { CURTAINS } from "./lights.js";
 import { CAMP as CAMPED, GROVE as GROWN } from "./scene-camp.js";
+import { FIRE } from "./scene-fire.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL, FLAKES } from "./scene-fall.js";
 import { ISLES, ISLES_AT, ISLES_REACH } from "./scene-islets.js";
@@ -31,7 +32,7 @@ uniform vec4 uShut; uniform float uAgainst;
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
 uniform vec3 uGusts; uniform float uFlakes[${FLAKES.length}]; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
 uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, last, have run. The waves lie on the lake and follow uWave
-uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uGrove, uFront, uScene, uFowl, uWild, uIsles, uBrink, uFen; uniform mat3 uTurn;
+uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uBlaze, uGrove, uFront, uScene, uFowl, uWild, uIsles, uBrink, uFen; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;
 // The far shores' picture keeps two things in its last part under what it draws: how far under the horizon the water's
@@ -1324,6 +1325,8 @@ export const HOMEFRONT = WORLD + LIGHT + GUSTS + half("front") + HOME_MAIN;
 /** The camp on the headland, and the light its fire throws on what is round it, for `GROVE` to read
  *  from `uCamp`. Clear where neither is. */
 export const CAMP = WORLD + LIGHT + CAMPED;
+/** The camp's fire alone, as `GROVE` reads it from `uBlaze`. */
+export const BLAZE = WORLD + LIGHT + GUSTS + FIRE;
 /** What grows round the camp, with the camp and its fire in among it, as the picture reads it from `uGrove`. */
 export const GROVE = WORLD + LIGHT + GUSTS + GROWN(GROUND_AT);
 const SKYLINE = `void main() {

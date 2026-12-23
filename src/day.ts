@@ -15,7 +15,7 @@ import { airAt, airOf, between, dice, swims, swum, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
 import { foxAt, swimmersAt } from "./swimmers.js";
 import { SWIMS } from "./scene-swim.js";
-import { BACK, CAMP, FALLING, FAR, FLOCK, FROZEN, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
+import { BACK, BLAZE, CAMP, FALLING, FAR, FLOCK, FROZEN, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
 import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { FEN_AT, FEN_REACH, STAND } from "./scene-fen.js";
 import { BRINK_AT, BRINK_REACH, PINE } from "./scene-brink.js";
@@ -176,6 +176,7 @@ export class SolvarvDay extends SolvarvPicture {
       // The camp on it, and what grows round it, come a moment after the rest, the first time: the
       // picture does not wait for them. The camp's fire lights the headland, so it reads the two before it.
       { as: "uCamp", scene: CAMP, idle: away },
+      { as: "uBlaze", scene: BLAZE, idle: away },
       { as: "uGrove", scene: GROVE, idle: away },
       { as: "uFowl", scene: this.#iced ? (this.#rush > 0.02 && !this.#stocked ? null : FROZEN) : this.#birds + this.#swims ? FLOCK : null },
       { as: "uWild", scene: this.#wilds ? WILD : null },
