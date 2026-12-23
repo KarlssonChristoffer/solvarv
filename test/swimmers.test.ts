@@ -76,5 +76,5 @@ test("a bird that turns round does so without a jump: nothing in its shape is mi
 
 test("those that swim have the lower half of the birds' picture, which the lake lays over the water", () => {
   expect(FLOCK).toContain("vAt.y > SHORE ? flock(vAt) : swims(vAt)");
-  expect(LANDSCAPE).toMatch(/if \(water\) \{\s+vec4 swim_ = textureLod\(uFowl, p, 0\.0\);/);
+  expect(LANDSCAPE).toMatch(/if \(water\) \{\s+vec4 swim_ = textureLod\(uFowl, HERE\(p\), 0\.0\);/);
 });

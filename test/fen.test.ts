@@ -40,7 +40,7 @@ test("sedge is not worked out below its own foot, where its width has no meaning
 test("the marsh has its own picture, laid behind the headland, and the lake's program does not work it out", () => {
   expect(MARSH).toContain("vec4 fen(vec2 at)");
   expect(LANDSCAPE).not.toContain("vec4 fen(");
-  expect(LANDSCAPE.indexOf("uFen, p")).toBeLessThan(LANDSCAPE.indexOf("vec4 home_ = textureLod(uHome"));
+  expect(LANDSCAPE.indexOf("uFen, HERE(p)")).toBeLessThan(LANDSCAPE.indexOf("vec4 home_ = textureLod(uHome"));
   expect(FEN_AT - FEN_REACH).toBeGreaterThan(0.15);
 });
 

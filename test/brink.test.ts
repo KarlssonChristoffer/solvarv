@@ -50,9 +50,9 @@ test("the program draws the rock that is worked out here", () => {
 test("the reeds at one's feet are the shore's own, and the old ones are gone from the lake's picture", () => {
   expect(LEDGE).toMatch(/void reedsAt\(/);
   expect(LANDSCAPE).not.toMatch(/reeds\(/);
-  expect(LANDSCAPE).toContain("textureLod(uBrink, p, 0.0)");
+  expect(LANDSCAPE).toContain("textureLod(uBrink, HERE(p), 0.0)");
   // The shore is behind the headland, whose bushes stand in front of the rock.
-  expect(LANDSCAPE.indexOf("uBrink, p")).toBeLessThan(LANDSCAPE.indexOf("vec4 home_ = textureLod(uHome"));
+  expect(LANDSCAPE.indexOf("uBrink, HERE(p)")).toBeLessThan(LANDSCAPE.indexOf("vec4 home_ = textureLod(uHome"));
   expect(BRINK_AT).toBeGreaterThan(0.6);
 });
 
