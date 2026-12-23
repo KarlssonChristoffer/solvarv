@@ -296,13 +296,15 @@ vec4 brink(vec2 at) {
     }
     from = max(from, near_); to = min(to, past_); rl = from;
     // Once it is under the rock the place is halved in on. Where the way only goes close by the rock, the lowest of three places in a row,
-    // as on a bow through them, says how much of the pixel the rock covers. So its outline is smooth.
+    // as on a bow through them, is tried last of all, and how close it is there says how much of the pixel the rock
+    // covers. So its outline is smooth.
     float least = 1e3, leastR = from, past = 0.0, was2 = 1e3, into_ = 0.0, pace = (to - from) / 22.0;
     int tries = 0;
-    if (from < 11.0 && from < to) for (int i = 0; i < 26; i++) {
-      float r = past > 0.0 ? 0.5 * (rl + past) : from + pace * (float(i) + 0.5);
+    if (from < 11.0 && from < to) for (int i = 0; i < 28; i++) {
+      float r = past > 0.0 ? 0.5 * (rl + past) : i > 21 ? leastR : from + pace * (float(i) + 0.5);
+      if (i == 22 && past == 0.0) { if (least > 0.1) break; rl = leastR - 0.5 * pace; was = 0.05; }
       // One place is right where the water is: what is inside the rock there has met it before that, and not what is mirrored past it.
-      bool wet_ = past == 0.0 && h0 > 0.0 && rl < rw && r > rw;
+      bool wet_ = past == 0.0 && i < 22 && h0 > 0.0 && rl < rw && r > rw;
       if (wet_) r = rw;
       float y = wet_ ? 0.0 : eye_.y + m * r;
       vec3 w = y < 0.0 ? normalize(vec3(way_.x + rip * blown * 0.03, 0.0, way_.z)) : way_;
@@ -312,7 +314,7 @@ vec4 brink(vec2 at) {
         if (++tries > 4) break;
         continue;
       }
-      if (i > 21) break;
+      if (i > 21) { least = gap; break; }
       float bow = was2 - 2.0 * was + gap;
       if (i > 1 && rl < rw && was <= was2 && was <= gap && bow > 1e-5) {
         float k = 0.5 * (was2 - gap) / bow, low2 = was - 0.25 * (was2 - gap) * k;
