@@ -1,4 +1,4 @@
-import { COAT } from "./scene-coat.js";
+import { CLOSE_UP, COAT } from "./scene-coat.js";
 /** As many that swim are drawn at once at most. */
 export const SWIMS = 12;
 
@@ -151,7 +151,73 @@ void duck(inout vec4 c, vec2 q, float o, float hen) {
   mark(c, vec3(0.95), max(blob(q, vec2(0.235 * o, 0.185), vec2(0.022)), hen - 0.5));
   ink(c, vec3(0.05), rod(q, vec2(0.24 * o, 0.19), vec2(0.3 * o, 0.18), vec2(0.022, 0.01)));
 }
-${COAT}${BODY}// A whooper swan, or one of its young. In metres from the middle of it at the water.
+${CLOSE_UP}vec4 swims(vec2 at) {
+  vec4 c = vec4(0.0);
+  float closer = close_up();
+  if (at.y > SHORE) return c;
+  float deep_ = (SHORE - at.y) / (1.0 + uHead.y * HEAD_UP);
+  vec3 bright = mix(low, top, 0.18) * 1.12, dull = mix(top, low, 0.2) * 0.5;
+  for (int i = 0; i < ${SWIMS}; i++) {
+    if (float(i) >= uSwims) break;
+    vec4 A = uSwimA[i], B = uSwimB[i];
+    vec2 r = vec2(at.x * uWide - A.x, at.y - A.y);
+    if (abs(r.x) > 9.0 * A.z || r.y > 1.3 * A.z || r.y < -5.0 * A.z) continue;
+    float s = sin(A.w), o = cos(A.w), kind = floor(B.x);
+    // The water round it, as metres on the lake: how far to the right of it and how far beyond.
+    float mine = A.z * 1.7, away = 1.73 / max(deep_, 1e-3) - 1.73 / mine;
+    vec2 m = vec2(r.x / (max(deep_, 1e-3) / 1.7), away);
+    float behind = -(m.x * o + m.y * s), side = abs(m.y * o - m.x * s), px = uPixel / A.z, wide = px * 1.73 / mine;
+    float size = kind < 0.5 ? 1.0 : kind < 1.5 ? 0.45 : kind < 2.5 ? 0.62 : 0.42;
+    // Two waves run out from its breast behind it, each a row of short ones that lie a little across the way.
+    if (B.z > 0.02 && behind > -0.4 * size && behind < 9.0) {
+      float arm = side - 0.3 * size - 0.34 * behind, fine = 0.05 + 0.03 * behind + 0.35 * wide;
+      float wave_ = exp(-arm * arm / (fine * fine * 2.0)) + 0.4 * exp(-pow(arm + 0.34 + 0.05 * behind, 2.0) / (fine * fine * 2.0));
+      float row_ = sin((side * 0.8 + behind * 0.35) * 13.0 / (0.55 + 0.45 * size)), power = min(1.0, B.z * 2.6) * exp(-behind / (2.0 + 3.5 * size)) * smoothstep(-0.4, 0.3, behind) * smoothstep(0.9, 0.2, uFall.z) * min(1.0, 0.22 / max(wide, 0.05)) * B.w;
+      lay(c, mix(dull, bright, 0.5 + 0.5 * row_), wave_ * power * (0.32 + 0.3 * row_ * row_));
+    }
+    // Where a diver broke the water, rings go out.
+    float age = uSwimC[i];
+    if (age < 9.0) {
+      float l = length(m), ring_ = 0.0;
+      for (int k = 0; k < 3; k++) { float d = l - 0.55 * age - 0.15 + 0.3 * float(k), f = 0.05 + 0.02 * age + 0.3 * wide; ring_ += exp(-d * d / (f * f)) * step(0.0, 0.55 * age + 0.15 - 0.3 * float(k)); }
+      lay(c, mix(dull, bright, step(0.0, m.y) * 0.5 + 0.35), min(1.0, ring_) * 0.6 * exp(-age / 3.2) * B.w);
+    }
+    if (kind > 1.5 && kind < 2.5 && B.y > 0.98) continue;
+    // The bird, or under the water's edge its mirror image, that the ripples break up.
+    vec2 q = r / A.z;
+    bool wet = q.y < 0.0;
+    float shake = wet ? (noise(vec2(q.x * 2.0, q.y * 9.0 + steadily(60.0))) - 0.5) * (0.03 + 0.25 * uFall.z) * min(1.0, -q.y * 5.0) : 0.0;
+    q = vec2(q.x + shake, abs(q.y));
+    float rock = 0.03 * sin(inTime(1.3) + float(i) * 2.0) * (0.3 + 2.0 * uFall.z);
+    q.y += rock * q.x;
+    if (max(abs(q.x), q.y) > 1.25) continue;
+    lap = px * 1.2;
+    // The lamp is in front of the camera and shines through the edges and on the back.
+    vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.80, 0.86, 0.96), 0.65) * uLuna.z * (1.0 - day);
+    float seen_ = B.w * (wet ? 0.8 * (1.0 - 0.6 * uFall.z) * (1.0 - 0.5 * uFall.x) * (1.0 - 0.5 * smoothstep(0.0, 0.9, q.y)) : 1.0);
+    // It tips over and goes under head first.
+    float tip = 0.9 * B.y * o, a_ = cos(tip), b_ = sin(tip);
+    vec2 w = q + vec2(0.0, 0.16 * B.y);
+    w = vec2(w.x * a_ - w.y * b_, w.y * a_ + w.x * b_);
+    // Close up it is drawn by a program of its own, see closeSwim.
+    if (closer < 1.0) {
+      vec4 one_ = vec4(0.0);
+      if (kind < 0.5) swan(one_, q, o, B.y, 0.0);
+      else if (kind < 1.5) swan(one_, q / 0.42, o, B.y, 1.0);
+      else if (kind < 2.5) diver(one_, w, o);
+      else duck(one_, q, o, step(0.25, fract(B.x)));
+      vec3 stuff = one_.rgb / max(one_.a, 0.004);
+      vec3 col = stuff * (amb * 1.15 + key * (0.24 + 0.5 * smoothstep(0.1, 0.5, q.y / size)) + silver * 0.3);
+      if (wet) col = mix(col * 0.72, dull, 0.18);
+      lay(c, col, one_.a * seen_ * (1.0 - closer));
+    }
+  }
+  return c;
+}
+`;
+
+// Close up: the birds, and how each is asked for.
+const COB = `// A whooper swan, or one of its young. In metres from the middle of it at the water.
 void cob(inout vec4 c, vec2 q, float down, float young, float salt, inout float glint) {
   float o = face_.x, k = step(0.0, o) * 2.0 - 1.0, S_ = 52.0, fine_ = smoothstep(0.03, 0.011, lap) * (1.0 - young), up_ = 1.0 - smoothstep(0.0, 0.3, down);
   float ruffle = now_(29.0, salt, 0.4, 0.08) * sin(uTime * 31.0), wag = 0.02 * now_(13.0, salt + 2.0, 0.5, 0.14) * sin(uTime * 21.0), fuzz = young * 0.012 * (noise(q * vec2(70.0, 55.0)) - 0.5);
@@ -214,7 +280,8 @@ void cob(inout vec4 c, vec2 q, float down, float young, float salt, inout float 
   lay(low_, quill, a_);
   c = mix(low_, wing, ahead); nap_ = mix(mix(n, w_, a_), mix(w_, n, clamp(low_.a, 0.0, 1.0)), ahead);
 }
-// The black-throated diver close up: a black back with windows of white, a pale grey hood, a black throat, and fine stripes down its neck.
+`;
+const FOWL = `// The black-throated diver close up: a black back with windows of white, a pale grey hood, a black throat, and fine stripes down its neck.
 void loon(inout vec4 c, vec2 q, float salt, inout float glint) {
   float o = face_.x, S_ = 95.0, peer = now_(9.0, salt, 0.45, 0.4), turn_ = 0.8 * mood_(3.3, salt) * (1.0 - peer), ho = cos(turn_), hs = sin(turn_);
   vec2 head = vec2(o * ho - face_.y * hs, face_.y * ho + o * hs), h = mix(body_(0.32, 0.0, 0.28), body_(0.41, 0.0, 0.12), peer);
@@ -290,37 +357,48 @@ void golden(inout vec4 c, vec2 q, float hen, float salt, inout float glint) {
   lay(c, horn, ink_(beak) * (1.0 - hind));
   gaze(c, q - h, head, vec3(0.024, 0.044, 0.016 + 0.01 * show_), 0.0078, mix(vec3(0.95, 0.7, 0.1), vec3(0.88, 0.8, 0.5), hen), 0.42, glint);
 }
-vec4 swims(vec2 at) {
-  vec4 c = vec4(0.0);
+`;
+const SWANS_ = `float of_ = mix(1.0, 0.42, young); lap /= of_; cob(one_, q / of_, B.y, young, salt, glint); lap *= of_;`;
+const FOWL_ = `// It tips over and goes under head first.
+    float tip = 0.9 * B.y * o, a_ = cos(tip), b_ = sin(tip);
+    vec2 w = q + vec2(0.0, 0.16 * B.y);
+    w = vec2(w.x * a_ - w.y * b_, w.y * a_ + w.x * b_);
+    if (kind < 2.5) loon(one_, w, salt, glint);
+    else golden(one_, q, step(0.25, fract(B.x)), salt, glint);`;
+const SHAPES = `uniform vec4 uSwimA[${SWIMS}], uSwimB[${SWIMS}];
+uniform float uSwimC[${SWIMS}], uSwims;
+float lap;
+// A part of a bird that is round at both ends, as thick as ends says there.
+float rod(vec2 q, vec2 a, vec2 b, vec2 ends) {
+  vec2 v = b - a, w = q - a;
+  float t = clamp(dot(w, v) / dot(v, v), 0.0, 1.0);
+  return length(w - v * t) - mix(ends.x, ends.y, t);
+}
+float blob(vec2 q, vec2 at, vec2 size) { vec2 v = (q - at) / size; return (length(v) - 1.0) * min(size.x, size.y); }
+void ink(inout vec4 c, vec3 stuff, float d) { lay(c, stuff, clamp(0.5 - d / lap, 0.0, 1.0)); }
+void mark(inout vec4 c, vec3 stuff, float d) { c.rgb = mix(c.rgb, stuff, clamp(0.5 - d / lap, 0.0, 1.0) * c.a); }
+`;
+/** The program for the swans and their young, or else for the diver and the goldeneyes. It lays them over the simple picture of the rest, which it
+ *  reads from uFowl. */
+export const closeSwim = (swans: boolean) => SHAPES + COAT + BODY + (swans ? COB : FOWL) + `void main() {
+  vec4 c = texelFetch(uFowl, ivec2(gl_FragCoord.xy), 0);
+  vec2 at = vAt;
   float closer = close_up();
-  if (at.y > SHORE) return c;
+  oColour = c;
+  if (at.y > SHORE || closer <= 0.0) return;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
+  light();
   float deep_ = (SHORE - at.y) / (1.0 + uHead.y * HEAD_UP);
   vec3 bright = mix(low, top, 0.18) * 1.12, dull = mix(top, low, 0.2) * 0.5;
   for (int i = 0; i < ${SWIMS}; i++) {
     if (float(i) >= uSwims) break;
     vec4 A = uSwimA[i], B = uSwimB[i];
     vec2 r = vec2(at.x * uWide - A.x, at.y - A.y);
-    if (abs(r.x) > 9.0 * A.z || r.y > 1.3 * A.z || r.y < -5.0 * A.z) continue;
+    if (max(abs(r.x), abs(r.y)) > 1.3 * A.z) continue;
     float s = sin(A.w), o = cos(A.w), kind = floor(B.x);
-    // The water round it, as metres on the lake: how far to the right of it and how far beyond.
-    float mine = A.z * 1.7, away = 1.73 / max(deep_, 1e-3) - 1.73 / mine;
-    vec2 m = vec2(r.x / (max(deep_, 1e-3) / 1.7), away);
-    float behind = -(m.x * o + m.y * s), side = abs(m.y * o - m.x * s), px = uPixel / A.z, wide = px * 1.73 / mine;
+    if (kind < 1.5 ? ${swans ? "false" : "true"} : ${swans ? "true" : "false"}) continue;
+    float px = uPixel / A.z;
     float size = kind < 0.5 ? 1.0 : kind < 1.5 ? 0.45 : kind < 2.5 ? 0.62 : 0.42;
-    // Two waves run out from its breast behind it, each a row of short ones that lie a little across the way.
-    if (B.z > 0.02 && behind > -0.4 * size && behind < 9.0) {
-      float arm = side - 0.3 * size - 0.34 * behind, fine = 0.05 + 0.03 * behind + 0.35 * wide;
-      float wave_ = exp(-arm * arm / (fine * fine * 2.0)) + 0.4 * exp(-pow(arm + 0.34 + 0.05 * behind, 2.0) / (fine * fine * 2.0));
-      float row_ = sin((side * 0.8 + behind * 0.35) * 13.0 / (0.55 + 0.45 * size)), power = min(1.0, B.z * 2.6) * exp(-behind / (2.0 + 3.5 * size)) * smoothstep(-0.4, 0.3, behind) * smoothstep(0.9, 0.2, uFall.z) * min(1.0, 0.22 / max(wide, 0.05)) * B.w;
-      lay(c, mix(dull, bright, 0.5 + 0.5 * row_), wave_ * power * (0.32 + 0.3 * row_ * row_));
-    }
-    // Where a diver broke the water, rings go out.
-    float age = uSwimC[i];
-    if (age < 9.0) {
-      float l = length(m), ring_ = 0.0;
-      for (int k = 0; k < 3; k++) { float d = l - 0.55 * age - 0.15 + 0.3 * float(k), f = 0.05 + 0.02 * age + 0.3 * wide; ring_ += exp(-d * d / (f * f)) * step(0.0, 0.55 * age + 0.15 - 0.3 * float(k)); }
-      lay(c, mix(dull, bright, step(0.0, m.y) * 0.5 + 0.35), min(1.0, ring_) * 0.6 * exp(-age / 3.2) * B.w);
-    }
     if (kind > 1.5 && kind < 2.5 && B.y > 0.98) continue;
     // The bird, or under the water's edge its mirror image, that the ripples break up.
     vec2 q = r / A.z;
@@ -334,44 +412,25 @@ vec4 swims(vec2 at) {
     // The lamp is in front of the camera and shines through the edges and on the back.
     vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.80, 0.86, 0.96), 0.65) * uLuna.z * (1.0 - day);
     float seen_ = B.w * (wet ? 0.8 * (1.0 - 0.6 * uFall.z) * (1.0 - 0.5 * uFall.x) * (1.0 - 0.5 * smoothstep(0.0, 0.9, q.y)) : 1.0);
-    // It tips over and goes under head first.
-    float tip = 0.9 * B.y * o, a_ = cos(tip), b_ = sin(tip);
-    vec2 w = q + vec2(0.0, 0.16 * B.y);
-    w = vec2(w.x * a_ - w.y * b_, w.y * a_ + w.x * b_);
-    if (closer < 1.0) {
-      vec4 one_ = vec4(0.0);
-      if (kind < 0.5) swan(one_, q, o, B.y, 0.0);
-      else if (kind < 1.5) swan(one_, q / 0.42, o, B.y, 1.0);
-      else if (kind < 2.5) diver(one_, w, o);
-      else duck(one_, q, o, step(0.25, fract(B.x)));
-      vec3 stuff = one_.rgb / max(one_.a, 0.004);
-      vec3 col = stuff * (amb * 1.15 + key * (0.24 + 0.5 * smoothstep(0.1, 0.5, q.y / size)) + silver * 0.3);
-      if (wet) col = mix(col * 0.72, dull, 0.18);
-      lay(c, col, one_.a * seen_ * (1.0 - closer));
-    }
-    if (closer > 0.0) {
-      vec4 one_ = vec4(0.0);
-      float glint = 0.0, young = step(0.5, kind) * step(kind, 1.5), salt = kind > 1.5 && kind < 2.5 ? 21.0 : uSwimC[i];
-      face_ = vec2(o, s); nap_ = vec3(0.0, 0.0, 1.0);
-      if (kind < 1.5) { float of_ = mix(1.0, 0.42, young); lap /= of_; cob(one_, q / of_, B.y, young, salt, glint); lap *= of_; }
-      else if (kind < 2.5) loon(one_, w, salt, glint);
-      else golden(one_, q, step(0.25, fract(B.x)), salt, glint);
-      if (one_.a < 0.004) continue;
-      vec3 stuff = one_.rgb / one_.a, n = normalize(nap_);
-      // Light comes from the sun or the moon, from the sky above, and up from the bright water.
-      vec2 lamp = (dark > 0.5 ? vec2(uLuna.x * uWide, uLuna.y) : vec2(sun.x * uWide, sun.y)) - A.xy;
-      float far_ = length(lamp), side = dot(n.xy, vec2(sideOf(lamp.x), lamp.y) / max(far_, 1e-3)), behind_ = smoothstep(1.0, 2.6, abs(lamp.x)), wash = smoothstep(0.0, -0.8, n.y);
-      vec3 col = stuff * (amb * (0.84 + 0.3 * n.y) + dull * 0.3 * wash + key * (0.06 + 0.5 * smoothstep(-0.3, 1.0, side) + 0.4 * behind_ * max(n.z, 0.0)) + silver * (0.16 + 0.3 * max(side, 0.0)));
-      col += (stuff * 0.7 + 0.04) * (key + silver * 0.4) * smoothstep(0.5, 0.95, 1.0 - n.z) * smoothstep(0.0, 0.8, side) * 0.35 * (1.0 - behind_);
-      // It is wet and dark where the water reaches up on it.
-      col *= 0.7 + 0.3 * smoothstep(0.0, 0.05 * size, q.y - 0.02 * size + 0.04 * size * noise(vec2(q.x * 11.0 / size + inTime(0.6), 9.0)));
-      col = mix(col, low * 0.85 + amb * 0.6 + key * 0.35, min(glint, 1.0) * 0.9);
-      if (wet) col = mix(col * 0.72, dull, 0.18);
-      lay(c, col, one_.a * seen_ * closer);
-      // A thin bright line lies on the water along its side.
-      if (wet) lay(c, bright, 0.4 * one_.a * B.w * closer * exp(-pow((q.y - 0.008 * size * (0.3 + 1.6 * noise(vec2(q.x * 17.0 + inTime(0.7), 4.0)))) / (0.005 * size + lap * 0.4), 2.0)));
-    }
+    vec4 one_ = vec4(0.0);
+    float glint = 0.0, young = step(0.5, kind) * step(kind, 1.5), salt = kind > 1.5 && kind < 2.5 ? 21.0 : uSwimC[i];
+    face_ = vec2(o, s); nap_ = vec3(0.0, 0.0, 1.0);
+    ${swans ? SWANS_ : FOWL_}
+    if (one_.a < 0.004) continue;
+    vec3 stuff = one_.rgb / one_.a, n = normalize(nap_);
+    // Light comes from the sun or the moon, from the sky above, and up from the bright water.
+    vec2 lamp = (dark > 0.5 ? vec2(uLuna.x * uWide, uLuna.y) : vec2(sun.x * uWide, sun.y)) - A.xy;
+    float far_ = length(lamp), side = dot(n.xy, vec2(sideOf(lamp.x), lamp.y) / max(far_, 1e-3)), behind_ = smoothstep(1.0, 2.6, abs(lamp.x)), wash = smoothstep(0.0, -0.8, n.y);
+    vec3 col = stuff * (amb * (0.84 + 0.3 * n.y) + dull * 0.3 * wash + key * (0.06 + 0.5 * smoothstep(-0.3, 1.0, side) + 0.4 * behind_ * max(n.z, 0.0)) + silver * (0.16 + 0.3 * max(side, 0.0)));
+    col += (stuff * 0.7 + 0.04) * (key + silver * 0.4) * smoothstep(0.5, 0.95, 1.0 - n.z) * smoothstep(0.0, 0.8, side) * 0.35 * (1.0 - behind_);
+    // It is wet and dark where the water reaches up on it.
+    col *= 0.7 + 0.3 * smoothstep(0.0, 0.05 * size, q.y - 0.02 * size + 0.04 * size * noise(vec2(q.x * 11.0 / size + inTime(0.6), 9.0)));
+    col = mix(col, low * 0.85 + amb * 0.6 + key * 0.35, min(glint, 1.0) * 0.9);
+    if (wet) col = mix(col * 0.72, dull, 0.18);
+    lay(c, col, one_.a * seen_ * closer);
+    // A thin bright line lies on the water along its side.
+    if (wet) lay(c, bright, 0.4 * one_.a * B.w * closer * exp(-pow((q.y - 0.008 * size * (0.3 + 1.6 * noise(vec2(q.x * 17.0 + inTime(0.7), 4.0)))) / (0.005 * size + lap * 0.4), 2.0)));
   }
-  return c;
+  oColour = c;
 }
 `;

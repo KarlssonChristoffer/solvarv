@@ -17,7 +17,7 @@ import { airAt, airOf, between, dice, swims, swum, type Air } from "./air.js";
 import { GOOSE, SWIFT, birdsAt } from "./birds.js";
 import { CYGNET, DIVER, FOX, SWAN, foxAt, swimmersAt } from "./swimmers.js";
 import { SWIMS } from "./scene-swim.js";
-import { BACK, BLAZE, CAMP, FALLING, FAR, FLOCK, FROZEN, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
+import { BACK, BLAZE, CAMP, CLOSE, DEADWOOD, FALLING, FAR, FLOCK, FROZEN, GROVE, HEAVENS, HOMEFRONT, HOMELAND, INSECTS as BUGS, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
 import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { FEN_AT, FEN_REACH, NEST, SNAG, STAND } from "./scene-fen.js";
 import { BRINK_AT, BRINK_REACH, EYE, F as FLAT, PINE } from "./scene-brink.js";
@@ -27,6 +27,7 @@ import { WILDS } from "./scene-wild.js";
 import { BULLFINCH, CHAFFINCH, CROW, OWL, PECKER, POINT_DEEP, SQUIRREL, TIT, wildlifeAt } from "./wildlife.js";
 import { FLAKES } from "./scene-fall.js";
 import { DAY, altitudes, clockTime, duration, isoDay, parseDay, solarDay, summerTime, sunDay, wallClock, warmth, type SunDay } from "./sun.js";
+const CLOSES = Object.values(CLOSE);
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
 /** The same as the shader's smoothstep, of what `ramp` gives. */
@@ -181,6 +182,14 @@ export class SolvarvDay extends SolvarvPicture {
     const { needs } = auroraAt(this.lat, this.lon, kp);
     const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
     const away = Math.abs(this.#across(0) - 0.5) > 0.55 + (HOME_REACH * ROUND) / this.#aspect();
+    // The animals close up are small programs of their own, drawn while one has zoomed in and those they have are in sight. Each reads what is
+    // called the same before it and gives it on with its own laid over it. Until all can be drawn with, the simple animals stay.
+    this.#finely = this.#made === CLOSES.length && CLOSES.every((one) => this.has(one, true));
+    const near = this.#finely && !!this.framed(), marsh = Math.abs(this.#across(FEN_AT) - 0.5) > 0.55 + (FEN_REACH * ROUND) / this.#aspect();
+    const lake = (is: (kind: number) => boolean) => near && this.#swim_[1].some((kind, i) => i % 4 === 0 && i < this.#swims * 4 && is(kind));
+    const wild = (is: (kind: number) => boolean) => this.#wild[1]!.of.some((kind, i) => i % 4 === 0 && i < this.#wilds * 4 && is(kind));
+    // One that is not drawn keeps its place, under a name that nothing reads.
+    const over = (as: string, scene: string, drawn: boolean, glass = false) => drawn ? { as, scene, glass } : { as: "uNone", scene: null };
     return [
       // Made ready by day already, or the picture would stand still for it in the middle of the sunset.
       { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night, glass: true },
@@ -198,13 +207,22 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uBlaze", scene: BLAZE, idle: away },
       { as: "uGrove", scene: GROVE, idle: away },
       { as: "uFowl", scene: this.#iced ? (this.#rush > 0.02 && !this.#stocked ? null : FROZEN) : this.#birds + this.#swims ? FLOCK : null, glass: true },
-      { as: "uWild", scene: this.#wilds ? WILD : null },
+      over("uFowl", CLOSE.swans, lake((kind) => !this.#iced && kind <= CYGNET), true),
+      over("uFowl", CLOSE.fowl, lake((kind) => !this.#iced && kind > CYGNET), true),
+      over("uFowl", CLOSE.fox, lake(() => this.#iced), true),
+      { as: "uWild", scene: wild((kind) => kind < BUTTERFLY) ? WILD : null },
+      over("uWild", CLOSE.songs, near && wild((kind) => kind < SQUIRREL || kind === PECKER)),
+      over("uWild", CLOSE.owls, near && wild((kind) => kind === OWL)),
+      over("uWild", CLOSE.squirrels, near && wild((kind) => kind === SQUIRREL)),
+      over("uWild", BUGS, wild((kind) => kind >= BUTTERFLY)),
       // The islets to the south come a moment after the first picture, and are not drawn while one looks away from them.
       { as: "uIsles", scene: SKERRIES, idle: Math.abs(this.#across(ISLES_AT) - 0.5) > 0.55 + (ISLES_REACH * ROUND) / this.#aspect() },
       // And so does the shore at one's feet to the west-south-west.
       { as: "uBrink", scene: LEDGE, idle: Math.abs(this.#across(BRINK_AT) - 0.5) > 0.55 + (BRINK_REACH * ROUND) / this.#aspect() },
-      // And the marsh to the east.
-      { as: "uFen", scene: MARSH, idle: Math.abs(this.#across(FEN_AT) - 0.5) > 0.55 + (FEN_REACH * ROUND) / this.#aspect() },
+      // And the marsh to the east, after the dead pines in it.
+      { as: "uFen", scene: DEADWOOD, idle: marsh },
+      { as: "uFen", scene: MARSH, idle: marsh },
+      over("uFen", CLOSE.nest, near && !marsh),
     ];
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them, and the sun's light in the air by day. */
@@ -365,6 +383,9 @@ export class SolvarvDay extends SolvarvPicture {
   /** How long nothing has been on its way anywhere, in seconds, and if what other days and nights need is there. */
   #idle = 0;
   #stocked = false;
+  /** How many of the programs for the animals close up have been made, and if all of them can be drawn with now. */
+  #made = 0;
+  #finely = false;
   /** Where in the nights it is, in days from a noon, and the day and the time from noon it was worked out from last. */
   #nightAt = NaN;
   #was = [NaN, NaN];
@@ -1268,7 +1289,9 @@ export class SolvarvDay extends SolvarvPicture {
     // Rain, birds and the northern lights are made ready in a quiet moment, one at a time, and not when
     // a day rolls by that has the first of them: the picture stands still while a program is built.
     this.#idle = moving || quiet || !this.onShow ? 0 : this.#idle + passed;
-    if (!this.#stocked && this.#idle > 1.5) this.#stocked = this.has(FALLING, true) && this.has(FLOCK, true) && (Math.abs(this.lat) < 50 || this.has(FROZEN, true)) && this.has(WILD, true) && (sight.needs > 9 || this.has(LIGHTS, true));
+    if (!this.#stocked && this.#idle > 1.5) this.#stocked = this.has(FALLING, true) && this.has(FLOCK, true) && (Math.abs(this.lat) < 50 || this.has(FROZEN, true)) && this.has(WILD, true) && this.has(BUGS, true) && (sight.needs > 9 || this.has(LIGHTS, true));
+    // And after them the animals as they are close up, before one zooms in, with a pause after each, so that the page can answer in between.
+    if (this.#stocked && this.#made < CLOSES.length && this.#idle > 1.5 && this.has(CLOSES[this.#made]!, true)) { this.#made++; this.#idle = 1; }
     if (roll && roll.at >= 1) this.#roll = null;
     return { day: this.#day, minute: this.#shown, moving };
   }
@@ -1578,6 +1601,7 @@ export class SolvarvDay extends SolvarvPicture {
 
   protected override extra(gl: GL, p: Program) {
     gl.uniform1f(p.at("uPath"), this.path * this.#written);
+    gl.uniform1f(p.at("uFine"), this.#finely ? 1 : 0);
     const { kp, away, wide } = this.#oval!;
     gl.uniform4f(p.at("uOval"), away, wide, 0.3 + (kp / 9) * 0.8, Math.exp(-Math.max(0, Math.abs(away) - wide) / 420));
 

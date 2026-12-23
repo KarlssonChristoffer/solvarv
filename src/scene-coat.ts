@@ -1,11 +1,15 @@
+/** The animals close up are drawn by programs of their own, over the simple ones: each program is small, as Firefox on Windows stands still for as
+ *  long as one takes to build. uFine is 1 once all of them can be drawn with. Until then the simple animals stay also close up. */
+export const CLOSE_UP = `uniform float uFine;
+// How far one has zoomed in: 0 for the whole picture, where the animals are drawn as simply as they always were, and 1 close up.
+float close_up() { return smoothstep(1.2, 1.55, uDot / uPixel) * uFine; }
+`;
 /** What the animals are made of when one has zoomed in on them: bodies that are round and take the light on one side, feathers that lie over
  *  each other like the tiles of a roof, and heads that turn. All of the scenes with animals share it. It needs `lay` and `hash` before it.
  *
  *  A body is put together of round parts with `flesh`, which grow into each other, and is then painted with `skin_`. That leaves in `nap_` which
  *  way the surface there is turned: to the right, up, and toward the eye. */
-export const COAT = `// How far one has zoomed in: 0 for the whole picture, where the animals are drawn as simply as they always were, and 1 close up.
-float close_up() { return smoothstep(1.2, 1.55, uDot / uPixel); }
-vec3 nap_ = vec3(0.0, 0.0, 1.0);
+export const COAT = CLOSE_UP + `vec3 nap_ = vec3(0.0, 0.0, 1.0);
 vec3 pile_ = vec3(0.0);
 // Another part of the body, round at both ends and as thick as ends says there. soft is how sharp the folds between the parts are.
 void flesh(vec2 q, vec2 a, vec2 b, vec2 ends, float soft) {

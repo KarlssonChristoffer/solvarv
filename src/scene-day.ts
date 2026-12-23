@@ -6,13 +6,13 @@ import { FIRE } from "./scene-fire.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL, FLAKES } from "./scene-fall.js";
 import { ISLES, ISLES_AT, ISLES_REACH } from "./scene-islets.js";
-import { SWIMMERS } from "./scene-swim.js";
-import { FROST } from "./scene-frost.js";
-import { FEN, FEN_AT, FEN_REACH, FEN_TOP, SNAG } from "./scene-fen.js";
+import { SWIMMERS, closeSwim } from "./scene-swim.js";
+import { CLOSE_FOX, FROST } from "./scene-frost.js";
+import { CLOSE_NEST, DEAD, FEN, FEN_AT, FEN_REACH, FEN_TOP, SNAG } from "./scene-fen.js";
 import { BRINK, BRINK_AT, BRINK_REACH, BRINK_TOP, METRES } from "./scene-brink.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
 import { SUNLIGHT } from "./scene-sun.js";
-import { WILD as WILDLIFE } from "./scene-wild.js";
+import { BUGS, WILD as WILDLIFE, closeWild, type Close } from "./scene-wild.js";
 import { GROWN_TREES } from "./trees.js";
 
 /** uYear: snow, autumn, bare trees, fresh leaves. uLand: ice, how tall trees grow, how much of the northern lights gets here,
@@ -1390,7 +1390,17 @@ export const MARSH = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + 
   if (vAt.y > SHORE + ${FEN_TOP} || abs(off_) > ${FEN_REACH} || vAt.y > SHORE + 0.17 && abs(off_ - ${(Math.atan2(SNAG.x, SNAG.z) / (2 * Math.PI)).toFixed(5)}) > 0.013) { oColour = vec4(0.0); return; }
   hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
-  oColour = fen(vAt);
+  oColour = fen(vAt, texelFetch(uFen, ivec2(gl_FragCoord.xy), 0));
+}
+`;
+/** The dead pines in it, which are behind the rest: the marsh is laid over them. */
+export const DEADWOOD = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + GUSTS + METRES + DEAD + `void main() {
+  // Nowhere else is there anything. High up there is only the dead pine.
+  float off_ = fract(turnAt(vAt.x) - ${FEN_AT} + 0.5) - 0.5;
+  if (vAt.y > SHORE + ${FEN_TOP} || abs(off_) > ${FEN_REACH} || vAt.y > SHORE + 0.17 && abs(off_ - ${(Math.atan2(SNAG.x, SNAG.z) / (2 * Math.PI)).toFixed(5)}) > 0.013) { oColour = vec4(0.0); return; }
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
+  light();
+  oColour = dead(vAt);
 }
 `;
 /** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim
@@ -1414,6 +1424,20 @@ export const FROZEN = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") +
 `;
 /** The animals in the trees alone, as the picture reads them from `uWild`, while any are in sight. */
 export const WILD = WORLD + LIGHT + GUSTS + FLOOR + WILDLIFE;
+/** The insects, laid over them. */
+export const INSECTS = WORLD + LIGHT + GUSTS + FLOOR + BUGS;
+/** The animals as one sees them close up, a small program for each few of them, which Firefox on Windows would else stand still for. Each lays its own over the
+ *  picture that has them simply, and is drawn only while one has zoomed in. */
+const STEADY = LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "");
+export const CLOSE: Record<Close | "swans" | "fowl" | "fox" | "nest", string> = {
+  songs: WORLD + LIGHT + GUSTS + FLOOR + closeWild("songs"),
+  owls: WORLD + LIGHT + GUSTS + closeWild("owls"),
+  squirrels: WORLD + LIGHT + GUSTS + FLOOR + closeWild("squirrels"),
+  swans: WORLD + LIGHT + closeSwim(true),
+  fowl: WORLD + LIGHT + closeSwim(false),
+  fox: WORLD + STEADY + SWIMMERS.slice(0, SWIMMERS.indexOf("void swan(")) + METRES + CLOSE_FOX,
+  nest: WORLD + STEADY + METRES + CLOSE_NEST,
+};
 /** The sun's light in the air and in the eye, laid over the finished picture that it reads from `uScene`, by day. */
 export const SUNNY = WORLD + LIGHT + SUNLIGHT + `void main() {
   light();

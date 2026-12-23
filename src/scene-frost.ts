@@ -1,3 +1,4 @@
+import { CLOSE_UP } from "./scene-coat.js";
 import { REYNARD } from "./scene-swim.js";
 import { FOX_WAY } from "./swimmers.js";
 
@@ -68,7 +69,7 @@ void fox(inout vec4 c, vec2 q, float o, float gait, float down) {
   mark(c, pale, rod(q, head + vec2(0.0, -0.045), nose + vec2(-0.01, -0.02), vec2(0.03, 0.01)));
   ink(c, sock, blob(q, nose, vec2(0.018)));
 }
-${REYNARD}vec4 frost(vec2 at) {
+${CLOSE_UP}vec4 frost(vec2 at) {
   vec4 c = vec4(0.0);
   if (at.y > SHORE + 0.002) return c;
   stand(at, 0.5);
@@ -103,29 +104,51 @@ ${REYNARD}vec4 frost(vec2 at) {
     lay(c, snowy(0.0, 0.0) * 0.72, 0.6 * exp(-pow(q.x / 0.42, 2.0) - pow((q.y + 0.03) / 0.045, 2.0)) * G.w);
     float closer = close_up();
     vec4 one_ = vec4(0.0);
+    // Close up it is drawn by a program of its own, see CLOSE_FOX.
     if (closer < 1.0) {
       fox(one_, q, cos(F.w), G.z * uSwimC[i], G.y);
       vec3 stuff = one_.rgb / max(one_.a, 0.004);
       lay(c, night_(stuff * (amb * 1.2 + beam_ * (0.2 + 0.5 * smoothstep(0.2, 0.5, q.y))) + glow_ * stuff * 1.4 * smoothstep(0.3, 0.5, q.y) * toward), one_.a * G.w * (1.0 - closer));
     }
-    if (closer > 0.0) {
-      one_ = vec4(0.0);
-      float glint = 0.0;
-      face_ = vec2(cos(F.w), sin(F.w)); nap_ = vec3(0.0, 0.0, 1.0);
-      reynard(one_, q, G.z * uSwimC[i], step(0.1, G.z), G.y, glint);
-      vec3 stuff = one_.rgb / max(one_.a, 0.004), n = normalize(nap_);
-      // Light from the sun or the moon, from the sky, and up from the snow, which is nearly as bright. The side to the lamp shines at its edge.
-      vec3 out_ = vec3(n.x * cos(round_) - n.z * sin(round_), n.y, -n.z * cos(round_) - n.x * sin(round_));
-      float on_ = dot(out_, lamp_), rim = smoothstep(0.45, 0.95, 1.0 - n.z) * smoothstep(-0.1, 0.7, on_);
-      vec3 col = stuff * (amb * (1.02 + 0.2 * n.y) + beam_ * (0.16 + 0.75 * max(on_, 0.0) + 0.16 * max(-n.y, 0.0))) + glow_ * (stuff * 1.1 + 0.03) * rim * (0.35 + toward);
-      col = mix(night_(col), low * 0.85 + amb * 0.6 + beam_ * 0.35, min(glint, 1.0) * 0.85);
-      lay(c, col, one_.a * G.w * closer);
-      // Where it digs its nose is in the snow, and some of that lies heaped before it.
-      vec2 heap = (q - vec2(0.53 * face_.x, 0.0)) / vec2(0.1, 0.036 + 0.016 * noise(vec2(q.x * 40.0, 3.0)));
-      lay(c, snowy(0.25 + 0.6 * smoothstep(0.2, 1.0, heap.y), toward * 0.5), smoothstep(1.0, 0.7, length(heap)) * smoothstep(-0.55, 0.05, heap.y) * G.y * G.w * closer);
-    }
   }
   // Far to the sides it thins out, and does not end at a line.
   return c * uLand.x * uYear.x * smoothstep(1.6, 1.3, abs(round_));
+}
+`;
+/** The fox close up, laid over the picture of the ice, which it reads from uFowl. */
+export const CLOSE_FOX = REYNARD + `// Snow in the light: blue in the shade, and white or gold where a lamp lies on it.
+vec3 snowy(float lit_, float toward) { return night_(mix(mix(white, top * 1.15, 0.55) * 0.94, white, clamp(lit_, 0.0, 1.0)) + glow_ * 0.5 * toward * clamp(lit_, 0.0, 1.0)); }
+void main() {
+  vec4 c = texelFetch(uFowl, ivec2(gl_FragCoord.xy), 0);
+  float closer = close_up();
+  oColour = c;
+  if (vAt.y > SHORE + 0.002 || closer <= 0.0) return;
+  for (int i = 0; i < 2; i++) {
+    if (float(i) >= uSwims) break;
+    vec4 F = uSwimA[i], G = uSwimB[i];
+    vec2 q = (vec2(vAt.x * uWide, vAt.y) - F.xy) / F.z;
+    if (max(abs(q.x), abs(q.y)) > 1.0) continue;
+    hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
+    light();
+    stand(vAt, 0.5);
+    lamps(0.5);
+    lap = uPixel / F.z * 1.2;
+    float round_ = atan(way_.x, way_.z), toward = exp(-abs(atan(lamp_.x, lamp_.z) - round_) * 1.6), ice = uLand.x * uYear.x * smoothstep(1.6, 1.3, abs(round_));
+    vec4 one_ = vec4(0.0);
+    float glint = 0.0;
+    face_ = vec2(cos(F.w), sin(F.w)); nap_ = vec3(0.0, 0.0, 1.0);
+    reynard(one_, q, G.z * uSwimC[i], step(0.1, G.z), G.y, glint);
+    vec3 stuff = one_.rgb / max(one_.a, 0.004), n = normalize(nap_);
+    // Light from the sun or the moon, from the sky, and up from the snow, which is nearly as bright. The side to the lamp shines at its edge.
+    vec3 out_ = vec3(n.x * cos(round_) - n.z * sin(round_), n.y, -n.z * cos(round_) - n.x * sin(round_));
+    float on_ = dot(out_, lamp_), rim = smoothstep(0.45, 0.95, 1.0 - n.z) * smoothstep(-0.1, 0.7, on_);
+    vec3 col = stuff * (amb * (1.02 + 0.2 * n.y) + beam_ * (0.16 + 0.75 * max(on_, 0.0) + 0.16 * max(-n.y, 0.0))) + glow_ * (stuff * 1.1 + 0.03) * rim * (0.35 + toward);
+    col = mix(night_(col), low * 0.85 + amb * 0.6 + beam_ * 0.35, min(glint, 1.0) * 0.85);
+    lay(c, col, one_.a * G.w * closer * ice);
+    // Where it digs its nose is in the snow, and some of that lies heaped before it.
+    vec2 heap = (q - vec2(0.53 * face_.x, 0.0)) / vec2(0.1, 0.036 + 0.016 * noise(vec2(q.x * 40.0, 3.0)));
+    lay(c, snowy(0.25 + 0.6 * smoothstep(0.2, 1.0, heap.y), toward * 0.5), smoothstep(1.0, 0.7, length(heap)) * smoothstep(-0.55, 0.05, heap.y) * G.y * G.w * closer * ice);
+  }
+  oColour = c;
 }
 `;
