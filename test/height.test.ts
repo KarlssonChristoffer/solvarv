@@ -1,5 +1,8 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { LANDSCAPE } from "../src/scene-day";
+import { METRES } from "../src/scene-brink";
+import { ISLES } from "../src/scene-islets";
+import { sunUpAt } from "../src/stand";
 import type { Frame } from "../src/frame";
 
 // The day view itself, without a page round it, as in peek.test.ts. Everything here is about where the sun is seen, so what is
@@ -159,4 +162,31 @@ test("one looks around in what is seen, also when the camera has stepped back", 
   el.peek(null);
   for (let i = 0; i < 3; i++) inner.step(1, false);
   expect(seen().size).toBeCloseTo(whole.size, 6);
+});
+
+const smoothstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+test("the sun's path goes through every place the sun is in, and ends straight up", () => {
+  const away = /float from_path = (.*?);/.exec(LANDSCAPE)![1]!, ends = /line \*= (1\.0 - smoothstep\(.*?\(el_ - .*?\));/.exec(LANDSCAPE)![1]!;
+  const off = new Function("uLat", "uDec", "el_", "flat_", `const { sin } = Math; return ${away};`) as (lat: object, dec: object, el: number, flat: number) => number;
+  const left = new Function("el_", "smoothstep", "fwidth", `return ${ends};`) as (el: number, s: typeof smoothstep, f: () => number) => number;
+  for (const lat of [-0.18, 59.33, -33.9]) for (const dec of [-23.4, -0.2, 0, 23.4]) for (let hour = -170; hour <= 170; hour += 10) {
+    const r = Math.PI / 180, L = { x: Math.sin(lat * r), y: Math.cos(lat * r) }, D = { x: Math.sin(dec * r), y: Math.cos(dec * r) };
+    const el = Math.asin(L.x * D.x + L.y * D.y * Math.cos(hour * r)), north = L.y * D.x - L.x * D.y * Math.cos(hour * r);
+    expect(off(L, D, el, north), `${lat}, ${dec}, ${hour}`).toBeCloseTo(0, 10);
+  }
+  // The place in the sky above the zenith is the other side of it, where the same path would be seen again.
+  const degree = Math.PI / 180;
+  expect(left(89 * degree, smoothstep, () => 0.003)).toBe(1);
+  expect(left(91 * degree, smoothstep, () => 0.003)).toBe(0);
+  expect(sunUpAt(90)).toBeGreaterThan(1.9);
+});
+
+test("the moon lights the rocks only when the light has turned from the sun to it", () => {
+  for (const text of [METRES, ISLES]) {
+    const turns = Number(/bySun = a > (-\d+\.\d+);/.exec(text)![1]), fades = /vec3 silver = .*?\(1\.0 - (smoothstep\([^)]*, a\))\)/.exec(text)![1]!;
+    const lit = new Function("a", "smoothstep", `return 1 - ${fades};`) as (a: number, s: typeof smoothstep) => number;
+    expect(lit(turns, smoothstep)).toBe(0);
+    expect(lit(turns - 0.1, smoothstep)).toBeLessThan(0.02);
+    expect(lit(-8, smoothstep)).toBe(1);
+  }
 });

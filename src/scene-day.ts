@@ -1277,6 +1277,8 @@ void main() {
   float ring = length(vec2((vAt.x - onScreen(sunTurn(hour))) * uWide, vAt.y - bead)) / uPixel;
   float gone = uMinute - m, trail = step(0.0, gone) * exp(-gone / 260.0) * smoothstep(-2.0, 0.0, a);
   float line = (1.0 - smoothstep(0.5, 1.5, off)) * (0.22 + 0.6 * trail) + exp(-off * 0.32) * 0.28 * trail;
+  // Straight up is the end of the sky: over it the same path would come once more, seen from behind.
+  line *= 1.0 - smoothstep(-0.5, 0.5, (el_ - 1.5707963) / fwidth(el_));
   line = max(line * smoothstep(SHORE - 0.002, SHORE + 0.004, vAt.y), (1.0 - smoothstep(1.3, 2.3, ring)) * 0.85 * smoothstep(SHORE, SHORE + 0.004, bead));
   float clear = smoothstep(0.036, 0.06, length((vAt - sun) * vec2(uWide, 1.0)));
   c = mix(c, mix(vec3(1.0), uDay + 0.1, 0.35 * trail), line * clear * uPath);
