@@ -107,6 +107,11 @@ const SCENES = {
   "cloud rainbow": { ...STOCKHOLM, date: "2026-07-08", time: "19:30", weather: [0.5, 0.2, 0.1, { rain: 1.5, wind: 4, code: 80 }] },
   "cloud thunderhead": { ...STOCKHOLM, date: "2026-07-10", time: "12:50", weather: [0.5, 0.3, 0.2, { rain: 1, code: 95, cape: 1500 }] },
   // The camp by the inlet, which one sees looking to the north-north-east.
+  // The sun on its way in behind the wall in the north, under a sky with some of every cloud.
+  "wall before": { ...KIRUNA, date: "2026-06-24", time: "00:51", weather: [0.22, 0.45, 0.2, { wind: 2 }] },
+  "wall half": { ...KIRUNA, date: "2026-06-24", time: "01:04", weather: [0.22, 0.45, 0.2, { wind: 2 }] },
+  "wall behind": { ...KIRUNA, date: "2026-06-24", time: "01:35", weather: [0.22, 0.45, 0.2, { wind: 2 }] },
+  "wall open sky": { ...KIRUNA, date: "2026-06-24", time: "01:20", weather: CLEAR },
   "camp dark snow": { ...STOCKHOLM, date: "2027-01-08", time: "01:16", kp: 0, weather: [0.9, 0.5, 0.3, { wind: 2, snow: 0.3 }] },
   "camp aurora snow": { ...STOCKHOLM, date: "2026-12-10", time: "22:30", kp: 8, weather: [0.03, 0, 0, { wind: 1, snow: 0.4 }] },
   "camp aurora autumn": { ...STOCKHOLM, date: "2026-10-08", time: "23:00", kp: 7, weather: [0.03, 0, 0, { wind: 2, snow: 0 }] },

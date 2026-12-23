@@ -131,6 +131,8 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   vec3 sunny = mix(plain, beam * 0.92, dusk_), sunlit = mix(dull * 1.1, sunny, mix(1.0, risen, golden));
   // A sun on the horizon shines in under the clouds.
   float reach_ = dusk_ * risen;
+  // Then what is in the shade of a cloud has its light from the clouds and the sky round it, and they burn. Nothing up there is grey.
+  dull = mix(dull, dull * 0.62 + beam * mix(0.36, 0.26, side), reach_ * 0.62 * (1.0 - 0.7 * veil));
   // Under a thunderstorm the day is darker.
   dull *= 1.0 - 0.3 * uKind.y; sunlit *= 1.0 - 0.22 * uKind.y;
   // By night the moon is what falls on them.
@@ -209,10 +211,12 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       D /= len;
       float on = smoothstep(0.0, 0.08 + 0.1 * max(reach_, uKind.y) + 0.25 * lace, D) * smoothstep(0.0, max(0.03, 0.16 - n.x * 0.35), h) * (1.0 - full) * (1.0 - 0.45 * lace);
       float up_ = min(h / max(H, 0.05), 1.0), face = -dot(g, l) / len * 0.42;
-      vec3 k = mix(mix(dull * 0.85, haze, 0.6 * reach_), sunlit, clamp(mix(0.72 * up_, mix(0.55, 0.32, side) + 0.25 * up_, reach_) + 0.45 * exp(-D * 7.0) + face, 0.0, 1.0));
+      vec3 k = mix(mix(dull * 0.85, haze, 0.6 * reach_), sunlit, clamp(mix(0.72 * up_, mix(0.62, 0.42, side) + 0.42 * (1.0 - up_) * side + 0.22 * up_ * (1.0 - side), reach_) + 0.45 * exp(-D * 7.0) + face, 0.0, 1.0));
       // Near the lamp a heap stands dark, with a burning edge.
       k *= 1.0 - 0.3 * reach_ * exp(-dSun * 2.0) * (1.0 - exp(-D * 9.0));
       k += through * exp(-D * mix(13.0, 3.0, lace)) * mix(1.2, 3.2, max(dark, reach_));
+      // Its edge takes fire all the way round, the more the nearer the sun it stands.
+      k += beam * reach_ * exp(-D * 16.0) * (0.16 + 0.5 * exp(-dSun * 1.5));
       k = mix(k, haze, (1.0 - exp(-Rk * 0.17)) * mix(0.4, 0.9, reach_));
       heap += k * on; full += on;
     }

@@ -291,6 +291,8 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   float r = length(d), ts = sunTurn(uMinute), ray_ = r > 0.8 ? 0.0 : smoothstep(0.42, 0.8, noise(d / max(r, 0.001) * 5.0 + vec2(ts * 240.0, 3.0)));
   vec3 glare = mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5), hot = vec3(1.0, 0.9, 0.72);
   c = screen_(c, mix(glare, hot, exp(-r * 6.0)) * uAgainst * smoothstep(-2.5, 0.5, a) * (1.0 - 0.8 * veil) * (0.62 * exp(-r * 4.2) + 0.4 * exp(-r * 11.0)) * (0.8 + 0.45 * ray_));
+  // And its colour reaches far up and out over the sky, though the ground is in the shade.
+  c = screen_(c, glare * vec3(1.0, 0.8, 0.72) * uAgainst * smoothstep(-2.5, 0.5, a) * (1.0 - smoothstep(6.0, 16.0, a)) * (1.0 - 0.9 * veil) * 0.3 * exp(-length(d * vec2(0.75, 1.25)) * 1.6));
   c = screen_(c, vec3(0.72, 0.83, 1.0) * moony * uShut.w * (0.34 * exp(-lr * 4.5) + 0.3 * exp(-lr * 13.0)) * (1.0 - 0.8 * veil));
   // The mountains, behind every hill. High up there is nothing else.
   if (rock.a > 0.002) c = rocks(c, rock, p, t, y, haze, thick);
