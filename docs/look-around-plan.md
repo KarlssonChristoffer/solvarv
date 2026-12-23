@@ -1,20 +1,19 @@
 # Look around: hold the time, turn the camera, zoom in
 
 Asked for by the owner on 23 December 2026: a way to lock the time in the day view, look around freely and zoom in on
-things, as if one sat at the camp and watched birds. Nothing here is started until the owner says so.
+things, as if one sat at the camp and watched birds. Session 1 is done and in the preview. The owner started sessions 2 and 3 the same day.
 
 ## What it is like when it is done
 
 1. A button, "Look around", in the row under the day view. A press holds the time where it is. The water, the fire, the clouds and the
    animals go on moving.
 2. Dragging then turns the camera, all the way round, and does not move the time. The picture goes with the hand and glides to rest.
-3. The wheel, two fingers, or + and - zoom in, up to 8 times, towards the pointer. Zoomed in, one can also look up and down.
+3. The wheel, two fingers, or + and - zoom in, up to 8 times, towards the pointer. One can also look up and down, zoomed in or not.
 4. The date, the text, the sun's handle and its path step aside. A small line says which way one looks, and there is a "Done" button.
 5. Done, or Esc, zooms out, lets the camera go back softly, and dragging moves the time again. The time is still what it was.
 6. Pointing at an animal while zoomed in says what it is: "Osprey", "Whooper swan". No points, no lists, no sound.
 
-Not in the first version: looking up or down without zooming (there is no picture over or under what is seen today), walking about, and
-saving pictures.
+Not in the first version: walking about, and saving pictures.
 
 ## What is known
 
@@ -37,9 +36,11 @@ saving pictures.
 Owns `src/day.ts`, `src/gaze.ts`, `src/gl.ts`, `src/picture.ts` and the reads of pictures in `src/scene-*.ts` and `src/lights.ts`.
 Its first commit is what the others build on, on `<solvarv-day>`:
 - `peek(to: { turn?: number; up?: number; zoom?: number } | null)`: looks that way with the time held; `null` lets go. `turn` is 0 to 1 from north
-  through east, `up` 0 to 1 in the picture, `zoom` 1 to 8.
+  through east, `zoom` 1 to 8. `up` is the height of the middle of what is seen, in the whole scene and in picture heights: 0.5 has the water at
+  the foot and the horizon at 0.36, and the top edge reaches 2.12 at most. It works without zoom too. A drag changes `up` by pixels / picture height / zoom.
 - `peeking`: where it looks now, or null. The event `solvarv-peek` when that changes.
 - `within(x, y)`: the animal at that place in the picture, or null, from the lists the birds and animals are already drawn from.
+`within` answers `{ kind, x, y, size }`, and `kind` is a word such as "osprey" or "swan" (the type `Found` in `src/day.ts`).
 Done when: zoom 1 draws the same picture as before, pixel for pixel; the faults above are gone; date, place and size can change while peeking;
 no program takes over 1.5 s to build in Firefox; the first picture is no later than before; a frame zoomed in costs no more than 1.2 times one that is not.
 
