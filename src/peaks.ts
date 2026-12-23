@@ -3,7 +3,7 @@
  *  to them, so what is seen of them is one picture for good, which way every slope leans, how deep every gully is and how
  *  far off it stands, and the shader has only the light to lay on it. */
 
-import { DEGREE, ROUND } from "./stand.js";
+import { DEGREE, ROUND } from "./tilt.js";
 
 /** A height so many picture heights up is as many parts of its distance high, by this. */
 const FLAT = ROUND / (2 * Math.PI);

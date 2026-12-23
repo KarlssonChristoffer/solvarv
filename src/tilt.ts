@@ -8,43 +8,32 @@ export const upAt = (altitude: number) => SHORE + altitude * DEGREE;
 /** The same for the sun. The shore is where it is said to set: with its middle 0.833 degrees under the horizon. */
 export const sunUpAt = (altitude: number) => upAt(altitude + 0.833);
 
-/** What is seen of the picture from where the camera stands: how much of it, across and up, and where its lower edge is. */
-export type Seen = { size: number; low: number };
-/** Not all the way round is seen, or the same shore would be in the picture twice. */
-const WIDEST = 0.96;
-/** As near to the upper edge as the sun and the moon go: all of the disc is still seen there. */
-const TOP = 0.94;
-/** How softly the camera sets off, in how much of the picture is seen. */
-const SOFT = 0.1;
-/** How far off the camera has to stand for something `high` in the picture to be no higher than `ceiling` in what is seen:
- *  1 is as near as it goes, 2 is where twice as much is seen. */
-export function farFor(high: number, ceiling: number): number {
-  const need = high / ceiling, over = need - 1 + SOFT;
-  return over <= 0 ? 1 : over < 2 * SOFT ? 1 + (over * over) / (4 * SOFT) : need;
-}
-/** What is seen from there in a picture that is `aspect` times wider than high. More of the sky comes in over it, and the ground stays
- *  at its lower edge. Where the picture is too wide for that, what is looked at comes nearer to its upper edge first, up to `TOP`, and then
- *  the camera looks up. So the water stays in the picture as long as it can. */
-export function seenFrom(far: number, ceiling: number, aspect: number): Seen {
-  const size = Math.max(1, Math.min(far, (WIDEST * ROUND) / aspect));
-  const over = ceiling * (far - size), room = Math.max(0, TOP - ceiling) * size;
-  return { size, low: room > 1e-6 ? over - room * (1 - Math.exp(-over / room)) : over };
+/** How far up there is something to see, in picture heights: a little past straight up. */
+export const HIGHEST = 2.12;
+/** How softly the camera sets off upward, in picture heights. */
+const SOFT = 0.06;
+/** How far up the lower edge of what is seen goes, for something `high` in the picture to be no higher than `ceiling` in what is seen. It is
+ *  0 for what is low, with the water at the foot of the picture, and the shore goes out of it when the sun is about 45 degrees up. */
+export function tiltFor(high: number, ceiling: number): number {
+  const over = high - ceiling + SOFT;
+  return over <= 0 ? 0 : over < 2 * SOFT ? (over * over) / (4 * SOFT) : high - ceiling;
 }
 
-/** How the camera goes back and comes nearer. It goes with what it looks at, as that climbs and sinks. When it looks at something else, or that
+/** How the camera tilts up and down. It goes with what it looks at, as that climbs and sinks. When it looks at something else, or that
  *  is suddenly in another place, it goes there softly. */
-export class Stand {
-  far = NaN;
+export class Tilt {
+  /** Where the lower edge of what is seen is, in picture heights. */
+  low = NaN;
   #key = "";
   #to = NaN;
   /** How far it still is from where it is to be, and how fast that changes. */
   #left = 0;
   #pace = 0;
-  /** `passed` seconds go by while it looks at `key`, for which it has to stand `to` off. True while there is more to come. */
+  /** `passed` seconds go by while it looks at `key`, for which it has to be `to` up. True while there is more to come. */
   step(passed: number, key: string, to: number, quiet: boolean): boolean {
-    if (quiet || Number.isNaN(this.far)) this.#left = this.#pace = 0;
+    if (quiet || Number.isNaN(this.low)) this.#left = this.#pace = 0;
     else {
-      if (key !== this.#key || Math.abs(to - this.#to) > 0.12) this.#left = this.far - to;
+      if (key !== this.#key || Math.abs(to - this.#to) > 0.12) this.#left = this.low - to;
       for (let t = Math.min(passed, 0.1); t > 1e-9; t -= 1 / 240) {
         const h = Math.min(t, 1 / 240);
         this.#pace -= (CALM * CALM * this.#left + 2 * CALM * this.#pace) * h;
@@ -54,7 +43,7 @@ export class Stand {
     }
     this.#key = key;
     this.#to = to;
-    this.far = Math.max(1, to + this.#left);
+    this.low = Math.max(0, to + this.#left);
     return this.#left !== 0;
   }
 }

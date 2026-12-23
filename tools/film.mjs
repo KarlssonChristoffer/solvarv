@@ -51,7 +51,7 @@ const CLEAR = { cloud: 0.04, temperature: -4, snow: 0.08, wind: 2 };
 /** Each film: where, what it starts at, and what is done to it each picture, as the body of a
  *  function of `e` (the picture), `t` (seconds in) and `day` (a function from a day number to a date). */
 const FILMS = {
-  // A high sun: the camera steps back as it climbs and comes nearer as it sinks, turns round in good time under a sun that goes by overhead, and
+  // A high sun: the camera tilts up as it climbs and down as it sinks, turns round in good time under a sun that goes by overhead, and
   // goes from the sun to a high moon.
   "high-day": { ...QUITO, date: "2026-12-21", time: "05:40", seconds: 8, weather: { cloud: 0.3, wind: 3 }, each: clock(340, 95) },
   "high-overhead": { ...QUITO, date: "2026-03-20", time: "10:20", seconds: 6, weather: { cloud: 0.2, wind: 3 }, each: clock(620, 40) },

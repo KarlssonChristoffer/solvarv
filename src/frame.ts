@@ -9,7 +9,7 @@
 
 /** What is seen: its lower left corner, and how much of the picture it is, across and up. `glass` is what the water in it mirrors, from
  *  its lower left to its upper right corner, or null without water in sight. */
-/** `all` is what is seen when one has not zoomed in: all of the picture, or more than that when the camera has stepped back from a high
+/** `all` is what is seen when one has not zoomed in: all of the picture, or more than that when the camera has tilted up to a high
  *  sun, and then there is more of it to both sides and over it. */
 export type Frame = { x: number; y: number; size: number; glass: [number, number, number, number] | null; all?: { x: number; y: number; size: number } };
 export type Tile = {

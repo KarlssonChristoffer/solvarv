@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { LANDSCAPE } from "../src/scene-day";
 import { METRES } from "../src/scene-brink";
 import { ISLES } from "../src/scene-islets";
-import { farFor, seenFrom, sunUpAt } from "../src/stand";
+import { sunUpAt } from "../src/tilt";
 import type { Frame } from "../src/frame";
 
 // The day view itself, without a page round it, as in peek.test.ts. Everything here is about where the sun is seen, so what is
@@ -77,56 +77,55 @@ test("the shader has the sun, the moon and their rings by the same scale, and no
   expect(LANDSCAPE).not.toMatch(/uTop|uCeil/);
 });
 
-test("whatever the place and the hour, the sun is no higher in what is seen than it is asked to be, with the lake under it", () => {
+test("whatever the place and the hour, the sun is no higher in what is seen than it is asked to be, and over the horizon by day", () => {
   for (const ceiling of ["0.86", "0.7"]) for (const lat of [-60, -23.4, -0.18, 12, 23.4, 45, 59.33, 78]) for (const date of ["2026-03-20", "2026-06-21", "2026-12-21"]) {
-    const { el, horizon } = view({ lat: String(lat), lon: "0", timezone: "UTC", ceiling, date, time: "12:00" });
+    const { el, horizon, seen } = view({ lat: String(lat), lon: "0", timezone: "UTC", ceiling, date, time: "12:00" });
     for (let minute = 0; minute < 1440; minute += 40) {
       el.setAttribute("time", clock(minute));
       (el as unknown as Inner).step(1, false);
       const spot = el.sunSpot!, what = `${lat} ${date} ${clock(minute)}`;
       expect(1 - spot.y, what).toBeLessThan(Number(ceiling) + 1e-6);
-      expect(horizon(), what).toBeGreaterThan(0.12);
+      // The things in it are never larger or smaller for it.
+      expect(seen().size, what).toBe(1);
       if (spot.altitude > -0.8) expect(1 - spot.y, what).toBeGreaterThanOrEqual(horizon() - 1e-6);
     }
   }
 });
 
-test("a low sun is seen as close as ever, and the picture never ends below or beside what there is to see", () => {
+test("the camera looks level at a low sun, with the lake at its feet, and up at a high one", () => {
   expect(view({ ...STOCKHOLM, date: "2026-12-21", time: "11:46" }).inner.framed()).toBeNull();
   expect(view({ ...QUITO, date: "2026-12-21", time: "07:00" }).inner.framed()).toBeNull();
-  expect(view({ ...QUITO, date: "2026-12-21", time: "12:12" }).seen().size).toBeGreaterThan(1.5);
   for (const box of [[1680, 1000], [3440, 1300], [390, 844], [3000, 700], [1000, 160]] as [number, number][]) {
-    const { seen, el } = view({ ...QUITO, date: "2026-03-20", time: "12:20" }, box), { x, y, size } = seen();
-    expect(y, `${box}`).toBeGreaterThanOrEqual(-1e-9);
-    expect(x + size / 2, `${box}`).toBeCloseTo(0.5, 9);
-    // Not so wide that the same shore is seen twice.
-    if (size > 1) expect((size * box[0]!) / box[1]!, `${box}`).toBeLessThan(6.4);
-    expect(1 - el.sunSpot!.y, `${box}`).toBeLessThan(box[0]! / box[1]! > 2.6 ? 0.94 : 0.86 + 1e-6);
+    const { seen, el } = view({ ...QUITO, date: "2026-03-20", time: "12:20" }, box);
+    expect(seen(), `${box}`).toMatchObject({ x: 0, size: 1 });
+    expect(seen().y, `${box}`).toBeGreaterThan(1);
+    expect(1 - el.sunSpot!.y, `${box}`).toBeCloseTo(0.86, 6);
   }
 });
 
-test("the camera steps back and comes nearer again without a jerk as the day goes by", () => {
+test("the camera tilts up and down again without a jerk as the day goes by", () => {
   calm = false;
   const { el, seen, run } = view({ ...QUITO, date: "2026-12-21", time: "05:00" });
   run(0.5, () => {});
-  const sizes: number[] = [];
+  const lows: number[] = [];
   el.play(12);
-  run(12, () => sizes.push(seen().size));
-  const moves = sizes.slice(1).map((s, i) => s - sizes[i]!), jerks = moves.slice(1).map((m, i) => m - moves[i]!);
-  expect(Math.max(...sizes)).toBeGreaterThan(1.6);
+  run(12, () => lows.push(seen().y));
+  const moves = lows.slice(1).map((s, i) => s - lows[i]!), jerks = moves.slice(1).map((m, i) => m - moves[i]!);
+  expect(Math.max(...lows)).toBeGreaterThan(0.6);
+  expect(lows.at(-1)).toBe(0);
   expect(Math.max(...moves.map(Math.abs))).toBeLessThan(0.02);
   expect(Math.max(...jerks.map(Math.abs))).toBeLessThan(0.004);
 });
 
 test("a sun that goes by right overhead does not whip the camera round, and stays in sight", () => {
-  for (const [box, most] of [[[1680, 1000], 0.012], [[3440, 1300], 0.012]] as const) {
+  for (const [box, most] of [[[1680, 1000], 0.04], [[3440, 1300], 0.012]] as const) {
     const { el, inner, look } = view({ ...QUITO, date: "2026-03-20", time: "10:00" }, [...box]);
     let last = look();
     for (let minute = 600; minute < 880; minute++) {
       el.setAttribute("time", clock(minute));
       inner.step(1, false);
       const way = look(), turned = way - last - Math.round(way - last);
-      // Half a turn is made in the time round noon and not in a few minutes: never more than this for one of them.
+      // Never more than a seventh of what is seen from side to side in a minute, however fast the sun goes by.
       expect(Math.abs(turned), `${box} ${clock(minute)}`).toBeLessThan(most);
       expect(Math.abs(el.sunSpot!.x - 0.5), `${box} ${clock(minute)}`).toBeLessThan(0.46);
       last = way;
@@ -150,18 +149,27 @@ test("where the sun never comes near the top of the sky it is in the middle all 
   }
 });
 
-test("one looks around in what is seen, also when the camera has stepped back", () => {
-  const { el, inner, seen } = view({ ...QUITO, date: "2026-12-21", time: "12:12" });
-  const whole = seen(), spot = el.sunSpot!;
-  el.peek({ zoom: 2, up: 0.7 });
-  for (let i = 0; i < 3; i++) inner.step(1, false);
-  const part = seen();
-  expect(part.size).toBeCloseTo(whole.size / 2, 6);
-  expect(part.y).toBeCloseTo(whole.y + whole.size * 0.45, 6);
-  expect(el.sunSpot!.y).toBeCloseTo(0.5 + (spot.y - 0.3) * 2, 5);
+test("a look round begins where the camera looks, goes all the way down to the water, and ends with the sun again", () => {
+  calm = false;
+  const { el, seen, run } = view({ ...QUITO, date: "2026-12-21", time: "12:12" });
+  run(0.5, () => {});
+  const home = seen().y, ways: number[] = [home];
+  const still = () => {};
+  el.peek({});
+  run(1, still);
+  expect(seen().y).toBeCloseTo(home, 6);
+  el.peek({ up: 0.5 });
+  run(3, () => ways.push(seen().y));
+  expect(seen().y).toBeCloseTo(0, 4);
+  el.peek({ zoom: 4, up: 0.36 });
+  run(3, still);
+  expect(seen().size).toBeCloseTo(0.25, 4);
+  expect(seen().y + 0.125).toBeCloseTo(0.36, 4);
   el.peek(null);
-  for (let i = 0; i < 3; i++) inner.step(1, false);
-  expect(seen().size).toBeCloseTo(whole.size, 6);
+  run(4, () => ways.push(seen().y));
+  expect(seen().size).toBe(1);
+  expect(seen().y).toBeCloseTo(home, 4);
+  expect(1 - el.sunSpot!.y).toBeLessThan(0.86 + 1e-6);
 });
 
 const smoothstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -188,13 +196,5 @@ test("the moon lights the rocks only when the light has turned from the sun to i
     expect(lit(turns, smoothstep)).toBe(0);
     expect(lit(turns - 0.1, smoothstep)).toBeLessThan(0.02);
     expect(lit(-8, smoothstep)).toBe(1);
-  }
-});
-
-test("in a wide, low picture with the sun overhead there is still water at the foot of it, and all of the sun at the top", () => {
-  for (const aspect of [2.6, 3, 3.27]) {
-    const { size, low } = seenFrom(farFor(sunUpAt(89.6), 0.86), 0.86, aspect);
-    expect((SHORE - low) / size, `${aspect} times wider than high`).toBeGreaterThan(0.07);
-    expect((sunUpAt(89.6) - low) / size, `${aspect} times wider than high`).toBeLessThan(0.945);
   }
 });

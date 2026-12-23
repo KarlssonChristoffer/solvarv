@@ -57,13 +57,17 @@ const QUITO = { lat: -0.18, lon: -78.47, tz: "America/Guayaquil", ceiling: 0.86 
 const CLEAR = [0.05, 0, 0.05, { wind: 1 }];
 /** name: where, when, the weather as low, middle and high cloud and the rest, and the storm. */
 const SCENES = {
-  // A high sun: the camera steps back, and the sun stands as high as it does out of doors.
+  // A high sun: the camera tilts up, and the sun stands as high as it does out of doors.
   "high quito early": { ...QUITO, date: "2026-12-21", time: "08:00", weather: CLEAR },
   "high quito morning": { ...QUITO, date: "2026-12-21", time: "10:39", weather: CLEAR },
   "high quito june": { ...QUITO, date: "2026-06-19", time: "09:41", weather: [0.3, 0.2, 0.3, { wind: 4 }] },
   "high quito noon": { ...QUITO, date: "2026-12-21", time: "12:12", weather: [0.4, 0.1, 0.2, { wind: 5 }] },
   "high quito overhead": { ...QUITO, date: "2026-03-20", time: "12:20", weather: [0.3, 0.1, 0.3, { wind: 3 }] },
   "high stockholm summer": { ...STOCKHOLM, ceiling: 0.86, date: "2026-06-21", time: "13:00", weather: [0.3, 0.1, 0.3, { wind: 3 }] },
+  // Looking round from there: down to the water, and up as far as it goes.
+  "high quito down": { ...QUITO, date: "2026-12-21", time: "12:12", weather: [0.4, 0.1, 0.2, { wind: 5 }], peek: { up: 0.5 } },
+  "high quito down 3": { ...QUITO, date: "2026-12-21", time: "12:12", weather: [0.4, 0.1, 0.2, { wind: 5 }], peek: { up: 0.4, zoom: 3 } },
+  "high quito up": { ...QUITO, date: "2026-12-21", time: "07:30", weather: [0.4, 0.1, 0.2, { wind: 5 }], peek: { up: 1.6 } },
   "high quito covered": { ...QUITO, date: "2026-12-21", time: "12:12", weather: [1, 0.6, 0.3, { wind: 3 }] },
   "high quito rain": { ...QUITO, date: "2026-12-21", time: "13:30", weather: [0.8, 0.6, 0.3, { wind: 5, rain: 3 }] },
   "high quito moon": { ...QUITO, date: "2026-12-23", time: "22:40", weather: CLEAR },

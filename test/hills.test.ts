@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from "vitest";
 import { COLUMNS, cover, crests, FALLS, GOES_ON, LOW, Peaks, STRIPS, lowestSun, peaksAt } from "../src/peaks";
-import { sunUpAt } from "../src/stand";
+import { sunUpAt } from "../src/tilt";
 import { FAR, LANDSCAPE } from "../src/scene-day";
 import { HORIZON, parseDay, solarDay, sunDay, type Place } from "../src/sun";
 

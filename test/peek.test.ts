@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { Peek } from "../src/gaze";
+import { HIGHEST, sunUpAt } from "../src/tilt";
 
 // The day view itself, without a page round it, as in gaze.test.ts: its clock is run 60 times a second, and what it
 // tells the shader is read.
@@ -102,24 +103,27 @@ test("a hand that pulls goes all the way round without a jump at north", () => {
   expect(ways.at(-1)! - ways[0]!).toBeGreaterThan(2.3);
 });
 
-test("up says nothing until one has zoomed in, and what is seen never leaves the picture", () => {
+test("one can look from the water at one's feet to straight up, and no further", () => {
   const { el, begin, run } = view({ date: "2026-06-21", time: "15:00" });
   begin();
-  el.peek({ up: 0.9 });
-  run(1);
-  expect(el.peeking!.up).toBe(0.5);
+  el.peek({ up: 0 });
+  run(2);
+  expect(el.peeking!.up).toBeCloseTo(0.5, 4);
   const seen: [number, number][] = [];
   const watch = () => { const p = el.peeking!; seen.push([p.up - 0.5 / p.zoom, p.up + 0.5 / p.zoom]); };
   el.peek({ up: 1, zoom: 99 });
   run(2, watch);
   expect(el.peeking!.zoom).toBeCloseTo(8, 3);
-  expect(el.peeking!.up).toBeCloseTo(1 - 1 / 16, 4);
+  expect(el.peeking!.up).toBeCloseTo(1, 4);
+  el.peek({ up: 9 });
+  run(2, watch);
+  expect(el.peeking!.up).toBeCloseTo(HIGHEST - 1 / 16, 4);
   el.peek({ up: 0 });
   run(0.2, watch);
   el.peek({ zoom: 1.5 });
   run(2, watch);
   expect(Math.min(...seen.map(([low]) => low))).toBeGreaterThan(-1e-9);
-  expect(Math.max(...seen.map(([, high]) => high))).toBeLessThan(1 + 1e-9);
+  expect(Math.max(...seen.map(([, high]) => high))).toBeLessThan(HIGHEST + 1e-9);
 });
 
 test("a place under the pointer stays there while one zooms", () => {
@@ -242,21 +246,23 @@ test("it can be asked for before the first picture", () => {
 test("the sun's place follows what is seen", () => {
   const { el, begin, run } = view({ date: "2026-06-21", time: "15:00" });
   begin();
-  const whole = el.sunSpot!;
-  el.peek({ zoom: 2, up: 0.6 });
+  el.peek({ zoom: 2, up: 1.1 });
   run(3);
   // The camera looks at the sun, which is in the middle across.
   expect(el.sunSpot!.x).toBeCloseTo(0.5, 3);
-  expect(el.sunSpot!.y).toBeCloseTo(0.5 + (whole.y - 0.4) * 2, 3);
+  // It is twice as far from the middle as in the whole picture.
+  expect(el.sunSpot!.y).toBeCloseTo(0.5 - (sunUpAt(el.sunSpot!.altitude) - 1.1) * 2, 3);
 });
 
 test("an animal is found where it is drawn, whatever is seen of the picture", () => {
   at("2026-07-10T09:00:00Z");
   const { el, begin, run, read } = view({ date: "2026-07-10", time: "11:00" });
   begin();
-  el.peek({ turn: 0.27 });
+  // Level, with the horizon at 0.36.
+  el.peek({ turn: 0.27, up: 0.5 });
   run(4);
   // The osprey sits on its nest in the marsh to the east.
+  const wide = 1680 / 1266;
   const near = (kind: string) => {
     for (let y = 0.3; y < 0.8; y += 0.01) for (let x = 0; x < 1; x += 0.01) {
       const one = el.within(x, y);
@@ -267,7 +273,7 @@ test("an animal is found where it is drawn, whatever is seen of the picture", ()
   const small = near("osprey")!;
   expect(small.y).toBeGreaterThan(0.2);
   expect(small.y).toBeLessThan(0.64);
-  el.peek({ zoom: 6, up: 1 - small.y, turn: 0.27 + (small.x - 0.5) * el.breadth });
+  el.peek({ zoom: 6, up: 1 - small.y, turn: 0.27 + ((small.x - 0.5) * wide) / 6.4 });
   run(4);
   const large = el.within(0.5, 0.5)!;
   expect(large.kind).toBe("osprey");

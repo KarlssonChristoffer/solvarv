@@ -216,7 +216,7 @@ const SCENES = {
   "marsh at dawn": { ...STOCKHOLM, date: "2026-04-08", time: "06:25", weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "west shore at sunset": { ...STOCKHOLM, date: "2026-09-15", time: "18:30", weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "clear day": { ...STOCKHOLM, date: "2026-07-10", time: "14:00", weather: H(0.05, 0, 0.05, { wind: 1 }) },
-  // The camera has stepped back as far as it goes, and nearly all the land is in the picture.
+  // The camera looks up, with only sky in the picture.
   "sun overhead": { lat: -0.18, lon: -78.47, tz: "America/Guayaquil", date: "2026-12-21", time: "12:12", weather: H(0.3, 0, 0.1) },
   "heaped clouds": { ...STOCKHOLM, date: "2026-07-10", time: "14:00", weather: H(0.4, 0, 0.1) },
   "rain and gale": { ...STOCKHOLM, date: "2026-07-10", time: "15:00", weather: H(0.9, 0.6, 0.3, { rain: 3, wind: 14, code: 63 }) },
