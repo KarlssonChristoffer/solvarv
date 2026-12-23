@@ -216,6 +216,8 @@ const SCENES = {
   "marsh at dawn": { ...STOCKHOLM, date: "2026-04-08", time: "06:25", weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "west shore at sunset": { ...STOCKHOLM, date: "2026-09-15", time: "18:30", weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "clear day": { ...STOCKHOLM, date: "2026-07-10", time: "14:00", weather: H(0.05, 0, 0.05, { wind: 1 }) },
+  // The camera has stepped back as far as it goes, and nearly all the land is in the picture.
+  "sun overhead": { lat: -0.18, lon: -78.47, tz: "America/Guayaquil", date: "2026-12-21", time: "12:12", weather: H(0.3, 0, 0.1) },
   "heaped clouds": { ...STOCKHOLM, date: "2026-07-10", time: "14:00", weather: H(0.4, 0, 0.1) },
   "rain and gale": { ...STOCKHOLM, date: "2026-07-10", time: "15:00", weather: H(0.9, 0.6, 0.3, { rain: 3, wind: 14, code: 63 }) },
   "thunder": { ...STOCKHOLM, date: "2026-07-10", time: "15:00", weather: H(0.5, 0.3, 0.2, { rain: 3, code: 95, cape: 1500 }) },
@@ -414,7 +416,7 @@ const collect = () => {
   }
 };
 const result = {};
-for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "marsh at dawn", "west shore at sunset", "camp", "northern lights"].filter((n) => SCENES[n])) {
+for (const name of ["clear day", "sun overhead", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "marsh at dawn", "west shore at sunset", "camp", "northern lights"].filter((n) => SCENES[n])) {
   const e = picture(SCENES[name]);
   // Ready once it has drawn a hundred frames and three seconds without a new program. The number of
   // draws a frame never settles: birds and animals come and go.

@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { LANDSCAPE } from "../src/scene-day";
 import { METRES } from "../src/scene-brink";
 import { ISLES } from "../src/scene-islets";
-import { sunUpAt } from "../src/stand";
+import { farFor, seenFrom, sunUpAt } from "../src/stand";
 import type { Frame } from "../src/frame";
 
 // The day view itself, without a page round it, as in peek.test.ts. Everything here is about where the sun is seen, so what is
@@ -101,7 +101,7 @@ test("a low sun is seen as close as ever, and the picture never ends below or be
     expect(x + size / 2, `${box}`).toBeCloseTo(0.5, 9);
     // Not so wide that the same shore is seen twice.
     if (size > 1) expect((size * box[0]!) / box[1]!, `${box}`).toBeLessThan(6.4);
-    expect(1 - el.sunSpot!.y, `${box}`).toBeLessThan(0.86 + 1e-6);
+    expect(1 - el.sunSpot!.y, `${box}`).toBeLessThan(box[0]! / box[1]! > 2.6 ? 0.94 : 0.86 + 1e-6);
   }
 });
 
@@ -188,5 +188,13 @@ test("the moon lights the rocks only when the light has turned from the sun to i
     expect(lit(turns, smoothstep)).toBe(0);
     expect(lit(turns - 0.1, smoothstep)).toBeLessThan(0.02);
     expect(lit(-8, smoothstep)).toBe(1);
+  }
+});
+
+test("in a wide, low picture with the sun overhead there is still water at the foot of it, and all of the sun at the top", () => {
+  for (const aspect of [2.6, 3, 3.27]) {
+    const { size, low } = seenFrom(farFor(sunUpAt(89.6), 0.86), 0.86, aspect);
+    expect((SHORE - low) / size, `${aspect} times wider than high`).toBeGreaterThan(0.07);
+    expect((sunUpAt(89.6) - low) / size, `${aspect} times wider than high`).toBeLessThan(0.945);
   }
 });

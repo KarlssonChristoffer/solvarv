@@ -12,6 +12,8 @@ export const sunUpAt = (altitude: number) => upAt(altitude + 0.833);
 export type Seen = { size: number; low: number };
 /** Not all the way round is seen, or the same shore would be in the picture twice. */
 const WIDEST = 0.96;
+/** As near to the upper edge as the sun and the moon go: all of the disc is still seen there. */
+const TOP = 0.94;
 /** How softly the camera sets off, in how much of the picture is seen. */
 const SOFT = 0.1;
 /** How far off the camera has to stand for something `high` in the picture to be no higher than `ceiling` in what is seen:
@@ -21,10 +23,12 @@ export function farFor(high: number, ceiling: number): number {
   return over <= 0 ? 1 : over < 2 * SOFT ? 1 + (over * over) / (4 * SOFT) : need;
 }
 /** What is seen from there in a picture that is `aspect` times wider than high. More of the sky comes in over it, and the ground stays
- *  at its lower edge. Where the picture is too wide for that the camera looks up instead. */
+ *  at its lower edge. Where the picture is too wide for that, what is looked at comes nearer to its upper edge first, up to `TOP`, and then
+ *  the camera looks up. So the water stays in the picture as long as it can. */
 export function seenFrom(far: number, ceiling: number, aspect: number): Seen {
   const size = Math.max(1, Math.min(far, (WIDEST * ROUND) / aspect));
-  return { size, low: ceiling * (far - size) };
+  const over = ceiling * (far - size), room = Math.max(0, TOP - ceiling) * size;
+  return { size, low: room > 1e-6 ? over - room * (1 - Math.exp(-over / room)) : over };
 }
 
 /** How the camera goes back and comes nearer. It goes with what it looks at, as that climbs and sinks. When it looks at something else, or that
