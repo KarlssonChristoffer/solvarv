@@ -29,8 +29,9 @@ import { sunOf } from "./sun";
 //  3.5  the ring has tipped over into the plane of a disk, and its light becomes that disk
 //  5.3  the last of the ring, and then the last corners of the page
 //       The hole grows by what it takes, until it is larger than the sun was
-//  8.3  quiet. The disk turns, and the light of the galaxy behind goes around it all. Then the disk burns out
-// 11.4  it all runs backwards. The threads come out of the hole and are woven into a ring again
+//  8.3  quiet. The disk turns, and the light of the galaxy behind goes around it all
+// 11.4  it all runs backwards. The disk burns on, smaller and smaller, until the sun has its own
+//       gas about it. The threads come out of the hole and are woven into a ring again
 // 13.4  the sun lights and swells to what it was, with a flash
 // 13.6  and its light goes out over the page
 const HOLD = 1.6, UNDONE = 1.9, FALL = 2.3, OPEN = 2.5, LET_GO = 2.6, GONE = 5.3, EMPTY = 8.3, RISE = 11.4, MORNING = 13.4, BACK = 14.6, END = 14.9;
@@ -102,10 +103,10 @@ export function moment(t: number, { hole, full, far }: Sizes) {
     uHole: hole + (full - hole) * grown, // the radius of the shadow, more for all it eats
     uRing: ramp(t, GONE - 1.4, GONE) * (1 - ramp(t, RISE, RISE + 1.2)), // the ring of light. With the ring of days about, that has its own
     uSolid: t > GONE && t < RISE ? 1 : 0, // if the shadow is drawn here
-    uKindle: ramp(t, FALL + 1.1, FALL + 2.2) * (1 - ramp(t, RISE + 0.9, MORNING - 0.5)), // the light of the disk. Close to the small hole there is only the ring's own
+    uKindle: ramp(t, FALL + 1.1, FALL + 2.2) * (1 - ramp(t, MORNING - 0.6, MORNING + 0.05)), // the light of the disk. Close to the small hole there is only the ring's own
     uVeil: ramp(t, GONE - 1.4, GONE) * (1 - ramp(t, RISE, RISE + 1.2)), // how much the disk hides of what is behind
     uBend: mass * mass * ramp(t, OPEN, OPEN + 0.5), // how much the mass bends the light that passes it
-    uFeed: ramp(t, LET_GO + 0.5, GONE) * (1 - ramp(t, RISE - 1.7, RISE - 0.3)) + 0.85 * ramp(t, RISE, RISE + 0.5) * (1 - ramp(t, MORNING - 0.9, MORNING - 0.15)), // how much matter there is in the disk
+    uFeed: ramp(t, LET_GO + 0.5, GONE) * (1 - 0.15 * ramp(t, RISE - 1.7, RISE)) * (1 - ramp(t, MORNING - 0.55, MORNING + 0.1)), // how much matter there is in the disk
     uLift: 0.10 + 0.24 * ramp(t, LET_GO, RISE), // we rise a little over the disk while it turns
     uDust: ramp(t, GONE - 1.3, EMPTY - 0.8) * (1 - ramp(t, RISE + 0.2, MORNING - 0.6)), // the galaxy behind
     uWave: t < MORNING ? (t - OPEN) * 1000 : front * far, // the radius of the ripple

@@ -15,6 +15,17 @@ test("the disk still shines while the words are read", () => {
   expect(moment(9.5, sizes).uFeed).toBeGreaterThan(0.9);
 });
 
+test("the disk does not go out when it all turns back, nor while the hole gets small", () => {
+  for (let t = 8.3; t < 12.8; t += 1 / 60) {
+    const m = moment(t, sizes);
+    expect(m.uFeed, `how much there is of it at ${t.toFixed(2)} s`).toBeGreaterThan(0.8);
+    expect(Math.abs(moment(t + 1 / 60, sizes).uFeed - m.uFeed), `its change at ${t.toFixed(2)} s`).toBeLessThan(0.01);
+  }
+  // By then the gas around the sun is there, on the ring's own picture.
+  expect(moment(13.0, sizes).uKindle * moment(13.0, sizes).uFeed).toBeGreaterThan(0.5);
+  expect(moment(13.55, sizes).uKindle).toBe(0);
+});
+
 test("the sun, the page and the sky are as they were in the end", () => {
   const m = moment(END, sizes);
   expect(live(END)).toMatchObject({ pull: 0, wind: 0, sun: 1, lit: 1, fall: 0, tip: 0 });
