@@ -18,7 +18,8 @@ export type Tile = {
   /** How many of its pixels go on one of a picture that is not zoomed, up and down. */
   dense: number;
 };
-export type Tiles = { w: number; h: number; seen: Tile; whole: Tile; glass: Tile | null };
+/** `screen` is what is seen as it is on the screen, and `seen` the same on a sheet. */
+export type Tiles = { w: number; h: number; screen: Tile; seen: Tile; whole: Tile; glass: Tile | null };
 
 /** Pixels between the tiles, so that the blurred copies of one do not take in another. */
 const GAP = 32;
@@ -26,13 +27,17 @@ const GAP = 32;
  *  numbers have to be told apart in it. */
 const WHOLE = 0.2, LEAST = 200;
 /** How much room what is mirrored has, of the width and the height, and how fine it is drawn at most. The mirror image is never sharp. */
-const ACROSS = 0.5, UP = 0.56, FINE = 0.42;
+const ACROSS = 0.5, UP = 0.56, FINE = 0.3;
+/** Close up the dearest things there are, the trees and the rock, fill all of what is seen. So on the sheets it is drawn a little coarser the
+ *  closer one is, as large as this at 2, 4 and 8 times, or a frame would cost twice what one of the whole picture does. */
+export const coarser = (zoom: number) => { const l = Math.log2(Math.max(1, zoom)); return 1 - 0.155 * l + 0.017 * l * l; };
 
 /** Lays the tiles out for a picture of `w` by `h` pixels. */
 export function tiles(w: number, h: number, frame: Frame): Tiles {
   const part = Math.min(1, Math.max(WHOLE, LEAST / h)), small: [number, number] = [Math.max(1, Math.round(w * part)), Math.max(1, Math.round(h * part))];
   const over = h + GAP, room: [number, number] = [Math.round(w * ACROSS), Math.round(h * UP)];
-  const seen: Tile = { at: [0, 0, w, h], of: [frame.x, frame.y, frame.size, frame.size], dense: 1 / frame.size };
+  const screen: Tile = { at: [0, 0, w, h], of: [frame.x, frame.y, frame.size, frame.size], dense: 1 / frame.size };
+  const less = coarser(1 / frame.size), seen: Tile = { at: [0, 0, Math.round(w * less), Math.round(h * less)], of: screen.of, dense: less / frame.size };
   const whole: Tile = { at: [0, over, ...small], of: [0, 0, 1, 1], dense: small[1] / h };
   let glass: Tile | null = null;
   if (frame.glass) {
@@ -41,7 +46,7 @@ export function tiles(w: number, h: number, frame: Frame): Tiles {
     const at: Tile["at"] = [small[0] + GAP, over, Math.max(1, Math.round(wide * w * dense)), Math.max(1, Math.round(high * h * dense))];
     glass = { at, of: [x0, y0, wide, high], dense };
   }
-  return { w: Math.max(w, small[0] + GAP + room[0]), h: over + Math.max(small[1], room[1]), seen, whole, glass };
+  return { w: Math.max(w, small[0] + GAP + room[0]), h: over + Math.max(small[1], room[1]), screen, seen, whole, glass };
 }
 
 /** Where on the sheet a place in the picture is: how far from the corner the picture's corner would be, and how large the picture would be. */

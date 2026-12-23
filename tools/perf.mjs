@@ -8,6 +8,7 @@
 //   npm run perf -- --no-base         this checkout only
 //   npm run perf -- --only builds     builds, first, frames (comma-separated)
 //   npm run perf -- --scenes camp     only the scenes whose names contain this (comma-separated)
+//   npm run perf -- --only frames --zoom 2,8   also the frames zoomed in so many times
 //   npm run perf -- --programs shore  builds only the programs whose names contain this (comma-separated)
 //
 // It measures:
@@ -41,6 +42,8 @@ const BUILD_MS = Number(option("budget-build", 2000));
 const BUILD_WARN = Number(option("warn-build", 1500));
 // This checkout may be this much heavier than the base before it fails: noise is a few per cent.
 const SLACK = Number(option("slack", 1.15));
+// And a frame with a part of the picture enlarged as much dearer than one of all of it.
+const ZOOM_SLACK = Number(option("zoom-slack", 1.2));
 const FIREFOX = process.env.FIREFOX ?? [
   "C:/Program Files/Mozilla Firefox/firefox.exe",
   "C:/Program Files (x86)/Mozilla Firefox/firefox.exe",
@@ -424,25 +427,39 @@ for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on s
     else if (draws > before) drawn++;
     if (drawn > 100 && performance.now() - since > 3000) break;
   }
-  sums.clear();
-  passes.clear();
-  timing = true;
-  const until = performance.now() + 4000;
-  while (performance.now() < until) { await frame(); collect(); }
-  timing = false;
-  for (let i = 0; i < 30 && open.length; i++) { await frame(); collect(); }
+  const time = async (ms) => {
+    sums.clear();
+    passes.clear();
+    timing = true;
+    const until = performance.now() + ms;
+    while (performance.now() < until) { await frame(); collect(); }
+    timing = false;
+    for (let i = 0; i < 30 && open.length; i++) { await frame(); collect(); }
+    return [...sums.values()].sort((x, y) => x - y);
+  };
   const canvas = e.shadowRoot.querySelector("canvas");
-  const each = [...sums.values()].sort((x, y) => x - y);
+  const each = await time(4000);
   const mp = (canvas.width * canvas.height) / 1e6;
   result[name] = each.length ? { perMp: +(each[each.length >> 1] / mp).toFixed(3), ms: +each[each.length >> 1].toFixed(2), size: canvas.width + "x" + canvas.height,
     passes: [...passes].sort((x, y) => x[0] - y[0]).map(([, l]) => +(l.sort((x, y) => x - y)[l.length >> 1] / mp).toFixed(3)) } : null;
+  // Zoomed in, at the far shore with the water before it and what that mirrors, against all of the picture right after it.
+  if (each.length && e.peek) for (const zoom of ZOOMS) {
+    e.peek({ zoom, up: 0.36 });
+    await wait(1500);
+    const near = await time(2500);
+    const parts = [...passes].sort((x, y) => x[0] - y[0]).map(([, l]) => +(l.sort((x, y) => x - y)[l.length >> 1] / mp).toFixed(3));
+    e.peek(null);
+    await wait(1500);
+    const after = await time(1500);
+    if (near.length && after.length) (result[name].zoomed ||= {})[zoom] = { perMp: +(near[near.length >> 1] / mp).toFixed(3), plain: +(after[after.length >> 1] / mp).toFixed(3), passes: parts };
+  }
   e.remove();
   await wait(500);
 }
 return result;
 `;
 
-const MEASURES = { builds: [`const PROGRAMS = ${JSON.stringify(option("programs", "").split(",").filter(Boolean))};\n${BUILDS}`, 600000], steps: [STEPS, 180000], frames: [FRAMES, 400000] };
+const MEASURES = { builds: [`const PROGRAMS = ${JSON.stringify(option("programs", "").split(",").filter(Boolean))};\n${BUILDS}`, 600000], steps: [STEPS, 180000], frames: [`const ZOOMS = ${JSON.stringify(option("zoom", "").split(",").filter(Boolean).map(Number))};\n${FRAMES}`, 400000] };
 const wanted = (name) => (name === "steps" ? ONLY.has("first") || ONLY.has("steps") : ONLY.has(name));
 
 /** One measurement, in a Firefox of its own. */
@@ -517,6 +534,11 @@ function report(now, before) {
       console.log(`  ${pad(name, 18)}${lpad(r?.perMp ?? "-", 8)}${before.frames ? lpad(b?.perMp ?? "-", 8) : ""}   ${r?.size ?? ""}${b && b.size !== r?.size ? ` (base ${b.size}: not comparable)` : ""}`);
       // What each pass costs, in the order they are drawn.
       if (args.includes("--passes")) for (const [who, x] of [["this", r], ["base", b]]) if (x?.passes) console.log(`    ${who}: ${x.passes.join("  ")}`);
+      for (const [zoom, z] of Object.entries(r?.zoomed ?? {})) {
+        console.log(`    zoomed ${zoom} times ${lpad(z.perMp, 8)}, ${(z.perMp / z.plain).toFixed(2)} of the ${z.plain} right after it`);
+        if (args.includes("--passes")) console.log(`      ${z.passes.join("  ")}`);
+        if (z.perMp > z.plain * ZOOM_SLACK) failures.push(`${name} costs ${z.perMp} ms per megapixel zoomed ${zoom} times, against ${z.plain} without`);
+      }
       if (!r) failures.push(`${name}: no frames were timed`);
       else if (b && r.perMp > b.perMp * SLACK) failures.push(`${name} costs ${r.perMp} ms per megapixel a frame, against ${b.perMp} in the base`);
     }

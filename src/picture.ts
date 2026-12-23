@@ -333,12 +333,13 @@ export abstract class SolvarvPicture extends SolvarvElement {
     /** Tells the program in use which tile it draws, and draws it. Without one that is all of the picture. */
     const paint = (p: Program, tile: Tile | null) => {
       const all = [0, 0, 1, 1] as const, sheet = { w: sheetW, h: sheetH }, put = (name: string, v: readonly number[]) => gl.uniform4f(p.at(name), v[0]!, v[1]!, v[2]!, v[3]!);
-      const whole = plan?.whole ?? null, glass = plan && tile === plan.seen ? plan.glass : null, over = whole ? placed(sheet, whole) : all;
+      const whole = plan?.whole ?? null, glass = plan && (tile === plan.seen || tile === plan.screen) ? plan.glass : null, over = whole ? placed(sheet, whole) : all;
+      const on = plan && tile === plan.screen ? plan.seen : tile;
       const steps = (from: Tile, to: Tile) => Math.log2(from.dense / to.dense);
       if (tile) gl.viewport(...tile.at);
       put("uFrame", tile ? [tile.of[0], tile.of[1], tile.of[2] - 1, tile.of[3] - 1] : [0, 0, 0, 0]);
-      put("uHere", tile ? placed(sheet, tile) : all);
-      put("uHereIn", tile ? within(sheet, tile) : all);
+      put("uHere", on ? placed(sheet, on) : all);
+      put("uHereIn", on ? within(sheet, on) : all);
       put("uWhole", over);
       put("uWholeIn", whole ? within(sheet, whole) : all);
       // Without a mirror image of its own the water in sight has the small picture's. The small picture has only itself.
@@ -419,7 +420,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
       if (under) gl.uniform1i(p.at(last[i - 1]!.as), spare);
       gl.uniform1f(p.at("uOver"), next ? 1 : 0);
       if (next) fill(p, false);
-      else paint(p, plan && plan.seen);
+      else paint(p, plan && plan.screen);
     };
     draw(p, 0);
     last.forEach((one, i) => draw(one.program, i + 1));
