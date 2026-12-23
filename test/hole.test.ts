@@ -16,7 +16,7 @@ test("the disk still shines while the words are read", () => {
 
 test("the sun, the page and the sky are as they were in the end", () => {
   const m = moment(END, sizes);
-  expect(m.uShrink).toBe(1);
+  expect(live(END)).toMatchObject({ pull: 0, wind: 0, sun: 1, lit: 1, fall: 0, tip: 0 });
   expect(m.uPage).toBe(1);
   expect(m.uSheet).toBe(0);
   for (const gone of [m.uDust, m.uStars, m.uFeed, m.uBend, m.uRing, m.uFlash, m.uShow]) expect(gone).toBeCloseTo(0, 5);
@@ -31,7 +31,7 @@ test("nothing about the hole jumps from one frame to the next", () => {
 });
 
 test("the ring feels it as soon as the sun gives way, and more all the time", () => {
-  expect(live(0)).toEqual({ pull: 0, wind: 0, sun: 1, lit: 1 });
+  expect(live(0)).toEqual({ pull: 0, wind: 0, sun: 1, lit: 1, fall: 0, tip: 0 });
   expect(live(0.15).pull).toBeGreaterThan(0.08);
   expect(live(0.15).wind).toBeGreaterThan(0.03);
   for (let t = 0; t < 2.3; t += 1 / 60) {
@@ -42,12 +42,10 @@ test("the ring feels it as soon as the sun gives way, and more all the time", ()
   }
 });
 
-test("the sun is out and as small as the hole when the photograph takes over", () => {
-  const seen = live(2.3), m = moment(2.3, sizes);
-  expect(seen.lit).toBe(0);
-  expect(m.uRing).toBe(0);
-  expect(m.uShow).toBe(1);
-  expect(m.uHole).toBeCloseTo(sizes.hole, 0);
+test("the ring never stands still before all of it has gone down", () => {
+  for (let t = 0.2; t < 5.3; t += 1 / 60) expect(live(t + 1 / 60).wind - live(t).wind, `at ${t.toFixed(2)} s`).toBeGreaterThan(0.0015);
+  for (let t = 1.95; t < 5.25; t += 1 / 60) expect(live(t + 1 / 60).fall, `at ${t.toFixed(2)} s`).toBeGreaterThan(live(t).fall);
+  expect(live(5.3).fall).toBe(1);
 });
 
 test("on a page that stutters it is the time it was held that counts", () => {

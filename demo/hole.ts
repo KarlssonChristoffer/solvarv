@@ -13,28 +13,26 @@ import { still } from "../src/element";
 import { alone } from "../src/gl";
 import type { SolvarvYear } from "../src/index";
 import { pulled, type Pull } from "../src/year";
-import { shoot, type Shot } from "./hole-page";
+import { shoot } from "./hole-page";
 import { Scene } from "./hole-scene";
 import { sunOf } from "./sun";
 
-// The beats, in seconds. Until FALL it is the page itself that is seen, with its ring alive. After that it is a
-// photograph, until BACK.
+// The beats, in seconds. The ring is alive all the way, on the page itself. The words around it are pictures from FALL.
 //  0.0  the sun gives way, and the ring feels it at once: it is wound up, faster and faster, its noons are drawn in
 //       towards the sun, and what happened on its days comes loose and goes down in a spiral. The words lean that way
 //  1.6  until here it has to be held. Let go before, and all of it runs back
-//  2.3  the sun is as small as it will be seen, and goes out. The page is photographed in the dark that follows
-//  2.35 a thin ring of light is left, and the dark goes out from it over the page
-//  2.5  a ripple goes out through the page, and the page bends around the ring
-//  2.6  the page breaks up and goes in, the nearest first: the ring, then words, buttons and shards of the pictures,
-//       each straining and shaking before it lets go. Their light builds the disk
-//  5.4  the last corners of the page
+//  1.9  the weave of the ring comes undone from the inside, and its days go down as threads
+//  2.3  the sun is as small as it will be seen, and goes out. A thin ring of light is left, and the dark goes out
+//       from it behind everything
+//  2.6  the words and what else there is break loose, the nearest first, each straining and shaking before it lets go
+//  3.5  the ring has tipped over into the plane of a disk, and its light becomes that disk
+//  5.3  the last of the ring, and then the last corners of the page
 //       The hole grows by what it takes, until it is larger than the sun was
-//  8.3  quiet. The disk turns, and the light of the galaxy behind goes around it all. Then the disk burns out.
-//       Out of sight the ring is let back to what it was, and photographed again
-// 11.4  it all runs backwards. The page comes out of the hole again and is put together from the corners in
+//  8.3  quiet. The disk turns, and the light of the galaxy behind goes around it all. Then the disk burns out
+// 11.4  it all runs backwards. The threads come out of the hole and are woven into a ring again
 // 13.4  the sun lights and swells to what it was, with a flash
 // 13.6  and its light goes out over the page
-const HOLD = 1.6, FALL = 2.3, OPEN = 2.5, LET_GO = 2.6, EMPTY = 8.3, RISE = 11.4, MORNING = 13.4, BACK = 14.6, END = 14.9;
+const HOLD = 1.6, UNDONE = 1.9, FALL = 2.3, OPEN = 2.5, LET_GO = 2.6, GONE = 5.3, EMPTY = 8.3, RISE = 11.4, MORNING = 13.4, BACK = 14.6, END = 14.9;
 
 type Sun = ReturnType<typeof sunOf>;
 /** Radii: the sun, the hole it becomes and the hole when it has had all of the page. `far` is to the farthest corner. */
@@ -56,22 +54,28 @@ const ramp = (t: number, from: number, to: number) => {
   return x * x * (3 - 2 * x);
 };
 
-/** What the sun does to its ring while it falls in. */
+/** What the sun does to its ring. */
 export function live(t: number): Pull {
-  const part = Math.min(1, Math.max(0, t) / FALL), start = 1 - Math.exp(-Math.max(0, t) / 0.22);
+  if (t >= RISE) {
+    const left = 1 - Math.min(1, (t - RISE) / (BACK - RISE));
+    return {
+      pull: 1 - ramp(t, MORNING - 0.7, BACK), wind: 7 * left ** 2.4, fall: 1 - ramp(t, RISE, MORNING + 0.1) ** 0.8, tip: 1 - ramp(t, RISE + 0.7, BACK),
+      sun: 0.2 + 0.8 * ramp(t, MORNING, MORNING + 0.8), lit: ramp(t, MORNING, MORNING + 0.3) * (1 + 0.8 * (1 - ramp(t, MORNING + 0.3, BACK))),
+    };
+  }
+  const at = Math.max(0, t), part = Math.min(1, at / FALL), start = 1 - Math.exp(-at / 0.22), on = Math.max(0, at - FALL);
   return {
     pull: 0.2 * start * (1 - part) + part ** 1.7,
-    wind: 0.10 * start + 2.3 * part ** 2.5,
+    wind: 0.10 * start + 2.3 * part ** 2.5 + 2.5 * on + 0.35 * on * on,
     sun: Math.max(0.2, fall(part ** 0.8) * (1 - 0.06 * start)),
     lit: (1 + 0.25 * start + 0.5 * part ** 2) * (1 - ramp(t, FALL - 0.3, FALL - 0.02)),
+    fall: Math.min(1, Math.max(0, (at - UNDONE) / (GONE - UNDONE))) ** 1.25,
+    tip: ramp(t, UNDONE - 0.3, GONE - 1.2),
   };
 }
 
 /** Everything the drawing needs to know about one moment from FALL on. Lengths are in CSS pixels. */
-export function moment(t: number, { sun, hole, full, far }: Sizes) {
-  const out = 1 - ramp(t, MORNING, MORNING + 0.6); // 1 until the sun lights again
-  const small = hole / sun, fallen_ = Math.max(small, fall(Math.min(1, Math.max(0, t) / FALL) ** 0.8));
-  const shrunk = 1 - (1 - fallen_) * out; // how large the sun is, of what it was
+export function moment(t: number, { hole, full, far }: Sizes) {
   const front = t < MORNING ? -1 : 1.75 * ramp(t, MORNING + 0.15, BACK);
   const back = ramp(t, RISE, MORNING); // how much of the page the hole has given back
   const fallen = t < RISE ? t - LET_GO : 5.2 * (1 - back); // the seconds of falling that are not undone
@@ -82,15 +86,13 @@ export function moment(t: number, { sun, hole, full, far }: Sizes) {
     uFront: front, // how far out the new sunlight reaches: 0 is the star, 1 the farthest corner
     uDark: -0.6 + 2.6 * Math.min(1, Math.max(0, (t - FALL) / 1.3)), // and how far out the dark has got, at the one speed there is
     uAmbient: 0.62 - 0.42 * ramp(t, HOLD, FALL + 0.2) + 0.56 * ramp(t, FALL, OPEN + 1) - 0.6 * ramp(t, EMPTY, EMPTY + 1.5) + 0.6 * back, // what there is to see by without it
-    uShrink: shrunk,
-    uCool: ramp(t, FALL - 0.32, FALL + 0.1) * out, // its light is stretched red, and then there is none
-    uOut: ramp(t, HOLD, FALL) * out, // its corona is out
-    uHole: sun * shrunk + (full - hole) * grown, // the radius of the shadow: the sun's own edge, and more for all it eats
+    uOut: 1 - ramp(t, MORNING, MORNING + 0.6), // the sun is out
+    uHole: hole + (full - hole) * grown, // the radius of the shadow, more for all it eats
     uRing: ramp(t, FALL, FALL + 0.12) * (1 - ramp(t, MORNING + 0.1, MORNING + 0.5)), // the ring of light
     uBend: mass * mass * ramp(t, OPEN, OPEN + 0.5), // how much the mass bends the light that passes it
-    uFeed: ramp(t, LET_GO + 0.3, LET_GO + 2.4) * (1 - ramp(t, RISE - 1.7, RISE - 0.3)) + 0.85 * ramp(t, RISE, RISE + 0.5) * (1 - ramp(t, MORNING - 0.9, MORNING - 0.15)), // how much matter there is in the disk
+    uFeed: ramp(t, LET_GO + 0.5, GONE) * (1 - ramp(t, RISE - 1.7, RISE - 0.3)) + 0.85 * ramp(t, RISE, RISE + 0.5) * (1 - ramp(t, MORNING - 0.9, MORNING - 0.15)), // how much matter there is in the disk
     uLift: 0.10 + 0.24 * ramp(t, LET_GO, RISE), // we rise a little over the disk while it turns
-    uDust: ramp(t, LET_GO + 0.8, EMPTY - 0.8) * (1 - ramp(t, RISE + 0.2, MORNING - 0.6)), // the galaxy behind
+    uDust: ramp(t, GONE - 1.3, EMPTY - 0.8) * (1 - ramp(t, RISE + 0.2, MORNING - 0.6)), // the galaxy behind
     uWave: t < MORNING ? (t - OPEN) * 1000 : front * far, // the radius of the ripple
     uSwell: t < OPEN ? 0 : t < MORNING ? 26 * ramp(t, OPEN, OPEN + 0.2) * Math.exp(-(t - OPEN) * 1.3) : 12 * ramp(t, MORNING, MORNING + 0.25) * (1 - ramp(t, MORNING + 0.5, BACK - 0.1)),
     uThings: fallen, // seconds since the first word let go
@@ -105,8 +107,11 @@ export function moment(t: number, { sun, hole, full, far }: Sizes) {
 /** If the sun has been held for long enough: until there is no way back, or for as long as that takes on a page that stutters. */
 export const enough = (t: number, held: number) => t >= HOLD || held >= HOLD * 1000;
 
+const SPACE = "rgb(7 8 15)";
+/** What is seen under the drawing: the page, only its ring, or nothing, with the page at work under a cover or at rest. */
+type Seen = "page" | "ring" | "covered" | "nothing";
 /** What a show is given. `hand` is aborted when the sun is let go. */
-type Run = { layer: HTMLElement; year: SolvarvYear; at: Sun; hand: AbortSignal; since: number; sure: boolean; rest(on: boolean): void; over(): boolean };
+type Run = { layer: HTMLElement; year: SolvarvYear; at: Sun; hand: AbortSignal; since: number; sure: boolean; see(what: Seen): void; over(): boolean };
 let running: Run | null = null;
 
 /** Runs for as long as the sun is held, `since` when, and to the end once it has been held for long enough. */
@@ -116,49 +121,54 @@ export async function open(year: SolvarvYear, hand: AbortSignal, since: number, 
   const layer = document.createElement("div");
   layer.ariaHidden = "true";
   layer.style.cssText = "position:fixed;inset:0;z-index:2147483647;touch-action:none;cursor:default;user-select:none;-webkit-user-select:none;color:#a7a9c0";
-  const main = document.querySelector("main")!;
-  const style = main.getAttribute("style");
   // The ring is told that the finger has left, or it would turn when the finger slides off the sun, and take the end
   // of this for a tap.
   year.shadowRoot!.querySelector("[part=plot]")!.dispatchEvent(new PointerEvent("pointercancel"));
-  // Nothing under the layer is drawn while it cannot be seen.
-  let resting = false;
-  const rest = (on: boolean) => {
-    if (on === resting) return;
-    resting = on;
-    if (on) main.setAttribute("style", `${style ?? ""};clip-path:inset(50%)`);
-    else if (style === null) main.removeAttribute("style");
-    else main.setAttribute("style", style);
+  const ring = year.shadowRoot!.querySelector("canvas")!;
+  const parts = [...document.body.children].filter((e) => e.matches("main, nav")).map((e) => ({ e, style: e.getAttribute("style") }));
+  let seen: Seen = "page";
+  const see = (what: Seen) => {
+    if (what === seen) return;
+    seen = what;
+    for (const { e, style } of parts) {
+      if (what === "ring" || what === "nothing") e.setAttribute("style", `${style ?? ""};${what === "ring" ? "visibility:hidden" : "clip-path:inset(50%)"}`);
+      else if (style === null) e.removeAttribute("style");
+      else e.setAttribute("style", style);
+    }
+    ring.style.visibility = what === "ring" ? "visible" : "";
+    layer.style.background = what === "page" || what === "ring" ? "" : SPACE;
   };
+  const ground = document.documentElement.style.background;
   const events = new AbortController(), free = alone();
   let over = false, stop = () => {};
   const stopped = new Promise<void>((done) => {
     stop = () => {
       if (over) return;
       over = true;
-      rest(false);
+      see("page");
       layer.animate({ opacity: 0 }, { duration: 260, fill: "forwards" }).finished.finally(done);
     };
   });
   guard(layer, events.signal, stop);
   document.body.append(layer);
-  const run: Run = { layer, year, at: sunOf(year), hand, since, sure, rest, over: () => over };
+  const run: Run = { layer, year, at: sunOf(year), hand, since, sure, see, over: () => over };
   running = run;
   try {
     const playing = still() ? calm(run) : show(run).catch((error) => {
       console.warn(error);
-      rest(false);
+      see("page");
       return calm(run);
     });
     await Promise.race([playing, stopped]);
     if (over) await stopped;
   } finally {
     over = true;
-    rest(false);
+    see("page");
     events.abort();
     free();
     layer.remove();
     pulled.delete(year);
+    document.documentElement.style.background = ground;
     running = null;
   }
 }
@@ -254,71 +264,78 @@ function leaning(at: Sun, year: Element): (t?: number) => void {
 
 const holeSize = (sun: number) => Math.max(8, sun * 0.3); // far too large still, but one that was true could not be seen
 const fullSize = (sun: number) => Math.max(1.25 * holeSize(sun), Math.min(innerWidth * 0.13, innerHeight * 0.13));
-const sharpest = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(3e6 / (innerWidth * innerHeight)));
+const sharpest = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(6e6 / (innerWidth * innerHeight)));
 
 async function show(run: Run): Promise<void> {
-  const { layer, at, year, hand, rest, over } = run;
+  const { layer, at, year, hand, see, over } = run;
   const lean = leaning(at, year);
   const { canvas, scene } = stage(at);
+  const root = document.documentElement.style, sizes = sizesOf(at, scene);
+  const line = words(at, sizes.full), paper = paperOf(year);
+  const light = (paper.match(/[\d.]+/g) ?? []).slice(0, 3).reduce((sum, v) => sum + Number(v), 0) > 380;
+  let t = 0, waited = 0, letGo = Infinity, scale = sharpest(), slow = 0;
+  hand.addEventListener("abort", () => (letGo = performance.now()), { once: true });
+  // The pictures of the words are taken twice: as they lean when the sun goes out, and as they are when they come back.
+  const jobs: (() => void)[] = [];
+  type Step = "no" | "asked" | "done";
+  let failed: unknown, first = "no" as Step, again = "no" as Step;
+  const take = async (done: () => void) => {
+    const shot = await shoot(scale, year, layer);
+    jobs.push(() => scene.setSheet(shot), () => scene.setThings(shot, scale), done);
+  };
+  const fail = (error: unknown) => { failed = error; };
   try {
-    let t = 0, waited = 0, letGo = Infinity;
-    hand.addEventListener("abort", () => (letGo = performance.now()), { once: true });
     await frames((_, passed) => {
+      if (failed) throw failed;
       if (over()) return false;
       if (enough(t, Math.min(performance.now(), letGo) - run.since)) run.sure = true;
       t += (Math.min(passed, 60) / 1000) * (run.sure || !hand.aborted ? 1 : -2.5);
       if (t < 0) return false;
+      if (scene.lost) throw new Error("solvarv: the graphics were lost");
       // Not ready to go on, it stays at the brink. That is seldom seen.
-      if (!scene.ready && t > FALL - 0.35) {
-        t = FALL - 0.35;
+      if (!scene.ready && t > UNDONE) {
+        t = UNDONE;
         if ((waited += passed) > 6000) throw new Error("solvarv: the graphics took too long");
       }
-      t = Math.min(t, FALL);
-      pulled.set(year, live(t));
-      lean(t);
-      return t < FALL;
-    });
-    if (over() || t < 0) return;
-    const sizes = sizesOf(at, scene);
-    let scale = sharpest(), slow = 0;
-    const jobs: (() => void)[] = [];
-    const load = (shot: Shot) => jobs.push(() => scene.setSheet(shot), () => scene.setUnlit(shot), () => scene.setThings(shot, sharpest()));
-    load(await shoot(scale, year, layer, true));
-    for (const job of jobs.splice(0)) job();
-    scene.sharpness(scale);
-    const line = words(at, sizes.full);
-    layer.append(canvas, line);
-    // Behind the photograph everything is put back at once, and has its own picture taken for the way back.
-    let again: "no" | "asked" | "done" = "no";
-    const restore = async () => {
-      rest(false);
-      load(await shoot(sharpest(), year, layer, false));
-      jobs.push(() => { again = "done"; });
-    };
-    let failed: unknown;
-    await frames((_, passed) => {
-      t += Math.min(passed, 60) / 1000;
-      if (failed) throw failed;
-      if (over()) return false;
-      if (scene.lost) throw new Error("solvarv: the graphics were lost");
-      if (t > EMPTY + 0.3) {
-        if (again === "no") {
-          again = "asked";
-          restore().catch((error) => (failed = error));
-        }
-        jobs.shift()?.(); // one heavy job a frame
-        if (again !== "done") t = Math.min(t, RISE - 0.05);
-      } else if (t > FALL + 0.15 && pulled.get(year)?.pull) {
-        lean();
-        pulled.set(year, live(0));
+      if (first === "no" && t > FALL - 0.12 && run.sure) {
+        first = "asked";
+        jobs.push(() => scene.sharpness(scale));
+        take(() => {
+          first = "done";
+          layer.append(canvas, line);
+        }).catch(fail);
       }
+      if (first !== "done") {
+        // The words hold still for their picture. The ring does not.
+        if (first === "no") lean(t);
+        t = Math.min(t, OPEN);
+      }
+      if (t > EMPTY + 0.3 && again === "no") {
+        again = "asked";
+        lean();
+        see("covered");
+        pulled.set(year, live(END));
+        // The names around the ring are put in their places first.
+        requestAnimationFrame(() => requestAnimationFrame(() => take(() => { again = "done"; }).catch(fail)));
+      }
+      if (again === "asked") t = Math.min(t, RISE - 0.05);
+      jobs.shift()?.(); // one heavy job a frame
+      if (first !== "done") {
+        pulled.set(year, live(t));
+        return true;
+      }
+      if (again !== "asked") {
+        see(t >= BACK ? "page" : t > GONE && t < RISE ? "nothing" : "ring");
+        pulled.set(year, live(t));
+      }
+      const m = moment(t, sizes);
+      root.background = t >= BACK ? "" : night(at, scene.far, m, paper);
       slow = passed > 21 ? slow + 1 : Math.max(0, slow - 0.5);
       if (slow > 12 && scale > 0.6) {
         scene.sharpness((scale *= 0.75));
         slow = 0;
       }
-      scene.draw(moment(t, sizes), sizes.sun);
-      rest(t > FALL + 0.3 && t < BACK - 0.06 && again !== "asked");
+      scene.draw(m, sizes.sun, light);
       line.style.opacity = String(ramp(t, EMPTY + 0.4, EMPTY + 1.1) * (1 - ramp(t, RISE - 0.5, RISE)));
       return t < END;
     });
@@ -328,6 +345,19 @@ async function show(run: Run): Promise<void> {
     if (!canvas.isConnected && !kept) keep({ canvas, scene });
     else scene.end();
   }
+}
+
+/** The colour behind the ring. A part of the page can have its own. */
+export function paperOf(e: Element): string {
+  const colour = getComputedStyle(e).backgroundColor;
+  return /, 0\)$|transparent/.test(colour) && e.parentElement ? paperOf(e.parentElement) : colour;
+}
+
+/** The dark behind everything goes out from the sun, and so does the morning. */
+export function night(at: Sun, far: number, { uDark, uFront }: { uDark: number; uFront: number }, paper: string): string {
+  const morning = uFront >= 0, edge = far * (morning ? uFront * 1.3 - 0.3 : (uDark + 0.6) * 0.62 - 0.3);
+  const ends = `${edge.toFixed(0)}px, ${morning ? SPACE : "transparent"} ${(edge + 0.3 * far).toFixed(0)}px`;
+  return `radial-gradient(circle at ${at.x}px ${at.y}px, ${morning ? "transparent" : SPACE} ${ends}) ${paper}`;
 }
 
 /** One dry line. Light needs 8 minutes and 19 seconds to get here, and so does the news that it has stopped. */
@@ -352,7 +382,7 @@ async function calm(run: Run): Promise<void> {
     scene = made.scene;
     await frames(() => !over() && !made.scene.ready);
     scene.sharpness(sharpest());
-    scene.draw({ ...moment(EMPTY - 0.2, sizesOf(at, scene)), uPage: 0 }, 0);
+    scene.draw({ ...moment(EMPTY - 0.2, sizesOf(at, scene)), uPage: 0 }, 0, false);
     layer.replaceChildren(made.canvas, line);
   } catch {
     layer.replaceChildren(line);

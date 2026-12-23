@@ -54,7 +54,8 @@ const PLACE = `
 uniform sampler2D uDays;      // for each day: sine and cosine of the sun's declination, minute of solar noon, days from a turning point
 uniform vec2 uLat;            // sine and cosine
 uniform vec2 uSpan;           // first and last day edge on the surface
-uniform float uMorph, uTurn, uPull;
+uniform float uMorph, uTurn, uPull, uFall;
+float gone = 0.0; // how far down in the sun the last point that onRing was asked for is
 uniform vec4 uRect;           // the flat map on the canvas: left, top, right, bottom
 uniform vec3 uEye, uRight, uUp, uForward; uniform vec2 uLens;
 const float TAU = 6.2831853;
@@ -77,6 +78,15 @@ vec3 onRing(float day, float minute, float off) {
     turn -= uPull * (0.5 * inner + 1.5 * tide);
     out_ = out_ * (1.0 - 0.14 * uPull) - 0.33 * uPull * tide * tongue;
     high *= 1.0 - uPull * (0.10 + 0.40 * inner);
+    if (uFall > 0.0) {
+      // Then it goes down, noon first and midnight last, some days ahead of others, and is wound up on the way.
+      float late = 0.60 * (1.0 - inner) + 0.17 + 0.10 * sin(turn * 3.0 + 0.6) + 0.07 * sin(turn * 7.0 + 2.0);
+      gone = clamp(uFall * 1.95 - late, 0.0, 1.0);
+      float down = gone * gone;
+      out_ *= pow(1.0 - down, 0.8);
+      high *= (1.0 - gone) * (1.0 - gone);
+      turn -= down * (1.6 + 2.6 * down);
+    }
   }
   return vec3(out_ * cos(turn), high, out_ * sin(turn));
 }
@@ -100,17 +110,18 @@ vec4 place(float day, float minute, float off, out vec3 world) {
 
 const SURFACE_V = `${PLACE}
 layout(location = 0) in vec2 aAt;
-out vec2 vDay; out vec3 vWorld; out float vFlat;
+out vec2 vDay; out vec3 vWorld; out float vFlat, vGone;
 void main() {
   vDay = vec2(mix(uSpan.x, uSpan.y, aAt.x), aAt.y * 1440.0);
   gl_Position = place(vDay.x, vDay.y, 0.0, vWorld);
   vFlat = share(vDay.x);
+  vGone = gone;
 }`;
 
 const SURFACE_F = `${PLACE}${INKS}${NOISE}
-in vec2 vDay; in vec3 vWorld; in float vFlat;
+in vec2 vDay; in vec3 vWorld; in float vFlat, vGone;
 uniform sampler2D uCells; uniform vec4 uGrid;  // first day, weeks, cell width and height in px
-uniform float uCellsOn, uField, uShown, uPicked, uPickedOn, uBeat, uLit;
+uniform float uCellsOn, uField, uShown, uPicked, uPickedOn, uBeat, uLit, uGlow;
 out vec4 oColour;
 vec3 spark(float a) {
   float l = clamp((a + 6.0) / 12.0, 0.0, 1.0);
@@ -223,7 +234,25 @@ void main() {
   c += mix(uDusk, uDay, 0.5) * 1.0 * exp(-(uShown - u) * 80.0) * step(uShown, 1.0) * uDark;
   // Unrolling, the part that moves catches the light.
   c += spark(a) * vFlat * (1.0 - vFlat) * 1.1 * uDark;
-  oColour = vec4(c, 1.0);
+  float cover = 1.0;
+  if (uFall > 0.0) {
+    // The weave comes undone: every day is a thread by itself, thinner and hotter the further down it is, with
+    // dark between them. The cloth itself fades to nothing, and what glows is light on top of all of it.
+    if (vGone > 0.985) discard;
+    float own = hash(vec2(floor(vDay.x), 3.0)), loose = smoothstep(0.0, 0.62, vGone);
+    float wide = mix(0.52, 0.07 + 0.20 * own * own, loose), x = abs(fract(vDay.x) - 0.5);
+    float line = mix(clamp((wide - x) / (fine * 1.4) + 0.5, 0.0, 1.0), min(1.0, 2.0 * wide), smoothstep(0.20, 0.5, fine));
+    line = mix(1.0, line, smoothstep(0.0, 0.28, vGone));
+    float heat = smoothstep(0.10, 0.75, vGone);
+    vec3 hot = mix(uDusk * vec3(1.25, 0.78, 0.50), mix(uDay, vec3(1.0), 0.4), smoothstep(0.35, 0.95, vGone)) * mix(0.55 + 0.9 * own, 1.0, smoothstep(0.20, 0.5, fine));
+    if (uGlow > 0.5) {
+      oColour = vec4(mix(c, hot, smoothstep(0.0, 0.5, heat)) * heat * line * (0.42 + 0.3 * uDark) * (1.0 - smoothstep(0.93, 0.985, vGone)), 0.0);
+      return;
+    }
+    cover = 1.0 - smoothstep(0.0, 0.8, heat);
+    c *= (1.0 + 0.4 * loose) * line * cover;
+  }
+  oColour = vec4(c, cover);
 }`;
 
 const SPARKS_V = `${PLACE}${INKS}
@@ -242,7 +271,7 @@ void main() {
   vec3 world;
   gl_Position = place(day, minute, off, world);
   // Pulled hard enough each comes loose, some at once and some late, and goes down in the sun in a spiral.
-  float drop = clamp((uPull - 0.62 * fract(aMoment.w * 3.7)) / 0.38, 0.0, 1.0);
+  float drop = clamp((0.62 * uPull + 0.9 * uFall - 1.05 * fract(aMoment.w * 3.7)) / 0.42, 0.0, 1.0);
   if (drop > 0.0) {
     float k = 1.0 - drop * drop, s = -2.6 * drop * drop;
     world = vec3(cos(s) * world.x - sin(s) * world.z, world.y * k, sin(s) * world.x + cos(s) * world.z) * k;
@@ -470,8 +499,9 @@ export type Frame = {
   beat: number;
   /** How bright the sun is: 0 before it is lit, 1 as it stays. */
   lit: number;
-  /** How large the sun is, of what it should be, and how hard it pulls at the ring: 0 as it should be, 1 at the most. */
-  sun: number; pull: number;
+  /** How large the sun is, of what it should be, how hard it pulls at the ring, 0 as it should be and 1 at the most,
+   *  and how much of the ring has gone down in it. */
+  sun: number; pull: number; fall: number;
   /** And how bright the far stars are, 0 to 1. */
   stars: number;
   picked: number; pickedOn: number; grid: [number, number, number, number];
@@ -642,6 +672,7 @@ export class Ring {
     gl.uniform1f(p.at("uLit"), f.lit);
     gl.uniform1f(p.at("uSun"), f.sun);
     gl.uniform1f(p.at("uPull"), f.pull);
+    gl.uniform1f(p.at("uFall"), f.fall);
   }
 
   /** Draws to the lower left corner of the canvas, `w` by `h` pixels, or to all of it. */
@@ -676,7 +707,21 @@ export class Ring {
     gl.uniform1f(s.at("uCellsOn"), f.cells);
     gl.uniform1f(s.at("uField"), f.field);
     gl.bindVertexArray(this.#mesh);
-    gl.drawElements(gl.TRIANGLES, ALONG * AROUND * 6, gl.UNSIGNED_INT, 0);
+    const cloth = () => gl.drawElements(gl.TRIANGLES, ALONG * AROUND * 6, gl.UNSIGNED_INT, 0);
+    gl.uniform1f(s.at("uGlow"), 0);
+    if (f.fall <= 0) cloth();
+    else if (f.fall < 1) {
+      // First what is left of the cloth, then the light of its threads, which nothing is in the way of.
+      gl.disable(gl.BLEND);
+      cloth();
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.disable(gl.DEPTH_TEST);
+      gl.uniform1f(s.at("uGlow"), 1);
+      cloth();
+      gl.enable(gl.DEPTH_TEST);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
 
     gl.depthMask(false);
     if (f.morph < 0.5) {

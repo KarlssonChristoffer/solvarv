@@ -50,10 +50,10 @@ function lend(): GL | null {
   return (common = context(document.createElement("canvas")));
 }
 
-/** Years that are drawn without their sun and its light, for the showcase to take a picture of. */
-export const sunless = new WeakSet<Element>();
-/** What a falling sun does to its ring: how hard it pulls, how far it has wound it up in radians, how large it is and how bright. */
-export type Pull = { pull: number; wind: number; sun: number; lit: number };
+const TIPPED = 0.30; // how the disk leans that the ring becomes, in radians
+/** What a falling sun does to its ring: how hard it pulls, how far it has wound it up in radians, how large it is and
+ *  how bright, how much of the ring has gone down in it, and how far that has tipped over into the plane of a disk. */
+export type Pull = { pull: number; wind: number; sun: number; lit: number; fall: number; tip: number };
 /** Years whose sun is being held. One in here does not turn by itself. */
 export const pulled = new WeakMap<Element, Pull>();
 
@@ -810,9 +810,10 @@ export class SolvarvYear extends SolvarvElement {
     if (!w || !h) return true;
     const { x, y, pw, ph } = this.#where;
     const small = w < 560;
-    const cam = (this.#camera = camera(
-      this.#yaw + (held?.wind ?? 0) - (1 - opened) * 1.5, this.#pitch + (1 - opened) * (1.35 - this.#pitch), -0.13, w / h, small ? 1.74 : 1.96, 1 + (1 - opened) * 0.7,
-    ));
+    const yaw = this.#yaw + (held?.wind ?? 0) - (1 - opened) * 1.5, pitch = this.#pitch + (1 - opened) * (1.35 - this.#pitch);
+    const cam = (this.#camera = camera(yaw, pitch, -0.13, w / h, small ? 1.74 : 1.96, 1 + (1 - opened) * 0.7));
+    // Tipped over it is as large as it was.
+    if (held?.tip) Object.assign(cam, camera(yaw, pitch + (0.34 - pitch) * held.tip, -0.13 + (TIPPED + 0.13) * held.tip, w / h, 1, 1), { lens: cam.lens });
     const monday_ = monday(from) - first;
     const weeks = (monday(to) + 7 - monday(from)) / 7;
     // With a context that is shared, the picture is drawn in a corner of its canvas and copied from there.
@@ -829,7 +830,7 @@ export class SolvarvYear extends SolvarvElement {
       morph: this.#morph, cells: this.#cellsOn, shown, field: this.#field,
       // In a small picture the sparks shrink with it, or they would cover it.
       dot: this.#dot * (clamp(Math.min(w, h) / 760, 0.42, 1) * (1 - this.#morph) + clamp(pw / 900, 0.6, 1) * this.#morph),
-      picked: this.#hand, pickedOn: Math.min(1, shown * 8), beat: quiet ? 9 : calm ? Math.min(3, beat) : beat, lit: sunless.has(this) ? 0 : lit * (held?.lit ?? 1), sun: held?.sun ?? 1, pull: held?.pull ?? 0, stars: Math.min(1, lit),
+      picked: this.#hand, pickedOn: Math.min(1, shown * 8), beat: quiet ? 9 : calm ? Math.min(3, beat) : beat, lit: lit * (held?.lit ?? 1), sun: held?.sun ?? 1, pull: held?.pull ?? 0, fall: held?.fall ?? 0, stars: Math.min(1, lit),
       grid: [monday_, weeks, pw / weeks, ph / 24],
     }, from_ && cw, from_ && ch);
     if (from_) {
