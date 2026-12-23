@@ -14,7 +14,8 @@ type Corner = readonly [x: number, up: number, away: number];
 type Ridge = { steep: number; line: readonly Corner[] };
 /** A strip of the horizon that is looked at: the way to its middle, 0 to 1 round, how far it reaches to each side and up in picture heights,
  *  how many rows it has, how near and how far off the ground in it lies, and how rough it is. */
-interface Strip { turn: number; half: number; up: number; rows: number; near: number; far: number; rough: number; ridges: Ridge[] }
+interface Strip { turn: number; half: number; up: number; rows: number; near: number; far: number; rough: number; ridges: Ridge[];
+  /** Where along the horizon a valley is open all the way through, if one is. */ valley?: number }
 
 /** The waterfall: along the horizon from north, where it leaves its valley and where it lands, up from the horizon. */
 export const FALLS = { x: 0.152, top: 0.102, foot: 0.028 };
@@ -51,7 +52,27 @@ const SOUTH: Strip = { turn: 0.519, half: 0.36, up: 0.108, rows: 152, near: 4, f
   { steep: 1.5, line: [[0.033, 0.099, 20], [0.043, 0.06, 19], [0.033, 0.025, 17.8]] },
   { steep: 1.5, line: [[0.127, 0.071, 20], [0.121, 0.045, 19], [0.103, 0.02, 17.8]] },
 ] };
-export const STRIPS = [NORTH, SOUTH];
+// The fjäll in the east, in the far north only. From the left: a long slope up to a saw of teeth and the great summit, which falls off
+// to a valley due east that is open down to the water, so that the sun comes up in it when day and night are as long. On the other
+// side of it, further off, a lower range with two heads, and then low hills.
+const EAST: Strip = { turn: 0.215, half: 0.7, up: 0.36, rows: 376, near: 3.1, far: 12.5, rough: 0.85, valley: 0.243, ridges: [
+  { steep: 1.5, line: [[-0.52, 0.012, 6], [-0.42, 0.035, 6.2], [-0.33, 0.092, 6.4], [-0.26, 0.17, 6.5], [-0.205, 0.235, 6.5], [-0.18, 0.272, 6.6], [-0.155, 0.236, 6.6], [-0.105, 0.284, 6.6], [-0.062, 0.322, 6.6], [-0.035, 0.3, 6.6], [0.0, 0.338, 6.6], [0.026, 0.29, 6.6], [0.05, 0.235, 6.5], [0.09, 0.16, 6.4], [0.135, 0.09, 6.2], [0.18, 0.035, 5.9]] },
+  // Its spurs, with a cirque between each two.
+  { steep: 1.25, line: [[-0.18, 0.272, 6.6], [-0.2, 0.16, 5.7], [-0.215, 0.05, 4.7]] },
+  { steep: 1.25, line: [[-0.062, 0.322, 6.6], [-0.085, 0.18, 5.7], [-0.075, 0.05, 4.6]] },
+  { steep: 1.25, line: [[0.0, 0.338, 6.6], [0.03, 0.19, 5.7], [0.055, 0.05, 4.7]] },
+  { steep: 1.1, line: [[-0.33, 0.092, 6.4], [-0.35, 0.03, 5.2]] },
+  // The range on the other side of the valley.
+  { steep: 1.7, line: [[0.262, 0.03, 9.8], [0.29, 0.1, 10], [0.318, 0.158, 10.2], [0.345, 0.146, 10.2], [0.38, 0.182, 10.2], [0.402, 0.142, 10.2], [0.43, 0.118, 10.1], [0.462, 0.132, 10.1], [0.49, 0.1, 10], [0.53, 0.068, 9.8], [0.565, 0.074, 9.7], [0.61, 0.035, 9.4], [0.66, 0.015, 9]] },
+  { steep: 1.1, line: [[0.318, 0.158, 10.2], [0.315, 0.08, 9], [0.31, 0.03, 7.8]] },
+  { steep: 1.1, line: [[0.38, 0.182, 10.2], [0.4, 0.09, 9], [0.41, 0.03, 7.8]] },
+  // And one that looks over the great one's shoulder, far behind.
+  { steep: 1.1, line: [[0.08, 0.1, 11.2], [0.125, 0.135, 11.4], [0.155, 0.105, 11.4], [0.185, 0.06, 11.2], [0.205, 0.025, 11]] },
+  // Wooded foothills, which leave the valley's mouth free.
+  { steep: 0.55, line: [[-0.6, 0.014, 4.2], [-0.46, 0.022, 4.3], [-0.3, 0.034, 4.3], [-0.12, 0.028, 4.2], [0.02, 0.034, 4.2], [0.12, 0.02, 4.2], [0.18, 0.008, 4.2]] },
+  { steep: 0.5, line: [[0.27, 0.008, 4.8], [0.36, 0.024, 4.9], [0.47, 0.03, 4.9], [0.58, 0.018, 4.8], [0.66, 0.01, 4.7]] },
+] };
+export const STRIPS = [NORTH, SOUTH, EAST];
 /** How many columns every strip has. */
 export const COLUMNS = 1408;
 /** How many rows they have together, one strip over the other. */
@@ -91,7 +112,7 @@ type Piece = ReturnType<typeof pieces>[number];
 const HANGS = (() => { const z = 4.62; return { z, x: z * Math.tan(FALLS.x / FLAT), h: (FALLS.top * z) / FLAT }; })();
 
 /** How high the ground is at a place on the map, in kilometres. */
-function ground(x: number, z: number, all: Piece[], rough: number, near: number, ends: number, falls: boolean, seen: number): number {
+function ground(x: number, z: number, all: Piece[], rough: number, near: number, ends: number, falls: boolean, seen: number, valley: number): number {
   // Where it comes to nothing at the ends and due north there is nothing to work out.
   const wide = Math.abs((x / z) * FLAT);
   if (wide > ends || z < near * 1.02) return 0;
@@ -125,6 +146,12 @@ function ground(x: number, z: number, all: Piece[], rough: number, near: number,
       const wild = 0.05 * (cut - 0.5), low = (FALLS.foot * (z - 0.25)) / FLAT, floor = back > 0 ? HANGS.h + 0.12 * back + 0.09 * k * k : mix(HANGS.h, low, step(0, 0.3, -back)) + wild * Math.min(1, -back * 9) + 0.12 * k * k * low;
       h = back > 0 ? Math.min(h, mix(floor, h, Math.max(step(1.1, 2.2, k), step(0.12, 0.42, back)))) : mix(floor, h, Math.max(step(0.45, 1.5, k + 0.8 * (cut - 0.5)), step(0.55, 1.1, -back)));
     }
+  }
+  if (!Number.isNaN(valley)) {
+    // The ice went out this way: a wide trough with a flat floor, and walls that get steeper as they rise.
+    const w = Math.max(0, Math.abs((x / z) * FLAT - valley - 0.03 * (noise(z * 0.7, 5) - 0.5)) - 0.026 + 0.03 * (cut - 0.5)), floor = (z / FLAT) * (0.006 + 0.9 * w + 9 * w * w);
+    const k = clamp(0.5 + (h - floor) / 0.24);
+    h = mix(h, floor, k) - 0.06 * k * (1 - k);
   }
   // It begins at the water's edge.
   // The valley due north is open all the way down to the water, for the midnight sun.
@@ -163,7 +190,7 @@ export class Peaks {
       let top = 0;
       for (let i = 0; i < n; i++) {
         const z = s.near * (s.far / s.near) ** (i / (n - 1));
-        line[i] = ground(z * slope, z, all, s.rough, s.near, s.half, s === NORTH, 0.85 * top * z);
+        line[i] = ground(z * slope, z, all, s.rough, s.near, s.half, s === NORTH, 0.85 * top * z, s.valley ?? NaN);
         top = Math.max(top, line[i]! / z);
       }
       this.#lines.push(line);
@@ -215,20 +242,21 @@ export function lowestSun(lat: number, from: number): number {
 export const upOf = (a: number, lat: number) => ((a + 0.833) / (90 - Math.max(0, Math.abs(lat) - 23.44))) * 0.57;
 /** How tall the mountains stand at a latitude, as a part of what they are drawn: the wall to the right of north, what is to the left of
  *  it, and the mountain in the south, as far as it stands over `LOW`, and last where the range
- *  goes on to the right of the wall, which the summer sunrise reaches first. Where the noon sun stands in the north they stay under its path. In the far north the summer sun comes
+ *  goes on to the right of the wall, which the summer sunrise reaches first. After them the fjäll in the east, which stands in the far north
+ *  only: further south the sunrise is there on every day of the year, and is left open. Where the noon sun stands in the north they stay under its path. In the far north the summer sun comes
  *  down over the left ones, so those are not there; the wall is, and the sun goes behind it for a while after midnight. */
-export function peaksAt(lat: number): [wall: number, left: number, south: number, right: number] {
+export function peaksAt(lat: number): [wall: number, left: number, south: number, right: number, east: number] {
   const north = Math.abs(lat) < 50 || lat < 0 ? clamp((upOf(lowestSun(lat, 14), lat) - 0.06) / 0.262) : 1;
   // Where it is warm all year they are hills with a forest on them.
   const warm = 1 - 0.6 * (1 - step(35, 37, Math.abs(lat))), left = lat > 0 ? 1 - step(61, 61.8, lat) : 1;
   // What is in the south stands right under the path of the lowest noon sun.
   const south = lat > -60 ? clamp((upOf(lowestSun(lat, 170), lat) - 0.0288 - LOW) / 0.082, 0.03, 1) : 0.03;
-  return [Math.min(north, warm), Math.min(north, warm) * left, lat < 0 ? Math.min(1, south) : south, Math.min(north, warm) * (lat > 0 ? 1 - step(59.8, 60.8, lat) : 1)];
+  return [Math.min(north, warm), Math.min(north, warm) * left, lat < 0 ? Math.min(1, south) : south, Math.min(north, warm) * (lat > 0 ? 1 - step(59.8, 60.8, lat) : 1), step(61.5, 66.5, lat)];
 }
 
 /** How high the mountains stand in every column of each strip, as they are worked out, in picture heights up from the horizon. */
 export const crests = (pixels: Uint8Array): Float32Array[] => STRIPS.map((s, i) => {
-  const from = i ? NORTH.rows : 0;
+  const from = STRIPS.slice(0, i).reduce((n, k) => n + k.rows, 0);
   return Float32Array.from({ length: COLUMNS }, (_, c) => {
     const near = (row: number) => (row < 0 ? 0 : pixels[((from + row) * COLUMNS + c) * 4 + 3]!);
     let row = s.rows - 1;
@@ -243,6 +271,7 @@ export function standing(lines: readonly Float32Array[], tall: ReturnType<typeof
     const x = ((((turn - s.turn + 0.5) % 1) + 1) % 1 - 0.5) * ROUND;
     if (Math.abs(x) >= s.half) continue;
     const at = clamp((x / s.half + 1) / 2 * COLUMNS - 0.5, 0, COLUMNS - 1), c = Math.floor(at), line = lines[i]!, h = mix(line[c]!, line[Math.min(COLUMNS - 1, c + 1)]!, at - c);
+    if (s === EAST) return h * tall[4];
     return i ? Math.min(h, LOW) + Math.max(0, h - LOW) * tall[2] : h * (x > 0 ? mix(tall[0], tall[3], step(GOES_ON[0], GOES_ON[1], x)) : tall[1]);
   }
   return 0;

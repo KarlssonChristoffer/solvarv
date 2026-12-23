@@ -1488,7 +1488,8 @@ export class SolvarvDay extends SolvarvPicture {
     gl.uniform1i(p.at("uTrees"), TREES_UNIT);
     gl.uniform1i(p.at("uPeaks"), PEAKS_UNIT);
     const tall = peaksAt(this.lat), scale = (this.#ceiling - 0.36) / this.#top;
-    gl.uniform4f(p.at("uPeak"), ...tall);
+    gl.uniform4f(p.at("uPeak"), tall[0], tall[1], tall[2], tall[3]);
+    gl.uniform1f(p.at("uRise"), tall[4]);
     // What they cover of the sun and of the moon, each as large as it is drawn low down.
     const way = ((this.#shown - noon) / 1440) * 2 * Math.PI, high = Math.asin(Math.sin(lat) * Math.sin(sun) + Math.cos(lat) * Math.cos(sun) * Math.cos(way)) * (180 / Math.PI);
     const none = { part: 0, x: 0, y: 0, behind: 0 }, half = 0.034 - 0.007 * ease(ramp(0, 20, high));

@@ -62,11 +62,12 @@ function crest(strip: number, column: number): number {
 }
 /** How high the mountains stand at a latitude, so many degrees from due north, 0 to 360: `peaksAt` on what is worked out. */
 function mountains(degrees: number, latitude: number): number {
-  const [wall, left, south, right] = peaksAt(latitude), step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const [wall, left, south, right, east] = peaksAt(latitude), step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (const [i, s] of STRIPS.entries()) {
     const x = ((((degrees / 360 - s.turn + 1.5) % 1) + 1) % 1 - 0.5) * ROUND, column = Math.floor((x / s.half + 1) / 2 * COLUMNS);
     if (Math.abs(x) >= s.half) continue;
     const top = crest(i, column);
+    if (i === 2) return top * east;
     return i === 0 ? top * (x > 0 ? wall + (right - wall) * step(GOES_ON[0], GOES_ON[1], x) : left) : Math.min(top, LOW) + Math.max(0, top - LOW) * south;
   }
   return 0;
@@ -289,5 +290,39 @@ test("the low land in the south lets go of the sun a little at a time where it e
       expect(Math.abs(part - last), `${latitude} north, ${t.toFixed(4)} round, ${up} up`).toBeLessThan(0.1);
       last = part;
     }
+  }
+});
+
+test("the fjäll in the east stands in the far north only, with a high summit to the left, a lower range to the right, and a valley between them that the sun comes up in at the equinox", () => {
+  const at = (d: number) => mountains(d, KIRUNA.lat), most = (from: number, to: number) => Math.max(...Array.from({ length: (to - from) * 4 }, (_, i) => at(from + i / 4)));
+  expect(most(60, 84)).toBeGreaterThan(0.28);
+  expect(most(94, 108)).toBeGreaterThan(0.13);
+  expect(most(94, 108)).toBeLessThan(0.65 * most(60, 84));
+  expect(Math.min(...Array.from({ length: 40 }, (_, i) => at(86 + i / 4)))).toBeLessThan(0.035);
+  // Morning by morning through the year the sun is behind them for a while, and never all the morning.
+  const lines = (skyline ??= crests(peaks.pixels));
+  let seen = 0;
+  for (const day of ["2026-03-21", "2026-04-20", "2026-06-20", "2026-08-20", "2026-09-22"]) {
+    let hid = 0, first = NaN;
+    for (let m = -720; m < 0; m += 2) {
+      const { a, t } = sunAt(day, KIRUNA, m);
+      if (a < HORIZON || t < 0.105 || t > 0.33) continue;
+      const { part } = cover(lines, peaksAt(KIRUNA.lat), t, upOf(a, KIRUNA.lat), 0.034, HALF_SUN);
+      if (part > 0.9) hid += 2; else if (part < 0.5 && Number.isNaN(first)) first = m;
+    }
+    expect(hid, day).toBeLessThan(210);
+    if (hid > 0) seen++;
+  }
+  expect(seen).toBeGreaterThan(2);
+  const valley = sunAt("2026-09-22", KIRUNA, 0) && Array.from({ length: 200 }, (_, i) => sunAt("2026-09-22", KIRUNA, -420 + i)).find((s) => s.a > 0.5)!;
+  expect(cover(lines, peaksAt(KIRUNA.lat), valley.t, upOf(valley.a, KIRUNA.lat), 0.034, HALF_SUN).part).toBeLessThan(0.5);
+});
+
+test("each strip of the mountains is read to a little under its top, where nothing stands, so the foot of the next one does not show as a line in the sky", () => {
+  const tops = [...FAR.matchAll(/v > (0\.9\d|1\.0)\b/g)].map((m) => Number(m[1]));
+  expect(tops.length).toBe(STRIPS.length);
+  for (const [i, s] of STRIPS.entries()) {
+    expect(tops[i === 0 ? 0 : i === 1 ? 2 : 1]!).toBeLessThan(0.99);
+    expect(Math.max(...Array.from({ length: COLUMNS }, (_, column) => crest(i, column))) / s.up - 1 / s.rows, `strip ${i}`).toBeLessThan(tops[i === 0 ? 0 : i === 1 ? 2 : 1]!);
   }
 });

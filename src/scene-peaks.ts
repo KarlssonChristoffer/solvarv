@@ -1,18 +1,19 @@
 import { COLUMNS, FALLS, GOES_ON, LOW, ROWS, STRIPS } from "./peaks.js";
 
 const f = (v: number) => { const s = String(+v.toFixed(5)); return /[.e]/.test(s) ? s : `${s}.0`; };
-const NORTH = STRIPS[0]!, SOUTH = STRIPS[1]!;
+const NORTH = STRIPS[0]!, SOUTH = STRIPS[1]!, EAST = STRIPS[2]!;
 
 /** The light on the mountains. Their ground is a picture that `peaks.ts` works out once, and `uPeaks` has it: which way each
  *  slope leans, how deep its gullies are and how far off it stands. `uPeak` is how tall they are here: the wall in the north, what is to
  *  the left of it, what is in the south, and where the range goes on to the right of the wall. */
-export const PEAKS = `uniform sampler2D uPeaks; uniform vec4 uPeak;
+export const PEAKS = `uniform sampler2D uPeaks; uniform vec4 uPeak; uniform float uRise; // uRise: how tall the ones in the east are
 const float PEAK_FINE = ${f(COLUMNS / (2 * NORTH.half))}; // how many of its points a picture height is
 // How tall what is in the north stands that way, so far to the right of due north.
 float grown(float X) { return X > 0.0 ? mix(uPeak.x, uPeak.w, smoothstep(${f(GOES_ON[0])}, ${f(GOES_ON[1])}, X)) : uPeak.y; }
 // How high up on its own ground a place in the picture is. In the south only what stands over the low land grows and shrinks.
 float oldUp(float t, float y) {
   float X = fract(t + 0.5) - 0.5;
+  if (abs(X - ${f(EAST.turn)}) < ${f(EAST.half / 6.4)}) return y / max(uRise, 0.001);
   return abs(X) > 0.25 ? min(y, ${f(LOW)}) + max(y - ${f(LOW)}, 0.0) / uPeak.z : y / max(grown(X * ROUND), 0.001);
 }
 // The ground of the mountains that way and that high, and how much of the pixel it covers, as it is stored.
@@ -23,15 +24,19 @@ vec4 rocksAt(float t, float y, float blur) {
   if (abs(X) < ${f(NORTH.half)}) {
     if (v > 0.98 || tall < 0.02) return vec4(0.0);
     rock_ = vec2(X / ${f(2 * NORTH.half)} + 0.5, max(v, 0.0) * ${f(NORTH.rows / ROWS)});
+  } else if (abs(X - ${f(EAST.turn * 6.4)}) < ${f(EAST.half)}) {
+    v = y / max(uRise, 0.001) / ${f(EAST.up)};
+    if (v > 0.98 || uRise < 0.05) return vec4(0.0);
+    rock_ = vec2((X - ${f(EAST.turn * 6.4)}) / ${f(2 * EAST.half)} + 0.5, ${f((NORTH.rows + SOUTH.rows) / ROWS)} + ${f(EAST.rows / ROWS)} * max(v, 0.01 * exp2(blur)));
   } else {
     X = (fract(t - ${f(SOUTH.turn - 0.5)}) - 0.5) * ROUND; v = oldUp(t, y) / ${f(SOUTH.up)};
-    if (abs(X) > ${f(SOUTH.half)} || v > 1.0) return vec4(0.0);
+    if (abs(X) > ${f(SOUTH.half)} || v > 0.95) return vec4(0.0);
     rock_ = vec2(X / ${f(2 * SOUTH.half)} + 0.5, ${f(NORTH.rows / ROWS)} + ${f(SOUTH.rows / ROWS)} * max(v, 0.01 * exp2(blur)));
   }
   return textureLod(uPeaks, rock_, blur);
 }
 vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
-  float on = min(1.0, m.a * 1.992), X = (fract(t + 0.5) - 0.5) * ROUND, h = oldUp(t, y), south_ = step(2.0, abs(X));
+  float on = min(1.0, m.a * 1.992), X = (fract(t + 0.5) - 0.5) * ROUND, h = oldUp(t, y), south_ = step(2.5, abs(X));
   vec3 n = vec3((m.rg * 255.0 - 128.0) / 127.0, 0.0);
   n.z = sqrt(max(0.0, 1.0 - dot(n, n)));
   float deep_ = (m.b * 255.0 - 128.0) / 127.0, off_ = 1.0 - clamp((m.a * 255.0 - 128.0) / 127.0, 0.0, 1.0), grain = noise(vec2(X, y) * 620.0);
