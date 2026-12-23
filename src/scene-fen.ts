@@ -119,17 +119,16 @@ void osprey(inout vec4 all_, vec2 b, float px, float on) {
   flesh(b, vec2(-0.08, 0.16), vec2(-0.178, -0.045), vec2(0.035, 0.026), 160.0);
   skin_(c, mix(brown * 1.25, dark_, smoothstep(0.35, 0.65, abs(fract(u.x * 27.0) - 0.5) * 2.0)) * (1.0 - 0.35 * smoothstep(0.004, 0.0, abs(abs(u.y) - 0.009))), 160.0, 0.0, px);
   // Its legs: white trousers of feathers, and bare grey shins with scales.
-  for (int i = 0; i < 2; i++) {
-    float s = i == 0 ? 0.052 : -0.004;
-    flesh(b, vec2(s, 0.09), vec2(s + 0.006, 0.0), vec2(0.0125, 0.0105), 260.0);
-    for (int k = 0; k < 3; k++) flesh(b, vec2(s + 0.006, 0.004), vec2(s + 0.006 + (float(k) - 0.8) * 0.027, -0.012), vec2(0.0095, 0.0065), 260.0);
-    skin_(c, skin2 * (i == 0 ? 0.62 : 0.95) * (0.82 + 0.18 * smoothstep(0.2, 0.5, abs(fract(b.y * 95.0) - 0.5))), 260.0, 0.0, px);
-    // Black claws that go round what it stands on.
-    for (int k = 0; k < 3; k++) { vec2 t = vec2(s + 0.006 + (float(k) - 0.8) * 0.03, -0.013); flesh(b, t, t + vec2(0.003, -0.016), vec2(0.0052, 0.0012), 400.0); }
-    skin_(c, vec3(0.035), 400.0, 0.0, px);
-    flesh(b, vec2(s - 0.012, 0.165), vec2(s + 0.001, 0.068), vec2(0.044, 0.017), 90.0);
-    skin_(c, white_ * (i == 0 ? 0.72 : 1.0) * (0.9 + 0.1 * plume(b.yx * vec2(-60.0, 75.0)).x), 90.0, 0.004 * (hash(floor(b.xx * 260.0)) - 0.5), px);
-  }
+  // Only the leg that is nearest is worked out, and of that only the nearest toe.
+  bool off_ = b.x > 0.026 + 0.18 * max(b.y - 0.07, 0.0);
+  float s = off_ ? 0.058 : 0.002, toe = clamp(floor((b.x - s) / 0.027 + 0.8 + 0.5), 0.0, 2.0) - 0.8;
+  flesh(b, vec2(s - 0.006, 0.09), vec2(s, 0.0), vec2(0.0125, 0.0105), 260.0);
+  flesh(b, vec2(s, 0.004), vec2(s + toe * 0.027, -0.012), vec2(0.0095, 0.0065), 260.0);
+  skin_(c, skin2 * (off_ ? 0.62 : 0.95) * (0.82 + 0.18 * smoothstep(0.2, 0.5, abs(fract(b.y * 95.0) - 0.5))), 260.0, 0.0, px);
+  // Black claws that go round what it stands on.
+  lay(c, vec3(0.035), clamp(0.5 - seg(b, vec2(s + toe * 0.03, -0.013), vec2(s + toe * 0.03 + 0.003, -0.029), vec2(0.0052, 0.0012), u) / px, 0.0, 1.0));
+  flesh(b, vec2(s - 0.018, 0.165), vec2(s - 0.005, 0.068), vec2(0.044, 0.017), 90.0);
+  skin_(c, white_ * (off_ ? 0.72 : 1.0) * (0.92 + 0.08 * hash(floor(b * vec2(150.0, 90.0)))), 90.0, 0.004 * (hash(floor(b.xx * 260.0)) - 0.5), px);
   // The body, and the neck that goes up from it to the head.
   float turn_ = clamp(0.55 + 1.15 * mood_(4.0, 7.0), -0.75, 1.6), nod = 0.006 * mood_(2.0, 11.0);
   turn_ = mix(turn_, 1.35, preen);
@@ -149,8 +148,7 @@ void osprey(inout vec4 all_, vec2 b, float px, float on) {
   flesh(b, vec2(-0.022, 0.33), vec2(-0.088, 0.17), vec2(0.056 + fluff, 0.06), 80.0);
   flesh(b, vec2(-0.09, 0.18), vec2(-0.23, -0.075), vec2(0.05, 0.008), 80.0);
   float far_ = smoothstep(0.17, 0.27, u.x);
-  vec4 g1 = plume(u * vec2(34.0, 42.0)), g2 = plume(vec2(u.x * 17.0 + 0.3, u.y * 26.0 + 0.4));
-  vec4 w_ = u.x < 0.13 ? g1 : g2;
+  vec4 w_ = plume(u.x < 0.13 ? u * vec2(34.0, 42.0) : vec2(u.x * 17.0 + 0.3, u.y * 26.0 + 0.4));
   vec3 wing_ = mix(brown, dark_ * 1.4, far_) * (0.78 + 0.45 * w_.z) * (0.55 + 0.45 * w_.w);
   wing_ = mix(wing_, vec3(0.62, 0.52, 0.4), smoothstep(0.2, 0.06, w_.x) * (0.55 - 0.3 * far_) * (1.0 - 0.6 * w_.y * w_.y));
   wing_ *= 1.0 - 0.35 * smoothstep(0.12, 0.0, abs(w_.y)) * (1.0 - far_);
@@ -178,17 +176,16 @@ void osprey(inout vec4 all_, vec2 b, float px, float on) {
   float root = length((q - k0) / vec2(0.7 + 0.3 * abs(cs), 1.0));
   skin_(c, mix(vec3(0.36, 0.42, 0.46), vec3(0.035, 0.035, 0.04), smoothstep(0.017, 0.021, root)), 300.0, 0.0, px);
   lay(c, vec3(0.01), clamp(0.5 - (seg(q, k0 + vec2(-0.01 * sn, -0.013), mix(k1, k2, 0.35) - vec2(0.006 * sn, 0.0), vec2(0.0009), u) / px), 0.0, 1.0) * 0.8 * c.a);
-  // Both eyes: yellow, under a brow that makes it look stern, and shut now and then.
+  // The eye on that side: yellow, under a brow that makes it look stern, and shut now and then.
   float wink = smoothstep(0.1, 0.0, abs(mod(uTime, 4.7) - 0.15)), glint = 0.0;
-  for (int i = 0; i < 2; i++) {
-    float at_ = turn_ + (i == 0 ? 0.82 : -0.82), seen_ = cos(at_);
-    if (seen_ < 0.08) continue;
+  float at_ = turn_ + (az > 0.0 ? 0.82 : -0.82), seen_ = cos(at_);
+  if (seen_ > 0.08) {
     vec2 e = (q - vec2(r_ * 0.97 * sin(at_), 0.0055)) / vec2(0.35 + 0.65 * seen_, 1.0);
     float d = length(e), lid = e.y - 0.0085 + 0.02 * wink;
     lay(c, vec3(0.03, 0.02, 0.015), clamp(0.5 - (d - 0.0138) / px, 0.0, 1.0));
     lay(c, vec3(0.98, 0.7, 0.06) * (0.75 + 0.35 * smoothstep(0.004, 0.011, d)), clamp(0.5 - max(d - 0.0112, lid) / px, 0.0, 1.0));
     lay(c, vec3(0.004), clamp(0.5 - max(d - 0.0061, lid) / px, 0.0, 1.0));
-    glint += clamp(0.5 - (length(e - vec2(0.0035 * sign(lamp_.x - way_.x + 1e-4), 0.0045)) - 0.0021) / px, 0.0, 1.0) * (1.0 - wink);
+    glint = clamp(0.5 - (length(e - vec2(0.0035 * sign(lamp_.x - way_.x + 1e-4), 0.0045)) - 0.0021) / px, 0.0, 1.0) * (1.0 - wink);
   }
   if (c.a < 0.004) return;
   vec3 stuff = c.rgb / c.a;

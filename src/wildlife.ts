@@ -85,21 +85,40 @@ const stemHalf = (p: Pine, t: number) => p.tall * 0.017 * (1 - 0.5 * t) * (1 - 0
 
 /** A place to sit: along the horizon and up in the picture, how far under the horizon the ground there
  *  is, and how the wind moves it: how far, by the gust where, and the tree's own number. */
-export interface Perch { x: number; y: number; deep: number; sway: number; gust: number; own: number; on: "stub" | "limb" | "top" | "ground" }
-const PERCHES: Perch[] = PINES.flatMap((p) => {
+export interface Perch { x: number; y: number; deep: number; sway: number; gust: number; own: number;
+  /** How steep it is there, up to the right, and how much of it there is to hold on to, along it. */
+  slope: number; room: number; on: "stub" | "limb" | "top" | "ground" }
+/** How far from the middle of its stem a dead stub reaches, `m` for which of the two, and where on it a bird sits: about the middle of what
+ *  comes out from behind the stem, before the broken end. */
+export function stubOf(p: Pine, m: number) {
+  const side = fract(p.h * 9 + m * 0.5) > 0.5 ? 1 : -1, t = 0.42 + 0.12 * m + 0.1 * fract(p.h * (5 + m)), long = p.tall * (0.018 + 0.022 * fract(p.g * 7 + m));
+  const half = stemHalf(p, t), far = half + 0.5 * Math.max(0, 0.85 * long - half);
+  return { side, t, long, far, up: 0.38 * far + 0.0027 * p.tall * (1 - 0.45 * Math.min(1, far / long)) };
+}
+/** Where a place on a grown pine is, to the side of its stem: the crown is as wide as the scene has it, and less so close to the stem. */
+const widened = (p: Pine, x: number) => {
+  let at = Math.abs(x);
+  for (let i = 0; i < 6; i++) at = Math.abs(x) * mix(1, 0.92 + 0.2 * fract(p.h * 5), step(0.012, 0.06, at));
+  return at * Math.sign(x);
+};
+/** How steep the boughs are at each of the SEATS in the camp's two pines, up to the right before the tree is mirrored. A bough bends, and
+ *  a seat is only a place on it, so it is measured on the grown trees: if they are grown otherwise, measure again. */
+export const STEEP: Record<number, number[]> = { 3: [0.03, 0.58, -0.11, 0.51, 0.41], 4: [-0.39, 0.09, -0.2, 0.02, -0.81, -1.08] };
+export const PERCHES: Perch[] = PINES.flatMap((p) => {
   const foot = SHORE - p.deep, out: Perch[] = [];
   // The dead stubs of the boughs it has shed.
   for (const m of [0, 1]) {
-    const side = fract(p.h * 9 + m * 0.5) > 0.5 ? 1 : -1, t = 0.42 + 0.12 * m + 0.1 * fract(p.h * (5 + m));
-    const far = stemHalf(p, t) + 0.35 * p.tall * (0.018 + 0.022 * fract(p.g * 7 + m));
-    out.push({ x: stemAt(p, t) + side * far, y: foot + t * p.tall + 0.45 * far + 0.002 * p.tall, deep: p.deep, sway: 0.034 * p.tall * t * t, gust: p.at, own: p.h, on: "stub" });
+    const { side, t, long, far, up } = stubOf(p, m);
+    // Of some there is only the end to see, and nobody could sit on that.
+    const room = 0.85 * long - stemHalf(p, t);
+    if (room > 0.0035 * p.tall) out.push({ x: stemAt(p, t) + side * far, y: foot + t * p.tall + up, deep: p.deep, sway: 0.034 * p.tall * t * t, gust: p.at, own: p.h, slope: 0.38 * side, room, on: "stub" });
   }
   // In the crowns of the camp's two pines the lower limbs are bare near the stem, and free to sit on.
-  if (p.camp) for (const seat of SEATS[p.which]!) {
-    const x = seat.x * (p.g < 0.5 ? -1 : 1) * (0.92 + 0.2 * fract(p.h * 5)), y = foot + seat.y * p.tall, at = stemAt(p, seat.y) + x * p.tall;
+  if (p.camp) for (const [i, seat] of SEATS[p.which]!.entries()) {
+    const x = widened(p, seat.x * (p.g < 0.5 ? -1 : 1)), y = foot + seat.y * p.tall, at = stemAt(p, seat.y) + x * p.tall;
     // Not right by another place, or two birds would sit in each other.
     if (out.some((other) => Math.hypot(other.x - at, other.y - y) < metre(p.deep) * 0.4)) continue;
-    out.push({ x: at, y, deep: p.deep, sway: 0.034 * p.tall * seat.y ** 2, gust: p.at, own: p.h, on: "limb" });
+    out.push({ x: at, y, deep: p.deep, sway: 0.034 * p.tall * seat.y ** 2, gust: p.at, own: p.h, slope: STEEP[p.which]![i]! * (p.g < 0.5 ? -1 : 1), room: 0.05 * p.tall, on: "limb" });
   }
   // And on the ground at its foot.
   for (const side of [-1, 1]) {
@@ -107,7 +126,7 @@ const PERCHES: Perch[] = PINES.flatMap((p) => {
     // Some stand so near the shore that there is water on the one side.
     // And between the camp's two the fire burns.
     if (Math.abs(x - HEARTH_X) < 0.09 && Math.abs(p.deep - HEARTH_DEEP) < 0.05) continue;
-    if (foot + 0.015 < groundAt(Math.abs(x) / ROUND, x) && !drowned(x, p.deep + 0.004)) out.push({ x, y: foot - 0.004, deep: p.deep + 0.004, sway: 0, gust: 0, own: 0, on: "ground" });
+    if (foot + 0.015 < groundAt(Math.abs(x) / ROUND, x) && !drowned(x, p.deep + 0.004)) out.push({ x, y: foot - 0.004, deep: p.deep + 0.004, sway: 0, gust: 0, own: 0, slope: 0, room: 1, on: "ground" });
   }
   return out;
 });
@@ -117,7 +136,7 @@ for (let n = -5; n < 5; n++) {
   if (step(0.045, 0.07, u) * (1 - step(0.1, 0.16, u)) < 0.25 + 0.6 * hash(n, 57)) continue;
   const deep = 0.03 + 0.055 * h, tall = (0.42 + 0.4 * g) * (at < 0 ? 0.8 : 1);
   if (drowned(at, deep)) continue;
-  PERCHES.push({ x: at, y: SHORE - deep + tall * 0.985, deep, sway: 0.035 * tall * (0.6 + 0.8 * h), gust: at, own: fract(55 * 0.37), on: "top" });
+  PERCHES.push({ x: at, y: SHORE - deep + tall * 0.985, deep, sway: 0.035 * tall * (0.6 + 0.8 * h), gust: at, own: fract(55 * 0.37), slope: 0, room: 0, on: "top" });
 }
 /** The tops of the spruces on the near point that stand clear of the others: across and up from its foot, in its own size. */
 const TOPS = Array.from({ length: 12 }, (_, n) => {
@@ -149,7 +168,8 @@ export interface Creature {
   look: number;
   coat: number;
   sway: number; gust: number; own: number;
-  /** While it goes round behind a stem: how far to the right of it the stem's middle is, and half how wide that is. */
+  /** While it goes round behind a stem: how far to the right of it the stem's middle is, and half how wide that is.
+   *  With 0 for the latter it is behind nothing, and the former is how steep that is which it sits on, up to the right. */
   hidden: { aside: number; half: number } | null;
   /** If it is down among the plants, and those nearer than it hide some of it. */
   among: boolean;
@@ -265,7 +285,7 @@ function songbird(seconds: number, i: number, sky: Wilds, show: number, out: Cre
   // On the ground it picks up seeds, and hops between.
   const peck = b.on === "ground" ? Math.max(0, Math.sin(seconds * 6.5 + i)) ** 4 : 0, hop = b.on === "ground" ? Math.max(0, Math.sin(seconds * 2.1 + i * 3)) ** 12 * 0.05 * metre(b.deep) : 0;
   const ground = b.on === "ground";
-  out.push({ ...at0, ...b, among: ground, kind: SONGBIRD, y: b.y + hop + (ground ? footing(b.x, b.deep, sky.frost) : 0), size: metre(b.deep) * 0.25, turn: (flip < 0 ? Math.PI : 0) - flip * peck * 0.75, back: flip, look: glance(seconds, 74 + i, 1.1), coat, show });
+  out.push({ ...at0, ...b, among: ground, kind: SONGBIRD, y: b.y + hop + (ground ? footing(b.x, b.deep, sky.frost) : 0), size: metre(b.deep) * 0.25, turn: (flip < 0 ? Math.PI : 0) - flip * peck * 0.75, back: flip, look: glance(seconds, 74 + i, 1.1), coat, hidden: b.slope ? { aside: b.slope, half: 0 } : null, show });
 }
 
 /** A woodpecker, which goes up a stem in small jumps and stops to drum. */
@@ -321,14 +341,15 @@ function crow(seconds: number, i: number, sky: Wilds, show: number, out: Creatur
     return;
   }
   const s = t >= END ? b : a, way = dice(Math.floor(seconds / 6) + i * 19, 92) < 0.5 ? -1 : 1;
-  out.push({ ...base, size, x: CAPE * ROUND + s.x * K, y: SHORE - POINT_DEEP + s.y * K, turn: way < 0 ? Math.PI : 0, back: way, look: glance(seconds, 93 + i, 2.3), sway: s.sway * K, gust: CAPE * ROUND + s.at * K, own: s.own });
+  out.push({ ...base, size, x: CAPE * ROUND + s.x * K, y: SHORE - POINT_DEEP + s.y * K - 0.05 * size, turn: way < 0 ? Math.PI : 0, back: way, look: glance(seconds, 93 + i, 2.3), sway: s.sway * K, gust: CAPE * ROUND + s.at * K, own: s.own });
 }
 
 /** The owl sits long on one bough and looks about, and then glides to another without a sound. Most
  *  nights it keeps to the pines by the camp, where the fire draws mice. */
 function owl(seconds: number, show: number, out: Creature[]) {
   const long = 48, n = Math.floor(seconds / long), t = seconds - n * long;
-  const camp = PERCHES.filter((p) => p.deep === CAMP_DEEP && p.on !== "ground"), wide = PERCHES.filter((p) => p.on === "stub");
+  // It is heavy, and sits where a bough is level enough and long enough for both its feet.
+  const camp = PERCHES.filter((p) => p.on === "limb" && Math.abs(p.slope) < 0.45), wide = PERCHES.filter((p) => p.on === "stub" && p.room > metre(p.deep) * 0.12);
   const where = (k: number) => { const all = dice(k, 101) < 0.8 ? camp : wide; return all[Math.floor(dice(k, 102) * all.length) % all.length]!; };
   const a = where(n - 1), b = where(n), far = Math.hypot(b.x - a.x, b.y - a.y), time = clamp(far / 0.16, 1.6, 7);
   if (far > 0 && t < time) {
@@ -339,7 +360,7 @@ function owl(seconds: number, show: number, out: Creature[]) {
     return;
   }
   const blink = Math.max(1 - Math.abs(((seconds + 1.3 * n) % 5.7) - 0.12) / 0.12, 0);
-  out.push({ ...at0, ...b, kind: OWL, size: metre(b.deep) * 0.6, turn: 0, back: 1, limb: blink, look: glance(seconds, 103, 3.4), show });
+  out.push({ ...at0, ...b, kind: OWL, size: metre(b.deep) * 0.6, turn: 0, back: 1, limb: blink, look: glance(seconds, 103, 3.4), hidden: b.slope ? { aside: b.slope, half: 0 } : null, show });
 }
 
 /** Another owl has the near point, which is what one sees when the camera follows the moon. It sits in the top of
@@ -355,7 +376,7 @@ function owlOut(seconds: number, sky: Wilds, show: number, out: Creature[]) {
     out.push({ ...base, x: CAPE * ROUND + p.x * K, y: SHORE - POINT_DEEP + p.y * K, turn: left ? Math.PI : 0, back: left ? -1 : 1, limb: 0.2 + 0.8 * Math.sin(seconds * TAU * 1.4) * (1 - step(0.8, 0.9, k)), mood: 1 });
     return;
   }
-  out.push({ ...base, x: CAPE * ROUND + b.x * K, y: SHORE - POINT_DEEP + b.y * K, turn: 0, back: 1, limb: Math.max(1 - Math.abs((seconds % 6.3) - 0.12) / 0.12, 0), look: glance(seconds, 123, 3.9), sway: b.sway * K, gust: CAPE * ROUND + b.at * K, own: b.own });
+  out.push({ ...base, x: CAPE * ROUND + b.x * K, y: SHORE - POINT_DEEP + b.y * K - 0.09 * base.size, turn: 0, back: 1, limb: Math.max(1 - Math.abs((seconds % 6.3) - 0.12) / 0.12, 0), look: glance(seconds, 123, 3.9), sway: b.sway * K, gust: CAPE * ROUND + b.at * K, own: b.own });
 }
 
 /** The animals that are out at a moment, `seconds` on a clock that runs on. By day two squirrels, one on

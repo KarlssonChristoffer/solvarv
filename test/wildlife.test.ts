@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { HOMELAND } from "../src/scene-day";
-import { CROW, OWL, PECKER, PINES, POINT_DEEP, SONGBIRD, SQUIRREL, groundAt, hash, wildlifeAt, type Creature, type Wilds, footing } from "../src/wildlife";
+import { HOMEFRONT, HOMELAND } from "../src/scene-day";
+import { CROW, OWL, PECKER, PERCHES, PINES, POINT_DEEP, SONGBIRD, SQUIRREL, groundAt, hash, stubOf, STEEP, wildlifeAt, type Creature, type Wilds, footing } from "../src/wildlife";
+import { SEATS } from "../src/trees";
 
 const sky = (more: Partial<Wilds> = {}): Wilds => ({ sun: 20, falling: 0, wind: 0.2, fog: 0, thunder: 0, frost: 0, trees: 1, point: 1, ...more });
 const night = sky({ sun: -20 });
@@ -130,6 +131,38 @@ describe("the plants on the ground", () => {
     const low = seen.filter((one) => one.among);
     expect(new Set(low.map((one) => one.kind))).toEqual(new Set([SQUIRREL, SONGBIRD]));
     expect(low.every((one) => one.y - (0.36 - one.deep) > -0.006 && one.y - (0.36 - one.deep) < 0.05)).toBe(true);
+  });
+});
+
+describe("the birds in the trees", () => {
+  it("sit on the dead stubs as the scene draws them: neither over them nor out past their broken ends", () => {
+    // The same numbers are in the scene, and what a stub is drawn by has to be what the birds go by.
+    for (const line of ["long_ = tall * (0.018 + 0.022 * fract(g2 * 7.0 + m))", "tall * (0.42 + 0.12 * m + 0.1 * fract(h * (5.0 + m)))", "float mid = r.y - r.x * 0.38;", "under(abs(mid) - tall * 0.0027 * (1.0 - 0.45 * along))"]) expect(HOMEFRONT).toContain(line);
+    const stubs = PERCHES.filter((one) => one.on === "stub");
+    expect(stubs.length).toBeGreaterThan(PINES.length);
+    for (const one of stubs) {
+      const p = PINES.find((p) => p.deep === one.deep && p.h === one.own)!, foot = 0.36 - p.deep;
+      const [{ long, t }] = [stubOf(p, 0), stubOf(p, 1)].sort((a, b) => Math.abs(one.y - foot - a.t * p.tall) - Math.abs(one.y - foot - b.t * p.tall)) as [ReturnType<typeof stubOf>];
+      const middle = p.at + p.tall * (p.g - 0.5) * (0.1 * Math.sin(t * 2.6 + p.h * 6) + 0.12 * t), x = Math.abs(one.x - middle);
+      // The end is broken off slanting, at 0.8 of it above, and nearer than the stem's edge one sees none of it.
+      expect(x).toBeLessThan(0.85 * long);
+      expect(x).toBeGreaterThan(p.tall * 0.017 * (1 - 0.5 * t));
+      expect(Math.abs(one.y - foot - t * p.tall - 0.38 * x - 0.0027 * p.tall * (1 - (0.45 * x) / long))).toBeLessThan(0.0002 * p.tall);
+    }
+  });
+
+  it("know how steep the boughs are that they sit on", () => {
+    // Measured on the pines as they are grown now. When this fails the trees have changed: measure STEEP again.
+    expect(SEATS[3]!.map((s) => +s.y.toFixed(3))).toEqual([0.568, 0.616, 0.635, 0.707, 0.765]);
+    expect(SEATS[4]!.map((s) => +s.y.toFixed(3))).toEqual([0.609, 0.625, 0.669, 0.695, 0.79, 0.87]);
+    for (const which of [3, 4]) expect(STEEP[which]).toHaveLength(SEATS[which]!.length);
+  });
+
+  it("have the owl by the camp on boughs that are level enough for both its feet", () => {
+    const owls = moments.flatMap((at) => wildlifeAt(at, night)).filter((one) => one.kind === OWL && one.mood === 0 && one.deep !== POINT_DEEP);
+    expect(owls.length).toBeGreaterThan(100);
+    for (const owl of owls) expect(Math.abs(owl.hidden?.aside ?? 0)).toBeLessThan(0.45);
+    expect(new Set(owls.map((owl) => owl.x)).size).toBeGreaterThan(3);
   });
 });
 

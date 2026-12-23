@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import * as scenes from "../src/scene-day";
 import { FEN, NEST } from "../src/scene-fen";
+import { WILD } from "../src/scene-wild";
 import { COAT } from "../src/scene-coat";
 
 /** The part of a program between the braces of what begins so. */
@@ -36,6 +37,19 @@ test("the osprey stands on its nest and not over it", () => {
   const [, top] = /mid\.y > ([\d.]+) \+/.exec(FEN)!.map(Number);
   expect(y! - 0.029).toBeLessThan(top! + 0.03);
   expect(Math.abs(x!)).toBeLessThan(NEST.wide / 2);
+});
+
+test("the animals in the trees have their feathers and fur close up only, and those that fly are as they were", () => {
+  const main = block(WILD, "void main() ");
+  expect(main).toContain("bool fine_ = near_by > 0.0 && B.x < 3.5 && (B.w < 0.5 || abs(B.x - 1.0) < 0.5);");
+  const fine = block(main, "if (fine_) ");
+  for (const one of ["scamper(", "watcher(", "perched("]) {
+    expect(fine).toContain(one);
+    expect(main.replace(fine, "")).not.toContain(one);
+  }
+  // Each is laid over the picture by as much as one is close, and the simple one by the rest.
+  expect(main).toContain("one_.a * show * (1.0 - near_by)");
+  expect(main).toContain("two_.a * show * near_by");
 });
 
 test("no name in the programs has two underscores in a row, which Windows refuses", () => {
