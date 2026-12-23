@@ -31,7 +31,7 @@ test("the program draws the rock that is worked out here", () => {
   HUMPS.flat(2).forEach((v, i) => expect(row[i]).toBeCloseTo(v, 4));
 });
 
-test("they are nearer than the far shore, whose waterline is at most 0.027 under the horizon", () => {
+test("they are nearer than the far shore, whose waterline is at most 0.029 under the horizon", () => {
   for (const o of ISLETS) expect(o.deep).toBeGreaterThanOrEqual(0.034);
 });
 

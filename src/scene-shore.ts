@@ -23,13 +23,16 @@ float nearR(float t) {
   float out_ = max(1.0 - abs(fract(t - ISLE_A + 0.5) - 0.5) / 0.03, 1.0 - abs(fract(t - ISLE_B + 0.5) - 0.5) / 0.026);
   return clamp(max((oneR(t, 6.0, 11.0) - 0.45) / 0.3, 1.6 * out_), 0.0, 1.0) * smoothstep(9.0, 17.0, outR(t));
 }
-// How far under the horizon the water meets the land in the bays, and how much further down on the points before them.
-float bayR(float t) { return mix(0.001, 0.0082 + 0.0075 * smoothstep(0.25, 0.75, oneR(t, 6.0, 4.0)) + 0.001 * oneR(t, 47.0, 2.0), awayR(t)); }
+// How far under the horizon the water meets the land in the bays, and how much further down on the points before them. Low
+// stones lie out in the water here and there, so it is never one straight line.
+float bayR(float t) { return mix(0.001, 0.0082 + 0.0075 * smoothstep(0.25, 0.75, oneR(t, 6.0, 4.0)) + 0.0013 * smoothstep(0.35, 0.75, oneR(t, 71.0, 2.0)), awayR(t)); }
 float pointR(float t) { return 0.0052 + 0.0068 * smoothstep(0.2, 0.8, oneR(t, 3.0, 2.0)); }
 // How high the ground is behind the water's edge with that wood on it. It is all of the shore that nothing shines through.
 float groundR(float t) { return (0.002 * oneR(t, 7.0, 3.0) + 0.0075 * oneR(t, 150.0, 1.0)) * (0.4 + 0.6 * uLand.y) * awayR(t); }
 // Those two depths here, worked out once for all the trees, and how far under the horizon the foot of the tree asked for last is.
 float bay_ = 0.0, wet_ = 0.0, foot_ = 0.0;
+// If that tree stands on the point, which is nearer than the bay, so that there is less air before it.
+bool fore_ = false;
 // How dense and high a stand grows there, in the two rows behind (3) or in the nearest (9), and how far from the north it is. In the
 // north the trees are few and low, so that the mountains and the midnight sun are seen over them.
 float standR(float t, float seed) { return smoothstep(0.15, 0.8, oneR(t, 8.0, seed)); }
@@ -47,7 +50,8 @@ vec4 planted(float row, float n) {
   // always comes through.
   float gap = (t + (k - 0.5) * 0.6 / many) * steps_(18.0), r_ = hash(vec2(floor(gap), 49.0)), way = abs(fract(gap) - 0.5 - (r_ - 0.5) * 0.35);
   float open_ = 1.0 - step((kind_ > 0.66 || h > 0.72 ? 0.26 : 0.17) + 0.12 * smoothstep(0.55, 0.8, fract(r_ * 9.0)), way), n_ = nearR(t);
-  foot_ = row > 1.5 && n_ > 0.2 ? wet_ * (0.8 + 0.14 * g) : bay_ * (0.3 + 0.3 * row + 0.1 * g);
+  fore_ = row > 1.5 && n_ > 0.2;
+  foot_ = fore_ ? wet_ * (0.8 + 0.14 * g) : bay_ * (0.3 + 0.3 * row + 0.1 * g);
   float away_ = awayR(t), tall = (0.0115 + 0.0095 * h + 0.0085 * h * h * h + 0.0125 * group) * (0.84 + 0.15 * n_) * mix(1.0, 0.4 + 0.18 * k, open_) * mix(0.38, 1.0, north_) * sqrt(away_) * mix(mix(0.5, 1.4, step(0.74, k)), 1.0, smoothstep(9.0, 26.0, abs(t * 360.0 - 182.5))) * uLand.y;
   return vec4((k - 0.5) * 0.6, tall * grows, uLand.w > 0.5 ? 2.0 : kind_ < 0.5 ? 0.0 : kind_ > 0.66 ? 2.0 : h > 0.72 && open_ < 0.5 ? 1.0 : 3.0, fract(h * 17.0 + k));
 }
@@ -85,26 +89,27 @@ vec4 small(vec2 q, int kind, float own, float px, float behind, float toSun, vec
 // How much of this pixel the near shore covers, which the lake and the sun's light take from here, and how far down its
 // mirror image begins: that goes over from the bay's to the point's little by little where a point ends.
 float isle_ = 0.0, line_ = 0.0;
-// A piece of the shore from its waterline up: stones and grass along the water, and over them the low wood, in soft tufts
-// that are light on top and dark in between.
-vec3 bank(float t, float up_, float behind, vec3 shade_) {
-  float fine_ = noiseR(t, 300.0, 0.0, up_ * 900.0), tuft = noiseR(t, 110.0, 5.0, up_ * 260.0), low_ = 1.0 - smoothstep(0.0004, 0.002, up_);
-  float stones = smoothstep(0.44, 0.56, oneR(t, 27.0, 9.0)) * (1.0 - smoothstep(0.003, 0.006, up_ + 0.005 * (0.5 - fine_))), bright = 0.4 + 0.8 * smoothstep(0.25, 0.8, 0.6 * tuft + 0.4 * fine_);
-  vec3 green = mix(vec3(0.09, 0.15, 0.07), mix(mix(vec3(0.17, 0.27, 0.07), vec3(0.7, 0.47, 0.09), uYear.y), vec3(0.24, 0.19, 0.16), max(uYear.x, uYear.z)), smoothstep(0.35, 0.8, tuft) * 0.75);
-  green = mix(green * bright, vec3(0.2, 0.24, 0.1), low_);
-  vec3 c = lit(mix(green, vec3(0.5, 0.47, 0.44), stones) * (0.7 + 0.6 * fine_), 0.2 + 0.25 * bright);
-  return mix(c, shade_ * (0.4 + 0.5 * bright), uYear.x * mix(0.5, 0.95, max(low_, stones))) + key * vec3(0.9, 0.7, 0.3) * behind * 0.12 * bright;
+// A piece of the shore from its waterline up: stones, or grass and here and there reeds, along the water, and over them the low
+// wood, in soft tufts that are light on top and dark in between. rocky is how much of it is stones there, 0 to 1.
+vec3 bank(float t, float up_, float rocky, float behind, vec3 shade_) {
+  float fine_ = noiseR(t, 300.0, 0.0, up_ * 900.0), tuft = noiseR(t, 110.0, 5.0, up_ * 260.0), wet = 1.0 - smoothstep(0.0003, 0.0022, up_ + 0.0012 * (fine_ - 0.5));
+  float stones = smoothstep(0.44, 0.56, rocky) * (1.0 - smoothstep(0.003, 0.006, up_ + 0.005 * (0.5 - fine_))), bright = 0.4 + 0.8 * smoothstep(0.25, 0.8, 0.6 * tuft + 0.4 * fine_);
+  vec3 green = mix(vec3(0.09, 0.15, 0.07), mix(mix(vec3(0.17, 0.27, 0.07), vec3(0.7, 0.47, 0.09), uYear.y), vec3(0.24, 0.19, 0.16), max(uYear.x, uYear.z)), smoothstep(0.35, 0.8, tuft) * 0.75) * bright;
+  // Reeds, each blade as tall as its own number says.
+  float blade = hash(vec2(floor(t * steps_(700.0)), 13.0));
+  green = mix(green, mix(vec3(0.13, 0.19, 0.07), vec3(0.42, 0.33, 0.17), max(uYear.x, max(uYear.y, uYear.z))) * (0.6 + 0.6 * blade), 0.8 * under(up_ - 0.0075 * blade * (1.0 - smoothstep(0.22, 0.4, rocky))));
+  // Where it meets the lake it is wet and dark, stones and all.
+  vec3 c = lit(mix(green, vec3(0.5, 0.47, 0.44), stones) * (0.7 + 0.6 * fine_) * (1.0 - 0.72 * wet), 0.2 + 0.25 * bright);
+  return mix(c, shade_ * (0.4 + 0.5 * bright), uYear.x * mix(0.5, 0.95, max(wet, stones))) + key * vec3(0.9, 0.7, 0.3) * behind * 0.12 * bright;
 }
 vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, float lowSun) {
-  float near_ = nearR(t), top_ = groundR(t), toSun = clamp((sun.x - p.x) * uWide * 9.0, -1.0, 1.0);
+  float near_ = nearR(t), top_ = groundR(t), toSun = clamp((sun.x - p.x) * uWide * 9.0, -1.0, 1.0), rocky = oneR(t, 27.0, 9.0);
   bay_ = bayR(t);
-  wet_ = bay_ + pointR(t) * (0.45 + 0.55 * smoothstep(0.0, 0.7, near_));
+  wet_ = bay_ + pointR(t) * (0.2 + 0.8 * smoothstep(0.0, 0.8, near_));
   float edge_ = near_ > 0.0 ? wet_ : bay_;
   line_ = mix(bay_, wet_, smoothstep(0.0, 0.25, near_));
   if (y > 0.046) return c;
   vec3 shade_ = mix(white, top * 1.15, 0.55);
-  // Under the water's edge lies the bank's own shade, which the lake's blurred mirror image reads a little of.
-  c = mix(mix(lit(vec3(0.06, 0.08, 0.045), 0.3), shade_ * 0.8, uYear.x), c, under(-edge_ - y));
   // Low down in the picture is written how much of the sun is hidden. The wood takes up to half of it before the ground does,
   // by how high and dense it is there and not by single trees, so it glides.
   if (y < HIDDEN_AT + 0.007) {
@@ -113,14 +118,17 @@ vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, f
     hidden = 1.0 - (1.0 - hidden) * (1.0 - 0.5 * uLand.y * mix(0.35, 1.0, north_) * smoothstep(-0.026, 0.026, high_ - sun.y + SHORE));
     return c;
   }
-  if (y < -edge_ - 0.004) return c;
+  // Under the water's edge the shore is folded down, as in a mirror. The lake does not show that, but its blurred mirror image reads
+  // a little over the edge, and finds the same stones and stems there: so the image begins right at the waterline.
+  float down = -edge_ - y;
+  y = abs(down) - edge_;
   float behind = exp(-abs((sun.x - p.x) * uWide) * 2.6) * (1.0 - smoothstep(6.0, 30.0, a)) * (1.0 - 0.8 * veil);
   vec4 land = vec4(0.0);
   // The ground is either the point's, which is low at its end so that the bay is seen behind it, or the bay's.
   float to_ = 0.001 - wet_ + (0.0065 + 1.6 * top_) * min(1.0, 2.5 * near_) * (1.0 - 0.5 * uYear.x);
   bool front = near_ > 0.0 && y < to_ + 0.5 * edge;
   float foot = front ? wet_ : bay_;
-  vec4 soil = vec4(mix(bank(t, y + foot, behind, shade_), haze, (front ? 0.03 : 0.46) + 0.42 * thick), 1.0) * under(-foot - y) * under(y - (front ? to_ : top_));
+  vec4 soil = vec4(mix(bank(t, y + foot, rocky, behind, shade_), haze, (front ? 0.03 : 0.46) + 0.42 * thick), 1.0) * under(-foot - y) * under(y - (front ? to_ : top_));
   // The row behind, the land round the bay, a row on it, the points before it, and the row nearest to us.
   for (int i = 0; i < 9; i++) {
     if (i == (front ? 6 : 3)) land = land * (1.0 - soil.a) + soil;
@@ -130,10 +138,13 @@ vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, f
     float at = n + 0.5 + it.x, tall = it.y + foot_;
     vec2 q = vec2((here - at) * ROUND / many, y + foot_) / tall;
     vec4 one_ = small(vec2(it.w > 0.5 ? q.x : -q.x, q.y), int(it.z), fract(it.w * 2.0), edge / tall, behind, it.w > 0.5 ? toSun : -toSun, shade_);
-    one_.rgb = mix(one_.rgb, haze * one_.a, (foot_ > bay_ + 0.002 ? 0.02 : 0.44 - 0.06 * row) + 0.45 * thick);
+    one_.rgb = mix(one_.rgb, haze * one_.a, (fore_ ? 0.02 : 0.44 - 0.06 * row) + 0.45 * thick);
     land = land * (1.0 - one_.a) + one_;
   }
-  isle_ = land.a;
-  return c * (1.0 - land.a) + land.rgb;
+  isle_ = land.a * under(down);
+  // Close under land there is no wind, and a thin line of still water shines there with the sky, between the stones and the reeds.
+  float shine_ = bell((down - 0.9 * uPixel) / (0.6 * uPixel + 0.0002)) * bell((rocky - 0.42) / 0.07) * 0.6 * (1.0 - uLand.x);
+  isle_ = max(isle_, shine_);
+  return mix(c * (1.0 - land.a) + land.rgb, mix(low, top, 0.25), smoothstep(0.0, 0.3, shine_) * step(0.0, down));
 }
 `;

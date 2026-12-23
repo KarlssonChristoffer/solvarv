@@ -332,7 +332,8 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   c = mix(screen_(c, glow), mix(vec3(1.0, 0.74, 0.4), vec3(1.0, 0.97, 0.74), crossing), sliver * crossing);
   // Where a low sun shines through the wood its glare lies over the trees, eats at their edges, and breaks into rays. Some of it is left until the sun has set.
   float shines = lowSun * (1.0 - 0.5 * low2 * low2 * low2) * (1.0 - veil);
-  c = shore(c, p, t, y, haze, thick, ts, lowSun);
+  // On a still morning the mist lies thickest just over the water, before the feet of the trees.
+  c = shore(c, p, t, y, haze, min(1.0, thick + mist * (1.0 - smoothstep(0.1, 0.4, uFall.z)) * exp(-110.0 * max(0.0, y + 0.02))), ts, lowSun);
   if (shines > 0.0) {
     // What the mountains leave of it is as bright as ever, and its glare goes out from there and sinks with how much that is.
     float left_ = pow(1.0 - shut_, 0.6), e_ = length(d - uShut.yz), core = mix(left_ * exp(-e_ * e_ * 1500.0), exp(-r * r * 1500.0), open_ * min(1.0, 20.0 * uAgainst));

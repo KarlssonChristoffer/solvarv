@@ -247,6 +247,8 @@ export function standing(lines: readonly Float32Array[], tall: ReturnType<typeof
   }
   return 0;
 }
+/** 1 where land may stand that way, and down to 0 before its strip ends: the land is gone 0.93 of the way out, and what it does to the light may not stop at once. */
+const within = (turn: number): number => Math.max(...STRIPS.map((s) => 1 - step(0.75, 0.92, Math.abs(((((turn - s.turn + 0.5) % 1) + 1) % 1 - 0.5) * ROUND) / s.half)));
 /** What the mountains do to a lamp in the sky, the sun or the moon, that stands that way and so high, `wide` and `high` from its middle to
  *  its edges: how much of its light they take, 0 to 1, which is as much as they cover of its disc, how far from its middle the middle of what is left of it is, and how much its light
  *  comes from behind something tall. Low land far off is no mountain: nothing is seen against the light there.
@@ -263,6 +265,6 @@ export function cover(lines: readonly Float32Array[], tall: ReturnType<typeof pe
   // With the last of it the place goes back to its middle, so that nothing jumps when it is gone.
   const much = step(0.022, 0.045, top), k = left > 0 ? much * step(0, 0.02, open) / left : 0;
   // Low land takes the light when the middle of the lamp goes down behind it, a little at a time, as the shore's own hills do.
-  const here = standing(lines, tall, turn), low = here > 0 ? step(0.06, 1, 0.5 + (here - up) / 0.0226) : 0;
+  const here = standing(lines, tall, turn), low = here > 0 ? within(turn) * step(0.06, 1, 0.5 + (here - up) / 0.0226) : 0;
   return { part: mix(low, 1 - open, much), x: x * k, y: y * k, behind: (1 - open) * much };
 }

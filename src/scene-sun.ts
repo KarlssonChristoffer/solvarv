@@ -9,7 +9,7 @@ export const HIGH = 30;
 export const sunlit = (altitude: number, low: number) => !(altitude <= -4) && !(low >= OVERCAST);
 
 /** The sun's light in the air between the eye and the picture, and in the eye itself: beams between the trees and
- *  their shadows, mist and dust that light up in them, warm light on the ground, sparkles on the lake, and the glare
+ *  their shadows, mist and dust that light up in them, warm light on the ground, and the glare
  *  of the sun. Laid over the finished colour `c` of the pixel at vAt. It needs what `WORLD` in scene-day.ts sets up,
  *  the light of the hour, and the finished picture with its smaller copies in `uScene`, whose fourth part is how much of each
  *  pixel is hidden by what stands up in front of the sky. */
@@ -82,8 +82,9 @@ vec3 sunlight(vec3 c) {
   float north = smoothstep(0.0, 0.03, 0.29 - abs(fract(turnAt(vAt.x) + 0.5) - 0.5));
   float still_ = smoothstep(-4.0, 1.0, a) * (1.0 - smoothstep(6.0, 18.0, a)) * (1.0 - 0.5 * smoothstep(0.2, 0.6, uFall.z));
   float thick = clamp(0.3 + 0.38 * still_ + 0.5 * uKind.w + 0.3 * uFall.y + 0.25 * uFall.x, 0.0, 1.0) * low_ * up_ * (1.0 - 0.55 * hidden);
-  vec2 g = vec2(vAt.x * uWide + uLook, vAt.y);
-  float drift_ = low_ <= 0.0 ? 0.5 : noise(vec2(g.x * 2.3 + slowly(9.0), g.y * 5.0 - slowly(4.0))) * 0.65 + noise(vec2(g.x * 6.1 - slowly(13.0), g.y * 14.0 + 7.0)) * 0.35;
+  // The drifts hang among the trees at the forest's edge, and slide with them as the head moves.
+  vec2 hangs = vec2(vAt.x * uWide + uLook + asideOf(0.06), vAt.y + uHead.y * HEAD_UP * 0.06);
+  float drift_ = low_ <= 0.0 ? 0.5 : noise(vec2(hangs.x * 2.3 + slowly(9.0), hangs.y * 5.0 - slowly(4.0))) * 0.65 + noise(vec2(hangs.x * 6.1 - slowly(13.0), hangs.y * 14.0 + 7.0)) * 0.35;
   // Next to a shadow in it a beam is at its plainest: where all is open there is only a soft glow.
   float halo = 0.6 * exp(-r * 1.5) + 0.4 * exp(-r * 5.0), among_ = smoothstep(0.0, 0.3, 1.0 - open_);
   c *= 1.0 - mix(0.1, 0.34, stands) * thick * exp(-r * 1.6) * (1.0 - clear_);
@@ -117,24 +118,6 @@ vec3 sunlight(vec3 c) {
     c += ground_ * mix(gold, vec3(0.9, 0.8, 0.4), 0.6) * lane * mix(0.02, 0.05, uYear.x);
   }
 
-  // Each wave that leans the right way throws the sun back for a moment: sparkles on the lake under it, close
-  // together down the middle of the sun's path and few at its sides.
-  float down = SHORE - vAt.y;
-  if (down > 0.004 && uLand.x < 0.95) {
-    float wide_ = 0.03 + 0.42 * down, path_ = bell(off.x / wide_) * mix(1.0, 0.5, smoothstep(0.0, 0.36, down)), lit_ = 0.0;
-    float water = path_ < 0.01 ? 0.0 : (1.0 - textureLod(uHome, vAt, 0.0).a * north) * (1.0 - stands) * (1.0 - uLand.x) * (1.0 - hidden * (0.4 + 0.6 * hidden)) * (1.0 - 0.85 * smoothstep(0.0, 0.5, uFall.x)) * (down > 0.03 ? 1.0 : 1.0 - textureLod(uSky, vAt, 0.0).a);
-    if (water * path_ > 0.01) for (int i = 0; i < 2; i++) {
-      float rows = i == 0 ? 30.0 : 47.0, away = log2(down + 0.05) * rows, line_ = floor(away), cell = exp2((line_ + 0.5) / rows) * 0.693 / rows * 1.7;
-      vec2 u = vec2(g.x / cell + 97.0 * hash(vec2(mod(line_, 256.0), 5.0)), away), id = floor(u);
-      float h = hash(mod(id, 256.0) + float(i) * 31.0), k = fract(h * 57.3), l = fract(h * 311.7);
-      float flash = pow(max(0.0, sin(inTime(0.35) * floor(1.0 + 3.0 * k) + l * TAU)), 9.0);
-      vec2 q = (fract(u) - 0.5 - (vec2(k, l) - 0.5) * 0.5) * cell * vec2(1.0, 0.59);
-      float size_ = max(0.8 * uPixel, 0.0010 + 0.0007 * down) * (0.6 + 0.8 * k);
-      lit_ += flash * (bell(length(q * vec2(0.5, 1.5)) / size_) + 0.5 * bell(q.y / (0.45 * size_)) * exp(-abs(q.x) / (size_ * 3.0))) * step(1.0 - 0.75 * path_, h);
-    }
-    c += mix(hot, gold, 0.4 * low_) * lit_ * water * up_ * (0.6 + 0.4 * low_);
-  }
-
   // What is in the air of a still summer's evening or morning lights up against a low sun, the more
   // the nearer to it one looks: down from seeds that drifts by, and swarms of midges over the shore.
   float glint = smoothstep(-1.0, 2.0, a) * (1.0 - smoothstep(9.0, 20.0, a)) * (1.0 - hidden) * (1.0 - veil) * (1.0 - uYear.x) * (1.0 - uLand.x) * (1.0 - uKind.w) * open_ * open_
@@ -145,8 +128,9 @@ vec3 sunlight(vec3 c) {
     for (int i = 0; i < 2; i++) {
       // A tuft of down is a few fine hairs. It goes with the wind and turns over as it goes, so it is a
       // wisp one moment and a thread the next, and flashes when it lies right to the sun.
-      float n = float(i), cells = 15.0 - 8.0 * n;
-      vec2 f = w * cells - vec2(uGusts.x, 0.0);
+      // The larger ones are nearer, and slide more as the head moves.
+      float n = float(i), cells = 15.0 - 8.0 * n, near_ = 1.6 / cells;
+      vec2 f = (w + vec2(asideOf(near_), uHead.y * HEAD_UP * near_)) * cells - vec2(uGusts.x, 0.0);
       f += 0.4 * vec2(sin(inTime(0.31) + f.y * 1.3), sin(inTime(0.23) + f.x * 0.9 + n));
       vec2 id = vec2(mod(floor(f.x), 256.0), floor(f.y) + 40.0 * n);
       float h = hash(id), k = fract(h * 57.3), l = fract(h * 311.7);
@@ -159,7 +143,8 @@ vec3 sunlight(vec3 c) {
       lit += exp(-dot(at / vec2(long_, thin), at / vec2(long_, thin)) * 1.6) * (0.12 + 0.88 * pow(over, 6.0)) * (0.75 - 0.4 * n);
     }
     // The midges dance up and down in the same place, each a short bright stroke along the way it goes.
-    // They are out while the leaves are, and not in a wind.
+    // They are out while the leaves are, and not in a wind. They slide as the shore under them does.
+    w += vec2(asideOf(0.15), uHead.y * HEAD_UP * 0.15);
     float nest = floor(w.x / 0.6), s = hash(vec2(nest, 71.0)), still_ = (1.0 - smoothstep(0.35, 0.6, uFall.z)) * (1.0 - uYear.z);
     vec2 o = w - vec2((nest + 0.35 + 0.3 * s) * 0.6 + 0.012 * sin(inTime(0.21) + s * TAU), SHORE - 0.075 + 0.06 * fract(s * 7.0) + 0.01 * sin(inTime(0.34) + s * 40.0));
     float within = exp(-dot(o / vec2(0.055, 0.06), o / vec2(0.055, 0.06))) * step(0.3, s) * still_;

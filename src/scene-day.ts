@@ -80,14 +80,27 @@ float onScreen(float turn) { return 0.5 + (fract(turn - uLook / ROUND + 0.5) - 0
 // picture instead, and moved along as the camera turns, every row would move by its own amount, and
 // the pattern would tear into streaks.
 vec2 onLayer(float x, float r) { float b = (uLook / ROUND + (x - 0.5) * uWide / ROUND) * TAU; return r * vec2(sin(b), cos(b)); }
-// Smooth noise on the lake at P, f of it for each step out over the water, from -0.5 to 0.5. f may
-// be any number and change from place to place: the noise comes in whole octaves, one fading into
-// the next, so nothing is torn apart where f changes.
-float ripple(vec2 P, float f, float o) {
-  float t = log2(max(f, 1e-4)), k = floor(t), w = fract(t);
-  float n = mix(noise(P * exp2(k) + o + 17.0 * k), noise(P * exp2(k + 1.0) + o + 17.0 * k + 17.0), w);
-  // Two noises half and half vary less than one: as much as one again.
-  return (n - 0.5) / sqrt(1.0 - 2.0 * w * (1.0 - w));
+// The waves on the lake at P: how steeply the water rises to the east and to the north there, and how high it
+// stands. The smallest are f to each step out over the water, and there are three sizes over them, each twice as
+// large as the one before and less steep, by fall. f may be any number and change from place to place: a size fades out as
+// the next fades in, so nothing is torn apart. Each size goes its own way and at its own pace, large waves faster, so they run
+// through each other and what glints on them comes and goes.
+// chop is how the smallest ones alone lean.
+vec2 chop = vec2(0.0);
+vec3 waves(vec2 P, float f, float fall) {
+  float t = log2(max(f, 1e-4)), k = floor(t), w = t - k;
+  vec3 got = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    float n = k + 1.0 - float(i), s = exp2(n), b = n * 2.4, o = 0.45 * sin(n * 1.7), size = float(i) + w, on = min(1.0, size) * min(1.0, 4.0 - size) * exp2(1.1 - fall * size);
+    mat2 turned = mat2(cos(b), sin(b), -sin(b), cos(b));
+    vec2 q = turned * (P - 0.5 * exp2(-0.3 * n) * mat2(cos(o), sin(o), -sin(o), cos(o)) * uWave) * s + 17.0 * n, j = floor(q), u = q - j, v = u * u * (3.0 - 2.0 * u);
+    vec4 h = texelFetch(uHash, ivec2(j) & 255, 0);
+    vec2 m = mix(h.xz, h.yw, v.x);
+    vec2 g = vec2(mix(h.y - h.x, h.w - h.z, v.y), m.y - m.x) * 6.0 * u * (1.0 - u) * turned;
+    got += on * vec3(g, mix(m.x, m.y, v.y) - 0.5);
+    chop += g * (i == 0 ? w : i == 1 ? 1.0 - w : 0.0);
+  }
+  return got * vec3(1.0, 1.0, 0.6);
 }
 // The way to the sun at a minute, 0 to 1 round from north through east.
 float sunTurn(float minute) {
@@ -165,21 +178,24 @@ float bent(float x, float h) {
 }`;
 
 const FLOOR = `// Lingonberry and blueberry cover the ground, knee high, in low mounds, row in front of row. This is row r
-// at a place X along the horizon and inl under it. Returns how far inside a mound that is, in picture heights,
-// and in g how far up it is, its leaves there, if it is blueberry, and how tall the row is.
+// at a place Xs along the horizon and under it in the picture. A mound stands up from the ground, so as the head
+// moves the whole of it slides as far as its foot. Returns how far inside a mound that is, in picture heights,
+// and in g how far up it is, its leaves there, if it is blueberry, and how tall the row is. mid_ is how far off its middle is.
+float mid_;
 float rowOf(float inl) { return floor(log2(inl + 0.02) * 6.0); }
-float growth(float X, float inl, float r, out vec4 g) {
-  float near_ = exp2(r / 6.0), tall = 0.2 * near_, wide_ = 1.6 * tall;
+float growth(float Xs, float under, float r, out vec4 g) {
+  float near_ = exp2(r / 6.0), foot_ = near_ - 0.02, X = Xs + asideOf(foot_), inl = under - foot_ * uHead.y * HEAD_UP, tall = 0.2 * near_, wide_ = 1.6 * tall;
   float cell = X / wide_ + 7.3 * hash(vec2(r, 201.0)), i = floor(cell), h = hash(vec2(i, r + 211.0)), aside = cell - i - 0.5;
-  vec2 foot = vec2((i + 0.5 - cell) * wide_ + X, 1.0) * vec2(1.7, 1.73) / near_;
+  mid_ = -aside * wide_;
+  vec2 foot = vec2(mid_ + X, 1.0) * vec2(1.7, 1.73) / near_;
   g = vec4(0.0);
   // Not where rock lies bare, and not where one walks by the fire.
   float bare = noise(foot * 0.45 + 3.0) - 0.3 - 0.12 * h;
   if (bare < 0.0 || length(foot - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP) < 2.7) return -1.0;
   float leaf_ = noise(vec2(X / tall * 11.0, inl / tall * 13.0) + h * 20.0), v = (near_ - 0.02 - inl) / tall - 0.25 * fract(h * 31.0);
   // Each is ragged with leaves above, and rounded in under itself at the foot.
-  // Beside bare rock it comes all the way down, or it would be cut off straight where the next one is missing.
-  float dome = (0.55 + 0.3 * h) * (1.0 - mix(4.6, 2.4, smoothstep(0.05, 0.25, bare)) * aside * aside) + (leaf_ - 0.5) * 0.35;
+  // It comes all the way down at its sides, or it would be cut off straight where the next one is missing or lower.
+  float dome = (0.55 + 0.3 * h) * (1.0 - 4.2 * aside * aside) + (leaf_ - 0.5) * 0.35;
   g = vec4(v / max(dome, 0.2), leaf_, step(0.5, noise(foot * 0.2 + 20.0)), tall);
   return min(dome - v, v + 0.25 - 1.3 * aside * aside + (leaf_ - 0.5) * 0.3) * tall;
 }
@@ -254,7 +270,7 @@ vec4 shore(vec2 p, float soft) {
   float grew = y / max(brush, 0.001);
   float capped = uYear.x * smoothstep(0.35, 0.8, grew + (rag - 0.5) * 0.5);
   vec3 scrub = mix(vec3(0.05, 0.11, 0.085), vec3(0.085, 0.14, 0.06), one(x * 61.0 + 9.0)) * (0.5 + 0.6 * smoothstep(0.1, 1.0, grew)) * (0.9 + 0.2 * rag);
-  lay(c, mix(lit(scrub, 0.2 + 0.45 * high * grew + 0.5 * behind * (1.0 - high) * smoothstep(0.7, 1.0, grew)), mix(shade_, white, 0.3) * 0.92, capped * 0.85), under(y - brush));
+  lay(c, mix(lit(scrub, 0.2 + 0.45 * high * grew + 0.5 * behind * (1.0 - high) * smoothstep(0.7, 1.0, grew)), mix(shade_, white, 0.3) * 0.92, capped * 0.85), under(y - brush) * smoothstep(0.0, 0.0015, brush));
   for (int i = 0; i < 2; i++) {
     if (uLand.w <= 0.5) break;
     // Palms that lean out over the water, their fronds hanging from the top.
@@ -354,6 +370,8 @@ float shoreAt(float X, float d) {
 const HOME = `// How far round from north a way is, in turns: -0.5 to 0.5, with east above 0.
 float northOf(float t) { return fract(t + 0.5) - 0.5; }
 ${GROWN_TREES}${GROUND_AT}//<back
+// Where along the shore there is a beach, 0 to 1.
+float beachAt(float X) { return smoothstep(0.7, 0.82, one(X * 4.3 + 12.0)); }
 ${FLOOR}//back>
 //<front
 // A pine that stands at a place along the horizon, with its foot at a height in the picture. The
@@ -512,68 +530,103 @@ vec4 home(vec2 p) {
     float top_ = thick * (0.03 + 0.03 * one(X * 3.0) + 0.012 * noise(vec2(X * 160.0, 3.0)));
     lay(c, mix(lit(mix(vec3(0.035, 0.07, 0.056), mix(shade_, white, 0.25), 0.3 * uYear.x), 0.12), air_, 0.45), under(up - top_));
   }
-  // Over the horizon there is no ground, and none of it is worked out there.
-  if (up < 0.03) {
   // The ground, with the inlet cut into it. In the gap the ground stops short of the horizon, so
   // the lake beyond shows as a strip there, and the inlet runs out into it.
   float gy = groundAt(u, X) - (1.0 - smoothstep(0.022, 0.04, u)) * 0.011 * (0.7 + 0.6 * one(X * 9.0 + 4.0));
   // The waterline is uneven, the more so the nearer it is.
   gy += (0.001 + 0.075 * (SHORE - gy)) * (noise(vec2(X * 0.6 / (SHORE - gy + 0.02), 3.0)) - 0.5) * smoothstep(0.08, 0.11, u);
+  // How steeply the waterline runs in the picture. It has to be asked for where every pixel has a waterline: next to one
+  // that has none the answer is anything at all, and it showed as a dark line along the whole picture. So there is no
+  // branch round all this for what is under the horizon. That also took a good deal longer to build. Each part has its own.
+  float steep = dFdx(gy) / uPixel;
   // Its two shores run away from one, so in the picture they meet toward the horizon, and its near end is round.
   float wIn = shoreAt(X, inl);
   float inlet = under((u - wIn) * ROUND) * step(1e-4, wIn);
   // Where it is warm all year this shore is not drawn: its forest is one of spruce and pine.
-  float land = under(y - gy) * (1.0 - inlet) * (1.0 - uLand.w);
+  // How far out from the waterline this is, in metres on the ground, and less than 0 up on land. A metre is as wide
+  // in the picture as on a shore that runs slantwise from one. By the slope of the line right here it would stand in stripes.
+  float metre_ = length(vec2(inl * inl / 1.73, inl * 0.35)) + uPixel, open_ = 1.0 - uLand.x, wave = open_ * smoothstep(0.02, 0.4, uFall.z);
+  vec2 G = vec2(X * 1.7, 1.73) / (inl + 0.02);
+  // The water laps in and out along it when it blows, and lies still in a calm.
+  // Snow lies out over the edge in lobes.
+  float lap = 0.09 * wave * sin(inTime(0.8) + 9.0 * noise(G * 0.4)) + 0.6 * uYear.x * smoothstep(0.1, 0.22, inl) * (noise(G * vec2(2.2, 1.0)) - 0.5), out_ = u > 0.08 ? (y - gy) / metre_ - lap : -9.0;
+  float land = under((y - gy - lap * metre_) / sqrt(1.0 + steep * steep)) * (1.0 - inlet) * (1.0 - uLand.w);
+  // In stretches there is a little beach, and between them the turf goes out to the edge.
+  // Far along the shore one no longer tells them apart.
+  float close_ = smoothstep(0.07, 0.14, inl), sandy = beachAt(X) * close_, pebble = noise(G * vec2(13.0, 2.6));
+  // It is laid in a little under the land too, or the bright lake would shine through at the very edge.
+  if (up < 0.0 && out_ > -0.3 && out_ < 7.0 && uLand.w < 0.5) {
+    // Everything in it is broken up by the small waves, which lie level.
+    float chop = noise(vec2(X * 24.0, inl * 230.0 - steadily(20.0))) - 0.5, off_ = max(out_ + chop * (0.12 + 0.3 * wave), 0.0);
+    // Close in one sees the bottom through the sky's own mirror image, brown as tea and never lighter than the lake, a long way
+    // out from a beach and a short way from a bank.
+    float down = off_ / mix(0.3, 0.8, sandy);
+    vec3 bed = mix(vec3(0.17, 0.14, 0.08), vec3(0.3, 0.27, 0.19), sandy) * (0.6 + 0.8 * pebble), mirror_ = mix(low, top, 0.6);
+    lay(c, 0.3 * lit(bed, 0.1) + mirror_ * vec3(0.36, 0.35, 0.31), mix(0.35, 0.65, smoothstep(0.04, 0.2, inl)) * exp(-down) * open_);
+    // The turf that hangs over the edge stands mirrored close under it, dark green and as uneven. Snow stands mirrored as pale as it is in the shade, and ice mirrors nothing.
+    lay(c, mix(lit(vec3(0.03, 0.055, 0.015), 0.1) + mirror_ * 0.08, mix(mirror_, shade_, 0.6) * 0.9, uYear.x), 0.85 * open_ * (1.0 - sandy) * (1.0 - smoothstep(-0.12, 0.08, off_ + 0.5 * chop - 0.4 * noise(G * 3.1 + 7.0))));
+    // The waterline: a thin dark wet edge, and here and there a fine line of light where the water stands against it.
+    lay(c, lit(vec3(0.05, 0.04, 0.03), 0.1), 0.7 * open_ * bell(out_ / 0.03));
+    lay(c, mirror_, 0.45 * open_ * bell((out_ - 0.05) / 0.015) * crisp(2.0 * noise(G * 5.0 + 0.6 * lap) - 0.7));
+  }
   // The banks stand a little over the water and are dark in it.
   if (inlet > 0.0 && uLand.w < 0.5) {
     float off_ = (wIn - u) * ROUND / (0.012 + inl), wet_ = inlet * step(y, gy);
-    // Close in one sees the brown bottom, then the bank's own dark mirror image, and a thin bright line where they meet.
+    // Close in one sees the brown bottom, then the bank's own dark mirror image.
     lay(c, lit(vec3(0.05, 0.06, 0.045), 0.1), mix(0.75, 0.3, smoothstep(0.07, 0.13, inl)) * wet_ * (1.0 - smoothstep(0.1, 0.75, off_)) * (1.0 - uLand.x));
     lay(c, lit(vec3(0.2, 0.15, 0.08), 0.2), mix(0.7, 0.45, smoothstep(0.07, 0.13, inl)) * wet_ * (1.0 - smoothstep(0.0, 0.22, off_)) * (1.0 - uLand.x));
-    // Close by it is broken, and faint, or it would be an outline round the bay.
-    lay(c, mix(low, top, 0.4), mix(0.5, 0.3 * smoothstep(0.45, 0.7, noise(vec2(X * 55.0, 7.0))), smoothstep(0.06, 0.12, inl)) * wet_ * bell((off_ - 0.05 - 0.02 * sin(inTime(0.7) + inl * 300.0)) / 0.025) * (1.0 - uLand.x));
     // Ice is white and broken where it has frozen to the land.
     lay(c, mix(shade_, white, 0.3), 0.6 * uLand.x * wet_ * (1.0 - crisp(off_ * 2.2 + 0.5 * noise(vec2(X, inl * 3.0) * 9.0 / (inl + 0.03)) - 0.1)));
   }
-  if (land > 0.0) {
+  // What grows at the edge hangs out over the water, so a little of the ground's cover is asked for outside it too, and more
+  // where the shore is steep in the picture, or a bush would be cut off along it.
+  if (land > 0.0 || (out_ > 0.0 && y - gy < 0.22 * (inl + 0.02) * (1.0 + abs(steep)) && uLand.w < 0.5)) {
     // Rock that the ice wore smooth, with moss, heather and blueberry in its hollows, seen along the ground.
     float far_ = 1.0 / (inl + 0.045);
     vec2 g = onLayer(px, far_);
-    float patch_ = noise(g * 1.3) * 0.6 + noise(g * 4.1 + 3.0) * 0.4, fine_ = 0.5 + 0.35 * (noise(g * 6.0) - 0.5), grain = 0.5;
+    float patch_ = noise(g * 1.3) * 0.6 + noise(g * 4.1 + 3.0) * 0.4, fine_ = 0.5 + 0.35 * (noise(g * 6.0) - 0.5);
     // It is uneven: what leans toward a low sun is lit, and what leans away is in shade.
     vec2 toward = vec2(sin(uLook / ROUND * TAU + (sun.x - 0.5) * uWide / ROUND * TAU), cos(uLook / ROUND * TAU + (sun.x - 0.5) * uWide / ROUND * TAU));
     float lean = (noise(g * 5.0 + toward * 0.09) - noise(g * 5.0 - toward * 0.09)) * 2.2 ;
     // Along the water the rock is bare, and wet and dark at the very edge.
-    float brink = max(1.0 - smoothstep(0.0, 0.03 + 0.5 * (SHORE - gy), gy - y), (1.0 - smoothstep(0.0, 0.004 + 0.1 * inl, (u - wIn) * ROUND)) * step(1e-4, wIn)) * step(0.001, max(SHORE - gy, wIn));
+    float brink = max((1.0 - smoothstep(0.1, 0.8, -out_)) * smoothstep(0.55, 0.7, pebble) * close_, (1.0 - smoothstep(0.0, 0.004 + 0.1 * inl, (u - wIn) * ROUND)) * step(1e-4, wIn));
     float rock = max(smoothstep(0.47, 0.53, patch_) * 0.75, brink * (0.55 + 0.45 * fine_));
     // In autumn the blueberry turns red.
-    vec3 green = mix(mix(vec3(0.12, 0.19, 0.07), leaf * 0.5, 0.35), vec3(0.3, 0.1, 0.04), uYear.y * 0.6 * smoothstep(0.35, 0.65, fine_)) * (0.55 + 0.7 * fine_) * (0.7 + 0.6 * grain);
+    vec3 green = mix(mix(vec3(0.12, 0.19, 0.07), leaf * 0.5, 0.35), vec3(0.3, 0.1, 0.04), uYear.y * 0.6 * smoothstep(0.35, 0.65, fine_)) * (0.55 + 0.7 * fine_);
     // Lichen makes the rock pale in patches.
-    vec3 stone = mix(vec3(0.3, 0.27, 0.26), vec3(0.47, 0.47, 0.42), smoothstep(0.5, 0.75, noise(g * 9.0 + 11.0))) * (0.75 + 0.35 * fine_) * (0.85 + 0.3 * grain);
+    vec3 stone = mix(vec3(0.3, 0.27, 0.26), vec3(0.47, 0.47, 0.42), smoothstep(0.5, 0.75, noise(g * 9.0 + 11.0))) * (0.75 + 0.35 * fine_);
     vec3 soil = mix(green, stone, rock) * (1.0 - 0.5 * smoothstep(0.8, 1.0, brink) * (1.0 - uYear.x));
     // The forest floor is covered by lingonberry and blueberry, knee high, in low mounds: row in front
     // of row, each of them light on top and dark in at the foot. Each kind keeps to its own patches.
     // Down between them it is dark.
-    soil = mix(soil, vec3(0.03, 0.05, 0.025), 0.85 * crisp((noise(vec2(X * 1.7, 1.73) / (inl + 0.02) * 0.45 + 3.0) - 0.36) * 4.0 + 0.5) * smoothstep(2.6, 3.0, length(vec2(X * 1.7, 1.73) / (inl + 0.02) - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP)));
-    float tips = 0.0, line_ = rowOf(inl);
+    soil = mix(soil, vec3(0.03, 0.05, 0.025), 0.85 * crisp((noise(vec2(X * 1.7, 1.73) / (inl + 0.02) * 0.45 + 3.0) - 0.36) * 4.0 + 0.5) * smoothstep(2.6, 3.0, length(vec2(X * 1.7, 1.73) / (inl + 0.02) - vec2(HEARTH_X * 1.7, 1.73) / HEARTH_DEEP)) * smoothstep(0.2, 1.0, -out_));
+    // At the edge: sand and gravel on a beach, and all of it wet and dark by the water.
+    float sand = sandy * (1.0 - smoothstep(0.5, 0.9, 0.7 * (pebble - 0.5) - out_));
+    soil = mix(soil, mix(vec3(0.2, 0.17, 0.12), vec3(0.36, 0.31, 0.23), crisp(pebble)), sand);
+    soil *= 1.0 - 0.35 * (1.0 - smoothstep(0.05, 0.25, -out_));
+    float tips = 0.0, line_ = rowOf(inl), over_ = 0.0;
     for (int k = 1; k < 3; k++) {
       vec4 g_;
-      float r = line_ + float(k), on = smoothstep(-1.0, 1.0, growth(X, inl, r, g_) / uPixel);
+      float r = line_ + float(k), foot_ = exp2(r / 6.0) - 0.02, Xb = Xs + asideOf(foot_), grew = growth(Xs, SHORE - ys, r, g_);
+      // It grows where its foot is on land, and by its middle whole or not at all where a beach begins. The waterline is asked for at its
+      // foot too, by the slope of it here, or the edge of a mound would bend as the head moves.
+      float on = smoothstep(-1.0, 1.0, (grew - g_.w * (1.0 - smoothstep(-0.1, 0.3, (gy + steep * (Xb - X) - SHORE + foot_) / metre_ - 0.8 * close_ * beachAt(Xb + mid_) + 9.0 * step(u, 0.08)))) / uPixel);
       if (on < 0.01) continue;
       float light_ = 0.4 * crisp(g_.x + (g_.y - 0.5) * 0.5 + 0.1) + 0.6 * crisp(g_.x + (g_.y - 0.5) * 0.9 - 0.2), blue = g_.z;
       // Lingonberry is green all the year. Blueberry turns red, and then only its green twigs are left.
       vec3 bush = mix(mix(vec3(0.035, 0.085, 0.035), vec3(0.12, 0.23, 0.08), light_),
         mix(mix(mix(vec3(0.05, 0.11, 0.03), vec3(0.19, 0.34, 0.09), light_), mix(vec3(0.16, 0.035, 0.025), vec3(0.45, 0.11, 0.045), light_), uYear.y), mix(vec3(0.07, 0.065, 0.03), vec3(0.23, 0.21, 0.09), light_), uYear.z), blue);
       // The berries, red on the one and blue on the other, from late in the summer.
-      vec2 b = vec2(X, inl) / g_.w * 6.0, ib = floor(b);
+      vec2 b = vec2(Xb, SHORE - ys - foot_ * e_) / g_.w * 6.0, ib = floor(b);
       float ripe = max(smoothstep(0.02, 0.2, uYear.y), uYear.z * (1.0 - blue)), few = hash(ib + r);
       bush = mix(bush, mix(vec3(0.7, 0.04, 0.03), vec3(0.09, 0.11, 0.3), blue), ripe * step(0.8, few) * (1.0 - smoothstep(0.2, 0.32, length(fract(b) - 0.5 - 0.3 * (few * 5.0 - 4.5)))));
-      soil = mix(soil, bush, on); tips = mix(tips, light_, on);
+      soil = mix(soil, bush, on); tips = mix(tips, light_, on); over_ = max(over_, on);
     }
     // Under the trees the light comes down between the crowns in patches, which move a little.
     float dapple = smoothstep(0.035, 0.07, u) * trees * (1.0 - veil) * smoothstep(1.0, 12.0, a) * (1.0 - hidden);
     float sunny = smoothstep(0.38, 0.62, noise(g * 2.6 + toward * 0.4 + 0.05 * vec2(sin(inTime(0.5)), cos(inTime(0.37)))));
     float direct = (0.3 + 0.3 * lowSun + 0.45 * smoothstep(8.0, 40.0, a)) * (1.0 + lean * (0.5 + 1.3 * lowSun)) * mix(1.0, 0.45 + 1.15 * sunny, dapple);
+    direct = mix(direct, 0.4, 0.7 * sand);
     vec3 snow_ = mix(shade_, white, clamp(0.3 + 0.4 * smoothstep(0.3, 0.7, patch_) + lean * (0.35 + 0.5 * lowSun) + dapple * (sunny - 0.55) * 0.5, 0.0, 1.0));
     // When the lake is frozen and no snow has come, there is rime on the ground, most on what stands up.
     float rime = uLand.x * (0.1 + 0.22 * tips);
@@ -582,60 +635,41 @@ vec4 home(vec2 p) {
     ground *= 1.0 + 0.8 * lowSun * (1.0 - uYear.x);
     // Under the forest's edge it is dark, and far off the air is in front of it.
     ground *= 1.0 - 0.45 * dense * (1.0 - smoothstep(0.0, 0.07, inl));
-    lay(c, mix(ground, air_, 0.22 * (1.0 - smoothstep(0.0, 0.05, inl))), land);
+    lay(c, mix(ground, air_, 0.22 * (1.0 - smoothstep(0.0, 0.05, inl))), max(land, over_ * step(0.08, u) * (1.0 - uYear.x)));
   }
-  // Where the lake meets the rock. The rock goes on down under the water and is seen through it a
-  // little way out; small waves come in along it, one after another, and each leaves a line of
-  // foam where it stops. Just over the water the rock is wet.
-  if (u > 0.08 && uLand.w < 0.5 && uLand.x < 0.95) {
-    float nr = SHORE - gy, band = 0.006 + 0.11 * nr, out_ = (y - gy) / band, along = X / (nr + 0.03);
-    float open_ = 1.0 - uLand.x, wave = 0.35 + 0.65 * smoothstep(0.0, 0.5, uFall.z);
-    if (out_ > 0.0 && out_ < 3.0) {
-      float see = exp(-out_ * 2.2), bed = noise(vec2(along * 4.0, out_ * 3.0 + 9.0));
-      lay(c, lit(vec3(0.13, 0.12, 0.09) * (0.6 + 0.8 * bed), 0.25 + 0.3 * smoothstep(8.0, 40.0, a)), 0.85 * see * open_);
-      // Each wave is a bright line that moves in and fades, and it is not straight.
-      float wob = noise(vec2(along * 2.5, steadily(25.0))) - 0.5, ph = out_ * 2.2 + uTime * (0.45 + 0.35 * wave) + wob * 1.6;
-      float crest = pow(0.5 + 0.5 * sin(ph * TAU / 1.4), 10.0) * exp(-out_ * 1.1) * (0.5 + 0.5 * noise(vec2(along * 9.0, ph)));
-      // Foam where the water stops, a line that comes and goes along the shore.
-      float swash = 0.24 + 0.17 * sin(inTime(0.8) + along * 3.0 + wob * 4.0), foam = (1.0 - smoothstep(0.0, swash, out_)) * (0.45 + 0.55 * noise(vec2(along * 30.0, out_ * 9.0 - steadily(60.0))));
-      lay(c, lit(vec3(0.82, 0.86, 0.88), 0.35 + 0.5 * smoothstep(0.0, 30.0, a)), clamp(0.6 * crest * wave * wave + 0.85 * foam * wave * smoothstep(0.35, 0.65, noise(vec2(along * 5.0, 4.0))), 0.0, 0.9) * open_);
-    } else if (out_ <= 0.0 && out_ > -3.0 && c.a > 0.5) {
-      // In stretches there is a beach of gravel, and in others the turf ends in a dark edge over the water.
-      float beach = noise(vec2(along * 1.7, 6.0)), grit = noise(vec2(along * 30.0, out_ * 7.0));
-      lay(c, lit(mix(vec3(0.27, 0.23, 0.17), vec3(0.47, 0.42, 0.33), crisp(grit)), 0.35), step(0.001, open_) * (1.0 - uYear.x) * crisp((beach - 0.5) * 3.0 + 0.9 + 0.55 * out_ + 0.5 * (grit - 0.5)));
-      lay(c, lit(vec3(0.07, 0.05, 0.035), 0.15), (1.0 - uYear.x) * 0.85 * (1.0 - crisp((beach - 0.5) * 5.0 + 0.5)) * crisp(1.0 + out_ * 1.6 + 0.6 * (grit - 0.5)));
-      c.rgb *= 1.0 - 0.42 * (1.0 - smoothstep(0.25, 1.1, -out_ + 0.25 * (noise(vec2(along * 6.0, 2.0)) - 0.5))) * open_ * (1.0 - uYear.x);
-    }
-  }
-  // Stones along the waterline, larger the nearer they lie. Only the three nearest can reach this pixel.
-  if (u > 0.08 && uLand.w < 0.5) {
+  // Stones and sedge along the waterline, some on land and some out in the shallows. Only the three nearest can reach this pixel.
+  if (u > 0.08 && up < 0.03 && uLand.w < 0.5) {
     float cw = 0.04, cell = floor(X / cw);
     for (int k = -1; k < 2; k++) {
-      float nn = cell + float(k), h = hash(vec2(nn, 41.0)), g2 = hash(vec2(nn, 42.0));
-      float at = (nn + 0.5 + (h - 0.5) * 0.8) * cw, ua = abs(at) / ROUND, wy = groundAt(ua, at), nearness = SHORE - wy;
-      if (nearness < 0.004) continue;
-      vec2 rr = (0.003 + 0.05 * nearness) * (0.3 + 1.0 * g2 * g2) * vec2(1.0 + 0.7 * h, 1.0);
-      if (h < 0.42) {
-        // Sedge stands there instead, a tuft of blades from one foot.
-        vec2 q = vec2(X - at, y - wy) / (0.004 + 0.16 * nearness);
-        q.x -= 0.15 * q.y * sin(h * 40.0);
-        float way = atan(q.x, max(q.y, 1e-3)) * 4.5, b = floor(way + 0.5), long_ = 0.5 + 0.5 * hash(vec2(b, nn + 43.0)), r = length(q);
-        if (q.y > 0.0 && r < long_ && abs(b) < 4.0) lay(c, lit(mix(vec3(0.2, 0.3, 0.09), vec3(0.5, 0.4, 0.2), max(max(uYear.y, uYear.z), uYear.x)) * (0.5 + 0.7 * r), 0.35), under((abs(way - b) / 4.5 * r - 0.028 * (1.0 - r / long_)) * (0.004 + 0.16 * nearness)));
+      float nn = cell + float(k), h = hash(vec2(nn, 41.0)), g2 = hash(vec2(nn, 42.0)), g3 = fract(h * 37.0);
+      float at = (nn + 0.5 + (h - 0.5) * 0.8) * cw, near_ = SHORE - groundAt(abs(at) / ROUND, at), beach = beachAt(at);
+      if (near_ < 0.004 || g3 < 0.08) continue;
+      // How far out it stands, in metres, and so how near the eye. It moves with the head as one thing, by where its foot is.
+      // In snow they all stand up on land, as the snow lies out over the edge.
+      float deep_ = near_ - (g2 - 0.35 - 1.2 * uYear.x) * 0.9 * near_ * near_ / 1.73, size_ = min(0.003 + 0.2 * near_, 0.038), wet_ = step(0.0, out_) * step(0.35 + uYear.x, g2) * open_;
+      vec2 o = vec2(Xs - at + asideOf(deep_), ys - SHORE + deep_ * (1.0 + e_)) / size_;
+      // What stands in the water stands on its own mirror image, darker, shorter and broken by the ripples.
+      float glass = wet_ * step(o.y, 0.0), dim = 1.0 - 0.6 * glass;
+      o.x += glass * (0.03 + 0.1 * wave) * sin(o.y * 40.0 + inTime(1.6));
+      if (h > mix(0.33, 0.65, beach)) {
+        // Sedge and grass: blades from one foot that bend over, each to its own length.
+        if (o.y < 0.0 && glass < 0.5) continue;
+        vec2 q = vec2(o.x - 0.2 * abs(o.y) * sin(h * 40.0), abs(o.y) * (1.0 + 0.5 * glass)) / (0.55 + 0.6 * g3); q.y += 0.75 * q.x * q.x;
+        float way = atan(q.x, max(q.y, 1e-3)) * 6.5, b = floor(way + 0.5), own = hash(vec2(b, nn + 43.0)), long_ = 0.4 + 0.6 * own, r = length(q);
+        if (r < long_ && abs(b) < 7.0) lay(c, lit(mix(mix(vec3(0.1, 0.19, 0.05), vec3(0.26, 0.34, 0.11), own), vec3(0.5, 0.4, 0.2), max(max(uYear.y, uYear.z), uYear.x)) * (0.3 + 0.9 * r) * dim, 0.35 + 0.3 * lowSun), under((abs(way - b - 0.6 * (own - 0.5)) / 6.5 * r - 0.03 * (1.0 - r / long_)) * size_) * (1.0 - 0.45 * glass));
         continue;
       }
-      vec2 k2 = vec2(X - at, y - wy - rr.y * (0.5 * h - 0.2)) / rr;
-      // Round on top and flat where it sits.
-      k2.y *= k2.y < 0.0 ? 1.8 : 1.0;
-      float d = length(k2 + vec2(0.25 * (g2 - 0.5) * k2.y, 0.0)) - 1.0;
+      // Flat stones, cut off level by the water, or sunk a little into the ground.
+      vec2 rr = (0.2 + 0.5 * g3 * g3) * vec2(1.0 + 0.6 * g2, 0.85), k2 = o / rr;
+      k2.y *= k2.y < 0.0 ? mix(3.0, 1.2, glass) : 1.0;
+      float d = length(k2 + vec2(0.35 * (g2 - 0.5) * k2.y, 0.0)) - 1.0 + 0.1 * sin(k2.x * 5.0 + h * 40.0);
       if (d > 0.3) continue;
-      float tex = noise(vec2(X, y) * (3.0 / rr.y) + h * 7.0);
-      vec3 st = lit(vec3(0.33, 0.3, 0.29) * (0.75 + 0.4 * tex), 0.2 + 0.6 * smoothstep(-0.3, 0.9, k2.y) * smoothstep(4.0, 40.0, a) + 0.7 * lowSun * smoothstep(0.0, 1.0, k2.x * toSun + 0.3 * k2.y));
-      // Wet and dark where it stands in the water, and with a cap of snow in winter.
-      st *= 0.55 + 0.45 * smoothstep(-0.9, -0.3, k2.y);
-      st = mix(st, mix(shade_, white, 0.25 + 0.6 * smoothstep(0.0, 0.8, k2.y)), max(uYear.x, 0.5 * uLand.x) * smoothstep(-0.2, 0.15, k2.y + (tex - 0.5) * 0.4));
-      lay(c, st, under(d * rr.y));
+      vec3 st = lit(vec3(0.35, 0.32, 0.3) * (0.7 + 0.5 * noise(k2 * 2.2 + h * 90.0)), 0.15 + 0.5 * crisp(0.2 + abs(k2.y)) * smoothstep(4.0, 40.0, a) + 0.7 * lowSun * smoothstep(0.0, 1.0, k2.x * toSun + 0.3 * k2.y));
+      // Wet and dark just over the water, and with a cap of snow in winter.
+      st *= (0.4 + 0.6 * smoothstep(0.1, 0.3, abs(k2.y))) * dim;
+      st = mix(st, mix(shade_, white, 0.25 + 0.6 * smoothstep(0.0, 0.8, k2.y)), max(uYear.x, 0.5 * uLand.x) * smoothstep(-0.5 + 0.5 * wet_, 0.3, k2.y));
+      lay(c, st, under(d * rr.y * size_) * (1.0 - 0.4 * glass));
     }
-  }
   }
   // Spruces at the forest's edge, and nearer ones that stand out on the open ground in front of it.
   if (u < 0.17 && up < 0.9 && up > -0.1) {
@@ -722,7 +756,7 @@ vec4 home(vec2 p) {
       if (s > 1.0) continue;
       float at = (nn + 0.5 + (g2 - 0.5) * 0.7) * cw;
       // Near its foot a blade has not leaned far, so most are known to be out of reach before the wind is asked.
-      if (abs(Xf - at) > cw * (1.6 + 1.2 * uFall.z) * s * s + 0.0065 + edge || abs(at) > 0.19 * ROUND) continue;
+      if (abs(Xf - at) > cw * (1.6 + 1.2 * uFall.z) * s * s + 0.0065 + edge || abs(at) > 0.165 * ROUND) continue;
       float lean = cw * (fine_ ? -1.0 : 1.0) * (0.1 + 1.45 * fract(h * 7.0) * (1.0 - 0.6 * seed) + 0.35 * bent(at * 3.0 - uLook, h));
       // A blade is narrow where it comes out of the ground, widest a little way up and ends in a point.
       float off = Xf - at - lean * s * s, halfw = (0.0026 + 0.003 * g2) * (0.45 + 0.55 * smoothstep(0.0, 0.3, s)) * (1.0 - s * s) + 0.0004;
@@ -734,9 +768,9 @@ vec4 home(vec2 p) {
       vec3 green = mix(mix(vec3(0.1, 0.19, 0.06), leaf * 0.7, 0.4) * (0.8 + 0.4 * fract(h * 5.0)), vec3(0.42, 0.34, 0.18), max(dry, 0.55 * smoothstep(0.7, 1.0, fract(h * 3.0) + 0.3 * s)));
       green = mix(green, mix(vec3(0.33, 0.27, 0.17), vec3(0.5, 0.4, 0.22), dry), head);
       vec3 blade = lit(green * (0.65 + 0.4 * s) * (off * (toSun < 0.0 ? -1.0 : 1.0) > 0.0 ? 1.15 : 0.8), 0.12 + 0.5 * s * smoothstep(4.0, 35.0, a) + 0.8 * lowSun * s);
-      // A blade stands whole or not at all, by where its own foot is: they thin out toward the end of
-      // the headland, and none is cut off at the line where the ground behind it ends.
-      lay(c, blade, under(abs(off) - halfw) * 0.95 * (1.0 - smoothstep(0.15, 0.19, abs(at) / ROUND)));
+      // A blade stands whole or not at all, by where its own foot is, and only where there is land behind it: alone over
+      // the lake it would look like a streak on the glass.
+      lay(c, blade, under(abs(off) - halfw) * 0.95);
     }
     edge = uPixel * 0.9;
   }
@@ -883,7 +917,10 @@ void main() {
   // not at all at the horizon. What lies on the lake is drawn there: waves, ice, snow and the ski
   // track. What the lake mirrors is not, as a mirror image of the sky stays where the sky is.
   float under_ = max(0.0, SHORE - p.y) / (1.0 + uHead.y * HEAD_UP);
-  pan = asideOf(under_);
+  // What stands on the far shore is mirrored from the water's edge down and not from the horizon, and the sky from the horizon.
+  // That shore is too far off to slide, so at its edge the water does not either. It has caught up where the islets begin.
+  float down_ = SHORE - p.y, edge_ = down_ > 0.0 ? textureLod(uSky, vec2(p.x, SHORE + WATER_AT), 0.0).a * WATER_MOST : 0.0;
+  pan = asideOf(under_) * smoothstep(edge_, max(edge_ + 0.003, 0.033), down_);
   vec2 w = vec2(p.x + pan / uWide, p.y < SHORE ? SHORE - under_ : p.y);
   // Across in picture heights, fixed to the world as the camera turns: the water's patterns go with the land.
   float wx = w.x * uWide + uLook;
@@ -892,33 +929,38 @@ void main() {
   // The sky is a picture of its own, read here for the point itself or for its mirror image in the lake.
   bool water = p.y < SHORE;
   vec2 eye = p;
-  float soft = 0.06, far_ = 0.0, edge_ = 0.0, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x;
+  float soft = 0.06, far_ = 0.0, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x;
   // The bay in the north lies in the lee of the headland and the mountains: there it is calm when the lake is not.
-  float blow = uFall.z * mix(0.4, 1.0, smoothstep(0.07, 0.16, abs(fract(turnAt(p.x) + 0.5) - 0.5))), way = uFall.w < 0.0 ? -1.0 : 1.0, ruffle = 0.0, gusty = 0.0, rough = 0.0, broken = 0.0;
-  float fine = 1.0, lap = 0.0, gust = 0.5, row_ = 0.0, bump_ = 0.0, tilt = 0.0, unseen = 0.0, crest = 0.0;
+  float blow = uFall.z * mix(0.4, 1.0, smoothstep(0.07, 0.16, abs(fract(turnAt(w.x) + 0.5) - 0.5))), way = uFall.w < 0.0 ? -1.0 : 1.0, ruffle = 0.0, gusty = 0.0, rough = 0.0, broken = 0.0;
+  float gust = 0.5, row_ = 0.0, bump_ = 0.0, steep = 0.0, facing_ = 0.0, keen = 0.0, gale = 0.0;
+  // The place in the sky that the water at this pixel mirrors to the eye, in picture heights from the left and from below, and
+  // where it looks for the sun and the moon: from the left, and from the height that level water mirrors.
+  // Above the lake they are what the horizon's own water has. Were they nothing there, the first row of water would differ from
+  // its neighbour by a whole picture, and be blurred to the sky's mean colour: a pale line along the horizon.
+  vec2 thrown = vec2(p.x * uWide, SHORE), lean = vec2(0.0), shown = vec2(p.x * uWide, 0.0);
   vec2 lake = vec2(0.0);
   vec3 bolt = strike();
   float sunless = 0.0, moonless = 0.0;
   if (water) {
     deep = (SHORE - w.y) / SHORE;
+    // Close under the far shore the water lies in its lee, and keeps its mirror image.
+    float lee = smoothstep(0.0, 0.09, down_ - edge_);
     sunless = castBy(sun, p) * smoothstep(-0.5, 3.0, a) * (1.0 - 0.9 * veil) * (1.0 - hidden);
     moonless = castBy(uLuna.xy, p) * min(1.0, uLuna.z * 1.6) * (1.0 - day) * (1.0 - 0.9 * veil);
     // The lake as from above, for what lies on it and gets smaller with distance.
     float out_ = 1.0 / (deep + 0.25);
     lake = onLayer(w.x, out_) * 1.7;
     swell = (noise(vec2(lake.x * 1.9 + uDeck.w * 0.2, lake.y * 1.9 - uWaves.x)) - 0.5) * smoothstep(0.0, 0.05, deep);
-    // Rain rings are laid on across the picture, smaller toward the far shore.
-    fine = mix(150.0, 26.0, sqrt(deep)) * (1.2 - 0.4 * blow);
     // The wind comes down on the water in gusts that wander over it. A light breeze ruffles it in
     // patches, cat's paws, and leaves the rest a mirror. A fresh wind ruffles all of it.
     // The finer noise drifts 2.9 times as fast, in whole steps of its own, so it too starts over unseen.
     vec2 g = lake * 0.9 + vec2(uDeck.w * 0.1, 0.0);
     gust = noise(g + vec2(0.0, slowly(10.0))) * 0.65 + noise(g * 2.9 + 7.0 + vec2(0.0, slowly(29.0))) * 0.35;
-    ruffle = smoothstep(0.02, 0.2, blow) * smoothstep(0.66 - 0.75 * blow, 0.80 - 0.75 * blow, gust) * open;
+    ruffle = smoothstep(0.02, 0.2, blow) * smoothstep(0.66 - 0.75 * blow, 0.80 - 0.75 * blow, gust) * open * lee;
     gusty = blow * (0.55 + 0.9 * gust);
     // Foam is drawn out in long thin lines along the wind.
     float cross_ = sqrt(max(0.0, 1.0 - uFall.w * uFall.w));
-    row_ = noise(vec2((lake.x * uFall.w + lake.y * cross_) * 0.5 + uDeck.w * 0.04 * way, (lake.y * uFall.w - lake.x * cross_) * 6.0)) - 0.5;
+    row_ = noise(vec2((lake.x * uFall.w + lake.y * cross_) * 0.5 - uWaves.x, (lake.y * uFall.w - lake.x * cross_) * 6.0)) - 0.5;
     float far = 1.0 / (deep + 0.09);
     vec2 floe = onLayer(w.x, far) * 1.25;
     if (uLand.x > 0.0) {
@@ -944,38 +986,42 @@ void main() {
     wind = mix(ruffle, wind, uLand.x);
     // A calm lake is a mirror. Wind and rain break it up, and draw what is mirrored out in streaks.
     rough = (0.05 + ruffle * (0.45 + 2.2 * gusty) + 0.5 * uFall.x) * open;
-    // The waves lie on the lake itself and not across the picture, so they get their shape from
-    // how one sees the lake: far off they are drawn together into long fine lines, and at one's feet
-    // each is a broad lens. P is the place on the lake and grow how much of it a step up the picture
-    // covers. The waves near the far shore are not as small as they would really be, or nothing of
-    // them would show: up the picture they are as far apart as apart says.
-    // The steps out over the water are taken longer the farther out, so a wave is many times as long
-    // as it is broad wherever it lies: a lens at one's feet and a hairline far off.
-    float dist = 1.0 / (deep + 0.014), grow = 1.5 * sqrt(dist) * dist * dist / SHORE;
-    vec2 P = onLayer(w.x, dist * sqrt(dist) - 0.8);
-    float apart = max(mix(0.002, 0.0068, deep) * (0.85 + 0.9 * blow), 1.3 * uPixel), f = 1.0 / (apart * grow);
-    // Smaller waves ride on them and overtake them, and the whole lake heaves slowly under both.
-    float small = smoothstep(0.8, 1.6, apart / 2.3 / uPixel);
-    // Each kind lies its own way on the lake, so the rows the noise is made in never all lie level at once.
-    wave = ripple(mat2(0.83, 0.56, -0.56, 0.83) * (P - uWave), f, 0.0);
-    lap = ripple(mat2(0.36, -0.93, 0.93, 0.36) * (P - uWave * 1.7), f * 2.3, 41.0) * small;
-    float heave = ripple(P - uWave * 0.6, f / 4.0, 83.0);
-    float high = min(1.5, rough) * smoothstep(0.0, 0.04, deep);
-    // tilt: how much the water leans toward the eye here, as how far up the sky it mirrors.
-    tilt = ((wave * 0.65 + lap * 0.4) * high * 0.06 + heave * (0.004 + 0.008 * high)) * (0.3 + 0.7 * deep);
-    crest = wave + 0.4 * lap + 0.25 * heave;
-    // Waves too small to see mirror a wide piece of sky, from above the place the calm lake would.
-    unseen = high * (1.0 - 0.6 * small) * (1.0 - smoothstep(0.1, 0.5, deep));
-    eye = vec2(p.x + (heave + 0.5 * wave) * high * 0.03 * (0.25 + deep) / uWide, SHORE + (SHORE - p.y) * 1.2 + tilt + unseen * 0.03);
-    // What stands on the shore is mirrored from the water's edge down and not from the horizon, and the sky from the horizon.
-    edge_ = textureLod(uSky, vec2(p.x, SHORE + WATER_AT), 0.0).a * WATER_MOST;
-    eye.y = max(SHORE - edge_ + 0.002, eye.y - unseen * 0.03 * (1.0 - smoothstep(0.02, 0.08, SHORE - p.y - edge_)) - 2.2 * edge_ * (1.0 - smoothstep(0.04, 0.17, SHORE - p.y)));
-    soft = 0.5 + 0.5 * min(1.0, rough * 0.7) + 0.2 * min(1.0, unseen);
+    // The waves lie on the lake itself, as seen from over it: far off they are drawn together into long fine lines, and
+    // at one's feet each is a short arc. One sees waves of every size, and at each distance the smallest there is room
+    // for are the steepest: apart is how far up the picture one of them reaches, and grow how much of the lake that is.
+    float dist = 1.0 / (deep + 0.014), grow = dist * dist / SHORE;
+    vec2 ahead = onLayer(w.x, 1.0);
+    // In a hard wind the large ones are steep too, and the small ones ride on them.
+    gale = smoothstep(0.45, 1.0, blow) * open;
+    vec3 sea = waves(ahead * dist, 1.0 / (max(mix(0.0018, 0.0085, deep) * (0.85 + 0.2 * blow), 1.5 * uPixel) * grow), mix(0.75, 0.3, gale));
+    wave = sea.z;
+    // How much the water leans toward the eye here, and to the side. It is all the wind's and the rain's doing: without them
+    // the lake is a whole mirror with hardly a ripple in it.
+    float small_ = (0.15 + 0.85 * lee) * (0.6 + 0.4 * smoothstep(0.0, 0.4, deep));
+    steep = (0.003 + 0.04 * smoothstep(0.03, 0.25, blow) + 0.125 * clamp(rough - 0.05, 0.0, 2.0)) * open * small_;
+    lean = vec2(dot(sea.xy, ahead), dot(sea.xy, vec2(ahead.y, -ahead.x)));
+    // The sun and the moon are so bright that the few steep ripples show them which are too few to break the rest of the
+    // mirror image. So for them the same waves count as steeper, in a calm most of all.
+    keen = 0.045 * (0.4 + 0.6 * lee) + 0.8 * steep;
+    shown = vec2(p.x * uWide - 2.0 * keen * lean.y * (0.05 + max(0.0, down_ + keen * lean.x)), 2.0 * keen * lean.x);
+    lean *= steep;
+    // A wave is a mirror that leans: it shows the eye a place in the sky further up, or lower down, by twice as much. To
+    // the side it throws the light far where one looks down on it and hardly at all where one looks along it, which
+    // is why the sun's road is broad at one's feet and narrow far out. All light on the water comes from here.
+    facing_ = max(0.0, down_ + lean.x);
+    thrown = vec2(p.x * uWide - 2.0 * lean.y * facing_, down_ * 1.2 + 2.0 * lean.x);
+    // A wave that leans away more than this is hidden behind the one before it, so of the lowest sky, and of what stands
+    // on the shore, one sees the less the steeper the waves are.
+    float least = steep * (0.1 + 0.6 * smoothstep(0.03, 0.12, down_));
+    thrown.y = SHORE + 0.5 * (thrown.y + sqrt(thrown.y * thrown.y + 4.0 * least * least));
+    eye = vec2(thrown.x / uWide, min(thrown.y, 0.97));
+    eye.y = max(SHORE - edge_ + 0.002, eye.y - 2.2 * edge_ * (1.0 - smoothstep(0.04, 0.17, down_)));
+    soft = 0.5 + 0.35 * min(1.0, rough);
   }
-  // How wide a line of foam is, and how far the waves change from one pixel to the next.
-  float thin_ = fwidth(row_), fuzz = max(fwidth(crest), 1e-4);
-  // The mirror image is softer than the sky, more so on rough water.
-  vec4 seen_ = textureLod(uSky, eye, water ? 1.0 + (soft - 0.5) * 4.0 : 0.0);
+  // How wide a line of foam is, and how far the waves, and what they mirror, change from one pixel to the next.
+  float thin_ = fwidth(row_), fuzz = max(fwidth(wave), 1e-4), apart_ = length(fwidth(thrown)), spread_ = length(fwidth(shown));
+  // The mirror image is softer than the sky, more so on rough water, and where a pixel mirrors much of the sky at once.
+  vec4 seen_ = textureLod(uSky, eye, water ? max(1.0 + (soft - 0.5) * 4.0, log2(apart_ / uPixel)) : 0.0);
   c = seen_.rgb;
   if (!water) far_ = seen_.a;
   if (eye.y - SHORE < 0.14) edge = uPixel * (1.0 + soft * 4.0);
@@ -994,43 +1040,39 @@ void main() {
     // Under northern lights still water gives back more, or the snow and the waterfall in it would be lost.
     c *= mix(0.86, 0.6, deep) * (1.0 + 0.3 * lights);
     // Far out the ripples that the wind leaves lie in long pale bands under the far shore.
-    c = mix(c, mix(low, top, 0.3), 0.42 * open * smoothstep(0.004, 0.03, SHORE - p.y - edge_) * (1.0 - smoothstep(0.02, 0.17, deep)) * smoothstep(0.42, 0.6, noise(vec2(w.x * 2.2 + uDeck.w * 0.1, deep * 95.0))));
+    c = mix(c, mix(low, top, 0.3), 0.42 * open * smoothstep(0.004, 0.03, SHORE - p.y - edge_) * (1.0 - smoothstep(0.02, 0.17, deep)) * smoothstep(0.42, 0.6, noise(vec2(wx * 1.4 + uDeck.w * 0.1, deep * 95.0))));
     vec3 body = mix(top * 0.45, vec3(0.05, 0.2, 0.3) * (0.4 + key), 0.4 * day);
     // Water mirrors most where one looks along it. With the head up one looks more steeply down at the
     // lake and sees further into it, and with the head down it is more of a mirror.
     float into_ = 1.0 + 0.55 * uHead.y;
-    c = mix(c, body, (0.14 + 0.34 * deep) * (0.7 + 0.5 * wind) * into_);
+    // So the side of a wave that faces the eye is dark, and the side that faces away is bright with low sky.
+    c = mix(c, body, min(0.9, (0.14 + 0.95 * mix(down_, facing_, open)) * (0.7 + 0.5 * wind) * into_));
     // Ruffled water mirrors nothing clearly. It takes the colour of the sky higher up, darker than
     // the mirror round it, and where a gust is it is darker still, so one sees them come over the lake in bands.
     vec3 matte = mix(mix(top, low, 0.3 + 0.25 * (1.0 - deep)) * 0.64, body, 0.35);
     broken = ruffle * (0.5 + 0.42 * min(1.0, gusty * 1.3));
-    c = mix(c, matte * (1.0 + 0.3 * swell) * (1.0 - 0.7 * blow * (gust - 0.4)), broken * 0.9);
-    // Every wave is drawn with two strokes of the brush: a dark one for the side that faces the eye,
-    // where one sees down into the water, and a thin light one for the side that faces away and
-    // mirrors the bright sky low down. Few and far between in light air, many when it blows.
-    float stir = min(1.0, rough * 0.8) * open * smoothstep(0.0, 0.05, deep);
-    float dim = mix(0.24, 0.03, stir), lit_ = mix(0.3, 0.15, stir);
-    float shade = smoothstep(dim - fuzz, dim + fuzz, crest), shine_ = smoothstep(lit_ - fuzz, lit_ + fuzz, -crest);
-    c *= 1.0 - 0.3 * shade * sqrt(stir);
-    c += mix(low, vec3(dot(low, vec3(0.34))), 0.3) * shine_ * sqrt(stir) * (0.07 + 0.15 * day) * (1.0 - 0.5 * veil);
+    c = mix(c, matte * (1.0 + 0.3 * swell) * (1.0 - 0.7 * blow * (gust - 0.4)), broken * 0.4);
+    // The troughs between high waves are dark.
+    c *= 1.0 - 0.5 * gale * (1.0 - smoothstep(-0.3, 0.1, wave)) * smoothstep(0.0, 0.05, deep);
     if (uFall.x > 0.0) {
       // Rain dulls the lake to the grey of the sky, and every drop leaves a ring that widens and goes.
       float wet_ = uFall.x * open;
       c = mix(c, mix(top, low, 0.5) * 0.8, wet_ * 0.6);
-      // A ring is gone before the camera has turned far, so the rings can be laid on across the picture.
-      vec2 q = vec2(w.x * uWide * fine * 1.1, w.y * fine * 5.5);
+      // The rings lie in rows that close up toward the far shore. All in a row are as large, so none is torn as the
+      // rows go with the land when the camera turns.
+      float rows = log(deep + 0.21) * 30.0;
+      vec2 q = vec2(wx * 28.0 * exp(-(floor(rows) + 0.5) / 30.0), rows);
       float h1 = hash(floor(q)), age = fract(uTime * 1.4 + h1 * 7.0);
       float ring = bell((length(fract(q) - 0.5 - (vec2(h1, fract(h1 * 17.0)) - 0.5) * 0.3) - 0.32 * age) / 0.09) * (1.0 - age) * step(1.0 - 0.75 * uFall.x, fract(h1 * 41.0 + floor(uTime * 1.4 + h1 * 7.0) * 0.375));
-      c += low * ring * wet_ * 0.22 * smoothstep(0.03, 0.4, deep);
+      c += low * ring * wet_ * 0.4 * smoothstep(0.03, 0.4, deep);
     }
     // In the point's shadow the water has no glitter, and one sees a little way down into it.
     float shaded = max(sunless, moonless);
     c *= 1.0 - shaded * (0.1 + 0.3 * broken);
-    // The sun in the lake. Calm water shows it once, where its mirror image is. Every wave that
-    // leans the right way shows it again, so wind draws it out to a road of glints toward the eye:
-    // close and whole down its middle, fewer and apart at its edges. The road stays under the sun or
-    // the moon as the head moves, as a mirror image does, while the water or the ice slides along
-    // under it. There is none in the point's shadow.
+    // The sun and the moon in the lake. Where a wave mirrors the place where the lamp stands, it shines. Calm water does
+    // so once, at the mirror image. In a wind waves far from there do it too, the fewer the further it is, and that is
+    // the road of light: it stays under the lamp as the head moves, while the waves slide along under it and each
+    // swells and fades as it goes through. There is none in the point's shadow.
     vec3 gold = mix(uDusk * vec3(1.2, 0.8, 0.55), mix(uDay, vec3(1.0), 0.45), smoothstep(0.0, 12.0, a)) * smoothstep(-4.0, 0.5, a) * (1.0 - hidden * (0.4 + 0.6 * hidden)) * (1.0 - 0.35 * uAir.x) * (1.0 - 0.7 * veil) * (1.0 - sunless);
     // As much light lies on the lake as there is of the lamp in the sky: a cloud that goes in front of it
     // puts the road out with it, and a moon that is gold low down lays gold.
@@ -1047,34 +1089,37 @@ void main() {
     // Rain dims the sun, and its drops break up the waves that would show it.
     gold *= sunny * (1.0 - 0.75 * smoothstep(0.0, 0.5, uFall.x));
     vec3 silver = pale * moony * 0.8 * (1.0 - moonless);
-    float glint = crest;
-    // Ice has no waves to break the road up. Its sides are broken by the swells of the ice, which is still.
-    float rag = max(0.5, 1.0 + bump_ * uLand.x * smoothstep(0.02, 0.2, deep));
+    // Ice has no waves. It shows the lamp as a pillar whose sides are broken by the swells of the ice, which is still.
+    float rag = max(0.5, 1.0 + bump_ * smoothstep(0.02, 0.2, deep));
     for (int i = 0; i < 2; i++) {
       vec2 lamp = i == 0 ? sun : uLuna.xy;
       vec3 glow = i == 0 ? gold : silver * 1.35;
-      // By night one sees the small ripples that a calm lake always has: they break the moon's road up.
-      float stir_ = i == 0 ? stir : max(stir, 0.6 * open * smoothstep(0.0, 0.05, deep));
       if (glow.r + glow.g + glow.b < 0.004) continue;
-      // How far this is from the mirror image, toward the eye, as a part of the lake's height in the picture.
-      float near = (SHORE - (lamp.y - SHORE) / 1.2 - p.y) / SHORE;
-      float along = mix(max(0.4 * exp(-abs(near) / 0.05), 0.32 * exp(-abs(near) * 0.5)), 0.5 + 0.5 * exp(-abs(near) * 1.3), stir_);
-      float across = bell((p.x - lamp.x) * uWide * rag / (0.035 + 0.1 * deep + (0.02 + 0.1 * deep) * stir_));
-      float road = across * along, from = mix(0.36, -0.02, road);
-      float many = mix(smoothstep(from - fuzz, from + fuzz, glint), 0.5, unseen * 0.6);
-      // The brightest of them are the tops of the waves.
-      float top_ = smoothstep(from + 0.14 - fuzz, from + 0.14 + fuzz, glint);
-      c += glow * road * mix(1.0, 0.15 + (1.0 * many + 1.0 * top_) * (i == 0 ? 1.0 : clamp(0.75 + 1.6 * lap + 0.9 * (gust - 0.5), 0.25, 1.5)), stir_) * (1.0 - 0.4 * deep) * (1.25 - 0.25 * into_);
+      // How far the mirror image of the lamp is from here, and how far what this wave mirrors is from the lamp. Up and
+      // down the picture a wave never has to lean more than the steep ones do, or the road would end short of the shore
+      // under a high lamp: it goes on there, only fainter.
+      vec2 past_ = vec2((p.x - lamp.x) * uWide, SHORE + down_ * 1.2 - lamp.y), miss = shown + vec2(-lamp.x * uWide, past_.y / (1.0 + abs(past_.y) / (0.03 + 1.3 * keen)));
+      // The lamp is as large as it is drawn. A wave narrower than a pixel gives its light to the whole of it.
+      float size = 0.024 + 0.6 * spread_, glint = exp(-dot(miss, miss) / (size * size)) * min(1.2, 0.055 / size);
+      // Here and there one of the smallest leans just right by itself, a little way off the road too, and is a spark.
+      miss += 3.0 * keen * chop * vec2(0.3, 1.0);
+      float fine = 0.012 + 0.6 * spread_, spark = exp(-dot(miss, miss) / (fine * fine)) * min(1.2, 0.045 / fine) * smoothstep(0.02, 0.08, steep);
+      // On every wave there are others too small to see. Together they lay a sheen where many of them lean the right way.
+      vec2 wide_ = vec2(0.05 + 2.4 * keen * (down_ + 0.05), 0.12 + 2.4 * keen);
+      float sheen = bell(length(past_ / wide_)), pillar = bell(past_.x * rag / (0.035 + 0.1 * deep)) * 0.32 * exp(-abs(past_.y) * 1.2);
+      // In still water the mirror image shows the lamp itself, and the glints round it are faint. What is bright already
+      // takes less, so the road keeps its colour and does not burn out.
+      float much = 0.25 * sheen + (glint * mix(0.45, 1.0, smoothstep(0.0, 0.05, steep)) + spark) * (1.0 - 0.35 * deep) * exp(-abs(past_.y) * 0.8);
+      c += glow * mix(pillar, much, open) * max(vec3(0.0), 1.0 - 0.5 * c);
     }
-    // Under a high sun the ruffled water glitters all over, a glint on a wave here and there.
-    c += key * day * open * smoothstep(0.34 - fuzz, 0.34 + fuzz, glint) * wind * 0.3 * smoothstep(8.0, 30.0, a) * (1.0 - smoothstep(0.4, 0.8, gusty)) * (1.0 - 0.6 * unseen) * (1.0 - sunless) * (1.0 - uFall.x);
     // Lightning leaves a short streak of light on the water under where it strikes.
     if (bolt.x > 0.0) c += vec3(0.78, 0.84, 1.0) * bolt.x * bell(((vAt.x - 0.5) * uWide - bolt.y) / (0.025 + 0.09 * deep + 0.03 * min(rough, 2.0)))
       * (0.35 + 0.9 * smoothstep(0.0, 0.3, wave + swell * 0.5)) * (0.5 - 0.3 * deep);
     // In a hard wind the waves break white where the gusts are, more of them far out on the open lake.
-    float cap = smoothstep(0.45, 1.0, gusty), brink = mix(0.52, 0.3, cap);
-    c = mix(c, white, open * smoothstep(brink - fuzz, brink + fuzz, crest + swell * 0.3) * min(1.0, cap * 4.0) * (1.0 - 0.45 * deep) * smoothstep(0.0, 0.05, deep));
-    c = mix(c, white * 0.85, open * (1.0 - smoothstep(0.0, thin_ * 1.8, abs(row_))) * smoothstep(0.6, 1.0, gusty) * 0.3 * smoothstep(0.03, 0.15, deep));
+    float cap = smoothstep(0.45, 1.0, gusty), brink = mix(0.5, 0.24, cap);
+    // The small waves tear it. Far off it lies in streaks along the wind, which the waves break.
+    c = mix(c, white, open * smoothstep(brink - fuzz, brink + fuzz + 0.2, wave + swell * 0.3 + 0.35 * (chop.x + chop.y)) * smoothstep(-0.3, 0.5, lean.x / max(steep, 0.01)) * min(1.0, cap * 4.0) * (0.85 - 0.4 * deep) * smoothstep(0.0, 0.05, deep));
+    c = mix(c, white * 0.85, open * (1.0 - smoothstep(0.0, thin_ * 3.0, abs(row_))) * smoothstep(0.6, 1.0, gusty) * 0.5 * smoothstep(-0.05, 0.2, wave) * smoothstep(0.03, 0.12, deep) * (1.0 - smoothstep(0.25, 0.7, deep)));
     float lane = (cape + asideOf(POINT_DEEP) + 0.36 * K + 0.5 * pow(deep, 1.25) + 0.03 * sin(deep * 8.0) * deep - w.x * uWide) / (0.004 + 0.03 * deep);
     float track = bell((abs(lane) - 0.45) * 5.0) * smoothstep(0.1, 0.16, deep) * step(0.5, uLand.x);
     float facing = exp(-abs(p.x - sun.x) * uWide * 1.5) * smoothstep(-5.0, 1.0, a) * (1.0 - smoothstep(14.0, 30.0, a));
@@ -1154,7 +1199,7 @@ void main() {
   float round_ = 1.0 - smoothstep(0.0, 0.16, from_);
   // How much of this pixel is hidden by something that stands up between the eye and the sky, for the sun's light to go round.
   // The far trees too are in the way of the sun's light, which comes between them in rays. So is the rock of the islets, also
-  // under the horizon, or the sparkles on the water would lie on it: only their mirror image is never quite solid.
+  // under the horizon, or the sun's light on the water would lie on it: only their mirror image is never quite solid.
   float stands = max(0.75 * far_, max(smoothstep(0.92, 0.99, rocks.a), rocks.a * smoothstep(SHORE, SHORE + 0.006, p.y)));
   float up = (p.y - BASE) / K;
   vec2 s = vec2((p.x * uWide - cape) / K, 0.0);

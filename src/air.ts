@@ -94,3 +94,7 @@ export function airOf(weather: Weather | null, cloud: number, day: number, south
   const toward = Number.isFinite(weather.direction) ? ((weather.direction / 360 + 0.5) % 1 + 1) % 1 : 0.25;
   return { fall: [Math.min(1, Math.sqrt(weather.rain / 5)), Math.min(1, Math.sqrt(weather.snowfall / 2)), wind, across], deck, kind: [tower, thunder, ripple, fog], toward };
 }
+
+/** How far the wind has carried the waves, kept to numbers the shader can be exact with. The waves are turned and scaled before they are read,
+ *  so they do not come round here: each time it starts over they jump. It starts at 0, so that lies as far from there as it can, many hours off. */
+export const swum = (at: number): number => ((((at + 2048) % 4096) + 4096) % 4096) - 2048;

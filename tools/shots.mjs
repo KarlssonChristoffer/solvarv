@@ -8,6 +8,14 @@
 //   node tools/shots.mjs --out <folder> --still      without motion, for a slow or busy computer: each picture is
 //                                                    drawn at once, sharp and at its own time (Chrome only)
 //
+//   node tools/shots.mjs --out <folder> --only a --sway -1,0,1
+//                                                    each scene with the eye moved to these places by the pointer, -1 is far
+//                                                    left and 1 far right, while everything else stands still. What should not
+//                                                    slide, or slides by another amount than what lies beside it, shows.
+//                                                    --lift -1,0,1 does the same up and down.
+//                                                    --point -1,0,1 moves a real pointer there and holds nothing, so what the
+//                                                    page itself places by the eye, such as the animals, moves too.
+//
 // Where there is no Firefox, set CHROME to the path of Chrome and it is used instead. Chrome builds the
 // shaders another way than Firefox, so its pictures say how it looks, not how long it takes.
 //
@@ -44,6 +52,24 @@ const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
 const CLEAR = [0.05, 0, 0.05, { wind: 1 }];
 /** name: where, when, the weather as low, middle and high cloud and the rest, and the storm. */
 const SCENES = {
+  // The lake and its shores.
+  "water kiruna evening": { ...KIRUNA, date: "2027-06-22", time: "19:31", weather: [0.85, 0.7, 0.4, { wind: 7 }] },
+  "water kiruna glints": { ...KIRUNA, date: "2027-06-22", time: "19:31", weather: [0.45, 0.4, 0.4, { wind: 6 }] },
+  "water calm sunset": { ...STOCKHOLM, date: "2026-07-10", time: "21:20", weather: [0.05, 0, 0.1, { wind: 0.5 }] },
+  "water noon breeze": { ...STOCKHOLM, date: "2026-06-21", time: "13:00", weather: [0.2, 0, 0.1, { wind: 5 }] },
+  "water calm morning": { ...STOCKHOLM, date: "2026-08-10", time: "06:40", weather: [0.05, 0, 0.1, { wind: 0.5 }] },
+  "water gale": { ...STOCKHOLM, date: "2026-10-05", time: "14:00", weather: [0.7, 0.4, 0.2, { wind: 17 }] },
+  "water rain": { ...STOCKHOLM, date: "2026-07-08", time: "16:00", weather: [0.95, 0.8, 0.4, { rain: 3, wind: 4 }] },
+  "water moon": { ...STOCKHOLM, date: "2026-10-26", time: "22:30", kp: 0, weather: [0.05, 0, 0.1, { wind: 2 }] },
+  "water moon calm": { ...STOCKHOLM, date: "2026-08-28", time: "23:30", kp: 0, weather: [0.05, 0, 0, { wind: 0.3 }] },
+  "water aurora": { ...KIRUNA, date: "2026-09-25", time: "23:30", kp: 6, weather: [0.03, 0, 0, { wind: 1 }] },
+  "water autumn sunset": { ...STOCKHOLM, date: "2026-10-08", time: "17:20", weather: [0.2, 0.1, 0.3, { wind: 3 }] },
+  "water ice": { ...STOCKHOLM, date: "2027-01-20", time: "12:00", weather: [0.1, 0, 0.1, { wind: 3, snow: 0.4 }] },
+  "water shore morning": { ...KIRUNA, date: "2026-07-01", time: "05:30", weather: [0.05, 0, 0.1, { wind: 6 }] },
+  "water shore calm": { ...KIRUNA, date: "2026-07-01", time: "20:30", weather: [0.05, 0, 0.1, { wind: 0.3 }] },
+  "water shore snow": { ...KIRUNA, date: "2027-04-28", time: "19:30", weather: [0.1, 0, 0.1, { wind: 2, snow: 0.5 }] },
+  "water shore ice": { ...KIRUNA, date: "2027-02-26", time: "16:50", weather: [0.1, 0, 0.1, { wind: 2, snow: 0.5 }] },
+  "water fog": { ...STOCKHOLM, date: "2026-10-12", time: "08:40", weather: [0.9, 0.2, 0.1, { wind: 1, visibility: 1500, code: 45 }] },
   // The light of the sun and the moon in and round the clouds.
   "cloud december noon": { ...STOCKHOLM, date: "2026-12-22", time: "12:17", weather: [0.95, 0.6, 0.3, { wind: 3 }] },
   "cloud december noon thin": { ...STOCKHOLM, date: "2026-12-22", time: "12:17", weather: [0.1, 0.9, 0.8, { wind: 3 }] },
@@ -329,6 +355,25 @@ async function main() {
       P[f] = function (l, ...v) { if (l && names.has(l)) window.uniforms[names.get(l)] = v.map((x) => +x.toFixed(4)).join(" "); return real.call(this, l, ...v); };
     }
     return true;`);
+  // --sway: every value the picture is drawn from is held, but for where the eye is.
+  const SWAY = option("sway", ""), LIFT = option("lift", ""), PLACES = [...SWAY.split(",").filter(Boolean).map((v) => [Number(v), 0]), ...LIFT.split(",").filter(Boolean).map((v) => [0, Number(v)])];
+  const POINTS = option("point", "").split(",").filter(Boolean).map(Number);
+  if (PLACES.length) await run(`
+    const P = WebGL2RenderingContext.prototype, names = new WeakMap(), last = new WeakMap();
+    window.held = null;
+    const get = P.getUniformLocation;
+    P.getUniformLocation = function (p, name) { const l = get.call(this, p, name); if (l) names.set(l, name); return l; };
+    for (const f of ["uniform1f", "uniform2f", "uniform3f", "uniform4f", "uniform1fv", "uniform2fv", "uniform3fv", "uniform4fv"]) {
+      const real = P[f];
+      P[f] = function (l, ...v) {
+        if (!l) return real.call(this, l, ...v);
+        if (window.held && names.get(l) === "uHead") { window.moved = true; return real.call(this, l, ...window.held); }
+        if (window.held && last.has(l)) return real.call(this, l, ...last.get(l));
+        last.set(l, v.map((x) => (typeof x === "number" ? x : x.slice())));
+        return real.call(this, l, ...v);
+      };
+    }
+    return true;`);
   // --film "scene" --step 60: that scene at every step of minutes through its day, to see it turn.
   const FILM = option("film", "");
   if (FILM) {
@@ -368,10 +413,40 @@ async function main() {
     // What the first picture does not wait for, such as the camp and the islets, is built after it.
     await sleep(STILL ? (first ? 6000 : 1200) : 3500);
     first = false;
+    // The clouds and the light take their time to become what they are to be, and longer on a busy computer. Held before
+    // that, the sun's light would be missing in every picture.
+    if (PLACES.length) await run("for (let i = 0; i < 150; i++) await new Promise((r) => requestAnimationFrame(r)); return true;");
+    for (const [aside, up] of PLACES) {
+      // On a busy computer the next picture can be long in coming, and some parts are drawn only now and then.
+      await run(`
+        window.held = [${aside}, ${up}]; window.moved = false;
+        const drawn = () => new Promise((r) => requestAnimationFrame(r));
+        while (!window.moved) await drawn();
+        for (let i = 0; i < 20; i++) await drawn();
+        return true;`);
+      await sleep(500);
+      const data = (await take()).result?.data;
+      if (!data) throw new Error(`no picture of ${name} at ${aside} ${up}`);
+      const at = `${name} ${up ? "lift" : "sway"} ${up || aside}`, file = join(OUT, `${at.replace(/\s+/g, "-")}.png`);
+      writeFileSync(file, Buffer.from(data, "base64"));
+      shots.push({ name: at, data });
+      console.log(`${at}: ${file}`);
+    }
+    if (PLACES.length) { await run("window.held = null; return true;"); continue; }
+    for (const aside of POINTS) {
+      await run(`dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", clientX: ${((aside + 1) / 2) * WIDTH}, clientY: ${HEIGHT / 2} })); return true;`);
+      await sleep(2500);
+      const data = (await take()).result?.data, at = `${name} point ${aside}`, file = join(OUT, `${at.replace(/\s+/g, "-")}.png`);
+      if (!data) throw new Error(`no picture of ${at}`);
+      writeFileSync(file, Buffer.from(data, "base64"));
+      shots.push({ name: at, data });
+      console.log(`${at}: ${file}`);
+    }
+    if (POINTS.length) continue;
     const shot = await take();
     const data = shot.result?.data;
     if (!data) throw new Error(`no picture of ${name}: ${JSON.stringify(shot).slice(0, 200)}`);
-    const file = join(OUT, `${name.replace(/\s+/g, "-")}.png`);
+    const file = join(OUT, `${name.replace(/\s+/g, "-").replace(":", ".")}.png`);
     writeFileSync(file, Buffer.from(data, "base64"));
     shots.push({ name, data });
     console.log(`${name}: ${file}`);

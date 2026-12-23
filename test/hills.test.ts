@@ -26,7 +26,7 @@ const MATHS = `
   const degrees = (x) => x * 180 / Math.PI, asin = Math.asin;
   const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const SPAN = ${ROUND} / 1.15, uCeil = ${CEILING}, uPeak = [1, 1, 1, 1], SHORE = ${SHORE}, uYear = [0, 0, 0, 0], uLand = [0, ${TREES}, 0, 0], broad = 0.24;
-  let foot_ = 0, bay_ = 0, wet_ = 0; const TAU = 2 * Math.PI, sin = Math.sin; const V = (...v) => v, ISLE_A = 0.83, ISLE_B = 0.14;
+  let foot_ = 0, bay_ = 0, wet_ = 0, fore_ = false; const TAU = 2 * Math.PI, sin = Math.sin; const V = (...v) => v, ISLE_A = 0.83, ISLE_B = 0.14;
   function hash(p) { let x = f32(fract(f32(p[0] * 123.34))), y = f32(fract(f32(p[1] * 456.21))); const d = f32(x * (x + 45.32) + y * (y + 45.32)); x = f32(x + d); y = f32(y + d); return fract(f32(x * y)); }
 `;
 // Every function but the ridges' own is left as it is. That one ends in a vector times a number, which is taken apart.
@@ -101,6 +101,17 @@ test("the near shore is solid only low down, and lies between the horizon and th
 
 const places = new Function("row", `${MATHS}${parts} const many = rowOf_(row); return Array.from({ length: many }, (_, n) => [(n + 0.5 + planted(row, n)[0]) * ${ROUND} / many, ...planted(row, n).slice(1)]);`) as (row: number) => number[][];
 const wood = [0, 1, 2].flatMap((row) => places(row)).filter((tree) => tree[1]! > 0.003);
+
+test("a tree on the far shore stands wholly on the point or wholly in the bay behind, and is not cut in half where the shore goes from one to the other", () => {
+  // What a tree is drawn like is asked for again in every column it covers, with the waterline as it is in that column.
+  const how = js(/mix\(one_\.rgb, haze \* one_\.a, (\(.*?\)) \+ /.exec(FAR)![1]!);
+  const hazeOf = new Function("row", "n", "t", `${MATHS}${parts} bay_ = bayR(t); wet_ = bay_ + pointR(t) * ${js(/wet_ = bay_ \+ pointR\(t\) \* (.*);/.exec(FAR)![1]!).replace("near_", "nearR(t)")}; planted(row, n); return ${how};`) as (row: number, n: number, t: number) => number;
+  const many = places(2).length;
+  for (let n = 0; n < many; n++) {
+    const seen = [-1, -0.5, 0, 0.5, 1].map((k) => hazeOf(2, n, (n + 0.5 + k) / many));
+    expect(Math.max(...seen) - Math.min(...seen), `tree ${n}`).toBeLessThan(0.01);
+  }
+});
 
 test("the trees on the far shore are of uneven height, and none is taller than it may be", () => {
   const tall = wood.map((tree) => tree[1]!).sort((a, b) => a - b);
@@ -269,3 +280,14 @@ test("in Stockholm the last of the sun goes behind the hills within a few minute
   }
 });
 
+test("the low land in the south lets go of the sun a little at a time where it ends", () => {
+  const lines = (skyline ??= crests(peaks.pixels));
+  for (const latitude of [KIRUNA.lat, 65, 63.8]) for (const up of [-0.004, 0, 0.004]) {
+    let last = cover(lines, peaksAt(latitude), 0.44, up, 0.034, HALF_SUN).part;
+    for (let t = 0.44; t < 0.6; t += 0.0002) {
+      const { part } = cover(lines, peaksAt(latitude), t, up, 0.034, HALF_SUN);
+      expect(Math.abs(part - last), `${latitude} north, ${t.toFixed(4)} round, ${up} up`).toBeLessThan(0.1);
+      last = part;
+    }
+  }
+});

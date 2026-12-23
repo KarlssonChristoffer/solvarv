@@ -15,7 +15,7 @@ import { PINE_FRAME } from "./trees.js";
  *  the air on a clear day. */
 export interface Islet { turn: number; deep: number; half: number; tall: number; seed: number; side: number; haze: number }
 /** Where they stand and how large they are: these numbers are all there is to move. From the farthest to the nearest, as
- *  each is drawn over those behind it. The far shore's waterline is at most 0.027 deep, so theirs are at least 0.034. */
+ *  each is drawn over those behind it. The far shore's waterline is at most 0.029 deep, so theirs are at least 0.034. */
 export const ISLETS: Islet[] = [
   { turn: 0.4595, deep: 0.0345, half: 0.05, tall: 0.0165, seed: 15.4, side: 1, haze: 0.28 },
   { turn: 0.5445, deep: 0.036, half: 0.034, tall: 0.0088, seed: 8.9, side: -1, haze: 0.24 },
@@ -98,14 +98,18 @@ vec4 isles(vec2 at) {
     // Its foot comes nearer in the middle than at the ends, and in and out a little.
     float metre = o.y / 1.7, near_ = min(1.0, X * X / (o.z * o.z));
     v += (1.0 - near_) * (0.13 * o.w + metre * (0.035 * sin(X * 83.0 + o.x * 60.0) + 0.02 * sin(X * 197.0)));
+    // The water laps against it, up and down a few centimetres, more when it blows.
+    v += (1.0 - uLand.x) * metre * (0.012 + 0.05 * uFall.z) * sin(X * 47.0 + inTime(1.3)) * sin(X * 19.0 - inTime(0.7));
     float down = max(-v, 0.0), show = 1.0, deep_ = step(v, 0.0), edge = v;
     // The same rock and trees serve for the mirror image: under the waterline the place is folded up over it, and the ripples
     // move it. It is never quite solid, which is how the lake's picture tells it from the rock.
     if (v < 0.0) {
-      float ripple_ = (noise(vec2(X * 9.0 + o.x * 90.0, down * 120.0 - steadily(60.0))) - 0.5) * (0.5 + 1.8 * uFall.z) * smoothstep(0.0, 0.025, down);
-      X += ripple_ * (0.005 + 0.03 * down);
+      // They lie closer together the farther off the islet is, as all waves do.
+      float bent_ = noise(vec2(X * 24.0 + o.x * 90.0, down * 9.0 / metre - steadily(60.0))) - 0.5, ripple_ = bent_ * (0.6 + 1.8 * uFall.z) * smoothstep(0.0, 0.5 * metre, down);
+      X += ripple_ * (0.008 + 0.06 * down);
       v = down * 0.95 + ripple_ * 0.009;
-      show = still_ * (1.0 - 0.55 * smoothstep(0.0, reach, down));
+      // On the side of a ripple that leans toward the eye one sees the sky or the water, in level streaks through the image.
+      show = still_ * (1.0 - 0.55 * smoothstep(0.0, reach, down)) * (1.0 - 0.7 * smoothstep(0.08, 0.3, bent_) * smoothstep(0.0, 0.3 * metre, down));
     }
     float air_ = clamp(HAZE[i] + 0.22 * max(uFall.x, uKind.w) * (1.0 + deep_), 0.0, 0.9), u = X / o.z, most = 0.0, wood_ = max(0.0, air_ - 0.7 * HAZE[i]);
     // The pines stand behind the crest of the rock, which is drawn over their feet.
@@ -137,14 +141,14 @@ vec4 isles(vec2 at) {
       // Long straight cracks, and others that follow the rock.
       float w = 0.02 + 0.6 * px / metre, bend = q.y * 0.9 + 0.5 * grain - q.x * 0.11;
       float crack = max(1.0 - smoothstep(0.5 * w, 1.5 * w, abs(fract(q.x * 0.31 + q.y * 0.2 + 0.25 * grain) - 0.5) / 0.31), (1.0 - smoothstep(0.5 * w, 1.6 * w, abs(fract(bend) - 0.5))) * smoothstep(0.4, 0.6, rough));
-      // Lichen in patches, grey green and here and there yellow, and heather where soil has gathered high up.
+      // Lichen in patches, grey green and here and there yellow, but not on rocks so low that the waves go over them, and heather where soil has gathered high up.
       float spots = noise(q * vec2(1.3, 1.9) + 17.0);
-      stone = mix(stone, mix(vec3(0.47, 0.51, 0.39), vec3(0.66, 0.48, 0.2), smoothstep(0.56, 0.74, grain)), 0.75 * smoothstep(0.5, 0.66, spots + 0.3 * (fine - 0.5)) * smoothstep(0.2, 0.5, k));
+      stone = mix(stone, mix(vec3(0.47, 0.51, 0.39), vec3(0.66, 0.48, 0.2), smoothstep(0.56, 0.74, grain)), 0.75 * smoothstep(0.5, 0.66, spots + 0.3 * (fine - 0.5)) * smoothstep(0.2, 0.5, k) * smoothstep(0.3, 0.7, h / metre));
       crack *= 1.0 - smoothstep(0.8, 0.93, k);
       stone *= 1.0 - 0.6 * crack;
       stone = mix(stone, mix(mix(vec3(0.17, 0.22, 0.09), vec3(0.38, 0.17, 0.12), uYear.y), vec3(0.3, 0.25, 0.16), uYear.z) * (0.6 + 0.8 * fine), smoothstep(0.58, 0.74, 1.0 - spots + 0.2 * (rough - 0.5)) * smoothstep(0.55, 0.75, k) * uLand.y);
-      // A black band along the water, where it is always wet.
-      stone *= mix(0.22, 1.0, smoothstep(0.06, 0.2, v / metre + 0.16 * (rough - 0.5)));
+      // A dark band along the water, where it is always wet. On a low rock it is narrower, or all of the rock would be black.
+      stone *= mix(0.24, 1.0, smoothstep(0.03, 0.15, v / min(metre, 3.5 * h) + 0.12 * (rough - 0.5)));
       float direct = max(dot(N, way), 0.0) * (1.0 - 0.7 * veil);
       vec3 ink = stone * (mix(amb, vec3(dot(amb, vec3(0.33))) * vec3(0.8, 0.88, 1.15), 0.55 * lowSun) * (0.6 + 0.5 * k) * (1.0 - 0.6 * lowSun) + beam * 1.15 * direct);
       // Snow lies in the cracks and where the rock is level, and the wind keeps the crest and the steep sides bare.
@@ -154,15 +158,16 @@ vec4 isles(vec2 at) {
       ink = mix(vec3(dot(ink, vec3(0.33))) * vec3(0.84, 0.95, 1.24), ink, 0.3 + 0.7 * day);
       // Only an edge with nothing of the islet behind it stands against the light.
       ink += rim_ * exp(-max(h - v, 0.0) / min(1.2 * px + 0.0009, 0.8 * px + 0.05 * h)) * (1.0 - 0.5 * deep_) * (1.0 - 0.85 * c.a) * (0.6 + 0.4 * rough) * (0.12 + 1.2 * smoothstep(-0.6, 0.8, 0.5 * (x + u) * sign(aside)));
-      lay(c, mix(ink * (1.0 - 0.3 * deep_), haze, air_), (1.0 - smoothstep(-0.8 * px, 0.8 * px, v - h)) * show);
+      lay(c, mix(ink * (1.0 - 0.42 * deep_), haze, air_), (1.0 - smoothstep(-0.8 * px, 0.8 * px, v - h)) * show);
     }
     // It shades the snow at its foot.
     lay(c, amb * 0.45, 0.5 * uLand.x * deep_ * (1.0 - smoothstep(0.75, 1.0, abs(u))) * exp(-down / (0.3 * o.w)) * step(0.0, 0.9 - c.a));
-    // In winter the ice has broken up against the foot of it and snow has blown in there. In summer the water has a thin line of light.
+    // In winter the ice has broken up against the foot of it and snow has blown in there. In summer the water has a thin line of
+    // light here and there, where it laps.
     if (most > 0.0) {
       float heap = metre * (0.2 + 0.11 * sin(X * 61.0) + 0.05 * sin(X * 143.0)) * smoothstep(0.0, 0.5, most / metre) * mix(1.0, 0.4, deep_);
       lay(c, mix(mix(shade * 0.92, white, 0.6 * smoothstep(0.0, heap, v)), haze, air_), uLand.x * (1.0 - smoothstep(heap - px, heap + px, v)));
-      lay(c, mix(low, top, 0.35), (1.0 - uLand.x) * 0.3 * (0.6 + 0.4 * sin(X * 90.0)) * exp(-pow(edge / (0.8 * px + 0.0003), 2.0)));
+      lay(c, mix(low, top, 0.35), (1.0 - uLand.x) * 0.75 * smoothstep(0.1, 0.9, sin(X * 53.0 + inTime(0.5)) * sin(X * 23.0 + o.x * 40.0)) * exp(-edge * edge / ((0.8 * px + 0.0003) * (0.8 * px + 0.0003))));
     }
     // Gulls rest here in summer. Not all of them are here every day.
     if (uWarm > 0.0) for (int j = 0; j < ${RESTING.length}; j++) {

@@ -486,7 +486,7 @@ const vec4 BARK[10] = vec4[10](
   vec4(0.288, 0.264, 0.232, 1.0));
 // None grew quite straight: how far it is bent up there, for its length. Only sticks are straight.
 float bend(float t, float r) { return (0.035 * sin(t * 3.1 + r * 900.0) + 0.012 * sin(t * 9.0)) * step(0.002, r); }
-// A trunk or a stick from a to b, that thick at its ends, lying in the water with its mirror image dark under it.
+// A trunk or a stick from a to b, that thick at its ends, lying in the water with its mirror image under it, but for the end that is on land.
 void trunk(inout vec4 c, vec2 p, vec2 a_, vec2 b_, vec2 r_, vec3 bark, float wet) {
   vec2 d = b_ - a_, o = p - a_;
   float t = clamp(dot(o, d) / dot(d, d), 0.0, 1.0), r = mix(r_.x, r_.y, t);
@@ -494,7 +494,9 @@ void trunk(inout vec4 c, vec2 p, vec2 a_, vec2 b_, vec2 r_, vec3 bark, float wet
   o.y -= bend(t, r_.x) * length(d);
   if (abs(o.x) > 3.0 * r + 0.004 || abs(o.y) > 5.0 * r + 0.002) return;
   r *= 0.72 + 0.5 * one(t * 13.0 + r_.x * 3000.0);
-  lay(c, both(vec3(0.03, 0.035, 0.03), 0.1), 0.6 * wet * (1.0 - 0.75 * uLand.x) * under(length(vec2(o.x, (o.y + 1.7 * r) * 0.6)) - r));
+  // The image begins at the water's edge on it, is darker and a little drawn out, and the ripples shake it.
+  float shake = 0.35 * r * sin(o.y / r * 5.0 + p.x * 260.0 + inTime(1.3));
+  lay(c, both(bark * 0.3, 0.2), 0.85 * wet * smoothstep(0.24, 0.3, t) * (1.0 - 0.75 * uLand.x) * under(length(vec2(o.x, (o.y + 0.9 * r + shake) * 0.8)) - r));
   // What is under the water is not seen.
   float v = o.y / r, on = under(length(o) - r) * mix(1.0, under(-o.y - 0.45 * r), wet);
   vec3 stuff = bark * (0.4 + 0.5 * crisp(v + 0.45) + 0.45 * crisp(v)) * (0.8 + 0.4 * crisp(noise(vec2(t * length(d) / r * 0.7, v * 2.0 + r_.x * 2000.0))));
@@ -562,8 +564,8 @@ void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, floa
         k2.x /= 0.95 + 0.6 * h; k2.y = (k2.y - 0.25) * (k2.y < 0.25 ? 1.8 : 1.0);
         float d = length(k2 + vec2(0.3 * (g2 - 0.5) * k2.y, 0.0)) - 1.0;
         vec3 st = both(vec3(0.33, 0.3, 0.29), 0.2 + 0.55 * crisp(0.5 + 0.6 * k2.y) * smoothstep(4.0, 40.0, a) + 0.7 * lowSun * crisp(0.5 + 0.5 * k2.x * toSun)) * (0.4 + 0.75 * crisp(k2.y * 0.8 + 0.55)) * (0.75 + 0.5 * noise(k2 * 2.3 + h * 40.0));
-        // Where it stands in the water it is wet and dark.
-        st *= 0.45 + 0.55 * crisp((k2.y + 0.45) * 5.0);
+        // Where it stands in the water it is wet and dark, and in ice only in shade.
+        st = mix(shade_ * 0.6, st, mix(1.0, crisp((k2.y + 0.45) * 5.0), uLand.x)) * (0.45 + 0.55 * max(uLand.x, crisp((k2.y + 0.45) * 5.0)));
         lay(c, mix(st, mix(shade_, white, 0.5), max(uYear.x, 0.35 * uLand.x) * crisp(0.3 + 0.55 * uYear.x + k2.y - 0.25 * abs(k2.x))), under(d * size_));
       } else {
         // Its blades go out from one foot, each to its own height.
@@ -619,7 +621,8 @@ void main() {
   light();
   vec3 flame = hearth();
   float toSun = clamp((sun.x - vAt.x) * uWide * 3.0, -1.0, 1.0), lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
-  float gust = bent(X0 - uLook, 0.4);
+  // The wind is asked for by where they stand, or they would sway as the head moves.
+  float gust = bent(X0 + asideOf(0.1) - uLook, 0.4);
   vec4 c = vec4(0.0);
   edge = uPixel * 0.9;
   shoreside(c, X0, flame, gust, toSun, lowSun);
@@ -659,7 +662,7 @@ void main() {
         kind = 1.0;
       }
       float tall = (kind < 0.5 ? 0.45 + 0.65 * e * e : kind < 1.5 ? 0.42 + 0.35 * e : 0.34 + 0.24 * e) * (1.0 - 0.35 * uYear.x) * deep / 1.7;
-      vec2 q = vec2(X - at, vAt.y - SHORE + deep * (1.0 + uHead.y * HEAD_UP)) / tall;
+      vec2 q = vec2(X0 + asideOf(deep) - at, vAt.y - SHORE + deep * (1.0 + uHead.y * HEAD_UP)) / tall;
       if (abs(q.x) > 1.4 || q.y > 1.12 || q.y < -0.2) continue;
       // Where the shore is takes long to find out, so it is asked last.
       if (deep < SHORE - groundAt(ua, at) + 0.012) continue;

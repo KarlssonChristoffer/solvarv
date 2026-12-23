@@ -2,6 +2,7 @@ import { css, still } from "./element.js";
 import { Gaze } from "./gaze.js";
 import { linger } from "./linger.js";
 import { Feed, stormNow, type Weather } from "./live.js";
+import { lean, slid } from "./head.js";
 import { size, turn, type GL, type Program } from "./gl.js";
 import { grounds, Survey } from "./ground.js";
 import { Trees } from "./trees.js";
@@ -10,7 +11,7 @@ import { rise } from "./rise.js";
 import { moonAt, moonLight } from "./luna.js";
 import { SolvarvPicture } from "./picture.js";
 import { auroraAt, auroraForm, type AuroraSight } from "./oval.js";
-import { airAt, airOf, between, dice, type Air } from "./air.js";
+import { airAt, airOf, between, dice, swum, type Air } from "./air.js";
 import { birdsAt } from "./birds.js";
 import { BACK, CAMP, FALLING, FAR, FLOCK, GROVE, HEAVENS, HOMEFRONT, HOMELAND, LANDSCAPE, LIGHTS, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
 import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
@@ -855,21 +856,12 @@ export class SolvarvDay extends SolvarvPicture {
       this.#leaning += (this.#lean - this.#leaning) * (1 - Math.exp(-passed * 5));
       moving = true;
     }
-    // The eye goes with the pointer as a head does: at once, but not in jerks. A head has weight, so
-    // it gathers speed and loses it again, also when the pointer comes in over the edge of the picture
-    // or leaves it and the eye has far to go: a spring that just does not swing past, worked out
-    // exactly for the time that has passed, so it goes the same at any frame rate.
+    // The eye goes with the pointer as a head does: at once, but not in jerks.
     for (let i = 0; i < 2; i++) {
-      const left = this.#headTo[i]! - this.#head[i]!, speed = this.#headSpeed[i]!;
-      if (quiet || (Math.abs(left) < 0.002 && Math.abs(speed) < 0.02)) {
-        this.#head[i] = quiet ? 0 : this.#headTo[i]!;
-        this.#headSpeed[i] = 0;
-      } else {
-        const stiff = 11, dt = Math.min(passed, 0.1), pull = speed - stiff * left, fade = Math.exp(-stiff * dt);
-        this.#head[i] = this.#headTo[i]! + (-left + pull * dt) * fade;
-        this.#headSpeed[i] = (speed - pull * stiff * dt) * fade;
-        moving = true;
-      }
+      const [at, speed] = quiet ? [0, 0] : lean(this.#head[i]!, this.#headSpeed[i]!, this.#headTo[i]!, Math.min(passed, 0.1));
+      this.#head[i] = at;
+      this.#headSpeed[i] = speed;
+      if (speed || (!quiet && at !== this.#headTo[i])) moving = true;
     }
     const aside = (this.#leaning * Math.max(0.1, box.width / Math.max(1, box.height))) / ROUND;
     // What there is to look at now, and where whatever is under way will end: a trip or a day that rolls
@@ -1040,7 +1032,7 @@ export class SolvarvDay extends SolvarvPicture {
     this.#blown = lull ? 100 * side * gale : this.#blown + passed * side * gale * 5;
     // The waves on the lake go the way the wind does over the land, whichever way the camera faces.
     const run = passed * (0.012 + 0.05 * this.#fall[2]!) * (1 + 2 * this.#rush), going = 2 * Math.PI * air.toward;
-    this.#swim = quiet ? [20, 20] : [(this.#swim[0]! + run * Math.sin(going) + 4096) % 4096, (this.#swim[1]! + run * Math.cos(going) + 4096) % 4096];
+    this.#swim = quiet ? [20, 20] : [swum(this.#swim[0]! + run * Math.sin(going)), swum(this.#swim[1]! + run * Math.cos(going))];
     // The clouds of an afternoon are not those of the morning. As the hours on show go by, by
     // themselves or by hand, the clouds travel with the wind, the high ones in a wind of their own,
     // and change shape on the way. Run back, they go back.
@@ -1319,8 +1311,8 @@ export class SolvarvDay extends SolvarvPicture {
 
     // And the animals in the trees. What is near moves aside as the eye does, as the trees themselves do.
     const north = Math.abs(this.lat);
-    const [aside, up] = this.#head as [number, number];
-    const x = (at: number, deep: number) => this.#across(at / ROUND) * wide - aside * 0.22 * deep;
+    const moved = (deep: number) => slid(this.#head[0]!, this.#head[1]!, deep);
+    const x = (at: number, deep: number) => this.#across(at / ROUND) * wide + moved(deep)[0];
     let m = 0;
     const trees = (1 - ramp(70, 74, north)) * ramp(35, 37, north), warm = warmth(day + this.#past, this.lat < 0 ? -90 : 90);
     for (const one of [...wildlifeAt(seconds, { ...air, trees, point: Math.min(1.2, Math.max(0.8, wide * 0.55)) }), ...insectsAt(seconds, { ...air, trees, warm })]) {
@@ -1328,7 +1320,7 @@ export class SolvarvDay extends SolvarvPicture {
       if (m === WILDS || show < 0.004 || across < -one.size || across > wide + one.size) continue;
       // The trees on the point take the wind by where they are in the picture, and the others by where they stand.
       const gust = one.deep === POINT_DEEP ? x(one.gust, one.deep) : one.gust - this.#look * ROUND;
-      this.#wild[0]!.of.set([across, one.y - up * 0.065 * one.deep, one.size, one.turn], m * 4);
+      this.#wild[0]!.of.set([across, one.y + moved(one.deep)[1], one.size, one.turn], m * 4);
       this.#wild[1]!.of.set([one.kind, one.back, one.limb, one.mood], m * 4);
       this.#wild[2]!.of.set([one.sway, gust, one.own, show], m * 4);
       this.#wild[3]!.of.set([one.hidden?.aside ?? 0, one.hidden?.half ?? (one.among ? -one.deep : 0), one.look, one.coat], m * 4);

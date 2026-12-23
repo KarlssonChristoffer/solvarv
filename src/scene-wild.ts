@@ -217,12 +217,12 @@ void main() {
     float show = C.w * (D.y > 0.0 ? smoothstep(-0.7, 0.7, (abs(r.x - D.x) - D.y) / uPixel) : 1.0);
     if (D.y < 0.0) {
       // Down among the plants, those that stand nearer than it are in front of it.
-      float e_ = 1.0 + uHead.y * HEAD_UP, inl = (SHORE - vAt.y) / e_, nearest = rowOf(-D.y), cover = 0.0;
-      float Xg = (fract(turnAt(vAt.x) + 0.5) - 0.5) * ROUND + asideOf(inl);
+      float e_ = 1.0 + uHead.y * HEAD_UP, down = SHORE - vAt.y, inl = down / e_, nearest = rowOf(-D.y), cover = 0.0;
+      float Xg = (fract(turnAt(vAt.x) + 0.5) - 0.5) * ROUND;
       if (uYear.x < 0.5 && inl > 0.0) for (int k = 1; k < 3; k++) {
         vec4 g_;
         float row_ = rowOf(inl) + float(k);
-        if (row_ > nearest) cover = max(cover, smoothstep(-1.0, 1.0, growth(Xg, inl, row_, g_) / uPixel));
+        if (row_ > nearest) cover = max(cover, smoothstep(-1.0, 1.0, growth(Xg, down, row_, g_) / uPixel));
       }
       // Of the ferns and the bushes by the camp, those are in front of it that go on below its feet.
       cover = max(cover, smoothstep(0.75, 1.0, textureLod(uGrove, vAt, 0.0).a) * smoothstep(0.75, 1.0, textureLod(uGrove, vec2(vAt.x, SHORE + D.y * (e_ + 0.1)), 0.0).a));
@@ -237,7 +237,7 @@ void main() {
     vec3 col = lit(stuff, 0.16 + 0.4 * smoothstep(-0.25, 0.45, facing)) + (stuff * 0.7 + 0.12) * key * edge_ * (0.5 + 0.9 * exp(-far_ * 1.5));
     // By night the camp fire lights those that are near it, from below, and the moon a little.
     float X = (fract(turnAt(A.x / uWide) + 0.5) - 0.5) * ROUND;
-    vec2 toFire = vec2(HEARTH_X - X, SHORE - HEARTH_DEEP - A.y);
+    vec2 toFire = vec2(HEARTH_X - asideOf(HEARTH_DEEP) - X, SHORE - HEARTH_DEEP * (1.0 + uHead.y * HEAD_UP) - A.y);
     float near_ = exp(-dot(toFire, toFire) / 0.075);
     vec3 fire = hearth() * near_;
     col += stuff * fire * (0.75 + 0.5 * smoothstep(-0.5, 0.5, dot(r, normalize(toFire)) / A.z));

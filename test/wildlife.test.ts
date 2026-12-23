@@ -115,7 +115,7 @@ describe("the plants on the ground", () => {
   const steps = Array.from({ length: 900 }, (_, i) => -1 + i * 0.0022);
   it("are where the scene draws them", () => {
     // The formula is written twice, once for the graphics card. What a plant's place and size go by must be the same.
-    for (const line of ["tall = 0.2 * near_, wide_ = 1.6 * tall", "exp2(r / 6.0)", "7.3 * hash(vec2(r, 201.0))", "hash(vec2(i, r + 211.0))", "bare = noise(foot * 0.45 + 3.0) - 0.3 - 0.12 * h", "(0.55 + 0.3 * h) * (1.0 - mix(4.6, 2.4, smoothstep(0.05, 0.25, bare)) * aside * aside)", "bare < 0.0 ||", "< 2.7) return -1.0"]) expect(HOMELAND).toContain(line);
+    for (const line of ["tall = 0.2 * near_, wide_ = 1.6 * tall", "exp2(r / 6.0)", "7.3 * hash(vec2(r, 201.0))", "hash(vec2(i, r + 211.0))", "bare = noise(foot * 0.45 + 3.0) - 0.3 - 0.12 * h", "(0.55 + 0.3 * h) * (1.0 - 4.2 * aside * aside)", "bare < 0.0 ||", "< 2.7) return -1.0"]) expect(HOMELAND).toContain(line);
   });
   it("lift what walks over them, more where they stand high and not at all on open ground or snow", () => {
     const over = steps.map((x) => footing(x, 0.17, 0));
