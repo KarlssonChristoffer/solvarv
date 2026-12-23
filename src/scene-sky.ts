@@ -287,6 +287,11 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   // Where a broken cover lets the sun through, the shadows of the clouds lie in patches on the hills.
   float patchy = smoothstep(0.08, 0.3, uDeck.x) * (1.0 - smoothstep(0.7, 0.95, uDeck.x)) * smoothstep(2.0, 12.0, a);
   float shade = 1.0 - 0.32 * patchy * smoothstep(0.42, 0.68, noise(vec2(fx * 2.3 - uDeck.w * 0.03, 1.7)));
+  // With the sun behind them the sky over their edge glows, most where it is, in faint beams that go with it.
+  float r = length(d), ts = sunTurn(uMinute), ray_ = r > 0.8 ? 0.0 : smoothstep(0.42, 0.8, noise(d / max(r, 0.001) * 5.0 + vec2(ts * 240.0, 3.0)));
+  vec3 glare = mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5), hot = vec3(1.0, 0.9, 0.72);
+  c = screen_(c, mix(glare, hot, exp(-r * 6.0)) * uAgainst * smoothstep(-2.5, 0.5, a) * (1.0 - 0.8 * veil) * (0.62 * exp(-r * 4.2) + 0.4 * exp(-r * 11.0)) * (0.8 + 0.45 * ray_));
+  c = screen_(c, vec3(0.72, 0.83, 1.0) * moony * uShut.w * (0.34 * exp(-lr * 4.5) + 0.3 * exp(-lr * 13.0)) * (1.0 - 0.8 * veil));
   // The mountains, behind every hill. High up there is nothing else.
   if (rock.a > 0.002) c = rocks(c, rock, p, t, y, haze, thick);
   if (y > 0.14) return c;
@@ -308,32 +313,30 @@ ${AIR}  c = textureLod(uClear, p, 0.0).rgb;
   // stands, without their treetops, the same for every pixel: told by the ridge under each pixel,
   // the treetops switched the glow on and off from one column to the next. sunk is how far its
   // middle is under them.
-  float ts = sunTurn(uMinute);
   vec3 there = ridges(ts);
   float sunk = SHORE + 0.002 + max(there.x, max(there.y, there.z)) - sun.y;
   float lowSun = smoothstep(-1.7, -0.2, a) * (1.0 - smoothstep(3.0, 8.0, a));
   float behind = lowSun * smoothstep(-0.006, 0.006, sunk) * (1.0 - 0.6 * veil);
   // The mountains hide it too, where it goes behind them.
-  float shut_ = lowSun > 0.0 ? shutBy(ts, sun.y - SHORE) : 0.0;
+  float shut_ = uShut.x, low2 = smoothstep(0.0, 0.028, sunk);
   hidden = max(smoothstep(0.0, 0.028, sunk), shut_);
-  float r = length(d);
   // The hill stands dark against it. The sky over the ridge glows, brightest and palest just over
   // the sun and fading up and to the sides, and over the hill there is only a faint glare in the
   // air in front of it, more of it when the air is wet. It is gone before the top of this picture,
   // where the sky is only copied.
   float line_ = max(h0, max(h1, h2)), open_ = (1.0 - under(y - line_)) * (1.0 - min(1.0, rock.a * 2.0));
-  vec3 glare = mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5), hot = vec3(1.0, 0.9, 0.72);
   vec3 glow = (glare * mix(exp(-r * 9.0) * (0.05 + 0.22 * thick), exp(-r * 34.0) * 0.95 + exp(-r * 9.0) * 0.24, open_) + hot * exp(-r * 42.0) * 0.6 * open_) * behind * (1.0 - smoothstep(0.07, 0.14, y));
   // What still shows of the sun over the ridge is golden and bright to the last, not a dim disc.
   float crossing = smoothstep(-2.0, 0.3, a) * smoothstep(-0.034, -0.012, sunk) * (1.0 - veil);
   float sliver = (1.0 - smoothstep(0.9, 1.08, length(d * vec2(1.0, mix(1.22, 1.0, smoothstep(0.0, 5.0, a)))) / mix(0.034, 0.027, smoothstep(0.0, 20.0, a)))) * open_ * smoothstep(-0.014, 0.004, sunk);
   c = mix(screen_(c, glow), mix(vec3(1.0, 0.74, 0.4), vec3(1.0, 0.97, 0.74), crossing), sliver * crossing);
   // Where a low sun shines through the wood its glare lies over the trees, eats at their edges, and breaks into rays. Some of it is left until the sun has set.
-  float shines = lowSun * (1.0 - 0.5 * hidden * hidden * hidden) * (1.0 - veil) * (1.0 - shut_);
+  float shines = lowSun * (1.0 - 0.5 * low2 * low2 * low2) * (1.0 - veil);
   c = shore(c, p, t, y, haze, thick, ts, lowSun);
   if (shines > 0.0) {
-    float ray_ = smoothstep(0.42, 0.8, noise(d / max(r, 0.001) * 5.0 + vec2(ts * 240.0, 3.0)));
-    c = screen_(c, mix(glare, hot, exp(-r * 12.0) * (1.0 - hidden)) * shines * (0.7 * exp(-r * r * 1500.0) + 0.36 * exp(-r * 26.0) + (0.1 + 0.42 * ray_ * smoothstep(0.02, 0.05, r) * smoothstep(-0.004, 0.012, y)) * exp(-r * 9.0)) * (1.0 - smoothstep(0.07, 0.14, y)));
+    // What the mountains leave of it is as bright as ever, and its glare goes out from there and sinks with how much that is.
+    float left_ = pow(1.0 - shut_, 0.6), e_ = length(d - uShut.yz), core = mix(left_ * exp(-e_ * e_ * 1500.0), exp(-r * r * 1500.0), open_ * min(1.0, 20.0 * uAgainst));
+    c = screen_(c, mix(glare, hot, exp(-e_ * 12.0) * (1.0 - low2)) * shines * (0.7 * core + left_ * (0.36 * exp(-e_ * 26.0) + (0.1 + 0.42 * ray_ * smoothstep(0.02, 0.05, e_) * smoothstep(-0.004, 0.012, y)) * exp(-e_ * 9.0))) * (1.0 - smoothstep(0.07, 0.14, y)));
   }
   return c;
 }`;

@@ -26,7 +26,7 @@ vec3 seenSun(float low_) {
   for (int i = 0; i < many; i++) {
     float t = float(i) * 2.4, k = sqrt(float(i));
     vec2 to = vec2(cos(t), sin(t)) / vec2(uWide, 1.0);
-    if (i < 7) got.x += smoothstep(0.62, 0.95, dot(textureLod(uSky, sun + to * 0.0115 * k, 0.0).rgb, vec3(0.5, 0.4, 0.1))) / 7.0;
+    if (i < 7) got.x += smoothstep(0.62, 0.95, dot(textureLod(uSky, sun + to * 0.0115 * k * (1.0 - 0.8 * uShut.x), 0.0).rgb, vec3(0.5, 0.4, 0.1))) / 7.0;
     if (low_ <= 0.0 && i > 0) continue;
     float w = exp(-k * k * 0.12);
     got.y += w * (1.0 - textureLod(uScene, sun + to * 0.0095 * k, 3.0).a);
@@ -43,14 +43,19 @@ vec3 sunlight(vec3 c) {
   up_ *= smoothstep(-1.5, -0.8, a);
   if (up_ < 0.004) return c;
   float low_ = 1.0 - smoothstep(9.0, ${HIGH}.0, a);
+  // Where the mountains have a part of it, its light comes from the middle of what is left.
+  float left_ = pow(1.0 - uShut.x, 0.6);
+  sun += uShut.yz / vec2(uWide, 1.0);
   vec2 off = (vAt - sun) * vec2(uWide, 1.0);
   float r = length(off), stands = textureLod(uScene, vAt, 0.0).a;
   vec3 gold = mix(uDusk * vec3(1.25, 0.82, 0.5), vec3(1.0, 0.93, 0.78), smoothstep(-2.0, 13.0, a));
   vec3 hot = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.97, 0.9), smoothstep(-0.5, 7.0, a));
   vec3 past = seenSun(low_);
+  float point_ = past.x * past.y * uShut.x * uShut.x * smoothstep(0.0, 0.08, 1.0 - uShut.x);
+  past.x *= left_; past.z *= 1.0 - uShut.x * uShut.x;
   // Rain before the sun takes its glare.
   past.x *= 1.0 - 0.85 * smoothstep(0.0, 0.5, uFall.x);
-  float size = mix(0.034, 0.027, smoothstep(0.0, 20.0, a));
+  float size = mix(0.034, 0.027, smoothstep(0.0, 20.0, a)) * left_;
 
   // Light goes straight in the picture too, so a beam is the way from the sun to here with nothing on it, and a tree
   // throws its shadow through the air, and over the ground, straight away from the sun.
@@ -197,6 +202,11 @@ vec3 sunlight(vec3 c) {
   // The sun itself is as bright however little of it is seen.
   float glare = past.x * past.y, rest = max(0.0, r - size * 0.5);
   c += hot * up_ * ((past.x * 0.62 * (1.0 - stands) + glare * 0.06 * stands) * exp(-rest * 60.0) + (glare * 0.16 * exp(-r * 9.0) + past.x * mix(0.05, 0.08, past.y) * exp(-r * 3.0)) * max(vec3(0.0), 1.0 - 0.8 * c)) * mix(1.0, 0.6, smoothstep(12.0, 30.0, a));
+  // The last of it at the edge of a mountain is a point, and breaks into rays in the eye.
+  if (point_ > 0.002) {
+    float way_ = atan(off.y, off.x);
+    c += hot * up_ * point_ * (0.5 * exp(-r * 45.0) + exp(-abs(sin(way_ * 4.0 + 0.5)) * r * 200.0) * (0.6 + 0.4 * sin(way_ * 3.0)) * exp(-r * 16.0) * 0.6) * max(vec3(0.0), 1.0 - 0.5 * c);
+  }
   // What is brighter than white goes over to white, and does not stop at a colour.
   float most = max(c.r, max(c.g, c.b));
   return c + max(0.0, most - 1.0) * 0.45;

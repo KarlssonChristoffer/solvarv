@@ -21,6 +21,9 @@ const WORLD = `${INKS}${NOISE}${SKY}${SUN}
 in vec2 vAt; out vec4 oColour;
 uniform float uMinute, uTime, uWide, uTop, uPath, uPixel, uCeil;
 ${SWING}
+// uShut: how much of the sun the mountains cover, from its middle to the middle of what is left of it, and how much of the moon they
+// cover. uAgainst is how much the sun's light comes from behind something tall.
+uniform vec4 uShut; uniform float uAgainst;
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
 uniform vec3 uGusts; uniform float uFlakes[${FLAKES.length}]; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
 uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, last, have run. The waves lie on the lake and follow uWave
@@ -1310,7 +1313,7 @@ export const HEAVENS = WORLD + CLOUDS + BEYOND + AHEAD + LIGHT + SKYLINE.replace
 export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
   if (vAt.y < SHORE - 0.06) { oColour = vec4(0.0); return; }
   vec4 rock = rocksAt(turnAt(vAt.x), vAt.y - SHORE, max(0.0, log2(uPixel * PEAK_FINE)));
-  if (vAt.y > SHORE + 0.14 && rock.a < 0.002) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 0.0); return; }
+  if (vAt.y > SHORE + 0.14 && rock.a < 0.002 && uAgainst + uShut.w < 0.002) { oColour = vec4(textureLod(uClear, vAt, 0.0).rgb, 0.0); return; }
   light();
   vec3 c = far(vAt, rock);
   oColour = vec4(c, vAt.y < SHORE + HIDDEN_AT + 0.007 ? hidden : vAt.y < SHORE + WATER_AT + 0.006 ? line_ / WATER_MOST : isle_);

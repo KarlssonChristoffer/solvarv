@@ -16,15 +16,20 @@ float oldUp(float t, float y) {
   return abs(X) > 0.25 ? min(y, ${f(LOW)}) + max(y - ${f(LOW)}, 0.0) / uPeak.z : y / max(grown(X * ROUND), 0.001);
 }
 // The ground of the mountains that way and that high, and how much of the pixel it covers, as it is stored.
+// rock_ is where in the picture that is, for what looks right over it.
+vec2 rock_ = vec2(0.0);
 vec4 rocksAt(float t, float y, float blur) {
   float X = (fract(t + 0.5) - 0.5) * ROUND, tall = grown(X), v = y / max(tall, 0.001) / ${f(NORTH.up)};
-  if (abs(X) < ${f(NORTH.half)}) return v > 0.98 || tall < 0.02 ? vec4(0.0) : textureLod(uPeaks, vec2(X / ${f(2 * NORTH.half)} + 0.5, max(v, 0.0) * ${f(NORTH.rows / ROWS)}), blur);
-  X = (fract(t - ${f(SOUTH.turn - 0.5)}) - 0.5) * ROUND; v = oldUp(t, y) / ${f(SOUTH.up)};
-  if (abs(X) > ${f(SOUTH.half)} || v > 1.0) return vec4(0.0);
-  return textureLod(uPeaks, vec2(X / ${f(2 * SOUTH.half)} + 0.5, ${f(NORTH.rows / ROWS)} + ${f(SOUTH.rows / ROWS)} * max(v, 0.01 * exp2(blur))), blur);
+  if (abs(X) < ${f(NORTH.half)}) {
+    if (v > 0.98 || tall < 0.02) return vec4(0.0);
+    rock_ = vec2(X / ${f(2 * NORTH.half)} + 0.5, max(v, 0.0) * ${f(NORTH.rows / ROWS)});
+  } else {
+    X = (fract(t - ${f(SOUTH.turn - 0.5)}) - 0.5) * ROUND; v = oldUp(t, y) / ${f(SOUTH.up)};
+    if (abs(X) > ${f(SOUTH.half)} || v > 1.0) return vec4(0.0);
+    rock_ = vec2(X / ${f(2 * SOUTH.half)} + 0.5, ${f(NORTH.rows / ROWS)} + ${f(SOUTH.rows / ROWS)} * max(v, 0.01 * exp2(blur)));
+  }
+  return textureLod(uPeaks, rock_, blur);
 }
-// How much of a sun that stands there they hide. It is as wide as the sun is, so that the light goes as the sun does, little by little.
-float shutBy(float t, float y) { return smoothstep(0.04, 0.6, rocksAt(t, y, abs(fract(t + 0.5) - 0.5) > 0.25 ? 4.0 : 5.6).a); }
 vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   float on = min(1.0, m.a * 1.992), X = (fract(t + 0.5) - 0.5) * ROUND, h = oldUp(t, y), south_ = step(2.0, abs(X));
   vec3 n = vec3((m.rg * 255.0 - 128.0) / 127.0, 0.0);
@@ -46,7 +51,7 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   float open_ = (0.2 + 1.05 * n.y) * (1.0 - 0.6 * deep_);
   vec3 stuff = mix(ground, vec3(0.86, 0.9, 0.96), snows), ink = stuff * (amb * open_ * 1.15 + key * bySun * 1.25);
   // When the sun is down the light of the sky opposite to it is rose and violet, and the snow takes it.
-  float late_ = smoothstep(-13.0, -4.0, a) * (1.0 - smoothstep(-0.5, 6.0, a)) * (1.0 - veil);
+  float late_ = smoothstep(-13.0, -4.0, a) * (1.0 - smoothstep(-0.5, 6.0, a)) * (1.0 - veil) * (1.0 - 0.8 * uAgainst * smoothstep(-2.5, 0.5, a));
   ink += stuff * late_ * mix(vec3(0.17, 0.12, 0.34), vec3(0.56, 0.23, 0.36), smoothstep(-8.0, -1.0, a) * (0.35 + 0.65 * smoothstep(0.02, 0.2, h))) * open_ * 0.95;
   // Moonlight has little colour, and lies on the slopes that lean toward it.
   vec3 silver = mix(uNight * 0.4 + 0.45, vec3(0.88, 0.92, 1.0), 0.75) * uLuna.z * (1.0 - day) * (1.0 - 0.85 * veil);
@@ -78,8 +83,18 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
     float drift_ = noise(vec2(X * 130.0 - steadily(9.0), h * 170.0 - steadily(14.0)));
     ink = mix(ink, water * 0.8, (1.0 - still_) * 0.75 * exp(-x * x * 9000.0 / (1.0 + 1.5 * max(v, 0.0)) - max(v, 0.0) * 5.5 - max(-v, 0.0) * 6.0) * (0.35 + 0.9 * drift_));
   }
+  // With the sun behind them their face is in the shade, coldest nearest to it, and the air before their foot is full of its light.
+  vec2 to_ = (p - sun) * vec2(uWide, 1.0), of_ = (p - uLuna.xy) * vec2(uWide, 1.0);
+  float r = length(to_), up2 = uAgainst * smoothstep(-2.5, 0.5, a) * (1.0 - veil), dim_ = up2 * exp(-abs(to_.x) * 1.5);
+  vec3 warm = mix(uDusk, vec3(1.0, 0.72, 0.42), 0.6);
+  ink *= mix(vec3(1.0), vec3(0.42, 0.52, 0.74), dim_);
+  haze = mix(haze * (1.0 - 0.35 * dim_), warm, up2 * 0.75 * exp(-r * 6.0));
   // The air in front of them, thickest low down.
   float air_ = mix(0.06 + mix(0.42, 0.74, south_) * off_ + (0.4 * (1.0 - south_) + 0.2 * off_) * exp(-h * 30.0), 0.96, thick);
-  return mix(c, mix(ink, haze + silver * 0.18 * south_, air_), on);
+  // Their edge against the sky is lit from behind, nearest to the sun or the moon.
+  float edge_ = on * (1.0 - min(1.0, textureLod(uPeaks, rock_ + vec2(0.0, (0.8 + uPixel * PEAK_FINE) * ${f(1 / ROWS)}), 0.0).a * 1.992));
+  c = mix(c, mix(ink, haze + silver * 0.18 * south_, air_), on);
+  c = mix(c, mix(warm, vec3(1.0, 0.94, 0.76), exp(-r * 3.0)) * 1.1, edge_ * up2 * min(1.0, 2.6 * exp(-r * 6.5)));
+  return c + edge_ * silver * uShut.w * exp(-length(of_) * 6.0) * 0.8;
 }
 `;
