@@ -295,27 +295,35 @@ vec4 brink(vec2 at) {
       if (half_ > 0.0) { half_ = sqrt(half_); near_ = min(near_, along_ - half_); past_ = max(past_, along_ + half_); }
     }
     from = max(from, near_); to = min(to, past_); rl = from;
-    float least = 1e3, leastR = from;
-    if (from < 11.0 && from < to) for (int i = 0; i < 22; i++) {
-      float r = mix(from, to, (float(i) + 0.5) / 22.0), y = eye_.y + m * r;
+    // Once it is under the rock the place is halved in on. Where the way only goes close by the rock, the lowest of three places in a row,
+    // as on a bow through them, says how much of the pixel the rock covers. So its outline is smooth.
+    float least = 1e3, leastR = from, past = 0.0, was2 = 1e3, into_ = 0.0, pace = (to - from) / 22.0;
+    int tries = 0;
+    if (from < 11.0 && from < to) for (int i = 0; i < 26; i++) {
+      float r = past > 0.0 ? 0.5 * (rl + past) : from + pace * (float(i) + 0.5);
+      // One place is right where the water is: what is inside the rock there has met it before that, and not what is mirrored past it.
+      bool wet_ = past == 0.0 && h0 > 0.0 && rl < rw && r > rw;
+      if (wet_) r = rw;
+      float y = wet_ ? 0.0 : eye_.y + m * r;
       vec3 w = y < 0.0 ? normalize(vec3(way_.x + rip * blown * 0.03, 0.0, way_.z)) : way_;
       float gap = abs(y) - rockOf((eye_ + w * r).xz);
-      // What comes to the water inside the rock has met the rock before that, and not what is mirrored past it.
-      if (h0 > 0.0 && rl < rw && r > rw) { r = rw; y = 0.0; w = way_; gap = -h0; }
-      if (gap < 0.0) {
-        // Once more in between, so that the outline of the rock is smooth.
-        float r2 = mix(rl, r, was / (was - gap)), y2 = eye_.y + m * r2, gap2 = abs(y2) - rockOf((eye_ + (y2 < 0.0 ? w : way_) * r2).xz);
-        rockR = gap2 < 0.0 ? mix(rl, r2, was / max(was - gap2, 1e-4)) : mix(r2, r, gap2 / (gap2 - gap));
-        break;
+      if (past > 0.0 || gap < 0.0) {
+        if (gap < 0.0) { past = r; into_ = gap; } else { rl = r; was = gap; }
+        if (++tries > 4) break;
+        continue;
       }
-      if (y > 0.0 && gap < least) { least = gap; leastR = r; }
-      was = gap; rl = r;
+      if (i > 21) break;
+      float bow = was2 - 2.0 * was + gap;
+      if (i > 1 && rl < rw && was <= was2 && was <= gap && bow > 1e-5) {
+        float k = 0.5 * (was2 - gap) / bow, low2 = was - 0.25 * (was2 - gap) * k;
+        if (low2 / rl < least / leastR) { least = low2; leastR = rl + k * pace; }
+      }
+      was2 = was; was = gap; rl = r;
     }
-    // Just past its outline one looks by it so closely that it covers a part of the pixel.
-    if (rockR > 1e3 && least < 0.08) {
-      float d_ = 0.5 * (to - from) / 22.0, g1 = eye_.y + m * (leastR - d_) - rockOf((eye_ + way_ * (leastR - d_)).xz), g2 = eye_.y + m * (leastR + d_) - rockOf((eye_ + way_ * (leastR + d_)).xz);
-      float bow = max(g1 + g2 - 2.0 * least, 1e-5), at_ = clamp(0.5 * (g1 - g2) / bow, -1.0, 1.0), on = clamp(1.0 - (least - 0.25 * (g1 - g2) * at_) * F_ / (uPixel * leastR), 0.0, 1.0);
-      if (on > 0.0 && eye_.y + m * (leastR + at_ * d_) > 0.0) { rockR = leastR + at_ * d_; edge_ = on; }
+    if (past > 0.0) rockR = mix(rl, past, was / max(was - into_, 1e-6));
+    else if (least < 1e2) {
+      edge_ = clamp(1.0 - least * F_ / (uPixel * leastR), 0.0, 1.0);
+      if (edge_ > 0.0 && leastR < rw) rockR = leastR;
     }
     if (rw < 14.0) {
       // Close by the rock one sees it go on down under the water, brown and then green, until it is lost.
