@@ -707,6 +707,12 @@ void main() {
 
   if (by_fire) {
     vec4 fire_ = textureLod(uBlaze, HERE(vAt), 0.0);
+    // Close up the grains its thin gas is worked out with would show, so there it is read over a few pixels.
+    if (uFrame.z < 0.0) {
+      vec2 e_ = 1.6 * uPixel * vec2(1.0 / uWide, 1.0), l_ = vec2(-e_.x, e_.y);
+      vec4 wide_ = textureLod(uBlaze, HERE(vAt + e_), 0.0) + textureLod(uBlaze, HERE(vAt - e_), 0.0) + textureLod(uBlaze, HERE(vAt + l_), 0.0) + textureLod(uBlaze, HERE(vAt - l_), 0.0);
+      fire_ = mix(fire_, wide_ * 0.2 + fire_ * 0.2, min(1.0, -2.0 * uFrame.z));
+    }
     c = vec4(c.rgb * (1.0 - fire_.a) + fire_.rgb, 1.0 - (1.0 - c.a) * (1.0 - fire_.a));
   }
   oColour = c;

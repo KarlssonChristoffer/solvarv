@@ -275,6 +275,18 @@ const SCENES = {
   "peek mountain 2": { ...KIRUNA, date: "2026-06-24", time: "05:20", weather: [0.3, 0.4, 0.2, { wind: 2 }], peek: { turn: 0.185, up: 0.55, zoom: 2 } },
   "peek mountain 4": { ...KIRUNA, date: "2026-06-24", time: "05:20", weather: [0.3, 0.4, 0.2, { wind: 2 }], peek: { turn: 0.185, up: 0.5, zoom: 4 } },
   "peek mountain 8": { ...KIRUNA, date: "2026-06-24", time: "05:20", weather: [0.3, 0.4, 0.2, { wind: 2 }], peek: { turn: 0.185, up: 0.48, zoom: 8 } },
+  "peek sun ridge 2": { ...KIRUNA, date: "2026-09-14", time: "07:35", weather: CLEAR, peek: { zoom: 2, up: 0.5 } },
+  "peek sun ridge 4": { ...KIRUNA, date: "2026-09-14", time: "07:35", weather: CLEAR, peek: { zoom: 4, up: 0.48 } },
+  "peek sun ridge 8": { ...KIRUNA, date: "2026-09-14", time: "07:35", weather: CLEAR, peek: { zoom: 8, up: 0.46 } },
+  "peek point low sun": { ...STOCKHOLM, date: "2026-10-12", time: "08:25", weather: CLEAR, peek: { turn: 0.336, up: 0.4, zoom: 3 } },
+  "peek point low sun 1": { ...STOCKHOLM, date: "2026-10-12", time: "08:25", weather: CLEAR, peek: { turn: 0.336, zoom: 1 } },
+  "peek point mirror": { ...STOCKHOLM, date: "2026-10-12", time: "11:30", weather: CLEAR, peek: { turn: 0.336, up: 0.25, zoom: 5 } },
+  "peek aurora": { ...KIRUNA, date: "2026-09-25", time: "23:30", kp: 7, weather: CLEAR, peek: { turn: 0.95, up: 0.3, zoom: 3 } },
+  "peek rain": { ...STOCKHOLM, date: "2026-08-10", time: "13:00", weather: [0.9, 0.6, 0.3, { rain: 2, wind: 8, code: 63 }], peek: { up: 0.4, zoom: 5 } },
+  "peek snowfall": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: [0.9, 0.6, 0.3, { wind: 3, snow: 0.3, snowfall: 0.8 }], peek: { up: 0.4, zoom: 5 } },
+  "peek ice": { ...STOCKHOLM, date: "2027-02-10", time: "12:00", weather: [0.1, 0, 0.2, { wind: 2, snow: 0.3 }], peek: { up: 0.25, zoom: 5 } },
+  "peek moon": { ...STOCKHOLM, date: "2026-12-24", time: "21:00", kp: 0, weather: CLEAR, peek: { up: 0.8, zoom: 5 } },
+  "peek owl": { ...KIRUNA, date: "2026-09-25", time: "23:30", kp: 6, weather: CLEAR, peek: { turn: 0.13, up: 0.45, zoom: 6 } },
   "peek water 2": { ...STOCKHOLM, date: "2026-09-15", time: "18:30", weather: [0.2, 0.1, 0.3, { wind: 3 }], peek: { up: 0.25, zoom: 2 } },
   "peek water 4": { ...STOCKHOLM, date: "2026-09-15", time: "18:30", weather: [0.2, 0.1, 0.3, { wind: 3 }], peek: { up: 0.25, zoom: 4 } },
   "peek water 8": { ...STOCKHOLM, date: "2026-09-15", time: "18:30", weather: [0.2, 0.1, 0.3, { wind: 3 }], peek: { up: 0.2, zoom: 8 } },
@@ -454,11 +466,11 @@ async function main() {
         e.style.cssText = "display:block;width:${WIDTH}px;--solvarv-height:${HEIGHT}px;--solvarv-radius:0";
         document.body.append(e);
       }
+      e.peek?.(null);
       e.setAttribute("timezone", ${JSON.stringify(o.tz)}); e.setAttribute("lat", ${o.lat}); e.setAttribute("lon", ${o.lon});
       e.setAttribute("date", ${JSON.stringify(o.date)}); e.setAttribute("time", ${JSON.stringify(o.time)});
       e.setAttribute("kp", ${JSON.stringify(String(o.kp ?? 0))});
       e.weather = { cloud: ${Math.max(low, mid, high)}, wind: 4, direction: 270, at: Date.now(), ahead: [{ at: Date.now(), low: ${low}, mid: ${mid}, high: ${high} }], ...${JSON.stringify(more)} };
-      e.peek?.(${JSON.stringify(o.peek ?? null)});
       return true;`);
     // The first picture builds every program, and until that is done the page is white, which makes a
     // small file. Later ones reuse the programs.
@@ -467,6 +479,11 @@ async function main() {
     // What the first picture does not wait for, such as the camp and the islets, is built after it.
     await sleep(first ? 9000 : STILL ? 1200 : 3500);
     first = false;
+    // The time is held at what is on show, so one looks around once the scene is there.
+    if (o.peek) {
+      await run(`document.querySelector("solvarv-day").peek(${JSON.stringify(o.peek)}); return true;`);
+      await sleep(STILL ? 700 : 6000);
+    }
     // The clouds and the light take their time to become what they are to be, and longer on a busy computer. Held before
     // that, the sun's light would be missing in every picture.
     if (PLACES.length) await run("for (let i = 0; i < 150; i++) await new Promise((r) => requestAnimationFrame(r)); return true;");

@@ -33,6 +33,16 @@ vec4 rocksAt(float t, float y, float blur) {
     if (abs(X) > ${f(SOUTH.half)} || v > 0.95) return vec4(0.0);
     rock_ = vec2(X / ${f(2 * SOUTH.half)} + 0.5, ${f(NORTH.rows / ROWS)} + ${f(SOUTH.rows / ROWS)} * max(v, 0.01 * exp2(blur)));
   }
+  // Zoomed in one sees each point of that picture. Read a little to the side here and there, by a fine noise, what they draw is rough
+  // rock and not a row of squares.
+  if (uFrame.z < 0.0 && blur <= 0.0) {
+    vec2 at_ = rock_ * vec2(${f(COLUMNS)}, ${f(ROWS)}), by_ = vec2(noise(at_ * 1.3), noise(at_ * 1.3 + 41.0)) - 0.5 + 0.55 * (vec2(noise(at_ * 3.1 + 7.0), noise(at_ * 3.1 + 83.0)) - 0.5);
+    float much_ = min(1.0, -2.0 * uFrame.z) * smoothstep(1.0, 0.4, uPixel * PEAK_FINE);
+    vec2 side_ = by_ * much_ * vec2(1.0 / ${f(COLUMNS)}, 1.0 / ${f(ROWS)});
+    vec4 got_ = 0.5 * (textureLod(uPeaks, rock_ + side_, 0.0) + textureLod(uPeaks, rock_ - side_.yx * vec2(1.0, -1.0), 0.0));
+    got_.rg += (vec2(noise(at_ * 2.3 + 19.0), noise(at_ * 2.3 + 57.0)) - 0.5) * 0.05 * much_ * step(0.1, got_.a);
+    return got_;
+  }
   return textureLod(uPeaks, rock_, blur);
 }
 vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
@@ -40,6 +50,8 @@ vec3 rocks(vec3 c, vec4 m, vec2 p, float t, float y, vec3 haze, float thick) {
   vec3 n = vec3((m.rg * 255.0 - 128.0) / 127.0, 0.0);
   n.z = sqrt(max(0.0, 1.0 - dot(n, n)));
   float deep_ = (m.b * 255.0 - 128.0) / 127.0, off_ = 1.0 - clamp((m.a * 255.0 - 128.0) / 127.0, 0.0, 1.0), grain = noise(vec2(X, y) * 620.0);
+  // Close up it has finer grains in it.
+  if (uFrame.z < 0.0) grain = mix(grain, 0.5 * grain + 0.3 * noise(vec2(X, y) * 1430.0) + 0.2 * noise(vec2(y, X) * 3100.0), min(1.0, -2.0 * uFrame.z));
   // How high up it is on its mountain: what stands further off is higher than it looks.
   float up_ = h * mix(0.6, 2.6, off_), warm_ = uLand.w;
   // Forest to the tree line, heath over it, then bare rock with darker bands across it.
