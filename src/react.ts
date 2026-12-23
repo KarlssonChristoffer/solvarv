@@ -1,7 +1,7 @@
 // Types for JSX in React 19, which hands lists and functions to custom elements by itself.
 import type { DetailedHTMLProps, HTMLAttributes } from "react";
 import type {
-  AuroraChance, AuroraSight, DayTime, MonthDay, MoonPhase, Person, Sky, SolvarvAurora, SolvarvAuroraChip, SolvarvDay,
+  AuroraChance, AuroraSight, DayTime, MonthDay, MoonPhase, Peeking, Person, Sky, SolvarvAurora, SolvarvAuroraChip, SolvarvDay,
   SolvarvDaylight, SolvarvEarth, SolvarvFavicon, SolvarvGap, SolvarvMonth, SolvarvMoon, SolvarvStarsChip, SolvarvSunsetChip, SolvarvTeam,
   SolvarvTheme, SolvarvUv, SolvarvWeatherChip, SolvarvWhen, SolvarvWind, SolvarvYear, StarNight, SunGap, SunsetLook, UvDay, Weather, Wind,
   GoldenHour, MoonNow, SolvarvGolden, SolvarvMoonChip, SolvarvZoneChip, ZoneTime,
@@ -33,7 +33,7 @@ declare module "react" {
   namespace JSX {
     interface IntrinsicElements {
       "solvarv-year": Props<SolvarvYear, YearProps>;
-      "solvarv-day": Props<SolvarvDay, { date?: string; time?: string; now?: boolean; live?: boolean; kp?: number | "live"; weather?: Partial<Weather> | null; ceiling?: number; calm?: boolean; "onsolvarv-weather"?: (e: CustomEvent<Weather>) => void; "onsolvarv-time"?: (e: CustomEvent<DayTime>) => void; "onsolvarv-aurora"?: (e: CustomEvent<AuroraSight>) => void }>;
+      "solvarv-day": Props<SolvarvDay, { date?: string; time?: string; now?: boolean; live?: boolean; kp?: number | "live"; weather?: Partial<Weather> | null; ceiling?: number; calm?: boolean; "onsolvarv-weather"?: (e: CustomEvent<Weather>) => void; "onsolvarv-time"?: (e: CustomEvent<DayTime>) => void; "onsolvarv-peek"?: (e: CustomEvent<Peeking | null>) => void; "onsolvarv-aurora"?: (e: CustomEvent<AuroraSight>) => void }>;
       "solvarv-earth": Props<SolvarvEarth, { people?: Person[]; time?: string; spin?: number; awake?: string; calm?: boolean }>;
       "solvarv-aurora": Props<SolvarvAurora, { kp?: number; live?: boolean; time?: string; calm?: boolean; "onsolvarv-aurora"?: (e: CustomEvent<AuroraSight>) => void }>;
       "solvarv-when": Props<SolvarvWhen, { time?: string; words?: boolean }>;
