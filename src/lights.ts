@@ -243,7 +243,8 @@ vec3 curtains(vec2 p) {
   float spin = atan(q.x, -q.y);
   float spoke = noise(vec2(spin * 46.0 + steadily(25.0), steadily(10.0))) * smoothstep(0.3, 0.8, noise(vec2(spin * 9.0 - steadily(12.0), 4.0)));
   sum += mix(vec3(0.1, 0.9, 0.45), vec3(0.75, 0.2, 0.5), smoothstep(0.5, 1.2, length(q)) * red) * over * spoke * 0.8 * smoothstep(0.35, 0.95, e) * exp(-length(q) * 1.3);
-  sum *= uOval.z * (0.25 + 0.75 * uOval.z) * 0.85 * smoothstep(0.0, 0.08, e);
+  // A calm night has fewer and stiller lights, but they are still bright to eyes used to the dark.
+  sum *= (0.45 + 0.55 * uOval.z) * 0.85 * smoothstep(0.0, 0.08, e);
   // Never brighter than the picture can show: the brightest folds roll off softly.
   return 1.0 - exp(-sum * 1.18);
 }

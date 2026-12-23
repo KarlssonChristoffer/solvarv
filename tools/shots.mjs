@@ -117,6 +117,10 @@ const SCENES = {
   "east valley": { ...KIRUNA, date: "2026-09-21", time: "06:35", weather: [0.12, 0.2, 0.3, { wind: 1 }] },
   "east autumn": { ...KIRUNA, date: "2026-09-14", time: "07:20", weather: CLEAR },
   "east winter": { ...KIRUNA, date: "2027-03-12", time: "07:10", weather: [0.1, 0, 0.3, { wind: 1, snow: 0.6 }] },
+  // The same moment under a full moon, on a calm night and in stronger storms.
+  "lights calm": { ...KIRUNA, date: "2026-12-23", time: "16:02", kp: 1.67, weather: [0.05, 0, 0, { wind: 2, snow: 0.5 }] },
+  "lights active": { ...KIRUNA, date: "2026-12-23", time: "16:02", kp: 4, weather: [0.05, 0, 0, { wind: 2, snow: 0.5 }] },
+  "lights strong": { ...KIRUNA, date: "2026-12-23", time: "16:02", kp: 7, weather: [0.05, 0, 0, { wind: 2, snow: 0.5 }] },
   "camp dark snow": { ...STOCKHOLM, date: "2027-01-08", time: "01:16", kp: 0, weather: [0.9, 0.5, 0.3, { wind: 2, snow: 0.3 }] },
   "camp aurora snow": { ...STOCKHOLM, date: "2026-12-10", time: "22:30", kp: 8, weather: [0.03, 0, 0, { wind: 1, snow: 0.4 }] },
   "camp aurora autumn": { ...STOCKHOLM, date: "2026-10-08", time: "23:00", kp: 7, weather: [0.03, 0, 0, { wind: 2, snow: 0 }] },

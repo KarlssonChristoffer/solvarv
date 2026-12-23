@@ -24,3 +24,13 @@ test("the curtains' folds do not jump at due north", () => {
     expect(wobble(off)).toBeCloseTo(wobble(0), 4);
   }
 });
+
+/** How bright the curtains are drawn at a strength, `uOval.z`: the line that has the last word on it. */
+const power = (z: number) => new Function("z", `return ${/sum \*= (.*?) \* smoothstep\(0\.0, 0\.08, e\);/.exec(CURTAINS)![1]!.replaceAll("uOval.z", "z")};`)(z) as number;
+test("the lights of a calm night are dimmer than those of a storm, but bright enough to be seen", () => {
+  const at = (kp: number) => power(0.3 + (kp / 9) * 0.8);
+  expect(at(1.67)).toBeGreaterThan(0.5 * at(8));
+  expect(at(1.67)).toBeLessThan(at(4));
+  expect(at(4)).toBeLessThan(at(8));
+  expect(at(9)).toBeLessThan(1);
+});

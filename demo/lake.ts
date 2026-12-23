@@ -38,6 +38,14 @@ const DARK = -8;
 /** How strong the storm is set, and the word the sentence has for it. */
 const STORMS: Record<string, string> = { live: "as measured now", "1": "calm", "4": "active", "7": "strong", "9": "very strong" };
 
+/** The storm the button for the northern lights sets, or "" where the one there is will do. One just strong enough puts them low at the
+ *  horizon, so it takes a step more. In the far north they are there on most calm nights too, but then as a thin still line, and who
+ *  presses the button wants to see them dance. Not stronger than it takes: a great storm moves them south, away from there. */
+export function stormToShow(kp: number, needs: number): string {
+  const least = Math.max(needs + 1.5, 3.5);
+  return kp >= least ? "" : (["4", "7", "9"].find((k) => Number(k) >= least) ?? (kp < 9 ? "9" : ""));
+}
+
 export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const lake = $("lake");
@@ -747,14 +755,10 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       cleared = true;
       el.weather = w ? { cloud: 0.05, rain: 0, snowfall: 0, wind: Math.min(w.wind, 3), temperature: w.temperature, snow: w.snow } : { cloud: 0.05, rain: 0, snowfall: 0, wind: 2 };
       if (cloud > 0.25) said.push(`The clouds were cleared away so the ${lightsName()} show.`);
-    } else if (sight.seen) return el.look();
-    let raised = "";
-    // A storm just strong enough puts them low at the horizon. One step more is a show.
-    if (sight.kp < sight.needs + 1.5) {
-      raised = ["4", "7", "9"].find((kp) => Number(kp) >= sight.needs + 1.5) ?? "9";
-      if (Number(raised) <= sight.kp) raised = "";
-      else setStorm(raised);
-    }
+    // A storm that was chosen by hand is left as it is while its lights are in sight.
+    } else if (sight.seen && (storm !== "live" || !stormToShow(sight.kp, sight.needs))) return el.look();
+    const raised = stormToShow(sight.kp, sight.needs);
+    if (raised) setStorm(raised);
     if (!el.sight.dark) said.push(toDark());
     else {
       stopAll();

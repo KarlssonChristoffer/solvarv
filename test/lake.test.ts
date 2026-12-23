@@ -61,7 +61,7 @@ vi.stubGlobal("MutationObserver", class {
   observe(el: Fake, o: { attributeFilter: string[] }) { for (const name of o.attributeFilter) watched.push({ el, name, tell: () => queueMicrotask(this.tell) }); }
   disconnect() {}
 });
-const { lakeControls } = await import("../demo/lake");
+const { lakeControls, stormToShow } = await import("../demo/lake");
 
 const KIRUNA = { lat: 67.86, lon: 20.23, timeZone: "Europe/Stockholm" }, STOCKHOLM = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" };
 function setUp(date?: string) {
@@ -120,4 +120,14 @@ test("another place keeps the date, and does not say the weather of the place be
   to("Stockholm", STOCKHOLM);
   expect($("now-text").textContent).toBe("");
   expect(headline()).toBe("December 22");
+});
+
+// In Kiruna the lights are there on nearly every night, so the button once left them at a calm 1.7: a thin line hardly to be seen.
+test("the button for the northern lights gives a show in the far north too, and leaves a storm that is one already", () => {
+  expect(stormToShow(1.67, 0)).toBe("4");
+  expect(stormToShow(3.7, 0)).toBe("");
+  expect(stormToShow(2, 5)).toBe("7");
+  expect(stormToShow(7, 5)).toBe("");
+  expect(stormToShow(4, 8.5)).toBe("9");
+  expect(stormToShow(9, 8.5)).toBe("");
 });

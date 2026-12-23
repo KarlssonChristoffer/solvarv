@@ -129,7 +129,7 @@ ${AIR}  shimmer = vec3(0.0);
     }
     shimmer = glow * thin;
     far *= 1.0 - clamp(max(glow.g, glow.r) * 1.3, 0.0, 0.85);
-    c += (far * dark * (1.0 - 0.55 * uLuna.z) + glow * (1.0 - 0.3 * uLuna.z)) * thin;
+    c += (far * dark * (1.0 - 0.55 * uLuna.z) + glow * (1.0 - 0.1 * uLuna.z)) * thin;
   }
   // Its light in the air: a bright rim close to it, and a wide faint one that the night takes its colour from.
   vec3 cool = mix(uNight * 0.6 + 0.4, vec3(0.74, 0.85, 1.0), 0.6) * mix(tint, vec3(1.0), 0.35);
