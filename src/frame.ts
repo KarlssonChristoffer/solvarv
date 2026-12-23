@@ -61,13 +61,12 @@ export function within(sheet: { w: number; h: number }, { at }: Tile, inset = 0.
 
 /** For every scene that reads a picture under it. Zoomed out all of them give back the place itself.
  *  uFrame is the lower left corner of what is drawn, and its width and height less 1, so that a program nobody has told anything has the whole
- *  picture. HERE is where a picture under this one has the pixel itself, and NEXT a place next to it. WHOLE is where it has any place at all, only coarser: there a
+ *  picture. HERE is where a picture under this one has the pixel itself or a place next to it, never outside its tile. WHOLE is where it has any place at all, only coarser: there a
  *  blurred copy lies uFar steps nearer to the sharp one. mirrored is for what the water mirrors: where to read it and how many steps nearer.
  *  uDot is how large a pixel is when one has not zoomed in, and uSheet how many of those there are across and up. */
 export const FRAME = `uniform vec4 uFrame, uHere, uHereIn, uWhole, uWholeIn, uGlass, uGlassIn;
 uniform vec2 uGlassFar, uSheet; uniform float uFar, uDot;
-#define HERE(p) (uHere.xy + (p) * uHere.zw)
-#define NEXT(p) clamp(uHere.xy + (p) * uHere.zw, uHereIn.xy, uHereIn.zw)
+#define HERE(p) clamp(uHere.xy + (p) * uHere.zw, uHereIn.xy, uHereIn.zw)
 #define WHOLE(p) clamp(uWhole.xy + (p) * uWhole.zw, uWholeIn.xy, uWholeIn.zw)
 vec3 mirrored(vec2 p) {
   vec2 u = uGlass.xy + p * uGlass.zw;

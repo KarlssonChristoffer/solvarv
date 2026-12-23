@@ -394,7 +394,7 @@ void main() {
     // it toward the fire stands out from it, and so do the stem and the boughs from the sky.
     vec2 to = normalize(vec2((HEARTH_X - X), SHORE - HEARTH_DEEP * 0.7 - vAt.y)) * uDot;
     vec2 there = vec2(to.x / uWide, to.y);
-    vec4 one_ = textureLod(uFront, NEXT(vAt + there * 1.6), 0.0), two_ = textureLod(uFront, NEXT(vAt + there * 5.0), 0.0);
+    vec4 one_ = textureLod(uFront, HERE(vAt + there * 1.6), 0.0), two_ = textureLod(uFront, HERE(vAt + there * 5.0), 0.0);
     float mine = bright(fore_), relief = (mine - bright(one_)) / (mine + bright(one_) + 0.002) * 0.9 + (mine - bright(two_)) / (mine + bright(two_) + 0.002) * 0.8 + 0.35 * (1.0 - two_.a);
     // The pines' stems are round.
     vec2 stems = vec2(at.x - PINE_A.x, at.x - PINE_B.x) * (PINE_A.z / at.z);

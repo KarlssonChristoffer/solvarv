@@ -887,7 +887,7 @@ vec3 seenAt(vec2 lamp) {
   return in_ <= 0.0 ? vec3(1.0) : mix(vec3(1.0), textureLod(uSky, WHOLE(lamp), 4.0 - uFar).rgb, in_);
 }
 // How open a place is, past what stands on the headland.
-float openAt(vec2 p) { return (1.0 - textureLod(uHome, NEXT(p), 0.0).a) * (1.0 - textureLod(uFront, NEXT(p), 0.0).a); }
+float openAt(vec2 p) { return (1.0 - textureLod(uHome, HERE(p), 0.0).a) * (1.0 - textureLod(uFront, HERE(p), 0.0).a); }
 void main() {
   hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
@@ -1196,13 +1196,13 @@ void main() {
     s += wet * vec2(wave * 0.012 * (0.3 + s.y * 9.0), wave * 0.03 * s.y * 8.0) * min(0.15 + 0.75 * rough, 1.8) * (1.0 - uLand.x);
     // The point is a picture of its own. Its mirror image is read from it too, a little blurred.
     vec2 at_ = vec2((cape + s.x * K) / uWide, BASE + s.y * K), blur = wet * uPixel * (1.2 + 1.5 * min(rough, 1.5)) * vec2(1.0 / uWide, 1.0);
-    vec4 land = 0.5 * (textureLod(uNear, wet > 0.5 ? mirrored(at_ - blur).xy : NEXT(at_ - blur), 0.0) + textureLod(uNear, wet > 0.5 ? mirrored(at_ + blur).xy : NEXT(at_ + blur), 0.0));
+    vec4 land = 0.5 * (textureLod(uNear, wet > 0.5 ? mirrored(at_ - blur).xy : HERE(at_ - blur), 0.0) + textureLod(uNear, wet > 0.5 ? mirrored(at_ + blur).xy : HERE(at_ + blur), 0.0));
     land *= mix(1.0, mirror * 0.85 * (1.0 - 0.5 * broken - 0.35 * uFall.x * open), wet);
     // Against the flash the trees are black.
     land.rgb *= 1.0 - 0.6 * bolt.x;
     stands = land.a * (1.0 - wet) * smoothstep(0.0, 0.012, s.y);
-    if (rimmed > 0.0 && wet < 0.5) land.rgb += rim_ * land.a * (1.0 - (0.6 - 0.1 * round_) * textureLod(uNear, NEXT(at_ + sunward), 0.0).a
-      - 0.4 * (1.0 - round_) * textureLod(uNear, NEXT(at_ + sunward * 2.7), 0.0).a - 0.5 * round_ * textureLod(uNear, NEXT(at_ - sunward), 0.0).a);
+    if (rimmed > 0.0 && wet < 0.5) land.rgb += rim_ * land.a * (1.0 - (0.6 - 0.1 * round_) * textureLod(uNear, HERE(at_ + sunward), 0.0).a
+      - 0.4 * (1.0 - round_) * textureLod(uNear, HERE(at_ + sunward * 2.7), 0.0).a - 0.5 * round_ * textureLod(uNear, HERE(at_ - sunward), 0.0).a);
     c = c * (1.0 - land.a) + land.rgb * mix(1.0, 0.82, wet);
   }
   // The birds that swim are nearer than the islets and the near point. They have the part of the birds' picture that lies under the horizon.
