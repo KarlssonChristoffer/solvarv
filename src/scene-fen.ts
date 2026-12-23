@@ -42,13 +42,13 @@ vec3 sedge(float own, float tip) {
   vec3 green = mix(vec3(0.1, 0.16, 0.04), vec3(0.34, 0.42, 0.1), tip), rust = mix(vec3(0.24, 0.12, 0.04), vec3(0.78, 0.42, 0.1), tip), straw = mix(vec3(0.22, 0.17, 0.1), vec3(0.72, 0.6, 0.4), tip);
   return mix(mix(green, rust, uYear.y), straw, max(uYear.z, uYear.x)) * (0.65 + 0.7 * own);
 }
-float toLamp = 0.0;
+float toLamp = 0.0, gust_ = 0.0;
 // The light on it: from the sky, and through it from a lamp that stands behind.
 vec3 grown(vec3 stuff, float tip) { return night_(stuff * (amb * (0.55 + 0.6 * tip) + beam_ * (0.18 + 0.4 * tip)) + glow_ * stuff * (0.3 + 1.5 * tip) * exp(-toLamp * 1.3)); }
 // Sedge in a fan from one foot: blades that go up and hang out to the sides. q is in metres from the foot, tall and wide how large it is.
 void fan(inout vec4 c, vec2 q, float tall, float wide, float own, float px, float wool, float on) {
   if (q.y <= 0.0 || q.y > tall * 1.1 || abs(q.x) > wide * 1.15) return;
-  float up_ = q.y / tall, blow = gustAt(vAt.x * uWide) * 0.16 + 0.02 * sin(inTime(1.2) + own * 6.0);
+  float up_ = q.y / tall, blow = gust_ * 0.16 + 0.02 * sin(inTime(1.2) + own * 6.0);
   for (int k = 0; k < 3; k++) {
     float n = float(k), many = 30.0 - 6.0 * n;
     // The blades lean out more the higher up it is: so far to each side that is.
@@ -74,7 +74,7 @@ void bed(inout vec4 c, float r, float n, float show, float wool) {
   float clump = noise(vec2(at.x * 0.42 + 9.0, r * 0.31)), side = atan(at.x, at.y), tall = 0.72 * smoothstep(0.42, 0.72, clump) * smoothstep(0.5, 0.36, abs(side + 0.02));
   if (tall < 0.06 || up_ > tall * 1.25) return;
   float x = at.x * 21.0 + n * 0.37, on = y < 0.0 ? show : 1.0;
-  float push = uFall.w * gustAt(vAt.x * uWide) * 0.12;
+  float push = uFall.w * gust_ * 0.12;
   for (int j = -1; j < 2; j++) {
     float cell = floor(x) + float(j), h = hash(vec2(cell, n + 3.0)), g = hash(vec2(cell, n + 71.0)), high = tall * (0.45 + 0.75 * h), t = up_ / high;
     float lean = (g - 0.5) * 0.34 - push, off = (x - cell - 0.5) / 21.0 - lean * t * t * high;
@@ -152,6 +152,7 @@ vec4 fen(vec2 at) {
   vec4 c = vec4(0.0);
   stand(at, ${f(FEN_AT)});
   lamps(${f(FEN_AT)});
+  gust_ = gustAt(vAt.x * uWide);
   float round_ = atan(way_.x, way_.z), open_ = 1.0 - uLand.x, m = way_.y, rw = m < -0.02 ? min(-eye_.y / m, 60.0) : 60.0;
   toLamp = abs(atan(lamp_.x, lamp_.z) - round_);
   vec2 lake = (eye_ + way_ * rw).xz;

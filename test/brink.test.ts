@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { LANDSCAPE, LEDGE } from "../src/scene-day";
-import { BACKS, BRINK_AT, BRINK_REACH, BRINK_TOP, EYE, F, FALLEN, rockOf, RODS } from "../src/scene-brink";
+import { BACKS, BRINK_AT, BRINK_REACH, BRINK_TOP, BUNDLES, EYE, F, FALLEN, rockOf, RODS } from "../src/scene-brink";
 
 /** Where in the picture a place in metres is seen: how far round from straight ahead, in turns, and how high over the horizon. */
 const seen = ([x, y, z]: readonly number[]) => ({ turn: Math.atan2(x!, z!) / (2 * Math.PI), up: (F * (y! - EYE)) / Math.hypot(x!, z!) });
@@ -53,4 +53,22 @@ test("the reeds at one's feet are the shore's own, and the old ones are gone fro
   // The shore is behind the headland, whose bushes stand in front of the rock.
   expect(LANDSCAPE.indexOf("uBrink, p")).toBeLessThan(LANDSCAPE.indexOf("vec4 home_ = textureLod(uHome"));
   expect(BRINK_AT).toBeGreaterThan(0.6);
+});
+
+test("every piece of the pine is in one bundle, and the ball round it holds all of the piece, so none is left out where it should show", () => {
+  expect(BUNDLES.flatMap((b) => RODS.slice(b.from, b.to))).toEqual(RODS);
+  BUNDLES.forEach((b, i) => {
+    // The program's own count of which pieces are in each.
+    expect([b.from, b.to]).toEqual([i ? 1 + 3 * i : 0, 4 + 3 * i]);
+    for (const r of RODS.slice(b.from, b.to)) for (let k = 0; k <= 1; k += 0.1) {
+      const at = r.a.map((v, n) => v + (r.b[n]! - v) * k - b.mid[n]!);
+      expect(Math.hypot(...at) + r.from + (r.to - r.from) * k).toBeLessThan(b.out);
+    }
+  });
+});
+
+test("the stretch of the way where rock is looked for holds all of the rock", () => {
+  // A back is no wider than this, also with the winding of its edge: as the program has it.
+  expect(LEDGE).toContain("0.87 * max(b.z, b.w) + 0.35");
+  for (let x = -9; x < 14; x += 0.05) for (let z = 1; z < 14; z += 0.05) if (rockOf(x, z) > -0.03) expect(BACKS.some(([cx, cz, rx, rz]) => Math.hypot(x - cx!, z - cz!) < 0.87 * Math.max(rx!, rz!) + 0.35), `${x} ${z}`).toBe(true);
 });

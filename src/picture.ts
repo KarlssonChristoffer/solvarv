@@ -1,5 +1,5 @@
 import { SolvarvElement, still } from "./element.js";
-import { COVER, Loop, context, contexts, drew, fit, forget, holding, leave, measure, program, setInks, settled, size, turn, veil, type GL, type Program } from "./gl.js";
+import { Asked, COVER, Loop, context, contexts, drew, fit, forget, holding, leave, measure, program, setInks, settled, size, turn, veil, type GL, type Program } from "./gl.js";
 import { DAY, moonAge, solarDay, warmth } from "./sun.js";
 
 const OWN = 6;
@@ -100,6 +100,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
   #lost = 0;
   #prepared: Program | null = null; // the program that `prepare` has finished for
   #opened = false;
+  readonly #asked = new Asked();
   #warming = 0;
   #make: (() => void) | null = null; // what makes its graphics, until it has had its turn
 
@@ -241,13 +242,13 @@ export abstract class SolvarvPicture extends SolvarvElement {
   /** If another scene than the one in use can be drawn with. The first asking starts its preparing,
    *  on the side, and the picture goes on with the scene it has. */
   protected has(scene: string, bare = false): boolean {
-    if (this.#make || holding()) return false;
+    if (this.#make || !this.#asked.may(scene, holding())) return false;
     try {
       const p = this.#brush(scene, bare)?.program;
-      return !!p && [p, ...p.before].every((one) => one.ready());
+      return this.#asked.was(scene, !!p && [p, ...p.before].every((one) => one.ready()));
     } catch (error) {
       console.warn(error);
-      return false;
+      return this.#asked.was(scene, false);
     }
   }
 
@@ -274,6 +275,10 @@ export abstract class SolvarvPicture extends SolvarvElement {
   }
 
   #frame(now: number): boolean | "slow" {
+    this.#asked.drawing = true;
+    try { return this.#show(now); } finally { this.#asked.drawing = false; }
+  }
+  #show(now: number): boolean | "slow" {
     const host = size(this);
     if (!this.inks || !host.width || !host.height) return false;
     if (this.#make || !this.#ready()) return "slow";

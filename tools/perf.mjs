@@ -210,6 +210,8 @@ const H = (low, mid, high, more) => ({ cloud: Math.max(low, mid, high), wind: 4,
 const STOCKHOLM = { lat: 59.33, lon: 18.07, tz: "Europe/Stockholm" };
 const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
 const SCENES = {
+  "marsh at dawn": { ...STOCKHOLM, date: "2026-04-08", time: "06:25", weather: H(0.05, 0, 0.05, { wind: 1 }) },
+  "west shore at sunset": { ...STOCKHOLM, date: "2026-09-15", time: "18:30", weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "clear day": { ...STOCKHOLM, date: "2026-07-10", time: "14:00", weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "heaped clouds": { ...STOCKHOLM, date: "2026-07-10", time: "14:00", weather: H(0.4, 0, 0.1) },
   "rain and gale": { ...STOCKHOLM, date: "2026-07-10", time: "15:00", weather: H(0.9, 0.6, 0.3, { rain: 3, wind: 14, code: 63 }) },
@@ -409,7 +411,7 @@ const collect = () => {
   }
 };
 const result = {};
-for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "camp", "northern lights"].filter((n) => SCENES[n])) {
+for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "marsh at dawn", "west shore at sunset", "camp", "northern lights"].filter((n) => SCENES[n])) {
   const e = picture(SCENES[name]);
   // Ready once it has drawn a hundred frames and three seconds without a new program. The number of
   // draws a frame never settles: birds and animals come and go.

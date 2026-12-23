@@ -73,6 +73,14 @@ export const RODS: Rod[] = [
   ...BOUGHS.flatMap(([k, m, e]) => { const { at, thick } = along(k); return bent(at, m, e, Math.min(0.045, thick * 0.34), 0.006, 3); }),
 ];
 
+/** The same pieces in bundles that lie close together: the stem, then each root and each bough. A ball round every bundle, its middle and
+ *  how far out it goes, says at once which of them a pixel has nothing of, so it need not try all their pieces. */
+export const BUNDLES = Array.from({ length: 1 + (RODS.length - 4) / 3 }, (_, i) => {
+  const from = i ? 1 + 3 * i : 0, to = i ? from + 3 : 4, ends = RODS.slice(from, to).flatMap((r) => [{ at: r.a, thick: r.from }, { at: r.b, thick: r.to }]);
+  const mid = [0, 1, 2].map((n) => (Math.min(...ends.map((e) => e.at[n]!)) + Math.max(...ends.map((e) => e.at[n]!))) / 2) as P3;
+  return { from, to, mid, out: Math.max(...ends.map((e) => Math.hypot(...e.at.map((v, n) => v - mid[n]!)) + e.thick)) + 0.03 };
+});
+
 const step = (from: number, to: number, v: number) => { const k = Math.min(1, Math.max(0, (v - from) / (to - from))); return k * k * (3 - 2 * k); };
 /** How high the rock is at a place, in metres over the water, without its cracks: as `rockOf` in the program. */
 export function rockOf(x: number, z: number): number {
@@ -128,7 +136,7 @@ vec3 night_(vec3 ink) { return mix(vec3(dot(ink, vec3(0.33))) * vec3(0.84, 0.95,
 `;
 
 export const BRINK = list("vec4", "BACK", BACKS.map((b) => b.slice(0, 4))) + "const float TALL[" + BACKS.length + "] = float[" + BACKS.length + "](" + BACKS.map((b) => f(b[4]!)).join(", ") + ");\n" +
-  list("vec4", "ROD_A", RODS.map((r) => [...r.a, r.from])) + list("vec4", "ROD_B", RODS.map((r) => [...r.b, r.to])) + `
+  list("vec4", "ROD_A", RODS.map((r) => [...r.a, r.from])) + list("vec4", "ROD_B", RODS.map((r) => [...r.b, r.to])) + list("vec4", "BUNDLE", BUNDLES.map((b) => [...b.mid, b.out])) + `
 // The noise lies in squares. Two of them, turned from each other, show none.
 const mat2 AWRY = mat2(0.82, 0.572, -0.572, 0.82);
 float mottle(vec2 p) { return 0.55 * noise(AWRY * p) + 0.45 * noise(p.yx * 1.83 * AWRY + 5.3); }
@@ -191,6 +199,9 @@ void reedsAt(inout vec4 c, float round_, float r, float n, float show) {
   float y = eye_.y + way_.y * r, up_ = abs(y), px = uPixel * r / F_;
   if (up_ > 2.5 || (y < -0.3 && show < 0.01)) return;
   float x = (round_ + uHead.x * 0.22 * ${f(EYE)} / r) * r, many = 15.0;
+  // To the sides of the bed there are none, however far they hang out.
+  if (x < -0.72 * r - 0.9 || x > -0.24 * r + 0.9) return;
+  float push = gustAt(vAt.x * uWide);
   // The bed has a ragged end toward the open water, and thins out.
   vec3 straw = mix(mix(vec3(0.17, 0.27, 0.07), vec3(0.6, 0.45, 0.17), max(uYear.y, uYear.z)), vec3(0.64, 0.55, 0.42), uYear.x);
   for (int j = -2; j < 3; j++) {
@@ -199,7 +210,7 @@ void reedsAt(inout vec4 c, float round_, float r, float n, float show) {
     float clump = noise(vec2(at * 1.1 + n * 0.37, 3.0 + n * 0.21)), in_ = smoothstep(-0.7, -0.5, at / r) * (1.0 - smoothstep(-0.42, -0.24, at / r)) * smoothstep(0.12, 0.5, clump);
     float tall = (0.75 + 1.1 * h * h + 0.55 * clump) * (0.4 + 0.6 * in_) * step(0.1 + 0.8 * k, in_) * (1.0 - 0.3 * uYear.x), t = up_ / max(tall, 0.01);
     if (t > 1.0 || tall < 0.4) continue;
-    float push = gustAt(vAt.x * uWide), sway = (h - 0.5) * 0.62 - uFall.w * push * 0.6 + (0.03 + 0.14 * push) * sin(inTime(1.1) + at * 3.0 + h * 5.0);
+    float sway = (h - 0.5) * 0.62 - uFall.w * push * 0.6 + (0.03 + 0.14 * push) * sin(inTime(1.1) + at * 3.0 + h * 5.0);
     float off = x - at - sway * t * t * tall * 0.6, side = k < 0.5 ? -1.0 : 1.0;
     float stem = abs(off) - 0.0075 * (1.0 - 0.5 * t);
     // The leaves leave the stem, rise and bend over.
@@ -237,8 +248,17 @@ vec4 brink(vec2 at) {
     // The rock: one goes along the way one looks until one is under it. Where that comes to the water it goes on upward, as
     // what is mirrored there is what stands beyond, the other way up.
     float from = max((eye_.y - 0.72) / -m, 2.2), to = min((eye_.y + 0.72) / -m, 13.0), was = 1.0, rl = from;
-    if (from < 11.0) for (int i = 0; i < 34; i++) {
-      float r = mix(from, to, (float(i) + 0.5) / 34.0), y = eye_.y + m * r;
+    // Only on the stretch of the way that goes by a back of the rock is there anything to look for.
+    float near_ = 1e3, past_ = 0.0;
+    if (from < 11.0) for (int i = 0; i < ${BACKS.length}; i++) {
+      vec4 b = BACK[i];
+      vec2 v = b.xy - eye_.xz;
+      float along_ = dot(v, way_.xz), out_ = 0.87 * max(b.z, b.w) + 0.35, aside_ = v.x * way_.z - v.y * way_.x, half_ = out_ * out_ - aside_ * aside_;
+      if (half_ > 0.0) { half_ = sqrt(half_); near_ = min(near_, along_ - half_); past_ = max(past_, along_ + half_); }
+    }
+    from = max(from, near_); to = min(to, past_); rl = from;
+    if (from < 11.0 && from < to) for (int i = 0; i < 22; i++) {
+      float r = mix(from, to, (float(i) + 0.5) / 22.0), y = eye_.y + m * r;
       vec3 w = y < 0.0 ? normalize(vec3(way_.x + rip * blown * 0.03, 0.0, way_.z)) : way_;
       float gap = abs(y) - rockOf((eye_ + w * r).xz);
       if (gap < 0.0) { rockR = mix(rl, r, was / (was - gap)); break; }
@@ -298,13 +318,17 @@ vec4 brink(vec2 at) {
     }
   }
   // The pine: first its mirror image, then what lies on the water and the rock, and then itself.
-  if (round_ > -0.42 && round_ < 0.56) for (int i = 0; i < ${2 * RODS.length}; i++) {
-    bool up_ = i >= ${RODS.length};
-    if (i == ${RODS.length}) {
+  if (round_ > -0.42 && round_ < 0.56) for (int j = 0; j < ${2 * BUNDLES.length}; j++) {
+    bool up_ = j >= ${BUNDLES.length};
+    if (j == ${BUNDLES.length}) {
       c = c * (1.0 - pads.a) + pads;
       if (rockY > 0.0) c = vec4(rock_, 1.0);
     }
-    int n = up_ ? i - ${RODS.length} : i;
+    int g = up_ ? j - ${BUNDLES.length} : j;
+    vec3 past = cross(BUNDLE[g].xyz * vec3(1.0, up_ ? 1.0 : -1.0, 1.0) - eye_, way_);
+    float ball = BUNDLE[g].w + (up_ ? 0.0 : 0.1 * blown);
+    if (dot(past, past) > ball * ball * dot(way_, way_)) continue;
+    for (int n = g == 0 ? 0 : 1 + 3 * g; n < 4 + 3 * g; n++) {
     vec4 A = ROD_A[n], B = ROD_B[n];
     vec3 fold = vec3(1.0, up_ ? 1.0 : -1.0, 1.0), way = up_ ? way_ : vec3(way_.x + rip * blown * 0.016, way_.y, way_.z);
     vec4 hit = rodAt(way, A.xyz * fold, B.xyz * fold, vec2(A.w, B.w));
@@ -324,9 +348,13 @@ vec4 brink(vec2 at) {
     ink += glow_ * (0.35 + 0.65 * fibre) * smoothstep(0.35, 0.95, dot(U * sign(w), lamp_) * abs(w));
     ink = mix(ink, mix(mix(white, top * 1.15, 0.55), white, clamp(1.5 * direct, 0.0, 1.0)), uYear.x * smoothstep(0.35, 0.6, N.y + 0.3 * (fibre - 0.5)));
     lay(c, night_(ink) * (up_ ? 1.0 : 0.75), clamp(0.5 - hit.y / px, 0.0, 1.0) * (up_ ? 1.0 : show * 0.9));
+    }
   }
-  // Far to the sides there is only rock.
-  else if (rockY > 0.0) c = vec4(rock_, 1.0);
+  // Far to the sides there is nothing of the pine.
+  else {
+    c = c * (1.0 - pads.a) + pads;
+    if (rockY > 0.0) c = vec4(rock_, 1.0);
+  }
   return c;
 }
 `;

@@ -95,6 +95,20 @@ export const oneAtATime = () => serial;
 const preparing = () => serial && !clear();
 /** If nothing may be drawn now, as a program is being prepared or is about to be. */
 export const holding = () => serial && (performance.now() < hushed || !clear());
+/** Which scenes may be asked for. Nothing is while a program is being prepared, but a frame that is on its way by then goes on with those
+ *  it has: the first asking for a new scene in the middle of a frame starts one, and all that came after it in that frame was
+ *  once left out, so the picture stood without it until the new program was done. */
+export class Asked {
+  #had = new Set<string>();
+  /** If a frame is on its way. */
+  drawing = false;
+  may(scene: string, held: boolean): boolean { return !held || (this.drawing && this.#had.has(scene)); }
+  /** Notes if the scene can be drawn with. */
+  was(scene: string, ready: boolean): boolean {
+    if (ready) this.#had.add(scene); else this.#had.delete(scene);
+    return ready;
+  }
+}
 /** Call after drawing outside of a Loop. */
 export const drew = () => { painted = performance.now(); };
 /** If making something new now would be seen as a pause in a picture that moves. */
