@@ -121,11 +121,12 @@ vec3 glow(float a) {
   c = mix(c, mix(uNight, uDusk, 0.12) * 0.46, smoothstep(-14.0, -6.5, a));
   c = mix(c, mix(uNight, uDusk, 0.62) * vec3(0.86, 0.62, 0.66), smoothstep(-7.5, -3.0, a));
   c = mix(c, uDusk * vec3(1.22, 0.74, 0.46), smoothstep(-3.6, -0.6, a));
-  c = mix(c, mix(uDusk, uDay, 0.7) * vec3(0.84, 0.70, 0.50), smoothstep(-0.4, 4.0, a));
-  c = mix(c, mix(uDusk, uDay, 0.9) * vec3(0.62, 0.57, 0.46), smoothstep(3.0, 9.0, a));
-  c = mix(c, high() * vec3(0.95, 0.66, 0.52), smoothstep(8.0, 20.0, a));
-  c = mix(c, high() * vec3(0.42, 0.56, 0.60), smoothstep(16.0, 34.0, a));
-  return mix(c, high() * vec3(0.30, 0.50, 0.62), smoothstep(32.0, 60.0, a));
+  c = mix(c, mix(uDusk, uDay, 0.7) * vec3(1.02, 0.80, 0.50), smoothstep(-0.6, 3.6, a));
+  // From gold to blue by way of a pale haze, as over a real horizon. Straight across is olive.
+  c = mix(c, mix(uDay, high(), 0.30) * vec3(0.90, 0.82, 0.76), smoothstep(3.0, 8.5, a));
+  c = mix(c, high() * vec3(1.20, 0.86, 0.74), smoothstep(7.0, 14.5, a));
+  c = mix(c, high() * vec3(0.38, 0.55, 0.63), smoothstep(12.0, 30.0, a));
+  return mix(c, high() * vec3(0.24, 0.42, 0.53), smoothstep(28.0, 60.0, a));
 }
 // How far a day is from the picked one. On the ring the year has no ends.
 float away(float day) {
@@ -169,7 +170,7 @@ void main() {
     float round_ = min(3.0, size.x * 0.22);
     float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - round_;
     float in_ = 1.0 - smoothstep(-0.6, 0.6, edge);
-    vec3 low = mix(uSurface, uDark > 0.5 ? spark(ca) : noon(ca), uDark > 0.5 ? 0.13 + 0.09 * smoothstep(-6.0, 6.0, ca) : 0.16);
+    vec3 low = uDark > 0.5 ? mix(uSurface, glow(ca), 0.34) + uNight * 0.05 : mix(uSurface, noon(ca), 0.16); // the same sky as on the ring, at dusk's strength
     vec3 cc = mix(low, uDark > 0.5 ? spark(ca) : noon(ca), fill);
     if (uDark > 0.5) {
       // A window: the more there is in it, the brighter the lamp inside.
@@ -198,7 +199,9 @@ void main() {
   if (uDark > 0.5) {
     c *= mix(0.55 + 0.6 * face, 1.0, vFlat);
     c += mix(uNight, spark(a), smoothstep(-8.0, 4.0, a)) * air * 0.8;
-    c += mix(uDay, uDusk, 0.25) * min(sunlit, 2.6) * (0.06 + 0.09 * exp(-near_ * 0.07) * uPickedOn);
+    // Less where it is bright already, or a low winter noon burns out to white.
+    float room = 1.0 - 0.7 * smoothstep(0.35, 1.0, max(c.r, max(c.g, c.b)));
+    c += mix(uDay, uDusk, 0.25) * min(sunlit, 2.6) * (0.06 + 0.09 * exp(-near_ * 0.07) * uPickedOn) * room;
   } else c = mix(c, spark(a), air * 0.5);
 
   // The picked day carries that light around.
@@ -352,7 +355,10 @@ void main() {
     vec2 way = vec2(cos(slow), sin(slow));
     float rays = fbm(way * 4.5 + t * 0.02) * 0.65 + noise(way * 15.0 - t * 0.04 + r * 1.5) * 0.35;
     float lick = noise(vec2(ang * 40.0, r * 30.0 - t * 1.2)) * 0.5 + noise(way * 9.0 + vec2(r * 9.0 - t * 0.5)) * 0.5;
-    corona = exp(-out_ * 26.0) * (0.35 + 0.65 * lick) + exp(-out_ * 5.5) * 0.6 * rays * rays + exp(-out_ * 2.2) * 0.045;
+    // Streamers: wide at the foot, drawn out thin, with dark between them.
+    float comb = noise(way * 34.0 + t * 0.03) * 0.5 + noise(way * 71.0 - t * 0.02) * 0.5;
+    float stream = pow(smoothstep(0.22, 0.86, rays), 1.7) * (0.55 + 0.9 * comb);
+    corona = exp(-out_ * 26.0) * (0.35 + 0.65 * lick) + exp(-out_ * 6.0) * 0.75 * stream + exp(-out_ * 11.0) * 0.16;
     float flash;
     flame = prominence(ang, h, t, 0.0) + prominence(ang, h, t, 1.0) + prominence(ang, h, t, 2.0) * 0.8 + eruption(ang, h, t, flash);
     corona += flash * exp(-h * 9.0) * 1.5;
@@ -362,11 +368,11 @@ void main() {
   if (uDark > 0.5) {
     vec3 body = mix(uDusk * vec3(0.95, 0.36, 0.12), mix(uDusk, uDay, 0.5) * vec3(1.14, 0.88, 0.48), smoothstep(0.0, 0.55, heat));
     body = mix(body, mix(uDay, vec3(1.0), 0.4) * 1.1, smoothstep(0.45, 1.0, heat)) * max(1.0, uLit) * dim;
-    vec3 air = mix(uDay, uDusk, smoothstep(0.0, 0.45, out_)) * corona;
+    vec3 air = mix(mix(uDay, uDusk, smoothstep(0.0, 0.16, out_) * 0.75), mix(uNight, uDusk, 0.45), smoothstep(0.10, 0.42, out_)) * corona;
     air += mix(uDusk * vec3(1.2, 0.45, 0.22), mix(uDusk, uDay, 0.7), smoothstep(0.6, 1.6, flame)) * flame * 1.4;
     oColour = vec4(mix(air, body, disc), disc) * on;
   } else {
-    vec3 paint = mix(mix(uDusk, vec3(1.0, 0.45, 0.12), 0.5), vec3(1.0, 0.80, 0.34), heat) * mix(0.75, 1.0, dim);
+    vec3 paint = mix(mix(uDusk, vec3(1.0, 0.45, 0.12), 0.5), vec3(1.0, 0.83, 0.38), smoothstep(0.08, 0.86, heat)) * mix(0.75, 1.0, dim);
     float glow = min(1.0, corona * 0.7 + flame * 0.8), al = max(disc, glow) * on;
     vec3 air = mix(vec3(1.0, 0.66, 0.28), vec3(0.95, 0.38, 0.14), min(1.0, flame * 1.5));
     oColour = vec4(mix(air, paint, disc) * al, al);
@@ -374,19 +380,23 @@ void main() {
 }`;
 
 // The ray from the sun to the noon of the picked day.
-const RAY_V = `${PLACE} uniform float uPicked; out vec2 vAt;
+const RAY_V = `${PLACE} uniform float uPicked; out vec2 vAt; out vec3 vSeen;
+vec3 seen(vec3 w) { vec3 d = w - uEye; float z = dot(d, uForward); return vec3(vec2(dot(d, uRight), dot(d, uUp)) / z * 5.4 / ${SUN}, z); }
 void main() {
   vAt = vec2(gl_VertexID >> 1, float(gl_VertexID & 1) * 2.0 - 1.0);
-  vec3 w; vec4 a = place(uPicked, 720.0, ${(RING - TUBE - SUN * 0.9).toFixed(3)}, w), b = place(uPicked, 720.0, 0.0, w);
+  vec3 w; vec4 a = place(uPicked, 720.0, ${(RING - TUBE - SUN * 0.9).toFixed(3)}, w); vec3 from = seen(w);
+  vec4 b = place(uPicked, 720.0, 0.0, w); vSeen = mix(from, seen(w), vAt.x);
   vec2 shape = vec2(uLens.y / uLens.x, 1.0), along = (b.xy - a.xy) * shape;
   gl_Position = mix(a, b, vAt.x);
   gl_Position.xy += normalize(vec2(-along.y, along.x) + 1e-6) / shape * vAt.y * 0.07 * uLens.y / 3.2;
 }`;
-const RAY_F = `${INKS} in vec2 vAt; uniform float uBeat, uPickedOn, uMorph; out vec4 oColour;
+const RAY_F = `${INKS} in vec2 vAt; in vec3 vSeen; uniform float uBeat, uPickedOn, uMorph; out vec4 oColour;
 void main() {
   float across = 0.5 * exp(-vAt.y * vAt.y * 6.0) + exp(-vAt.y * vAt.y * 160.0);
   float beat = exp(-pow((vAt.x - mod(uBeat, 4.5) * 6.0) * 2.2, 2.0));
   float light = across * (1.0 - vAt.y * vAt.y) * (1.0 - 0.45 * vAt.x) * (0.75 + 1.2 * beat) * uPickedOn * max(0.0, 1.0 - uMorph * 5.0);
+  // On its way to a day on the far side it starts behind the sun.
+  if (vSeen.z > 5.4) light *= smoothstep(0.97, 1.12, length(vSeen.xy));
   oColour = vec4(mix(uDay, vec3(1.0), 0.35) * light, (1.0 - uDark) * light * 0.5);
 }`;
 
@@ -426,7 +436,7 @@ void main() {
 const FINISH_F = `${NOISE} in vec2 vAt; uniform sampler2D uScene, uNear, uWideGlow; uniform float uBloom, uTime; out vec4 oColour;
 void main() {
   vec4 c = texture(uScene, vAt);
-  vec3 b = texture(uNear, vAt).rgb * 0.55 + texture(uWideGlow, vAt).rgb * 0.75;
+  vec3 b = texture(uNear, vAt).rgb * 0.6 + texture(uWideGlow, vAt).rgb * 0.46;
   vec2 e = smoothstep(vec2(0.0), vec2(0.07), vAt) * smoothstep(vec2(0.0), vec2(0.07), 1.0 - vAt);
   vec3 rgb = c.rgb + b * uBloom * e.x * e.y;
   rgb = mix(rgb, 1.0 - exp(-rgb * 1.35), 0.45 * step(0.001, uBloom));
