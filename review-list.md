@@ -83,6 +83,14 @@ After his review on 23 December (branch campfire, on the preview the same day). 
 4. Kiruna, 22 June, 17:10: the fallen pine is rebuilt, and the rocks are dry down to a thin wet edge, where the water laps.
 Speed in Firefox at 3440x1400: first picture 10.3 to 10.6 s, against 9.9 to 10.0 for the preview before.
 
+Everything in one place (on the preview since the evening of 23 December, branch all-together). It adds the camera (claude/look-around-camera), the true sun (PR 32), the black hole (PR 31) and the brighter northern lights. Look at, in this order:
+1. The front page: hold the sun for two seconds, or tap it twice. The page falls into a black hole and comes back.
+2. The day view in Quito, over a whole day: the sun and the moon stand as high as they do out of doors, and the camera tilts up after them.
+3. The day view in Stockholm, 21 June, 13:00: only sky is seen for about five hours round midday. For him to judge.
+4. Kiruna, the Northern lights button: a calm night can be seen now, and the button gives a show.
+Zooming in and looking round (docs/look-around-plan.md) are in the code, but have no button before session 2 has made the controls.
+Speed in Firefox at 3440x1400: first picture 10.5 s, against 10.0 to 10.8 for the preview before. Ordinary frames cost the same or less. The camp zoomed in 8 times costs a fifth more than not zoomed.
+
 Queued, not to be started until Christoffer says so:
 - The fog. It looks like one flat layer over the picture, hardly changes and has little depth (seen in Kiruna, 22 December, 11:38). It should lie between things: thick in the distance and thin close by, in banks that drift, thin out and close again, round the trees and over the water, and take the light of the sun, the moon and the camp fire. The horizon shows through it now as a straight line. Best after the closer shore, which gives it trees to lie among.
 - Snow and rain that follow the real weather, hour by hour, from real data and not only from this moment. Snow builds up while it falls, stays while it is cold, and thaws and slides off the trees when it is mild, gradually over the day. What fell the day before still lies there. Rain leaves things wet and dries up. Today the picture uses only the weather of this moment, for all of today and a day or so round it, and fades to made-up weather four days off. The clouds of the coming 24 hours are fetched, but the day view does not use them. Nothing is fetched of what has been. The first step is to fetch the days round today hour by hour, and to let the time one slides to decide which hour is shown.
@@ -119,7 +127,6 @@ Before any of it goes live:
 
 ## Decide later: old work that is not on the preview
 
-- Black hole easter egg (branch claude/frosty-gagarin-eb5078)
 - The lake's dock with values on the handles (claude/zealous-mcclintock-0cce0f)
 - Northern lights and clouds as one sky (claude/day-view-smooth-a5c70b)
 - Time control sketches, not saved in git (worktrees eloquent-wozniak-a1f85a and frosty-jackson-339cab)
