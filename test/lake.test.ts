@@ -37,7 +37,7 @@ const $ = (id: string) => {
 class Lake extends Fake {
   weather: unknown = null;
   sight = { seen: false, dark: false, needs: 5, kp: 2, above: false, facing: "north" };
-  minute = 720; playing = false; kp = "live"; sunSpot = null;
+  minute = 720; playing = false; kp = "live"; sunSpot = null; heading = 1;
   get date() { return this.getAttribute("date") ?? "2026-12-22"; }
   set date(v: string) { this.setAttribute("date", v); }
   get day() { return Date.parse(this.date) / 864e5; }
@@ -55,7 +55,11 @@ vi.stubGlobal("addEventListener", () => {});
 let frames: ((now: number) => void)[] = [];
 vi.stubGlobal("requestAnimationFrame", (f: (now: number) => void) => frames.push(f));
 vi.stubGlobal("cancelAnimationFrame", (n: number) => void (frames[n - 1] = () => {}));
-for (const name of ["ResizeObserver", "IntersectionObserver"]) vi.stubGlobal(name, class { observe() {} unobserve() {} disconnect() {} });
+let sights: ((all: { isIntersecting: boolean }[]) => void)[] = [];
+for (const name of ["ResizeObserver", "IntersectionObserver"]) vi.stubGlobal(name, class {
+  constructor(tell: (typeof sights)[number]) { if (name === "IntersectionObserver") sights.push(tell); }
+  observe() {} unobserve() {} disconnect() {}
+});
 vi.stubGlobal("MutationObserver", class {
   constructor(private tell: () => void) {}
   observe(el: Fake, o: { attributeFilter: string[] }) { for (const name of o.attributeFilter) watched.push({ el, name, tell: () => queueMicrotask(this.tell) }); }
@@ -130,4 +134,23 @@ test("the button for the northern lights gives a show in the far north too, and 
   expect(stormToShow(7, 5)).toBe("");
   expect(stormToShow(4, 8.5)).toBe("9");
   expect(stormToShow(9, 8.5)).toBe("");
+});
+
+test("the sun follows the hand that pulls it, whichever way it goes there", () => {
+  for (const heading of [1, -1]) for (const side of [1, -1]) {
+    frames = [];
+    sights = [];
+    const { el } = setUp(), held: number[] = [], knob = $("sun-hold").querySelector("b");
+    Object.assign(el, { heading, hold: (m?: number) => { if (m !== undefined) held.push(m); } });
+    const point = (type: string, clientX: number) => knob.dispatchEvent(Object.assign(new Event(type), { button: 0, pointerId: 1, clientX }));
+    const from = performance.now(), clock = vi.spyOn(performance, "now").mockReturnValue(from);
+    sights.forEach((tell) => tell([{ isIntersecting: true }]));
+    point("pointerdown", 500);
+    point("pointermove", 500 + side * 200);
+    clock.mockReturnValue(from + 100);
+    frames.splice(0).forEach((f) => f(from + 100));
+    clock.mockRestore();
+    point("pointerup", 500 + side * 200);
+    expect(Math.sign(held[0]! - 720), `pulled ${side} where it goes ${heading}`).toBe(side * heading);
+  }
 });

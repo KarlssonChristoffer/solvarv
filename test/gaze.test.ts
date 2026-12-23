@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { legs } from "../demo/trip";
 import { Gaze } from "../src/gaze";
-import { summerTime } from "../src/sun";
+import { summerTime, sunAzimuth } from "../src/sun";
 
 // The day view itself, without a page round it: only its clock is run, 60 times a second, and the way it looks is read
 // from what it tells the shader. So what is tested is what the picture does and not how it is worked out.
@@ -251,4 +251,15 @@ test("northern lights behind a closed cover of clouds are not looked for, and ar
   run(8);
   expect(inner.moon().turned).toBe(0);
   expect(apart(facing(), 0)).toBeLessThan(1);
+});
+
+test("the sun is said to go the way it goes round the horizon, also just south of the equator", () => {
+  const cases = { Quito: [-0.18, -78.47, "2026-12-23", 1], "Quito in June": [-0.18, -78.47, "2026-06-21", -1], Bogota: [4.71, -74.07, "2026-06-21", -1], Stockholm: [59.33, 18.07, "2026-06-21", 1], Sydney: [-33.87, 151.21, "2026-12-23", -1] } as const;
+  for (const [name, [lat, lon, date, way]] of Object.entries(cases)) {
+    const noon = Date.parse(`${date}T12:00Z`) - (lon / 360) * 86_400_000, turned = sunAzimuth(noon + 1_800_000, lat, lon) - sunAzimuth(noon - 1_800_000, lat, lon);
+    expect(Math.sign(((turned + 540) % 360) - 180), name).toBe(way);
+    const { el, run } = view(date, 720, { lat: String(lat), lon: String(lon) });
+    run(1);
+    expect(el.heading, name).toBe(way);
+  }
 });

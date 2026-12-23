@@ -489,6 +489,14 @@ export class SolvarvDay extends SolvarvPicture {
     return { ...this.#seen(x, 1 - sunUpAt(up)), altitude: up, lean: this.#leaning };
   }
 
+  /** Which way the sun crosses the sky at this place on this day, 1 to the right and -1 to the left, or the moon while the
+   *  picture is turned to it. In the tropics that changes over the year: it goes to the right where it passes to the south. */
+  get heading(): 1 | -1 {
+    if (Number.isNaN(this.#minute) || Number.isNaN(this.#day)) return this.lat < 0 ? -1 : 1;
+    const { declination } = this.#over > 0.5 ? this.#moonAt() : this.#path();
+    return (this.lat * Math.PI) / 180 < declination ? -1 : 1;
+  }
+
   /** The moon as the picture has it: how high it stands in degrees, how far it is through its month
    *  from new moon, 0 to 1, and how much of it is lit, 0 to 1. `minute` is on the wall of the day on
    *  show and may run on past midnight; without it, the time on show. `x` and `y` are where it is in
@@ -730,11 +738,11 @@ export class SolvarvDay extends SolvarvPicture {
     super.ready();
     const scene = this.root.querySelector<HTMLElement>(".scene")!;
     if (this.touch) {
-      // The day is pulled along like a strip: a grab takes hold of the time on show wherever it lands,
+      // The day is pulled along like a strip, and the sun goes the way the hand does: a grab takes hold of the time on show wherever it lands,
       // and the time moves as far as the pointer does, a picture's width for DRAG minutes. Let go
       // while moving and it runs on a little and comes to rest. A finger has to move sideways a
       // little first, so a page scrolled by touch does not change the time.
-      let grip: { id: number; x: number; y: number; from: number; on: boolean; touch: boolean; trail: [number, number][] } | null = null;
+      let grip: { id: number; x: number; y: number; from: number; way: number; on: boolean; touch: boolean; trail: [number, number][] } | null = null;
       const minutes = (dx: number) => (dx / Math.max(1, scene.getBoundingClientRect().width)) * DRAG;
       const wrap = (m: number) => ((m % 1440) + 1440) % 1440;
       scene.addEventListener("pointerdown", (e) => {
@@ -743,7 +751,7 @@ export class SolvarvDay extends SolvarvPicture {
         this.#minute = this.#shown;
         this.#pace = 0;
         this.#hold(this.#shown);
-        grip = { id: e.pointerId, x: e.clientX, y: e.clientY, from: this.#shown, on: false, touch: e.pointerType !== "mouse", trail: [[e.timeStamp, e.clientX]] };
+        grip = { id: e.pointerId, x: e.clientX, y: e.clientY, from: this.#shown, way: this.heading, on: false, touch: e.pointerType !== "mouse", trail: [[e.timeStamp, e.clientX]] };
         scene.setPointerCapture?.(e.pointerId);
         scene.classList.add("held");
         this.#take();
@@ -763,13 +771,13 @@ export class SolvarvDay extends SolvarvPicture {
         }
         grip.trail.push([e.timeStamp, e.clientX]);
         while (grip.trail.length > 2 && e.timeStamp - grip.trail[0]![0] > 90) grip.trail.shift();
-        this.#hold(wrap(grip.from + minutes(dx)));
+        this.#hold(wrap(grip.from + grip.way * minutes(dx)));
       });
       const release = (thrown: boolean) => {
         if (grip?.on && thrown && !still()) {
           const [t0, x0] = grip.trail[0]!, [t1, x1] = grip.trail[grip.trail.length - 1]!;
           // How fast it moved just before it was let go, in minutes a second, and it runs on a quarter of a second of that.
-          const speed = t1 - t0 > 10 && performance.now() - t1 < 80 ? minutes(x1 - x0) / ((t1 - t0) / 1000) : 0;
+          const speed = t1 - t0 > 10 && performance.now() - t1 < 80 ? (grip.way * minutes(x1 - x0)) / ((t1 - t0) / 1000) : 0;
           if (Math.abs(speed) > 20) this.#hold(wrap((this.#held ?? this.#shown) + Math.max(-90, Math.min(90, speed * 0.25))));
         }
         grip = null;

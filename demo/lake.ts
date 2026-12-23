@@ -493,8 +493,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       pull.classList.toggle("back", dx < 0);
       pull.style.opacity = far ? "1" : "0";
     };
-    let grip: { id: number; x: number; steady: number; at: number } | null = null;
-    const take = (e: PointerEvent, steady: number) => {
+    let grip: { id: number; x: number; way: number; steady: number; at: number } | null = null;
+    const take = (e: PointerEvent, side: number) => {
       if (e.button || el.minute === null) return;
       e.preventDefault();
       closePick();
@@ -502,8 +502,11 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       el.hold(undefined, true);
       moved = true;
       sunAt = el.minute;
+      // The sun goes the way it is pulled. Which way is later depends on the place and the season, and stays the same
+      // for as long as it is held.
+      const way = el.heading, steady = side * way;
       sunPace = steady;
-      grip = { id: e.pointerId, x: e.clientX, steady, at: performance.now() };
+      grip = { id: e.pointerId, x: e.clientX, way, steady, at: performance.now() };
       try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* A pointer the page made up cannot be captured. */ }
       hold.classList.add("held");
       lake.classList.add("sun-used");
@@ -523,10 +526,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     knob.addEventListener("pointermove", (e) => {
       if (!grip || e.pointerId !== grip.id || grip.steady) return;
       const dx = e.clientX - grip.x;
-      // North of the equator the sun crosses the sky to the right, so there the right is later;
-      // south of it, where it crosses to the left, the left is.
       drawn(dx);
-      sunPace = pace(dx) * (o.place().lat < 0 ? -1 : 1);
+      sunPace = pace(dx) * grip.way;
     });
     const [back, on] = [...hold.querySelectorAll("i")] as HTMLElement[];
     back!.addEventListener("pointerdown", (e) => take(e, -110));
