@@ -157,6 +157,12 @@
 
           <div class="sun-hold" id="sun-hold" aria-hidden="true"><i>‹</i><b></b><i>›</i><u></u><span id="sun-time"></span><em id="sun-hint">Hold the sun and pull to a side</em></div>
 
+          <div class="look" id="look" hidden>
+            <div class="look-view" id="look-view" tabindex="0" role="application" aria-label="Looking around. Arrow keys turn and look up and down, plus and minus zoom, Escape is done."></div>
+            <p class="look-name" id="look-name" aria-live="polite" hidden></p>
+            <div class="look-bar"><p id="look-way" aria-live="polite"></p><button type="button" id="look-done">Done</button></div>
+          </div>
+
           <div class="lake-acts">
             <div class="row" id="row" role="group" aria-label="Go to">
               <span aria-hidden="true">Go to</span>
@@ -166,6 +172,7 @@
               <button type="button" data-to="short" aria-pressed="false"><span>Shortest<span class="roomy"> day</span></span></button>
             </div>
             <div class="row">
+              <button type="button" id="b-look">Look around</button>
               <button type="button" id="b-day"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.4 8z" /></svg><span>Play<span class="roomy"> the day</span></span></button>
               <button type="button" class="strong" data-get="day" data-title="A day over a lake" data-note="The sun is real, and so is where the northern lights stand in a storm of that strength. Their shapes, the clouds, the rain and the snow are made up, unless you write live: then today has the clouds, the rain, the wind and the storm that are there now.">Get code</button>
             </div>

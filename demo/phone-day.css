@@ -19,7 +19,7 @@
   .lake-head .lights.news { display: block; }
   .lake-head .fold-toggle { padding: 0; color: #fff; font-size: 14px; pointer-events: auto; }
   /* What just happened is said right above the rows, where the thumb asked for it. */
-  .lake-head .note { position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--foot) + 104px); max-width: none; padding: 10px 14px; border-radius: 16px; background: #10111d; font-size: 14px; }
+  .lake-head .note { position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--foot) + 154px); max-width: none; padding: 10px 14px; border-radius: 16px; background: #10111d; font-size: 14px; }
 
   /* The days: back, play and on, a third of the row each. The arrows are the headline's, the play button is below. */
   .day-steps { position: absolute; left: var(--side); right: var(--side); bottom: var(--foot); display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
@@ -32,11 +32,15 @@
   .lake-acts { display: block; }
   .lake-acts .row { position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--foot) + 50px); flex-wrap: nowrap; }
   .lake-acts .row > span { display: none; }
-  .lake-acts button { justify-content: center; height: 44px; padding: 0 6px; border-radius: 22px; font-size: 14px; }
+  .look-bar { left: var(--side); right: var(--side); bottom: var(--foot); }
+  .lake-acts button, .look-bar button { justify-content: center; height: 44px; padding: 0 6px; border-radius: 22px; font-size: 14px; }
   .lake-acts .row [data-to] { flex: 1 1 auto; }
   .lake-acts .cap { text-transform: capitalize; }
   .lake-acts .row:last-child { position: static; }
   #b-day { position: absolute; bottom: var(--foot); left: calc(var(--side) + (100% - 2 * var(--side) - 12px) / 3 + 6px); width: calc((100% - 2 * var(--side) - 12px) / 3); }
+  /* Over the row of places, at the right, where no words are. */
+  #b-look { position: absolute; right: var(--side); bottom: calc(var(--foot) + 100px); padding: 0 16px; }
+  .look-bar button { padding: 0 22px; }
   .lake-acts [data-get] { position: absolute; top: 10px; right: 10px; padding: 0 16px; }
 
   /* A word's choices come up from the foot of the picture, over the rows. The search for a place stays under
