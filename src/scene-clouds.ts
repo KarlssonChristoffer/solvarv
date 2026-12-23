@@ -80,11 +80,12 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   // The way to the light from here. By day the sun is high whatever its place in the picture, so
   // the light falls from above and leans to its side. Low, it shines from the side. By night it is
   // the moon, or the sky straight up.
-  vec2 ray = (sun - p) * vec2(uWide, 1.0), moonray = (uLuna.xy - p) * vec2(uWide, 1.0);
+  // From straight behind us it comes from neither side: see sideOf.
+  vec2 off_ = vec2(sun.x - p.x, uLuna.x - p.x) * uWide, ray = vec2(sideOf(off_.x), sun.y - p.y), moonray = vec2(sideOf(off_.y), uLuna.y - p.y);
   // Straight over a sun that is some way up, the way to it and the lean upward cancel. There the
   // light is left short instead of stretched to full length, so it falls flat on the clouds: at
   // full length it would turn from one side to the other in a thin strip, a line up from the sun.
-  vec2 sunward = normalize(ray + vec2(0.0, 1e-3)) + vec2(0.0, 0.3 + 1.5 * smoothstep(2.0, 35.0, a));
+  vec2 sunward = (ray + vec2(0.0, 1e-3)) / (length(ray + vec2(0.0, 1e-3)) + 0.5 * smoothstep(2.2, 3.2, abs(off_.x))) + vec2(0.0, 0.3 + 1.5 * smoothstep(2.0, 35.0, a));
   sunward /= sqrt(dot(sunward, sunward) + 0.12);
   // How much light the moon gives: none by day and none from under the horizon.
   float moonlit = uLuna.z * (1.0 - day) * smoothstep(SHORE - 0.01, SHORE + 0.05, uLuna.y);
@@ -116,7 +117,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   float hi = smoothstep(-9.5, 0.5, late), dusk_ = golden * thin;
   // Drops throw most light on the way it was going. So what comes through a cloud is strongest close
   // round the lamp, and fades away from it. These are the sun's and the moon's before any is lost.
-  float dSun = length(ray), dMoon = length(vec3(moonray, 0.115 * thin)); // not at its strongest on the moon's own face
+  float dSun = length(vec2(off_.x, ray.y)), dMoon = length(vec3(off_.y, moonray.y, 0.115 * thin)); // not at its strongest on the moon's own face
   vec3 through = mix(beam, vec3(1.0, 0.97, 0.9), 0.35 * side) * (exp(-dSun * 9.0) * 0.55 + exp(-dSun * 2.6) * mix(0.45, 0.55, veil)) * smoothstep(-6.0, 1.0, a);
   vec3 silver = (uNight * 0.45 + vec3(0.38, 0.41, 0.46)) * moonlit;
   through += silver * (exp(-dMoon * mix(8.0, 5.5, veil)) * mix(2.1, 1.1, veil) + exp(-dMoon * 3.3) * mix(1.15, 0.9, veil)) * (1.0 + veil);

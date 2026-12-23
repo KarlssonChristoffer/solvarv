@@ -137,5 +137,9 @@ Before any of it goes live:
 - **The black hole forms inside the ring.** Hold the sun on the front page. The sun's light reddens and goes out from the
   middle, what is behind bends round the hole, and the near side of the ring passes in front of it.
 - **The light around the hole stays lit on the way back.** It used to go out for half a second before the ring returned.
+- **The light on the clouds no longer flips.** Kiruna, 23 December, drag from 23:30 to 23:45: the moon passes straight behind you there.
+  The same for the trees and the camp with the sun behind you.
+- **The rocks and the log to the west.** One shelf of rock that you stand on, with one edge to the lake, two boulders that stand
+  clear of the water, and the old pine, now snapped and hollow, lying on the rock. Look west in summer, by moonlight and in winter.
 - **The sun follows your hand.** Day view, Quito: pull the sun to the right and it goes to the right.
 - **Phone width: touching the sun no longer breaks the page.** Only the built site had this fault, not the preview.

@@ -370,7 +370,7 @@ void main() {
   if (thing) facing = 0.05 + 0.95 * mix(facing, band(facing, 3.0), 0.25);
   vec4 c = vec4(0.0);
   if (thing) {
-    float side = 0.5 + 0.5 * n.y, sunny = max(dot(n, normalize(vec3((sun.x - vAt.x) * uWide, max(sin(radians(a)), 0.0), 0.7))), 0.0);
+    float side = 0.5 + 0.5 * n.y, sunny = max(dot(n, normalize(vec3(sideOf((sun.x - vAt.x) * uWide), max(sin(radians(a)), 0.0), 0.7))), 0.0);
     vec3 eyeward = normalize(eye - at), shine = pow(max(dot(reflect(-toLamp, n), eyeward), 0.0), 18.0) * sheen * flame;
     vec3 ink = stuff * (amb * (0.35 + 0.65 * side) * (0.55 + 0.45 * smoothstep(0.0, 0.5, at.y)) + key * (0.1 + 0.6 * sunny))
       + soft(stuff * flame * vec3(1.0, 1.05, 1.15) * reach(far_) * facing * open_ * 1.25 + shine * open_ + glow);
@@ -620,7 +620,7 @@ void main() {
   hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   vec3 flame = hearth();
-  float toSun = clamp((sun.x - vAt.x) * uWide * 3.0, -1.0, 1.0), lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
+  float toSun = clamp(sideOf((sun.x - vAt.x) * uWide) * 3.0, -1.0, 1.0), lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
   // The wind is asked for by where they stand, or they would sway as the head moves.
   float gust = bent(X0 + asideOf(0.1) - uLook, 0.4);
   vec4 c = vec4(0.0);

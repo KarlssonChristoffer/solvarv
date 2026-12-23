@@ -1,5 +1,5 @@
-/** The shore to the west-south-west, at one's feet: a shelf of bare granite that slopes into the lake, an old pine that has
- *  fallen from it and lies silver grey with its top in the water, water lilies in its lee and a bed of reeds beyond.
+/** The shore to the west-south-west, at one's feet: a shelf of bare granite that goes down into the lake, an old pine that
+ *  snapped and lies silver grey and hollow with its top in the water, water lilies in its lee and a bed of reeds beyond.
  *
  *  All of it is worked out in metres round the one who stands there, eye 1.7 m over the water, and seen from there: a
  *  place r metres away and h metres up is F * (h - eye) / r picture heights over the horizon. So what is near slides past
@@ -12,20 +12,21 @@ export const BRINK_REACH = 0.15, BRINK_TOP = 0.085;
 /** Picture heights to a radian round, and the height of the eye in metres. */
 export const F = 6.4 / (2 * Math.PI), EYE = 1.7;
 
-/** The rock, as smooth backs that the ice has worn: to the right and straight ahead of one, half as wide that way and that way,
- *  and how high. It goes on down under the water. From the nearest. */
+/** The rock, as backs that the ice has worn: to the right and straight ahead of one, half as wide that way and that way, and how
+ *  high. The first two are one shelf, which one stands on, with one edge toward the lake. The others stand by themselves, with
+ *  open water round them. Their sides go down steeply into the water, so that it is plain where the rock ends. */
 export const BACKS = [
-  [1.55, 4.1, 3.1, 1.75, 0.5],
-  [3.6, 5.9, 2.6, 1.5, 0.62],
-  [-1.15, 5.15, 1.25, 0.7, 0.2],
-  [1.1, 6.7, 1.3, 0.6, 0.26],
-  [5.4, 8.4, 2.3, 1.1, 0.4],
-  [-2.9, 9.2, 0.9, 0.55, 0.24],
+  [1.35, 3.75, 2.8, 2.15, 0.46],
+  [3.9, 5.9, 2.6, 1.8, 0.62],
+  [-2.0, 5.75, 0.8, 0.42, 0.27],
+  [-0.62, 6.5, 0.4, 0.26, 0.2],
+  [5.9, 8.3, 2.3, 1.1, 0.42],
+  [-2.9, 9.2, 0.8, 0.5, 0.28],
 ];
 type P3 = [number, number, number];
-/** The fallen pine: where its root, its bends and its top are, to the right, up and ahead, and how thick it is there. */
+/** The fallen pine: where its broken foot, its bends and its top are, to the right, up and ahead, and how thick it is there. */
 export const FALLEN: { at: P3; thick: number }[] = [
-  { at: [2.35, 0.72, 5.75], thick: 0.19 },
+  { at: [2.35, 0.69, 5.75], thick: 0.19 },
   { at: [0.5, 0.62, 7.2], thick: 0.155 },
   { at: [-1.5, 0.36, 8.7], thick: 0.115 },
   { at: [-3.5, -0.12, 10.1], thick: 0.055 },
@@ -46,22 +47,9 @@ export const BOUGHS: [number, P3[], number][] = [
   [0.6, [[-0.06, 0.05, -0.16], [-0.24, -0.02, -0.4], [-0.5, -0.12, -0.56], [-0.78, -0.4, -0.66]], 0.022],
   [0.7, [[-0.14, 0.13, 0.05], [-0.42, 0.27, 0.12], [-0.72, 0.33, 0.14], [-1.0, 0.5, 0.2]], 0.018],
 ];
-/** Its roots, torn up with it, in a wheel across the foot of the stem: which way each goes, in turns from straight up, how long
- *  it is in metres, how far it winds to the side on its way, and how thick it is. */
-export const ROOTS: [number, number, number, number][] = [
-  [0.02, 0.34, 0.5, 0.05], [0.09, 0.24, -0.6, 0.036], [0.15, 0.46, 0.4, 0.05], [0.21, 0.56, -0.3, 0.052], [0.27, 0.42, 0.5, 0.042], [0.36, 0.5, -0.4, 0.048], [0.44, 0.3, 0.4, 0.036],
-  [0.6, 0.34, -0.5, 0.04], [0.69, 0.6, 0.35, 0.052], [0.76, 0.44, -0.5, 0.042], [0.83, 0.5, 0.4, 0.048], [0.92, 0.3, 0.6, 0.038],
-];
-const rootsAt = (): [P3[], number][] => ROOTS.map(([turn, long, wind, thick]) => {
-  // Across the stem, which lies toward the left and away: up, and to the side. They creep out along the plate of earth they held, and bend back.
-  const on = (t: number, l: number, back: number): P3 => { const u = Math.cos(t * 2 * Math.PI) * l, v = Math.sin(t * 2 * Math.PI) * l; return [0.62 * v + 0.78 * back, u, 0.78 * v - 0.62 * back]; };
-  // Some lie flat on the plate, and some stand out from it, away from the stem.
-  const out = 0.1 + 0.3 * ((turn * 37) % 1);
-  return [[on(turn, long * 0.26, 0.3 * out), on(turn + wind * 0.02, long * 0.5, 0.62 * out), on(turn + wind * 0.07, long * 0.72, 0.85 * out), on(turn + wind * 0.14, long * 0.9, out), on(turn + wind * 0.24, long, 0.95 * out)], thick];
-});
 type Rod = { a: P3; b: P3; from: number; to: number };
 const plus = (a: P3, b: P3) => a.map((v, n) => v + b[n]!) as P3;
-/** A root or a bough from place to place, thinner all the way and never to a needle's point. */
+/** A bough from place to place, thinner all the way and never to a needle's point. */
 const chain = (at: P3, by: P3[], thick: number, end: number): Rod[] => by.map((b, i) => {
   const wide = (k: number) => thick * (1 - k) ** 0.8 + end * k;
   return { a: i ? plus(at, by[i - 1]!) : at, b: plus(at, b), from: wide(i / by.length), to: wide((i + 1) / by.length) };
@@ -75,11 +63,10 @@ const STEM: Rod[] = (() => {
   return Array.from({ length: many }, (_, i) => { const a = on(i / many), b = on((i + 1) / many); return { a: a.at, b: b.at, from: a.thick, to: b.thick }; });
 })();
 const FOOT = STEM[0]!.a;
-/** What lies close together, bundle by bundle: the stem with its flared foot, then each root, each snag and each bough. */
+/** What lies close together, bundle by bundle: the stem with its flared foot, then each snag and each bough. */
 const PARTS: Rod[][] = [
-  [...STEM, { a: STEM[0]!.b, b: FOOT, from: STEM[0]!.to, to: 0.235 }, { a: FOOT, b: plus(FOOT, [0.1, 0.0, -0.08]), from: 0.235, to: 0.2 }],
-  ...rootsAt().map(([by, thick]) => chain(FOOT, by, thick * 1.5, 0.007)),
-  ...SNAGS.map(([k, to, thick]) => { const { at } = along(k); return [{ a: at, b: plus(at, to.map((v) => v * 0.45) as P3), from: thick * 1.7, to: thick * 0.95 }, { a: plus(at, to.map((v) => v * 0.45) as P3), b: plus(at, plus(to, [-0.02, -0.01, 0.01])), from: thick * 0.95, to: thick * 0.3 }]; }),
+  [...STEM, { a: STEM[0]!.b, b: FOOT, from: STEM[0]!.to, to: 0.235 }],
+  ...SNAGS.map(([k, to, thick]) => { const { at } = along(k); return [{ a: at, b: plus(at, to.map((v) => v * 0.45) as P3), from: thick * 1.6, to: thick * 1.0 }, { a: plus(at, to.map((v) => v * 0.45) as P3), b: plus(at, plus(to, [-0.02, -0.01, 0.01])), from: thick * 1.0, to: thick * 0.75 }]; }),
   ...BOUGHS.map(([k, by, thick]) => chain(along(k).at, by, thick, 0.005)),
 ];
 /** Every piece of it as a round rod that gets thinner. */
@@ -98,11 +85,11 @@ export function rockOf(x: number, z: number): number {
   let h = -3;
   for (const [cx, cz, rx, rz, tall] of BACKS as [number, number, number, number, number][]) {
     const u = (x - cx + 0.16 * Math.sin(z * 2.3 + cx)) / rx, v = (z - cz + 0.12 * Math.sin(x * 2.9 + cz)) / rz;
-    const one = tall * (1 - 1.35 * (u * u + v * v)), k = Math.max(0.14 - Math.abs(h - one), 0) / 0.14;
+    const s = u * u + v * v, one = tall * (1 - 0.35 * s - s * s * s + (0.5 * Math.sin(cx * 5 + cz) * u) / (1 + s)), k = Math.max(0.14 - Math.abs(h - one), 0) / 0.14;
     h = Math.max(h, one) + k * k * 0.035;
   }
-  const bed = h * 6.5 + 0.35 * Math.sin(x * 1.7 + z * 0.6), part = bed - Math.floor(bed);
-  return h + (h > 0.05 ? (step(0.32, 0.68, part) - part) * 0.085 * step(0.05, 0.16, h) : 0);
+  const bed = h * 3.5 + x * 0.75 - z * 1.15 + 0.3 * Math.sin(x * 1.7 + z * 0.6), part = bed - Math.floor(bed);
+  return h + (h > 0.05 ? (step(0.32, 0.68, part) - part) * 0.085 * step(0.28, 0.44, h) : 0);
 }
 
 const f = (v: number) => { const s = String(+v.toFixed(4)); return /[.e]/.test(s) ? s : `${s}.0`; };
@@ -156,34 +143,42 @@ export const PINE = {
   // Which pieces each bundle has, from and to.
   uSpan: new Float32Array(BUNDLES.flatMap((b) => [b.from, b.to, 0, 0])),
 };
+/** Where the pine broke, and the way that end faces. */
+const SNAP = (() => { const v = FOOT.map((n, i) => n - STEM[2]!.a[i]!), l = Math.hypot(...v); return v.map((n) => n / l); })();
 export const BRINK = list("vec4", "BACK", BACKS.map((b) => b.slice(0, 4))) + "const float TALL[" + BACKS.length + "] = float[" + BACKS.length + "](" + BACKS.map((b) => f(b[4]!)).join(", ") + ");\n" +
+"const vec3 BROKE = vec3(" + FOOT.map(f).join(", ") + "), SNAP = vec3(" + SNAP.map(f).join(", ") + ");\n" +
 "uniform vec4 uRodA[" + RODS.length + "], uRodB[" + RODS.length + "], uBundle[" + BUNDLES.length + "], uSpan[" + BUNDLES.length + "];\n" + `
 // The noise lies in squares. Two of them, turned from each other, show none.
 const mat2 AWRY = mat2(0.82, 0.572, -0.572, 0.82);
 float mottle(vec2 p) { return 0.55 * noise(AWRY * p) + 0.45 * noise(p.yx * 1.83 * AWRY + 5.3); }
 float rockOf(vec2 p) {
   float h = -3.0;
+  // Each is higher toward one side, as the ice left it steep on its lee.
   for (int i = 0; i < ${BACKS.length}; i++) {
     vec4 b = BACK[i];
     vec2 q = (p - b.xy + vec2(0.16 * sin(p.y * 2.3 + b.x), 0.12 * sin(p.x * 2.9 + b.y))) / b.zw;
-    float one_ = TALL[i] * (1.0 - 1.35 * dot(q, q)), k = max(0.14 - abs(h - one_), 0.0) / 0.14;
+    float s = dot(q, q), one_ = TALL[i] * (1.0 - 0.35 * s - s * s * s + 0.5 * sin(b.x * 5.0 + b.y) * q.x / (1.0 + s)), k = max(0.14 - abs(h - one_), 0.0) / 0.14;
     h = max(h, one_) + k * k * 0.035;
   }
-  // It split in level beds, and the edges of them show as low steps.
-  float bed_ = h * 6.5 + 0.35 * sin(p.x * 1.7 + p.y * 0.6), in_ = fract(bed_);
-  return h + (h > 0.05 ? (smoothstep(0.32, 0.68, in_) - in_) * 0.085 * smoothstep(0.05, 0.16, h) : 0.0);
+  // It split in beds that lean, and the edges of them show as low steps straight across it. Level beds would make rings round
+  // the rock at one height, which look like the edge of some water.
+  float bed_ = h * 3.5 + p.x * 0.75 - p.y * 1.15 + 0.3 * sin(p.x * 1.7 + p.y * 0.6), in_ = fract(bed_);
+  return h + (h > 0.05 ? (smoothstep(0.32, 0.68, in_) - in_) * 0.085 * smoothstep(0.28, 0.44, h) : 0.0);
 }
 // Long cracks across the rock, 0 to 1, as wide as a pixel at least.
 float cracks(vec2 p, float px) {
-  float bend = 0.5 * noise(p * 0.8) + 0.1 * noise(AWRY * p * 4.0), u = p.x * 0.42 + p.y * 0.16 + bend, v = p.y * 0.62 - p.x * 0.2 - 0.8 * bend;
+  float bend = 0.12 * noise(p * 0.8) + 0.05 * noise(AWRY * p * 4.0), u = p.x * 0.42 + p.y * 0.16 + bend, v = p.y * 0.62 - p.x * 0.2 - 0.8 * bend;
   vec2 far_ = vec2(abs(fract(u) - 0.5) / 0.45, abs(fract(v) - 0.5) / 0.65);
-  float w = 0.02 + 0.8 * px;
-  return max(1.0 - smoothstep(0.4 * w, 1.6 * w, far_.x), (1.0 - smoothstep(0.3 * w, 1.2 * w, far_.y)) * smoothstep(0.35, 0.6, noise(p * 0.7 + 9.0)));
+  float w = 0.009 + 0.7 * px;
+  return max((1.0 - smoothstep(0.4 * w, 1.6 * w, far_.x)) * smoothstep(0.4, 0.6, noise(p * 0.9 + 3.0)), (1.0 - smoothstep(0.3 * w, 1.2 * w, far_.y)) * smoothstep(0.35, 0.6, noise(p * 0.7 + 9.0)));
 }
 // The rock at a place on it. px is how large a pixel is there.
 vec3 stoneAt(vec2 p, float h, float px, float under_) {
   float e = 0.05, fade = 1.0 - smoothstep(0.004, 0.02, px);
   vec2 slope = vec2(rockOf(p + vec2(e, 0.0)) - h, rockOf(p + vec2(0.0, e)) - h) / e;
+  // Its grain goes on down the steep sides, and is not drawn out there.
+  vec2 on_ = p;
+  p += vec2(0.7, -1.1) * h;
   float grain = mottle(p * 0.9), rough = mottle(p * 3.6 + 7.0), fine = mottle(p * 19.0), grit = mix(0.5, noise(AWRY * p * 110.0), fade);
   vec2 bump = vec2(mottle(p * 3.6 + vec2(7.3, 7.0)) - rough, mottle(p * 3.6 + vec2(7.0, 7.3)) - rough) * 1.1 + vec2(mottle(p * 19.0 + vec2(0.4, 0.0)) - fine, mottle(p * 19.0 + vec2(0.0, 0.4)) - fine) * 0.8 * fade;
   vec3 N = normalize(vec3(-slope - bump, 1.0)).xzy;
@@ -193,24 +188,26 @@ vec3 stoneAt(vec2 p, float h, float px, float under_) {
   // Lichen in round patches with a pale rim, grey green, and a few yellow.
   float spots = mottle(p * 2.3 + 17.0) + 0.3 * (fine - 0.5), dry = smoothstep(0.1, 0.24, h);
   stone = mix(stone, mix(vec3(0.5, 0.54, 0.43), vec3(0.68, 0.52, 0.18), smoothstep(0.62, 0.72, noise(p * 1.7 + 3.0))) * (0.75 + 0.5 * fine), 0.7 * dry * smoothstep(0.52, 0.57, spots));
-  stone *= 1.0 - 0.7 * crack;
+  stone *= 1.0 - 0.55 * crack * smoothstep(0.05, 0.12, h);
   // Moss and crowberry in the cracks and the hollows high up, where there is some soil, soft and with a depth of its own.
-  float soft_ = mottle(p * 34.0), moss = smoothstep(0.5, 0.6, mottle(p * 1.2 + 31.0) + 0.22 * crack + 0.3 * (rough - 0.5) + 0.22 * (soft_ - 0.5) - 0.02) * smoothstep(0.2, 0.34, h) * uLand.y;
+  float soft_ = mottle(p * 34.0), moss = smoothstep(0.55, 0.64, mottle(p * 1.2 + 31.0) + 0.22 * crack + 0.3 * (rough - 0.5) + 0.22 * (soft_ - 0.5) - 0.02) * smoothstep(0.2, 0.34, h) * uLand.y;
   vec3 green = mix(mix(vec3(0.15, 0.21, 0.06), vec3(0.3, 0.36, 0.1), soft_), mix(vec3(0.34, 0.15, 0.1), vec3(0.3, 0.24, 0.12), soft_), 0.75 * max(uYear.y, uYear.z) * smoothstep(0.4, 0.6, rough)) * (0.55 + 0.75 * soft_);
   stone = mix(stone, green, moss);
   N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.4 * moss));
   // Always wet along the water, and dark there.
-  float wet = 1.0 - smoothstep(0.018, 0.034, h + 0.022 * (rough - 0.5) - 0.007 * sin(inTime(0.8) + p.x * 1.7));
-  stone *= 1.0 - 0.5 * wet;
+  float wet = 1.0 - smoothstep(0.022, 0.045, h + 0.022 * (rough - 0.5) - 0.007 * sin(inTime(0.8) + p.x * 1.7));
+  stone *= 1.0 - 0.6 * wet;
   float direct = max(dot(N, lamp_), 0.0);
   vec3 ink = stone * (amb * (0.55 + 0.5 * N.y) * (1.0 - 0.3 * low_) + beam_ * 1.15 * direct * (1.0 - 0.6 * veil));
   // Wet or worn, it gives back a little of the sky toward a low lamp.
   ink += beam_ * (0.05 + 0.3 * wet) * pow(max(dot(N, normalize(lamp_ - normalize(way_))), 0.0), 24.0) * (1.0 - moss);
   float snowy = uYear.x * smoothstep(0.35, 0.6, N.y - 0.35 + 0.3 * (grain - 0.5) + 0.25 * (rough - 0.5) + 0.2 * crack) * smoothstep(-0.02, 0.05, h);
+  // It has drifted up round the foot of the rock as well.
+  snowy = max(snowy, uYear.x * uLand.x * (1.0 - smoothstep(0.02, 0.06, h - 0.09 * (rough - 0.35))));
   vec3 shade = mix(white, top * 1.15, 0.55);
   ink = mix(ink, mix(shade * (0.78 + 0.22 * fine), white, clamp(1.5 * direct, 0.0, 1.0)), snowy);
   // The pine lies on it and keeps the light of the sky from it, most close by.
-  vec2 v = uRodB[0].xz - uRodA[0].xz, w = p - uRodA[0].xz;
+  vec2 v = uRodB[0].xz - uRodA[0].xz, w = on_ - uRodA[0].xz;
   float t = clamp(dot(w, v) / dot(v, v), -0.05, 1.0), off = length(w - v * t);
   ink *= 1.0 - 0.6 * exp(-off * off / 0.06) * smoothstep(0.75, 0.1, mix(uRodA[0].y, uRodB[0].y, t) - h);
   return night_(ink) * (1.0 - 0.3 * under_);
@@ -249,6 +246,25 @@ void reedsAt(inout vec4 c, float round_, float r, float n, float show) {
   float side_ = x / r, heap = (0.05 + 0.2 * noise(vec2(x * 1.3, n * 2.7))) * smoothstep(-0.74, -0.55, side_) * (1.0 - smoothstep(-0.42, -0.22, side_));
   lay(c, mix(white, top * 1.15, 0.55 - 0.4 * smoothstep(0.0, 0.2, y)), uYear.x * uLand.x * smoothstep(0.0, 0.05, heap - y) * smoothstep(-0.3, 0.02, y) * smoothstep(0.01, 0.06, heap));
 }
+// The end where the pine broke: a ragged ring of weathered wood round a hollow that is dark inside.
+void brokenAt(inout vec4 c, float rockR) {
+  float s = dot(BROKE - eye_, SNAP) / min(dot(way_, SNAP), -1e-3), px = uPixel * s / F_;
+  if (s < 0.5 || s > rockR + 0.02) return;
+  vec3 off = eye_ + way_ * s - BROKE, side_ = normalize(cross(vec3(0.0, 1.0, 0.0), SNAP));
+  vec2 q = vec2(dot(off, side_), dot(off, cross(SNAP, side_)));
+  float l = length(q);
+  if (l > 0.36) return;
+  // Splinters round the rim, some longer than others, and a hollow that is wider upward.
+  vec2 way2 = q / max(l, 1e-4);
+  float jag = noise(way2 * 2.3 + 11.0), fine_ = noise(way2 * 8.0 + 31.0), out_ = 0.232 * (0.94 + 0.16 * jag + 0.12 * (fine_ - 0.5)), in_ = 0.14 * (0.8 + 0.5 * noise(way2 * 1.7 + 5.0)) + 0.02 * fine_;
+  float grain = noise(vec2(l * 95.0 + 3.0 * jag, 4.0 * fine_)), deep = smoothstep(0.0, 0.035, in_ - l), direct = max(dot(SNAP, lamp_), 0.0);
+  vec3 wood = mix(vec3(0.36, 0.28, 0.21), vec3(0.72, 0.62, 0.5), 0.3 * grain + 0.7 * smoothstep(in_, out_, l)) * (0.7 + 0.5 * fine_);
+  vec3 ink = wood * (amb * (0.75 + 0.25 * way2.y) + beam_ * (0.05 + 0.9 * direct) * (1.0 - 0.5 * veil));
+  // One looks a little way in: the lower side of the hollow still has some light.
+  ink = mix(ink, wood * amb * (0.1 + 0.3 * smoothstep(0.2, -0.9, q.y / in_)), deep);
+  ink = mix(ink, mix(white, top * 1.15, 0.55), uYear.x * smoothstep(0.0, 0.03, -q.y - 0.45 * in_ - 0.02 * jag) * step(l, in_));
+  lay(c, night_(ink), clamp(0.5 + (out_ - l) / px, 0.0, 1.0));
+}
 vec4 brink(vec2 at) {
   vec4 c = vec4(0.0);
   stand(at, ${f(BRINK_AT)});
@@ -259,7 +275,7 @@ vec4 brink(vec2 at) {
   // Ripples move what the water mirrors, and here and there show the sky instead of it.
   float rip = rw < 60.0 ? noise(vec2(lake.x * 1.6 + 4.0, lake.y * 5.0 - steadily(40.0))) - 0.5 : 0.0, blown = 0.25 + 1.6 * uFall.z;
   float show = still_ * (1.0 - 0.6 * smoothstep(0.1, 0.4, rip * blown * 1.6));
-  float rockR = 1e4, rockY = 0.0;
+  float rockR = 1e4, rockY = 0.0, edge_ = 1.0;
   vec3 rock_ = vec3(0.0);
   vec4 pads = vec4(0.0);
   float pw = uPixel * rw / F_;
@@ -268,36 +284,61 @@ vec4 brink(vec2 at) {
   if (m < -0.02) {
     // The rock: one goes along the way one looks until one is under it. Where that comes to the water it goes on upward, as
     // what is mirrored there is what stands beyond, the other way up.
+    float h0 = rw < 14.0 ? rockOf(lake) : -3.0;
     float from = max((eye_.y - 0.72) / -m, 2.2), to = min((eye_.y + 0.72) / -m, 13.0), was = 1.0, rl = from;
     // Only on the stretch of the way that goes by a back of the rock is there anything to look for.
     float near_ = 1e3, past_ = 0.0;
     if (from < 11.0) for (int i = 0; i < ${BACKS.length}; i++) {
       vec4 b = BACK[i];
       vec2 v = b.xy - eye_.xz;
-      float along_ = dot(v, way_.xz), out_ = 0.87 * max(b.z, b.w) + 0.35, aside_ = v.x * way_.z - v.y * way_.x, half_ = out_ * out_ - aside_ * aside_;
+      float along_ = dot(v, way_.xz), out_ = max(b.z, b.w) + 0.35, aside_ = v.x * way_.z - v.y * way_.x, half_ = out_ * out_ - aside_ * aside_;
       if (half_ > 0.0) { half_ = sqrt(half_); near_ = min(near_, along_ - half_); past_ = max(past_, along_ + half_); }
     }
     from = max(from, near_); to = min(to, past_); rl = from;
-    if (from < 11.0 && from < to) for (int i = 0; i < 22; i++) {
-      float r = mix(from, to, (float(i) + 0.5) / 22.0), y = eye_.y + m * r;
+    // Once it is under the rock the place is halved in on. Where the way only goes close by the rock, the lowest of three places in a row,
+    // as on a bow through them, is tried last of all, and how close it is there says how much of the pixel the rock
+    // covers. So its outline is smooth.
+    float least = 1e3, leastR = from, past = 0.0, was2 = 1e3, into_ = 0.0, pace = (to - from) / 22.0;
+    int tries = 0;
+    if (from < 11.0 && from < to) for (int i = 0; i < 28; i++) {
+      float r = past > 0.0 ? 0.5 * (rl + past) : i > 21 ? leastR : from + pace * (float(i) + 0.5);
+      if (i == 22 && past == 0.0) { if (least > 0.1) break; rl = leastR - 0.5 * pace; was = 0.05; }
+      // One place is right where the water is: what is inside the rock there has met it before that, and not what is mirrored past it.
+      bool wet_ = past == 0.0 && i < 22 && h0 > 0.0 && rl < rw && r > rw;
+      if (wet_) r = rw;
+      float y = wet_ ? 0.0 : eye_.y + m * r;
       vec3 w = y < 0.0 ? normalize(vec3(way_.x + rip * blown * 0.03, 0.0, way_.z)) : way_;
       float gap = abs(y) - rockOf((eye_ + w * r).xz);
-      if (gap < 0.0) { rockR = mix(rl, r, was / (was - gap)); break; }
-      was = gap; rl = r;
+      if (past > 0.0 || gap < 0.0) {
+        if (gap < 0.0) { past = r; into_ = gap; } else { rl = r; was = gap; }
+        if (++tries > 4) break;
+        continue;
+      }
+      if (i > 21) { least = gap; break; }
+      float bow = was2 - 2.0 * was + gap;
+      if (i > 1 && rl < rw && was <= was2 && was <= gap && bow > 1e-5) {
+        float k = 0.5 * (was2 - gap) / bow, low2 = was - 0.25 * (was2 - gap) * k;
+        if (low2 / rl < least / leastR) { least = low2; leastR = rl + k * pace; }
+      }
+      was2 = was; was = gap; rl = r;
     }
-    float h0 = rw < 14.0 ? rockOf(lake) : -3.0;
+    if (past > 0.0) rockR = mix(rl, past, was / max(was - into_, 1e-6));
+    else if (least < 1e2) {
+      edge_ = clamp(1.0 - least * F_ / (uPixel * leastR), 0.0, 1.0);
+      if (edge_ > 0.0 && leastR < rw) rockR = leastR;
+    }
     if (rw < 14.0) {
       // Close by the rock one sees it go on down under the water, brown and then green, until it is lost.
       float sees = exp(min(h0, 0.0) * 5.0) * open_ * smoothstep(0.12, 0.34, -m);
       vec3 bed_ = mix(vec3(0.3, 0.24, 0.13), vec3(0.08, 0.13, 0.09), smoothstep(0.0, 0.5, -h0)) * (0.6 + 0.5 * noise(lake * 5.0)) * (amb * 0.8 + beam_ * 0.4 * max(lamp_.y, 0.0));
       if (h0 < 0.0) lay(c, night_(bed_), 0.6 * sees);
-      // Where the water ends against the rock there is an edge to see: it creeps up and draws back, bright on its rim, and small rings go
-      // out from it. So it is never in doubt what stands over the water and what lies under it.
-      float depth = max(-h0, 0.0), lap = 0.011 + 0.006 * sin(inTime(0.8) + lake.x * 1.7) + 0.008 * (noise(lake * 6.0 + steadily(12.0)) - 0.5), fine_ = 0.004 + 0.35 * pw;
-      float rim_ = smoothstep(lap + 0.012 + fine_, lap, depth) * (0.55 + 0.45 * noise(lake * 21.0 + 3.0)), ring = sin(depth * 95.0 - inTime(1.6) + 5.0 * noise(lake * 2.0)) * exp(-depth * 13.0);
+      // Where the water ends against the rock it is dark, with a thin broken glint that creeps up and draws back, and faint rings go
+      // out from it. A light line all the way round would look like an outline.
+      float depth = max(-h0, 0.0), lap = 0.007 + 0.006 * sin(inTime(0.8) + lake.x * 1.7) + 0.008 * (noise(lake * 6.0 + steadily(12.0)) - 0.5), fine_ = 0.004 + 0.35 * pw;
+      float rim_ = smoothstep(lap + 0.01 + fine_, lap, depth) * smoothstep(0.35, 0.75, noise(lake * 7.0 + 3.0)), ring = sin(depth * 95.0 - inTime(1.6) + 5.0 * noise(lake * 2.0)) * exp(-depth * 13.0);
       if (h0 < 0.0) {
         lay(c, amb * 0.22, 0.5 * open_ * exp(-depth * 24.0));
-        lay(c, night_(mix(low, vec3(dot(low, vec3(0.34))), 0.4) * 0.95 + beam_ * 0.35), open_ * (0.62 * rim_ + 0.16 * max(ring, 0.0)));
+        lay(c, night_(mix(low, vec3(dot(low, vec3(0.34))), 0.4) * 0.95 + beam_ * 0.35), open_ * (0.4 * rim_ + 0.09 * max(ring, 0.0)));
       }
     }
     if (rockR < 1e3) {
@@ -351,7 +392,7 @@ vec4 brink(vec2 at) {
     bool up_ = j >= ${BUNDLES.length};
     if (j == ${BUNDLES.length}) {
       c = c * (1.0 - pads.a) + pads;
-      if (rockY > 0.0) c = vec4(rock_, 1.0);
+      if (rockY > 0.0) lay(c, rock_, edge_);
     }
     int g = up_ ? j - ${BUNDLES.length} : j;
     vec3 past = cross(uBundle[g].xyz * vec3(1.0, up_ ? 1.0 : -1.0, 1.0) - eye_, way_);
@@ -362,7 +403,9 @@ vec4 brink(vec2 at) {
     vec3 fold = vec3(1.0, up_ ? 1.0 : -1.0, 1.0), way = up_ ? way_ : vec3(way_.x + rip * blown * 0.016, way_.y, way_.z);
     vec4 hit = rodAt(way, A.xyz * fold, B.xyz * fold, vec2(A.w, B.w));
     float px = uPixel * hit.z / F_, y = eye_.y + way.y * hit.z;
-    if (hit.y > px || hit.z < 0.5 || (up_ ? y < 0.0 || hit.z > rockR + 0.02 && rockY > 0.0 : y > 0.0 || show < 0.01)) continue;
+    if (hit.y > px || hit.z < 0.5 || (up_ ? y < 0.0 || hit.z > rockR + 0.02 && rockY > 0.0 && edge_ > 0.5 : y > 0.0 || show < 0.01)) continue;
+    // Where it broke off there is no more of it.
+    if (g == 0 && dot((eye_ + way * hit.z) * fold - BROKE, SNAP) > 0.0) continue;
     float r = mix(A.w, B.w, hit.x), w = clamp(hit.w, -1.0, 1.0), len = dot((eye_ + way * hit.z) * fold, vec3(-0.76, -0.1, 0.64)) + 3.7 * float(g);
     vec3 stem = B.xyz - A.xyz, U = normalize(cross(stem, way));
     U *= U.y < 0.0 ? -1.0 : 1.0;
@@ -379,8 +422,6 @@ vec4 brink(vec2 at) {
     wood = mix(wood, vec3(0.25, 0.18, 0.14) * (0.6 + 0.8 * mottle(vec2(len * 16.0, girth_ * 30.0))), 0.45 * flake);
     float mossy = foot_ * smoothstep(0.5, 0.62, mottle(vec2(len * 3.1, girth_ * 5.0) + 21.0) + 0.3 * (N.y - 0.7)) * uLand.y * (1.0 - uYear.x);
     wood = mix(wood, mix(vec3(0.14, 0.2, 0.06), vec3(0.28, 0.34, 0.1), noise(vec2(len, girth_) * 90.0)), 0.8 * mossy);
-    // The torn-up roots are darker than the stem, with earth on them yet.
-    wood *= g > 0 && g <= ${ROOTS.length} ? vec3(0.62, 0.52, 0.43) : vec3(1.0);
     wood *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.05, abs(y)));
     float direct = max(dot(N, lamp_), 0.0), round2 = 0.5 + 0.5 * w;
     vec3 ink = wood * (amb * (0.5 + 0.85 * round2 * round2 + 0.12 * N.y) + beam_ * (0.06 + 1.1 * direct) * (1.0 - 0.5 * veil));
@@ -393,8 +434,9 @@ vec4 brink(vec2 at) {
   // Far to the sides there is nothing of the pine.
   else {
     c = c * (1.0 - pads.a) + pads;
-    if (rockY > 0.0) c = vec4(rock_, 1.0);
+    if (rockY > 0.0) lay(c, rock_, edge_);
   }
+  if (round_ > 0.1 && round_ < 0.6) brokenAt(c, rockY > 0.0 && edge_ > 0.5 ? rockR : 1e4);
   return c;
 }
 `;

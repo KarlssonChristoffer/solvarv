@@ -103,7 +103,7 @@ vec3 bank(float t, float up_, float rocky, float behind, vec3 shade_) {
   return mix(c, shade_ * (0.4 + 0.5 * bright), uYear.x * mix(0.5, 0.95, max(wet, stones))) + key * vec3(0.9, 0.7, 0.3) * behind * 0.12 * bright;
 }
 vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, float lowSun) {
-  float near_ = nearR(t), top_ = groundR(t), toSun = clamp((sun.x - p.x) * uWide * 9.0, -1.0, 1.0), rocky = oneR(t, 27.0, 9.0);
+  float near_ = nearR(t), top_ = groundR(t), toSun = clamp(sideOf((sun.x - p.x) * uWide) * 9.0, -1.0, 1.0), rocky = oneR(t, 27.0, 9.0);
   bay_ = bayR(t);
   wet_ = bay_ + pointR(t) * (0.2 + 0.8 * smoothstep(0.0, 0.8, near_));
   float edge_ = near_ > 0.0 ? wet_ : bay_;
