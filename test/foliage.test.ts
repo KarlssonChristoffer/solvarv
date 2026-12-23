@@ -27,7 +27,7 @@ test("against a low sun the middle of a bush is dark and its thin leaves shine, 
 test("the ground, its bushes and the ferns all go by where the same sun comes down between the crowns", () => {
   expect(scene).toMatch(/sunny = sunfall\(onGround\(X,/);
   expect(scene).toMatch(/face_ = mix\(face_, facing\(/);
-  expect(camp).toMatch(/gets = [^;]*sunfall\(stands_\)/);
+  expect(camp).toMatch(/falls = sunfall\(stands_\);[\s\S]*gets = [^;]*falls/);
   expect(camp).toMatch(/face_ = facing\(/);
 });
 

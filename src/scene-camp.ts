@@ -632,7 +632,8 @@ void main() {
   float inl0 = (SHORE - vAt.y) / (1.0 + uHead.y * HEAD_UP), Xg = X0 + asideOf(max(inl0, 0.0));
   vec2 sunward_ = sunward(), place = onGround(Xg, max(inl0, 0.02));
   float sunlit = smoothstep(-0.5, 2.5, a) * (1.0 - hidden) * (1.0 - veil), long_ = 1.0 / tan(radians(clamp(a, 2.5, 80.0))), reaches = length(place), against = dot(sunward_, place / reaches);
-  float casts = inl0 > 0.045 && abs(Xg) < 0.2 * ROUND && inl0 > SHORE - groundAt(abs(Xg) / ROUND, Xg) && !drowned(Xg, inl0) ? sunlit * (0.25 + 0.75 * sunfall(place)) : 0.0;
+  // They lie on land only, which the headland's own picture knows.
+  float casts = inl0 > 0.045 ? sunlit * textureLod(uHome, HERE(vAt), 0.0).a : 0.0;
   // First the shadows of all the rows, and then the rows themselves, by the same code: written twice it would take twice as long to build.
   if (vAt.y < SHORE + 0.05) for (int j_ = 0; j_ < 16; j_++) {
     // Each row is nearer than the one before.
@@ -691,7 +692,9 @@ void main() {
       } else if (abs(q.x) > 1.4 || q.y > 1.12 || q.y < -0.2) continue;
       // Where the shore is takes long to find out, so it is asked last.
       if (deep < SHORE - groundAt(ua, at) + 0.012) continue;
-      if (shadow) { c = mix(c, vec4(amb * 0.04, 1.0), 0.62 * casts * dark_ * (1.0 - 0.45 * uYear.x)); continue; }
+      // In under a crown no sun comes, and then it throws no shadow either.
+      float falls = sunfall(stands_);
+      if (shadow) { c = mix(c, vec4(amb * 0.04, 1.0), 0.62 * casts * dark_ * (0.25 + 0.75 * falls) * (1.0 - 0.45 * uYear.x)); continue; }
       // It is dark on the ground under it.
       c = mix(c, vec4(0.0, 0.0, 0.0, 1.0), 0.4 * bell(length(vec2(q.x / 0.75, q.y / 0.13))) * (1.0 - 0.5 * uYear.x));
       q.x -= 0.2 * gust * q.y * q.y * (0.7 + 0.6 * h);
@@ -723,8 +726,8 @@ void main() {
       }
       vec3 through = mix(stuff, stuff * vec3(1.5, 1.35, 0.6), 1.0 - beyond);
       float takes = mix(kind < 1.5 ? 0.8 : 0.5, 1.0, beyond) * sideways * out_ * (0.75 + 0.5 * l.z);
-      // The sun lights the side it is on. Against it a plant is dark, and only its thin tips let the light through. In under a crown no sun comes.
-      float gets = mix(1.0, 0.12 + 1.05 * sunfall(stands_), sunlit), face_ = facing(vec3(1.3 * q.x + 0.5 * l.w, 0.25 + 0.9 * q.y, 0.8), at, 1.5 * smoothstep(0.2, 0.8, l.y) * smoothstep(0.05, 0.6, q.y) * (0.55 + 0.45 * abs(l.w)));
+      // The sun lights the side it is on. Against it a plant is dark, and only its thin tips let the light through.
+      float gets = mix(1.0, 0.12 + 1.05 * falls, sunlit), face_ = facing(vec3(1.3 * q.x + 0.5 * l.w, 0.25 + 0.9 * q.y, 0.8), at, 1.5 * smoothstep(0.2, 0.8, l.y) * smoothstep(0.05, 0.6, q.y) * (0.55 + 0.45 * abs(l.w)));
       vec3 ink = stuff * out_ * (amb * (0.85 + 0.6 * l.y) * mix(1.0, 0.85, sunlit) + key * gets * (0.12 + mix(0.5 * l.y, 0.85 * face_, sunlit) * smoothstep(4.0, 35.0, a)))
         + (stuff * vec3(1.3, 1.0, 0.55) + vec3(0.1, 0.085, 0.01) * smoothstep(0.7, 1.3, face_) * (1.0 - uYear.x)) * key * lowSun * gets * (0.05 + 1.35 * face_)
         + soft(through * flame * reach(far_) * (1.0 - 0.7 * smoothstep(4.0, 11.0, far_)) * (takes * 2.1 + (1.0 - beyond) * (2.6 - 1.8 * uYear.x) * (1.0 - smoothstep(0.0, kind < 2.5 ? 0.03 : 0.14, l.x)) * (0.3 + l.z) * smoothstep(0.3, 0.8, l.y)));
