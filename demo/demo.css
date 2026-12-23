@@ -336,8 +336,9 @@ th { color: var(--soft); font-weight: 400; }
 @media (prefers-reduced-motion: reduce) { .sun-hold, .sun-hold b, .sun-hold em { transition: none; } }
 
 /* ---- Looking around: the words and the handle step aside, and a layer over the picture takes the hand. ---- */
-.lake-head, .lake-acts { transition: opacity .25s, visibility .25s; }
-.lake.looking .lake-head, .lake.looking .lake-acts { opacity: 0; visibility: hidden; }
+.lake-head, .lake-acts { transition: opacity .25s; }
+/* Only the way out waits to be hidden: coming back, they can be given the focus at once. */
+.lake.looking .lake-head, .lake.looking .lake-acts { opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
 .lake.looking .sun-hold { display: none; }
 .look { position: absolute; z-index: 4; inset: 0; }
 .look[hidden], .look-name[hidden] { display: none; }
@@ -349,7 +350,7 @@ th { color: var(--soft); font-weight: 400; }
 .look-bar p { margin: 0; font-size: 14px; font-weight: 600; }
 .look-bar p, .look-name { text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
 .look-name { position: absolute; margin: 0; white-space: nowrap; font-size: 15px; line-height: 18px; font-weight: 600; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .lake-head, .lake-acts { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lake-head, .lake-acts, .lake.looking .lake-head, .lake.looking .lake-acts { transition: none; } }
 
 /* ---- Trying out: the picture in a box instead of edge to edge ---- */
 /* One screen, with the picture in a box inside it. The lift keeps its own lane on the right. */
