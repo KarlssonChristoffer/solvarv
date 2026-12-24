@@ -418,7 +418,7 @@ const collect = () => {
   }
 };
 const result = {};
-for (const name of ["clear day", "sun overhead", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "marsh at dawn", "west shore at sunset", "camp", "northern lights"].filter((n) => SCENES[n])) {
+for (const name of ["clear day", "sun overhead", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "marsh at dawn", "west shore at sunset", "camp", "camp at dawn", "northern lights"].filter((n) => SCENES[n])) {
   const e = picture(SCENES[name]);
   // Ready once it has drawn a hundred frames and three seconds without a new program. The number of
   // draws a frame never settles: birds and animals come and go.
