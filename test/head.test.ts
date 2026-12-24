@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import { ASIDE, lean, slid, UP } from "../src/head";
-import { CAMP, FALLING, FAR, GROVE, HOMEFRONT, HOMELAND, LANDSCAPE, NEAR, SKERRIES, SUNNY, WILD } from "../src/scene-day";
+import { CAMP, FALLING, FAR, GROVE, HOMEFRONT, HOMELAND, INLET, LANDSCAPE, NEAR, SKERRIES, SUNNY, WILD } from "../src/scene-day";
 
-const SCENES = { CAMP, FALLING, FAR, GROVE, HOMEFRONT, HOMELAND, LANDSCAPE, NEAR, SKERRIES, SUNNY, WILD };
+const SCENES = { CAMP, FALLING, FAR, GROVE, HOMEFRONT, HOMELAND, INLET, LANDSCAPE, NEAR, SKERRIES, SUNNY, WILD };
 /** The line of a shader that begins this way, without its comments. */
 const line = (scene: string, start: string) => scene.split(/\r?\n/).find((l) => l.trim().startsWith(start))?.trim() ?? "";
 

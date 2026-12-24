@@ -434,26 +434,8 @@ void main() {
 }
 `;
 
-/** What grows round the camp, and the fire. Ferns, bilberry and grass stand in rows, the
- *  furthest first; the camp is laid in between those that are behind it and those that are in front.
- *  The last is the fire itself, the sparks and the smoke. */
-export const GROVE = (ground: string) => `${PLACES}${ground}
-// A plant at q, in its own heights from its foot. x: how far inside its outline that is, in the same,
-// y: how far out toward a tip it is, z: a number of the leaf's own, w: which side of the leaf, -1 to 1.
-vec4 plant(vec2 q, float kind, float h) {
-  // Fronds, blades or leafy twigs that go out from the foot and bend over: with the bend taken out they
-  // are straight, each in its own direction. A fern's has leaflets along it, that get shorter outward.
-  float fern = step(kind, 0.5), twig = step(1.5, kind), many = twig > 0.5 ? 7.0 : fern > 0.5 ? 4.0 : 6.0, fan = twig > 0.5 ? 1.7 : fern > 0.5 ? 1.5 : 0.8;
-  // No two lean or arch alike.
-  vec2 k = vec2(q.x - q.y * (fract(h * 23.0) - 0.5) * 0.55, q.y + (0.5 + fern * (0.25 + 0.8 * fract(h * 41.0))) * q.x * q.x + 0.02);
-  float r = length(k), s = atan(k.x, k.y) / fan * many + h * 7.0, i = floor(s + 0.5), g = hash(vec2(i, h * 91.0)), g2 = fract(g * 37.0);
-  float side = sin((s - i - (g - 0.5) * 0.45) * fan / many) * r, t = r / (0.5 + 0.58 * g2);
-  if (t > 1.0 || abs(i - h * 7.0) > many) return vec4(-1.0);
-  float leaflet = abs(fract(r * mix(12.0, 5.5, twig) - abs(side) * 9.0 * (1.0 - 0.5 * twig) + 0.5 * twig * step(0.0, side)) - 0.5) * 2.0;
-  float wide = twig > 0.5 ? 0.008 + 0.095 * sqrt(max(0.0, 1.0 - leaflet * leaflet * 1.4)) * smoothstep(0.1, 0.25, t)
-    : fern > 0.5 ? 0.009 * (1.0 - t) + 0.42 * (1.0 - t) * sqrt(t) * smoothstep(0.1, 0.4, t) * smoothstep(0.1, 0.9, leaflet) : 0.03 * (1.0 - t * t) + 0.002;
-  return vec4(wide - abs(side), t, g, clamp(side / max(wide, 1e-3), -1.0, 1.0));
-}
+/** The shore of the inlet by the camp, for `GROVE` to read and grow its plants over. Apart from them, or it would be one program that takes long to build. */
+export const INLET = (ground: string) => `${PLACES}${ground}
 // The shore of the inlet: banks that rise and dip, with the turf hanging over their edge, beaches in
 // between, stones and sedge, trees that have fallen in, driftwood, reeds and water lilies.
 vec3 glow_ = vec3(0.0);
@@ -607,6 +589,38 @@ void shoreside(inout vec4 c, float X0, vec3 flame, float gust, float toSun, floa
   }
 }
 void main() {
+  oColour = vec4(0.0);
+  float X0 = (fract(turnAt(vAt.x) + 0.5) - 0.5) * ROUND;
+  if (uLand.y * (1.0 - uLand.w) < 0.5 || abs(X0) > 1.35 || vAt.y < 0.07 || vAt.y > SHORE) return;
+  hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
+  light();
+  float toSun = clamp(sideOf((sun.x - vAt.x) * uWide) * 3.0, -1.0, 1.0), lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
+  edge = uPixel * 0.9;
+  shoreside(oColour, X0, hearth(), bent(X0 + asideOf(0.1) - uLook, 0.4), toSun, lowSun);
+}
+`;
+
+/** What grows round the camp, and the fire. Ferns, bilberry and grass stand in rows, the
+ *  furthest first; the camp is laid in between those that are behind it and those that are in front.
+ *  The last is the fire itself, the sparks and the smoke. */
+export const GROVE = (ground: string) => `${PLACES}${ground}
+// A plant at q, in its own heights from its foot. x: how far inside its outline that is, in the same,
+// y: how far out toward a tip it is, z: a number of the leaf's own, w: which side of the leaf, -1 to 1.
+vec4 plant(vec2 q, float kind, float h) {
+  // Fronds, blades or leafy twigs that go out from the foot and bend over: with the bend taken out they
+  // are straight, each in its own direction. A fern's has leaflets along it, that get shorter outward.
+  float fern = step(kind, 0.5), twig = step(1.5, kind), many = twig > 0.5 ? 7.0 : fern > 0.5 ? 4.0 : 6.0, fan = twig > 0.5 ? 1.7 : fern > 0.5 ? 1.5 : 0.8;
+  // No two lean or arch alike.
+  vec2 k = vec2(q.x - q.y * (fract(h * 23.0) - 0.5) * 0.55, q.y + (0.5 + fern * (0.25 + 0.8 * fract(h * 41.0))) * q.x * q.x + 0.02);
+  float r = length(k), s = atan(k.x, k.y) / fan * many + h * 7.0, i = floor(s + 0.5), g = hash(vec2(i, h * 91.0)), g2 = fract(g * 37.0);
+  float side = sin((s - i - (g - 0.5) * 0.45) * fan / many) * r, t = r / (0.5 + 0.58 * g2);
+  if (t > 1.0 || abs(i - h * 7.0) > many) return vec4(-1.0);
+  float leaflet = abs(fract(r * mix(12.0, 5.5, twig) - abs(side) * 9.0 * (1.0 - 0.5 * twig) + 0.5 * twig * step(0.0, side)) - 0.5) * 2.0;
+  float wide = twig > 0.5 ? 0.008 + 0.095 * sqrt(max(0.0, 1.0 - leaflet * leaflet * 1.4)) * smoothstep(0.1, 0.25, t)
+    : fern > 0.5 ? 0.009 * (1.0 - t) + 0.42 * (1.0 - t) * sqrt(t) * smoothstep(0.1, 0.4, t) * smoothstep(0.1, 0.9, leaflet) : 0.03 * (1.0 - t * t) + 0.002;
+  return vec4(wide - abs(side), t, g, clamp(side / max(wide, 1e-3), -1.0, 1.0));
+}
+void main() {
   vec4 camp_ = textureLod(uCamp, HERE(vAt), 0.0);
   oColour = camp_;
   if (uLand.y * (1.0 - uLand.w) < 0.5) return;
@@ -625,7 +639,8 @@ void main() {
   float gust = bent(X0 + asideOf(0.1) - uLook, 0.4);
   vec4 c = vec4(0.0);
   edge = uPixel * 0.9;
-  shoreside(c, X0, flame, gust, toSun, lowSun);
+  // Under all that grows here lies the shore of the inlet, a picture of its own.
+  c = textureLod(uInlet, HERE(vAt), 0.0);
   bool laid = false;
   // The sun: how much of it there is, which way it stands, and how long a shadow is for one metre up. What is under this pixel is
   // a place on the ground, and a shadow there is looked for toward the sun from it.
