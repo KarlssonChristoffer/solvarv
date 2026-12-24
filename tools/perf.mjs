@@ -227,6 +227,8 @@ const SCENES = {
   "summer evening": { ...STOCKHOLM, date: "2026-07-05", time: "20:30", weather: H(0.05, 0.1, 0.1, { wind: 1 }) },
   "blizzard": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: H(1, 0.8, 0.5, { wind: 13, snow: 0.3, snowfall: 2.5 }) },
   "swifts at dusk": { ...STOCKHOLM, date: "2026-07-10", time: "21:15", weather: H(0.05, 0, 0.05, { wind: 1 }) },
+  // Early on a summer morning, against the sun, when all that grows round the camp throws long shadows.
+  "camp at dawn": { ...STOCKHOLM, date: "2026-06-24", time: "04:50", weather: H(0.05, 0, 0.05, { wind: 1 }) },
   // Looking to the north-north-east, where the camp fire burns.
   "camp": { ...STOCKHOLM, date: "2026-08-12", time: "02:30", kp: 0, weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "northern lights": { ...KIRUNA, date: "2026-12-18", time: "22:00", kp: 7, weather: H(0.05, 0, 0, { wind: 1 }) },

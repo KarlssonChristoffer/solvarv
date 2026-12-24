@@ -139,6 +139,8 @@ Before any of it goes live:
 - **The light around the hole stays lit on the way back.** It used to go out for half a second before the ring returned.
 - **The light on the clouds no longer flips.** Kiruna, 23 December, drag from 23:30 to 23:45: the moon passes straight behind you there.
   The same for the trees and the camp with the sun behind you.
+- **Bushes and ferns at the camp.** They are lit from the side the sun is on, shine along the top against it, and throw shadows
+  away from it. Try June 24 at 04:31 and 05:15, and September 20 at 07:40.
 - **Look around.** The button at the bottom right of the day view stops the time. Drag to turn and look up, scroll or pinch to zoom,
   point at an animal when zoomed in and it is named. Done or Escape goes back.
 - **The rocks and the log to the west.** One shelf of rock that you stand on, with one edge to the lake, two boulders that stand
