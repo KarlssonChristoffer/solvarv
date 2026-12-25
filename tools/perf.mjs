@@ -152,7 +152,9 @@ async function firefox(url) {
   const close = async () => {
     kill(child);
     await sleep(1000);
-    rmSync(profile, { recursive: true, force: true });
+    // Windows can hold on to the files after Firefox is gone. What was measured counts anyway.
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
+    catch { console.warn(`\nLeft ${profile} in place: Windows would not let go of it.`); }
   };
   cleanups.push(close);
   let ws;

@@ -97,7 +97,9 @@ Before any of it goes live:
 3. The camera jumps when the place is changed.
 4. Dragging the picture past midnight keeps the old date, so the moon and the camera jump.
 5. Phone: "Hold the sun and pull to a side" showed in the top left corner, cut off, while the picture loaded. Seen once in two loads.
-6. The west shore builds in just under the 2 s limit in Firefox. It is the next program to split.
+6. **Stops the release.** The day view freezes Firefox more than the live one while the date is changed: longest freeze 2.3 to 2.6 s, live 1.0 to 1.1 s;
+   3.1 to 3.6 s frozen in 30 s, live 1.2 to 1.4 s (two runs, 25 December, `npm run perf -- --only first`). The programs to split, those that went over 2 s
+   in at least one run: west shore, far shores, headland (both), animals in the trees, camp, clouds. The first picture is no slower than live.
 7. Speed tool: a forgotten test Firefox can slip past its check (reported by the cleanup session, not checked).
 
 8. Smaller camera faults, from the camera session's notes; not measured again after the merge with main:
