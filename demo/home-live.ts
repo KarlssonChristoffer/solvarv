@@ -5,7 +5,7 @@ import { SolvarvDaylight } from "../src/daylight";
 import { define } from "../src/element";
 import { dot, face, toward } from "../src/globe";
 import { SolvarvGolden, SolvarvMoonChip, SolvarvZoneChip } from "../src/lines";
-import { moonAt, moonName } from "../src/luna";
+import { moonAt } from "../src/luna";
 import { SolvarvMonth } from "../src/month";
 import { skyAt, skyGlyph } from "../src/sky";
 import { DAY, clockTime, isoDay, wallClock } from "../src/sun";
@@ -26,10 +26,10 @@ for (const [tag, element] of Object.entries({
 })) define(`solvarv-${tag}`, element);
 
 const INKS = { night: fromHex("#7d83ee"), dusk: fromHex("#f0976c"), day: fromHex("#f5d391") };
-/** The lines, in the order they stand, and where on the page of the lines each is. */
+/** The lines, with long and short ones by turns so that two go beside each other, and where on the page of the lines each is. */
 const CHIPS: [tag: string, at: string][] = [
-  ["weather-chip", "weathers"], ["sunset-chip", "weathers"], ["aurora-chip", "chips"], ["golden", "lines"], ["wind", "weathers"], ["moon-chip", "lines"],
-  ["gap", "weathers"], ["uv", "weathers"], ["stars-chip", "weathers"], ["zone-chip", "lines"],
+  ["weather-chip", "weathers"], ["aurora-chip", "chips"], ["sunset-chip", "weathers"], ["gap", "weathers"], ["uv", "weathers"], ["golden", "lines"],
+  ["wind", "weathers"], ["stars-chip", "weathers"], ["zone-chip", "lines"], ["moon-chip", "lines"],
 ];
 const NAMES: Record<string, string> = {
   "weather-chip": "The weather", gap: "The next sun", "sunset-chip": "The sunset", "stars-chip": "The stars", uv: "UV index", wind: "The wind", "aurora-chip": "Northern lights tonight",
@@ -45,32 +45,37 @@ function lines() {
 
 // ---- The names on the picture of the Earth ----
 
+const PEOPLE = [...PLACES, ...AROUND, { name: "Tokyo", lat: 35.68, lon: 139.69, zone: "Asia/Tokyo" }, { name: "Nairobi", lat: -1.29, lon: 36.82, zone: "Africa/Nairobi" }]
+  .filter((p, i, all) => all.findIndex((q) => q.name === p.name) === i);
 /** How much of the picture the globe takes, as in src/earth.ts. */
 const GLOBE = 0.86;
+type Box = [left: number, top: number, right: number, bottom: number];
 function awake({ spot, place, ms }: Shown) {
-  const side = earthSide(place), axes = face(side), taken: [number, number][] = [];
+  const list = $("awake"), size = list.offsetWidth, side = earthSide(place), axes = face(side), taken: Box[] = [];
   const here = { name: spot.name === "My location" ? "You" : spot.name, lat: spot.lat, lon: spot.lon, zone: spot.zone };
-  const people = [here, ...[...PLACES, ...AROUND, { name: "Tokyo", lat: 35.68, lon: 139.69, zone: "Asia/Tokyo" }, { name: "Nairobi", lat: -1.29, lon: 36.82, zone: "Africa/Nairobi" }]];
-  const rows = people.flatMap((p, i) => {
+  const line = parseFloat(getComputedStyle(list).fontSize) * 0.72;
+  list.replaceChildren(...[here, ...PEOPLE].flatMap((p) => {
     const v = toward(p), [x, y, z] = axes.map((a) => dot(v, a)) as [number, number, number];
-    if (z < 0.25 || taken.length > 3 || taken.some(([a, b]) => Math.abs(a - x) < 0.55 && Math.abs(b - y) < 0.32)) return [];
-    taken.push([x, y]);
-    const { minute } = wallClock(ms, p.zone), up = minute >= 420 && minute < 1380, li = document.createElement("li");
-    li.className = `${up ? "up" : ""}${x > 0.35 ? " left" : ""}${i ? "" : " here"}`;
-    li.style.cssText = `left:${(50 + x * 50 * GLOBE).toFixed(1)}%;top:${(50 - y * 50 * GLOBE).toFixed(1)}%`;
-    const name = document.createElement("b"), said = document.createElement("i");
+    const px = (0.5 + (x * GLOBE) / 2) * size, py = (0.5 - (y * GLOBE) / 2) * size, wide = 14 + Math.max(5, p.name.length) * line * 0.62;
+    // The name goes to the side with room, and is left out where it would meet another.
+    const left = px + wide > size, box: Box = [left ? px - wide : px - 6, py - line * 1.1, left ? px + 6 : px + wide, py + line * 1.1];
+    if (z < 0.2 || taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) return [];
+    taken.push(box);
+    const { minute } = wallClock(ms, p.zone), up = minute >= 420 && minute < 1380, li = document.createElement("li"), said = document.createElement("span");
+    li.className = `${up ? "up" : ""}${left ? " left" : ""}`;
+    li.style.cssText = `left:${px.toFixed(1)}px;top:${py.toFixed(1)}px`;
+    const name = document.createElement("b"), time = document.createElement("i"), state = Object.assign(document.createElement("span"), { className: "sr", textContent: up ? ", probably awake" : ", probably asleep" });
     name.textContent = p.name;
-    said.textContent = clockTime(Math.floor(minute));
-    li.ariaLabel = `${p.name}, ${said.textContent}, ${up ? "probably awake" : "probably asleep"}`;
-    li.append(name, said);
+    time.textContent = clockTime(Math.floor(minute));
+    said.append(name, time);
+    li.append(said, state);
     return [li];
-  });
-  $("awake").replaceChildren(...rows);
+  }));
 }
 
 // ---- What follows the place and the moment ----
 
-let key = "", minuteKey = "", tab = "";
+let last: Shown | undefined, key = "", minuteKey = "", tab = "";
 const paced = (every: number) => { let last = -Infinity; return (moving: boolean) => { const now = performance.now(); if (moving && now - last < every) return false; last = now; return true; }; };
 const chipPace = paced(140), cardPace = paced(300);
 
@@ -92,12 +97,13 @@ function show(now: Shown) {
   const minuted = `${where},${Math.floor(minute)},${held},${moving}`;
   if (minuted === minuteKey) return;
   minuteKey = minuted;
+  last = now;
   awake(now);
   const moon = moonAt(ms);
-  $("moon-say").textContent = `${moonName(moon.age)}, ${Math.round(moon.lit * 100)}% lit`;
+  $("moon-say").textContent = `${Math.round(moon.lit * 100)}% lit`;
   // The small page, in the colours of the hour, and the icon of its tab.
-  wear($("site-page"), pageTones(sky.altitude, INKS), moving || still.matches ? 0 : 400);
-  $("site-words").textContent = `${sky.time}, ${sky.text}`;
+  wear($("mini"), pageTones(sky.altitude, INKS), moving || still.matches ? 0 : 400);
+  $("mini-words").textContent = `${sky.time}, ${sky.text}`;
   document.querySelector<SolvarvTeam>("solvarv-team")!.point(ms);
   if (!chipPace(moving)) return;
   const iso = new Date(ms).toISOString();
@@ -119,7 +125,12 @@ export function start(follow: (show: (now: Shown) => void) => void) {
     { name: "Ada", lat: 59.33, lon: 18.07, timezone: "Europe/Stockholm" }, { name: "Kenji", lat: 35.68, lon: 139.69, timezone: "Asia/Tokyo" },
     { name: "Priya", lat: 12.97, lon: 77.59, timezone: "Asia/Kolkata" },
   ];
+  // The month has room for lower days here than it makes by itself.
+  const low = new CSSStyleSheet(), month = document.querySelector("solvarv-month")!.shadowRoot!;
+  low.replaceSync(".cal { --sky: 1.95em !important; --moon: 1.35em !important; --gap: 6px !important; } header { margin-bottom: 4px !important; }");
+  month.adoptedStyleSheets = [...month.adoptedStyleSheets, low];
   follow(show);
+  new ResizeObserver(() => { if (last) awake(last); }).observe($("awake"));
 
   // The clock: when it is in sight, and nothing has moved for a while. Making it holds up the page for a moment.
   let busy = performance.now();

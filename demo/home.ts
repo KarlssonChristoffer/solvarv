@@ -1,6 +1,7 @@
 // The landing page: everything there is, smaller, at one place and one moment. This first script is small: it puts the ready-made pictures in
 // their places, and then fetches home-live.ts with the components. The place and the moment are kept here, and both follow them.
-import { DAY, clockTime, dayStart, lightAt, sunAltitude, wallClock, type Place } from "../src/sun";
+import { DAY, clockTime, dayStart, lightAt, moonAge, sunAltitude, wallClock, type Place } from "../src/sun";
+import { moonName } from "../src/luna";
 import { skyEnds } from "../src/sky";
 import { fromHex, toHex, tones } from "../src/tone";
 import { askFor } from "./asked";
@@ -50,7 +51,7 @@ function pictures({ place, ms }: Shown) {
   put($("p-lake"), stillFor(place, day, minute, false), `A lake with trees around it ${WORDS[part] ?? `in the ${part}`.replace(/the (dawn|sunrise|sunset|dusk)/, "$1 light")}${season === "south" ? "" : `, in ${season}`}`);
   put($("p-ring"), ringFor(place, ms), "A year as a ring around the sun, blue where it is day and dark where it is night, with a spark for each thing done");
   put($("p-earth"), earthFor(place, ms), `The Earth from the side of ${SIDES[earthSide(place).name as keyof typeof SIDES]}, with day and night on it`);
-  put($("p-moon"), moonFor(ms), "The moon as it is lit then");
+  put($("p-moon"), moonFor(ms), `The moon, a ${moonName(moonAge(ms)).toLowerCase()}`.replace("a new", "at new").replace("a first", "at first").replace("a last", "at last"));
   $("p-moon").classList.toggle("south", place.lat < 0);
   // The lights have a season too, but no light one.
   const cold = Math.cos(((day - 15) / 365.25) * 2 * Math.PI) * (place.lat < 0 ? -1 : 1) > 0.1 ? "winter" : "autumn";
@@ -159,7 +160,9 @@ play.hidden = still.matches;
 
 follow(pictures);
 follow(controls);
-setInterval(() => { if (!held) show(); }, 30_000);
+// With the clock, as each new minute begins.
+const tick = () => setTimeout(() => { if (!held) show(); tick(); }, 60_050 - (Date.now() % 60_000));
+tick();
 
 /** What to hand to the one that writes the code. The README comes with the package, so it is the one for the version that was installed. */
 const PROMPT = `Add solvarv to this project. It is an npm package of web components that show time against the light outside: a year as a ring around the sun, a day over a lake, the moon, the Earth, and small lines for timestamps, daylight and weather. They can be seen at https://solvarv.xyz

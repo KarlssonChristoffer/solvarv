@@ -10,7 +10,7 @@ const html = read("index.html"), live = read("demo/home-live.ts");
 const STOCKHOLM = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" }, KIRUNA = { lat: 67.86, lon: 20.23, timeZone: "Europe/Stockholm" }, SYDNEY = { lat: -33.87, lon: 151.21, timeZone: "Australia/Sydney" };
 
 test("every component there is stands on the first page, as itself or as a picture of it", () => {
-  const pictures: Record<string, string> = { day: "p-lake", aurora: "p-lights", year: "p-ring", earth: "p-earth", moon: "p-moon", theme: "site-page" };
+  const pictures: Record<string, string> = { day: "p-lake", aurora: "p-lights", year: "p-ring", earth: "p-earth", moon: "p-moon", theme: "mini" };
   const all = [...read("src/index.ts").matchAll(/\bdefine\("solvarv-([\w-]+)"/g)].map((m) => m[1]!);
   expect(all.length).toBe(21);
   for (const name of all) {

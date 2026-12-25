@@ -19,7 +19,7 @@
       <header class="say">
         <div class="say-text">
           <h1 id="title">The light over <span id="place-name">Stockholm</span></h1>
-          <p>solvarv is twenty-one web components that show dates and times against the light outside. About 220 kB gzipped, and no dependencies.</p>
+          <p>solvarv is twenty-one web components that show dates and times against the light outside. About 220 kB gzipped, no dependencies.</p>
         </div>
         <form class="when" id="when" aria-label="Place and moment of everything on the page" onsubmit="return false">
           <div class="find"><input class="place" type="search" role="combobox" aria-label="Place" aria-autocomplete="list" aria-expanded="false" placeholder="Search a place" autocomplete="off" spellcheck="false" enterkeyhint="search" /><ul role="listbox" aria-label="Places" hidden></ul></div>
@@ -33,33 +33,30 @@
       <!-- Everything there is, smaller. A large picture is a still made with its component, swapped for the nearest one when the place or the
            moment changes; what is small is the component itself, and so is the clock once the page is at rest. home.ts sees to all of it. -->
       <div class="all" id="all">
-        <div class="col left">
+        <div class="band sky">
           <figure class="bit lake"><div class="pic" id="p-lake"></div><figcaption><a id="to-day" href="./day/">A day over a lake</a></figcaption></figure>
+          <figure class="bit lights"><div class="pic" id="p-lights"></div><figcaption><a href="./day/#lights">Northern lights</a></figcaption></figure>
+          <figure class="bit ring"><div class="pic" id="p-ring"></div><figcaption><a href="./year/">A year around the sun</a></figcaption></figure>
+          <figure class="bit earth"><div class="pic" id="p-earth"></div><ul id="awake" aria-label="Who is awake"></ul><figcaption><a href="./space/">Who is awake</a></figcaption></figure>
+          <figure class="bit clock"><div class="dial" id="dial"><b id="dial-time"></b></div><figcaption><a href="./clock/">A clock</a></figcaption></figure>
+          <figure class="bit moon"><div class="pic" id="p-moon"></div><figcaption><a href="./space/#moon">The moon</a> <span id="moon-say"></span></figcaption></figure>
+        </div>
+        <div class="band ground">
           <figure class="bit chips">
-            <figcaption><a href="./lines/#in-a-line">Lines for a sentence, a list or a table</a></figcaption>
+            <figcaption><a href="./lines/#in-a-line">Eleven for a line of text</a></figcaption>
             <ul id="chips"></ul>
           </figure>
-          <figure class="bit lights"><div class="pic" id="p-lights"></div><figcaption><a href="./day/#lights">Northern lights</a></figcaption></figure>
-          <figure class="bit card"><div class="pic" id="card" role="img" aria-label="The sky of the moment as a picture, with a title and the place"></div><figcaption><a href="./lines/#card">A picture for each post</a></figcaption></figure>
-        </div>
-        <div class="col mid">
-          <figure class="bit ring"><div class="pic" id="p-ring"></div><figcaption><a href="./year/">A year around the sun</a></figcaption></figure>
           <figure class="bit daylight"><figcaption><a href="./lines/#daylight">How long the day is</a></figcaption><div class="live" inert><solvarv-daylight></solvarv-daylight></div></figure>
           <figure class="bit month"><figcaption><a href="./lines/#month">A month of light</a></figcaption><div class="live" inert><solvarv-month></solvarv-month></div></figure>
-        </div>
-        <div class="col right">
-          <figure class="bit earth"><div class="pic" id="p-earth"></div><ul id="awake"></ul><figcaption><a href="./space/">Who is awake</a></figcaption></figure>
-          <figure class="bit moon"><div class="pic" id="p-moon"></div><figcaption><a href="./space/#moon">The moon</a><span id="moon-say"></span></figcaption></figure>
-          <figure class="bit clock"><div class="dial" id="dial"><b id="dial-time"></b></div><figcaption><a href="./clock/">A clock with its sky</a></figcaption></figure>
           <figure class="bit team"><figcaption><a href="./lines/#team">When everybody works</a></figcaption><div class="live" inert><solvarv-team hours="8-18"></solvarv-team></div></figure>
+          <figure class="bit card"><div class="pic" id="card" role="img" aria-label="The sky of the moment as a picture, with a title and the place"></div><figcaption><a href="./lines/#card">A picture for each post</a></figcaption></figure>
           <figure class="bit dusk">
-            <div class="site-tab" aria-hidden="true"><i id="tab-icon"></i>Any page</div>
-            <div class="site-page" id="site-page" aria-hidden="true"><i></i><b>Any page</b><span id="site-words"></span><u>A button</u></div>
-            <figcaption><a href="./lines/#dim-site">A page that dims at dusk, and its tab icon</a></figcaption>
+            <div class="mini" id="mini" aria-hidden="true"><p class="mini-tab"><i id="tab-icon"></i>Any page</p><div class="mini-page"><b>Any page</b><span id="mini-words"></span><u>A button</u></div></div>
+            <figcaption><a href="./lines/#dim-site">A page and tab that dim</a></figcaption>
           </figure>
         </div>
+        <figure class="bit round"><div class="pic" id="p-round"></div><figcaption><a href="./day/">Look around the lake, all the way</a></figcaption></figure>
       </div>
-      <figure class="bit round"><div class="pic" id="p-round"></div><figcaption><a href="./day/">Look around, all the way</a></figcaption></figure>
 
       <section class="install" id="install" aria-labelledby="install-title">
         <div>

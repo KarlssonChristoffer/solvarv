@@ -1,19 +1,20 @@
-/* The landing page: everything there is, smaller, on the first screen. On a computer three uneven columns that fit the shapes of what is in them,
-   measured in --u, which is a pixel on a screen of 1440 by 900 and grows and shrinks with it. On a phone the same pieces in two or three screens. */
-.home { overflow-x: clip; }
-.say { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 4vw; padding: calc(6 * var(--u)) var(--edge) calc(16 * var(--u)); }
-.home { --u: clamp(.88px, min(100vw / 1440, 100svh / 900), 1.7px); --small: max(12px, 12.5 * var(--u)); }
-.say h1 { font-size: calc(50 * var(--u)); line-height: 1; white-space: nowrap; }
-.say p { max-width: 50em; margin-top: calc(9 * var(--u)); font-size: max(14px, 15.5 * var(--u)); line-height: 1.4; color: var(--soft); }
+/* The landing page: everything there is, smaller, on the first screen. On a computer two bands and a strip, in which each piece keeps its own shape:
+   above what is out there, under it what goes in a page, and at the foot the land all the way round. All is measured in --u, a pixel on a screen
+   of 1440 by 900 that grows and shrinks with it, and what is left over in width goes to the lake and the lines. */
+.home { --u: clamp(.88px, min(100vw / 1440, 100svh / 900), 1.7px); --small: max(12px, 12.5 * var(--u)); overflow-x: clip; }
+.home .site { height: calc(70 * max(1px, var(--u))); padding-top: calc(22 * max(1px, var(--u))); }
+.say { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 4vw; padding: calc(4 * var(--u)) var(--edge) 0; height: calc(106 * var(--u)); position: relative; z-index: 4; }
+.say h1 { font-size: calc(48 * var(--u)); line-height: 1; white-space: nowrap; }
+.say p { max-width: 47em; margin-top: calc(8 * var(--u)); font-size: max(14px, 15 * var(--u)); line-height: 1.35; color: var(--soft); }
 
 /* The place and the moment: two thin lines of light, the day and the year, each with a knob. */
-.when { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; width: calc(500 * var(--u)); }
-.when button, .when .find input { min-height: 38px; font-size: 15px; }
+.when { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: calc(6 * var(--u)) 8px; width: max(440px, 500 * var(--u)); }
+.when button, .when .find input { min-height: 36px; font-size: 15px; }
 .when button { padding: 0 15px; }
-.when button:disabled { opacity: .45; cursor: default; background: var(--raised); }
+.when button:disabled { opacity: .5; cursor: default; background: var(--raised); }
 .track { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 6.6em; align-items: center; gap: 12px; height: 24px; font-size: 15px; }
-.track > canvas, .track > input { grid-area: 1 / 1; width: 100%; }
-.track > canvas { height: 10px; border-radius: 5px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); }
+.track > canvas, .track > input { grid-area: 1 / 1; width: 100%; min-width: 0; }
+.track > canvas { height: 10px; border-radius: 5px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent); }
 .track output { color: var(--text); white-space: nowrap; }
 .track > input { -webkit-appearance: none; appearance: none; height: 24px; background: none; border-radius: 12px; }
 .track > input::-webkit-slider-runnable-track { background: none; }
@@ -26,62 +27,154 @@
 .bit .pic { position: relative; overflow: hidden; }
 .pic img, .pic svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .bit figcaption { font-size: var(--small); line-height: 1.3; color: var(--soft); }
-.bit figcaption a { color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 38%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-/* All of a piece leads to its page. */
-.bit:not(.chips) figcaption a::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; }
-.bit:hover figcaption a, .bit figcaption a:focus-visible { color: var(--ember); text-decoration-color: currentColor; }
-.bit figcaption a:focus-visible { outline: 0; }
-.bit:not(.chips) figcaption a:focus-visible::after { outline: 2px solid var(--ember); outline-offset: 2px; }
-.chips figcaption a:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; }
-.over figcaption, .lake figcaption, .lights figcaption, .round figcaption { position: absolute; z-index: 1; color: #fff; text-shadow: 0 0 2px rgb(0 0 0 / .7), 0 1px 10px rgb(0 0 0 / .8); }
-.lake figcaption, .lights figcaption, .round figcaption { left: calc(12 * var(--u)); bottom: calc(9 * var(--u)); }
+.bit figcaption a { color: var(--text); font-weight: 600; white-space: nowrap; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 42%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+/* All of a piece leads to its page. The lines each have a link of their own. */
+.bit:not(.chips) figcaption a::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: 6px; }
+.bit:not(.chips):hover figcaption a, .chips figcaption a:hover, .bit figcaption a:focus-visible { color: var(--ember); text-decoration-color: currentColor; }
+.bit:not(.chips) figcaption a:focus-visible { outline: 0; }
+.bit:not(.chips) figcaption a:focus-visible::after { outline: 2px solid var(--ember); outline-offset: -2px; }
+:is(.lake, .lights, .round) figcaption { position: absolute; z-index: 1; left: calc(12 * var(--u)); bottom: calc(18 * var(--u)); text-shadow: 0 0 2px rgb(0 0 0 / .8), 0 1px 10px rgb(0 0 0 / .9); }
 :is(.lake, .lights, .round) figcaption a { color: #fff; }
-.home solvarv-daylight, .home solvarv-month, .home solvarv-team { --solvarv-surface: var(--space); }
+.live { --solvarv-surface: var(--space); }
 
-.all { display: grid; grid-template-columns: minmax(calc(530 * var(--u)), 1.7fr) calc(452 * var(--u)) minmax(calc(318 * var(--u)), 1fr); column-gap: calc(22 * var(--u)); padding-right: var(--edge); }
-.col { position: relative; min-width: 0; }
-
-.left { display: grid; grid-template-columns: minmax(0, 1fr) calc(252 * var(--u)); gap: calc(12 * var(--u)) calc(14 * var(--u)); align-content: start; }
-.lake { grid-column: 1 / -1; }
-.lake .pic { height: calc(318 * var(--u)); border-radius: 0 calc(16 * var(--u)) calc(16 * var(--u)) 0; }
+.band { display: grid; }
+.sky { grid-template: auto minmax(0, 1fr) / minmax(calc(470 * var(--u)), 1fr) calc(134 * var(--u)) calc(366 * var(--u)) calc(254 * var(--u)) calc(124 * var(--u)); column-gap: calc(12 * var(--u)); height: calc(300 * var(--u)); padding-right: calc(var(--edge) - 4px); }
+.sky > * { grid-row: 1 / 3; }
+.lake .pic, .lights .pic { height: calc(292 * var(--u)); }
+.lake .pic { border-radius: 0 calc(16 * var(--u)) calc(16 * var(--u)) 0; }
 .lake figcaption { left: var(--edge); font-size: max(14px, 15 * var(--u)); }
-.chips { grid-column: 1 / -1; margin-left: var(--edge); }
-.chips ul { display: flex; flex-wrap: wrap; gap: calc(5 * var(--u)) calc(6 * var(--u)); margin: calc(6 * var(--u)) 0 0; padding: 0; list-style: none; font-size: max(11.5px, 12 * var(--u)); line-height: 1.3; }
-.chips li a { display: block; border-radius: 1.1em; color: inherit; text-decoration: none; }
-.chips li a:hover { background: var(--raised); }
-.chips .log a { padding: .3em .2em; }
-.chips time { color: var(--soft); }
-.lights .pic { height: calc(136 * var(--u)); border-radius: 0 calc(12 * var(--u)) calc(12 * var(--u)) 0; }
-.lights figcaption { left: var(--edge); }
-.card .pic { aspect-ratio: 1200 / 630; border-radius: calc(8 * var(--u)); background: var(--raised); }
-
-.mid { display: grid; grid-template-columns: minmax(0, 1fr) calc(196 * var(--u)); gap: 0 calc(18 * var(--u)); align-content: start; }
-.ring { grid-column: 1 / -1; }
-.ring .pic { aspect-ratio: 820 / 760; }
-
-.right { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
-.earth .pic, .moon .pic { aspect-ratio: 1; border-radius: 50%; }
-.earth ul { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-.earth li { position: absolute; font-size: var(--small); line-height: 1.1; color: #fff; text-shadow: 0 0 3px #000c, 0 1px 10px #000c; white-space: nowrap; }
+.lights .pic { border-radius: calc(16 * var(--u)); }
+/* The ring is larger than its place, as what is round it is empty. */
+.ring { z-index: 1; }
+.ring .pic { width: calc(376 * var(--u)); margin: calc(-18 * var(--u)) 0 0 calc(-5 * var(--u)); aspect-ratio: 820 / 760; mask-image: radial-gradient(closest-side, #000 90%, transparent); }
+.ring figcaption { position: absolute; right: calc(-14 * var(--u)); bottom: calc(2 * var(--u)); }
+.earth .pic, .moon .pic { aspect-ratio: 1; }
+.earth .pic { margin: calc(-6 * var(--u)) calc(-6 * var(--u)) 0; }
+.earth figcaption { margin-left: calc(12 * var(--u)); }
+.earth ul { position: absolute; inset: calc(-6 * var(--u)) calc(-6 * var(--u)) auto; aspect-ratio: 1; margin: 0; padding: 0; list-style: none; }
+.earth li { position: absolute; font-size: var(--small); line-height: 1.1; color: #fff; text-shadow: 0 0 3px #000, 0 1px 8px #000; white-space: nowrap; }
 .earth li::before { content: ""; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #8f9bd6; box-shadow: 0 0 0 2px #0009; }
 .earth li.up::before { background: #ffd98a; }
-.earth li b, .earth li i { display: block; margin-left: 9px; font-style: normal; translate: 0 -50%; }
+.earth li > span:first-child { position: absolute; left: 9px; translate: 0 -50%; }
+.earth li.left > span:first-child { left: auto; right: 9px; text-align: right; }
+.earth li b, .earth li i { display: block; font-style: normal; font-weight: 400; }
 .earth li b { font-weight: 600; }
-.earth li.left { translate: -100% 0; text-align: right; }
-.earth li.left::before { left: auto; right: -4px; }
-.earth li.left :is(b, i) { margin: 0 9px 0 0; }
+.sky > .clock { grid-area: 1 / 5; }
+.sky > .moon { grid-area: 2 / 5; }
+.moon .pic { width: 84%; margin: calc(4 * var(--u)) auto 0; }
 .moon #moon-say { display: block; }
 .moon .south { rotate: 180deg; }
 
-.dial { position: relative; aspect-ratio: 1; }
-.dial::before { content: ""; position: absolute; inset: 6%; border-radius: 50%; background: linear-gradient(var(--top, #14161f), var(--low, #282b40)) content-box, var(--rim, #282b40) border-box; border: calc(4 * var(--u)) solid transparent; background-clip: padding-box, border-box; }
-.dial b { position: absolute; inset: 0; display: grid; place-content: center; font-size: calc(34 * var(--u)); letter-spacing: -.045em; color: #fff; text-shadow: 0 1px 10px rgb(0 10 40 / .6); }
+.dial { position: relative; aspect-ratio: 1; margin: calc(-6 * var(--u)) calc(-4 * var(--u)) 0; }
+.dial::before { content: ""; position: absolute; inset: 6%; border-radius: 50%; background: linear-gradient(var(--top, #14161f), var(--low, #282b40)) padding-box, var(--rim, #282b40) border-box; border: calc(3 * var(--u)) solid transparent; }
+.dial b { position: absolute; inset: 0; display: grid; place-content: center; font-size: calc(26 * var(--u)); letter-spacing: -.045em; color: #fff; text-shadow: 0 1px 10px rgb(0 10 40 / .6); }
 .dial solvarv-clock { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
 .dial.runs solvarv-clock { opacity: 1; }
 .dial.runs::before, .dial.runs b { opacity: 0; transition: opacity .1s .6s; }
 
-.round { height: calc(100 * var(--u)); margin-top: calc(12 * var(--u)); }
-.round .pic { height: 100%; }
-.round figcaption { left: var(--edge); }
-.install { scroll-margin-top: 24px; padding-top: 72px; }
+.ground { grid-template: auto minmax(0, 1fr) / minmax(calc(556 * var(--u)), 1fr) calc(200 * var(--u)) calc(192 * var(--u)) calc(158 * var(--u)) calc(158 * var(--u)); column-gap: calc(18 * var(--u)); height: calc(274 * var(--u)); padding: calc(10 * var(--u)) var(--edge) 0; }
+.ground > * { grid-row: 1 / 3; }
+.chips ul { display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)); margin: calc(7 * var(--u)) 0 0; padding: 0; list-style: none; font-size: max(11.5px, 12.4 * var(--u)); line-height: 1.3; }
+.chips li a { display: block; border-radius: 1.1em; color: inherit; text-decoration: none; }
+.chips li a:hover { background: var(--raised); }
+.chips .log a { padding: .3em .2em; }
+.chips time { color: var(--soft); }
+/* The foot of the ring hangs down over this one. */
+.ground > .daylight { padding-top: calc(26 * var(--u)); }
+.daylight .live { margin-top: calc(6 * var(--u)); font-size: var(--small); }
+.daylight solvarv-daylight::part(text) { display: none; }
+.month .live { margin-top: calc(4 * var(--u)); font-size: calc(10.8 * var(--u)); }
+.month solvarv-month::part(button), .month solvarv-month::part(info) { display: none; }
+.sky > .team, .ground > .team { grid-area: 1 / 4 / 2 / 6; }
+.team .live { font-size: var(--small); }
+.team solvarv-team::part(overlap) { display: none; }
+.ground > .card { grid-area: 2 / 4; }
+.ground > .dusk { grid-area: 2 / 5; }
+.card, .dusk { margin-top: calc(12 * var(--u)); }
+.card figcaption, .dusk figcaption { margin-top: calc(3 * var(--u)); }
+.card .pic { aspect-ratio: 1200 / 630; border-radius: calc(6 * var(--u)); background: var(--raised); }
+/* A small browser: the tab with the sky of the moment for its icon, and a page in the colours of the hour. */
+.mini { aspect-ratio: 1200 / 630; border-radius: calc(6 * var(--u)); overflow: hidden; background: var(--lift); font-size: calc(11 * var(--u)); line-height: 1.25; }
+.mini-tab { display: flex; align-items: center; gap: .5em; width: 60%; height: 22%; margin: 0; padding: 0 .7em; border-radius: 0 6px 0 0; background: var(--sun-card, var(--raised)); color: var(--sun-ink, var(--text)); font-size: 1em; white-space: nowrap; }
+.mini-tab i { width: 1.25em; height: 1.25em; }
+.mini-tab svg { display: block; width: 100%; height: 100%; }
+.mini-page { display: grid; align-content: center; justify-items: start; gap: .1em; height: 78%; padding: 0 1em; background: linear-gradient(var(--sun-sky) -40%, var(--sun-horizon) 24%, var(--sun-page) 30%); color: var(--sun-ink); }
+.mini-page b { margin-top: 1.5em; font-size: 1.25em; line-height: 1; letter-spacing: -.02em; }
+.mini-page span { color: var(--sun-soft); white-space: nowrap; }
+.mini-page u { margin-top: .3em; padding: .15em .8em; border-radius: 1em; background: var(--sun-accent); color: var(--sun-page); font-weight: 600; text-decoration: none; }
+
+.round figcaption { bottom: calc(10 * var(--u)); }
+.round { margin-top: calc(8 * var(--u)); }
+.round .pic { height: max(144 * var(--u), 10vw); }
+.round figcaption { left: var(--edge); font-size: max(14px, 15 * var(--u)); }
+
+.home .install { scroll-margin-top: 24px; padding-top: 72px; }
 .install p.soft { font-size: 16px; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Between a phone and a computer: the same pieces in more rows. */
+@media (max-width: 1259px) {
+  .home { --u: 1px; }
+  .say { height: auto; gap: 0 28px; padding-bottom: 14px; }
+  .say h1 { font-size: 38px; }
+  .when { width: 400px; }
+  .sky { grid-template: 300px auto / 5fr 4fr 2.2fr 2.2fr; gap: 14px; height: auto; }
+  .sky > .lake { grid-area: 1 / 1 / 2 / 3; }
+  .sky > .lights { grid-area: 1 / 3 / 2 / 5; }
+  .lake .pic, .lights .pic { height: 300px; }
+  .sky > .ring { grid-area: 2 / 1; padding-left: calc(var(--edge) - 10px); }
+  .ring .pic { width: 100%; margin: 0; }
+  .ring figcaption { right: 0; }
+  .sky > .earth { grid-area: 2 / 2; align-self: center; }
+  .sky > .clock { grid-area: 2 / 3; align-self: center; }
+  .sky > .moon { grid-area: 2 / 4; align-self: center; }
+  .ground { grid-template: auto auto auto / 6fr 5fr 5fr 5fr; gap: 20px; height: auto; }
+  .ground > .chips { grid-area: 1 / 1 / 2 / 5; }
+  .ground > .daylight { grid-area: 2 / 1 / 4 / 2; padding: 0; }
+  .ground > .month { grid-area: 2 / 2 / 4 / 3; }
+  .ground > .team { grid-area: 2 / 3 / 3 / 5; }
+  .ground > .card { grid-area: 3 / 3; }
+  .ground > .dusk { grid-area: 3 / 4; }
+}
+
+/* A phone: one column of rows, each filled by what fits together, and the strip to be pulled sideways. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  .home { --u: 1px; --small: 13px; }
+  .home .site { height: var(--nav); padding-top: max(10px, env(safe-area-inset-top)); }
+  .say { display: block; padding-bottom: 12px; }
+  .say h1 { font-size: min(9.2vw, 52px); white-space: normal; }
+  .say p { font-size: 14.5px; margin-top: 7px; }
+  .when { width: auto; margin-top: 10px; gap: 4px 8px; }
+  .when button, .when .find input { min-height: 44px; }
+  .when button:disabled { display: none; }
+  .track { height: 34px; }
+  .track > input { height: 34px; }
+  .all { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px 10px; padding: 0 var(--edge); }
+  .band { display: contents; }
+  .bit { grid-area: auto !important; }
+  .all > .bit, .band > .bit { grid-column: span 6 !important; }
+  .all .lake { order: 1; grid-column: 1 / -1 !important; margin-inline: calc(var(--edge) * -1); }
+  .lake .pic { height: 54vw; border-radius: 0; }
+  .all .ring { order: 2; grid-column: 1 / 9 !important; grid-row: 2 / 4 !important; margin: 0 0 0 calc(var(--edge) * -1); padding: 0; align-self: center; }
+  .ring figcaption { position: static; margin: 0 0 0 var(--edge); }
+  .all .clock { order: 3; grid-column: 9 / -1 !important; grid-row: 2 !important; }
+  .all .moon { order: 4; grid-column: 9 / -1 !important; grid-row: 3 !important; }
+  .all .earth { order: 5; grid-column: 1 / 8 !important; margin-top: 0; }
+  .all .lights { order: 6; grid-column: 8 / -1 !important; margin-right: calc(var(--edge) * -1); }
+  .lights .pic { height: 100%; border-radius: 16px 0 0 16px; }
+  .all .round { order: 7; grid-column: 1 / -1 !important; margin: 0 calc(var(--edge) * -1); overflow-x: auto; scrollbar-width: none; }
+  .round::-webkit-scrollbar { display: none; }
+  .round .pic { width: 1320px; height: 132px; }
+  .round figcaption { position: sticky; width: max-content; margin-top: -28px; padding-bottom: 6px; bottom: auto; }
+  .bit.round figcaption a::after { inset: auto auto 0 calc(var(--edge) * -1); width: 1320px; height: 132px; }
+  .all .chips { order: 8; grid-column: 1 / -1 !important; }
+  .chips ul { gap: 7px 6px; font-size: 12.5px; }
+  .all .daylight { order: 9; padding: 0; }
+  .all .month { order: 10; }
+  .month .live { font-size: 10.5px; }
+  .all .team { order: 11; grid-column: 1 / -1 !important; }
+  .all .card { order: 12; margin: 0; }
+  .all .dusk { order: 13; margin: 0; }
+  .home .install { padding-top: 44px; }
+}
