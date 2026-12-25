@@ -7,7 +7,9 @@ html.on-paper { background: #f7f8fa; }
 .year { position: relative; display: grid; grid-template: auto auto / minmax(0, 1fr); transition: background .5s, color .5s; }
 .stage { grid-area: 1 / 1 / -1 / -1; position: sticky; top: 0; height: 100svh; overflow: hidden; --solvarv-surface: var(--space); }
 .ring {
-  position: absolute; left: calc(var(--edge) + var(--column) + 3vw); right: var(--edge); top: calc((100svh - var(--tall) - 83px) / 2);
+  /* The words around the ring reach some way past its box, so it keeps them clear of the edge. */
+  --solvarv-clear-right: var(--edge);
+  position: absolute; left: calc(var(--edge) + var(--column) + 3vw); right: max(var(--edge), 76px); top: calc((100svh - var(--tall) - 83px) / 2);
   --tall: min(108svh, 74vw); --solvarv-height: var(--tall);
   transition: left 1.3s cubic-bezier(.5, 0, .15, 1), right 1.3s cubic-bezier(.5, 0, .15, 1), --tall 1.3s cubic-bezier(.5, 0, .15, 1);
 }
@@ -147,7 +149,7 @@ th { color: var(--soft); font-weight: 400; }
   .hero h1 { width: auto; margin: 10px 0 0; font-size: clamp(30px, 8.6vw, 44px); line-height: 1; }
   /* The ring is as wide as the screen, and tall enough that the date has its own room over it. */
   .stage { position: relative; height: auto; }
-  .ring, .year[data-view] .ring, .year[data-at="0"] .ring { position: static; --tall: min(72vw + 58px, 60svh - 14px); margin: 0 12px; }
+  .ring, .year[data-view] .ring, .year[data-at="0"] .ring { position: static; --solvarv-clear-right: 0px; --tall: min(72vw + 58px, 60svh - 14px); margin: 0 12px; }
   /* The empty band under the orbit is given to the row below, so the row stays where it is from one view to the next. */
   .year[data-view="orbit"] .ring { --tall: min(72vw + 72px, 60svh); margin: 0 0 -14px; }
   .ring solvarv-year::part(label) { font-size: 13px; line-height: 17px; }
@@ -163,6 +165,7 @@ th { color: var(--soft); font-weight: 400; }
   .view-row #play { flex: none; padding: 0 12px; border-radius: 22px; }
   .bench h2 { grid-area: 2 / 1; min-height: 0; margin-top: 16px; align-self: center; font-size: 22px; line-height: 1.12; }
   .bench > .get { grid-area: 2 / 2; align-self: start; margin: 16px 0 0; }
+  .to-day { position: static; justify-self: start; margin-top: 12px; padding: 0 14px; border-radius: 19px; font-size: 15px; }
   .bench > .pane { margin-top: 10px; }
   .pane { min-height: 0; }
   .pointer { display: none; }

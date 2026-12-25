@@ -222,7 +222,7 @@ for (const t of tabs) {
 }
 holdSun(year);
 
-// On a phone Play joins the view's buttons under the ring, and the settings slide up from the bottom.
+// On a phone Play joins the view's buttons under the ring, the way to the picked day comes under them, and the settings slide up from the bottom.
 const panel = $<HTMLElement>("year-more");
 const playRow = $("play").parentElement!;
 const codeRow = $("open-table").parentElement!;
@@ -231,6 +231,7 @@ const lead = says.parentElement!;
 function arrange() {
   if (phone.matches) {
     $("view-row").append($("play"));
+    $("view-row").after($("to-day"));
     document.querySelector(".hero h1")!.after(says);
     panel.before($("pane-read"));
     panel.append($("open-table"));
@@ -239,6 +240,7 @@ function arrange() {
   } else {
     panel.removeAttribute("popover");
     playRow.prepend($("play"));
+    part.querySelector(".stage")!.append($("to-day"));
     lead.prepend(says);
     $("pane-style").before($("pane-read"));
     codeRow.append($("open-table"));
@@ -280,7 +282,7 @@ year.addEventListener("solvarv-select", (e) => {
   // A week is seen by the day in the middle of it.
   const day = parseDay(picked.date) + (picked.days === 7 ? 3 : 0);
   link.href = `../day/${askFor(day)}`;
-  link.textContent = `See ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" }).format(day * 86_400_000)} over the lake`;
+  link.textContent = `See ${new Intl.DateTimeFormat("en", { day: "numeric", month: "long", timeZone: "UTC" }).format(day * 86_400_000)} over the lake`;
   link.hidden = false;
 });
 
