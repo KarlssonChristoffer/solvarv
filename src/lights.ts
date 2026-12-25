@@ -156,11 +156,12 @@ vec3 curtains(vec2 p) {
     // Only the part of the look between the lower edge and the top of the light is searched. Most
     // of the sky is under or over most sheets, so there is nothing to search at all, and where there
     // is, the steps are shorter. Always as many steps, so that the next pixel finds the same folds.
+    // With half as many a narrow fold was found on some rows of pixels and not on others, and showed as a ladder.
     lo = max(lo, over(88.0));
     hi = min(hi, over(stop));
     if (lo >= hi) continue;
-    float dg = (hi - lo) / 16.0, g0 = lo, f0 = past(lo), fb = f0;
-    for (int i = 1; i < 17; i++) {
+    float dg = (hi - lo) / 32.0, g0 = lo, f0 = past(lo), fb = f0;
+    for (int i = 1; i < 33; i++) {
       float g1 = lo + dg * float(i), f1 = past(g1);
       if (f0 * f1 <= 0.0 && f0 != f1) {
         if (hits < MOST) { hitK[hits] = float(k); hitA[hits] = g0; hitB[hits] = g1; hitS[hits] = 0.0; hits++; }

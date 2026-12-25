@@ -154,8 +154,9 @@ export abstract class SolvarvPicture extends SolvarvElement {
    *  made ready when nothing goes on. One that is `passing` comes and goes, or is a sliver at the edge, and is never waited for. Those of one `group` are drawn
    *  once all of them can be. `glass` is for what the water mirrors.
    *  What stands in front in the same picture can be drawn by programs of their own, `more`, so that none takes long to build: light and cover, each laid over
-   *  what is there. One that is `whole` does not fade in when it comes, as others read more than light and cover from it, or fade in by themselves. */
-  protected under(): { as: string; scene: string | null; more?: string[]; whole?: boolean; need?: boolean; mips?: boolean; idle?: boolean; glass?: boolean; passing?: boolean; group?: string }[] { return []; }
+   *  what is there. One that is `whole` does not fade in when it comes, as others read more than light and cover from it, or fade in by themselves.
+   *  What has nothing sharp in it can be drawn on a smaller sheet, `soft` times as wide and high, for as long as one has not zoomed in. */
+  protected under(): { as: string; scene: string | null; more?: string[]; whole?: boolean; need?: boolean; mips?: boolean; idle?: boolean; glass?: boolean; passing?: boolean; group?: string; soft?: number }[] { return []; }
   /** Scenes that are drawn last, in this order. Each reads the picture so far under the name `as`, and with `mips`
    *  it can read it blurred. `need` and `idle` are as for `under`. All but the last one drawn are told with `uOver` to leave the finishing to those after. */
   protected over(): { as: string; scene: string; need?: boolean; mips?: boolean; idle?: boolean }[] { return []; }
@@ -508,7 +509,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
     // A CSS pixel, or a canvas pixel when those are larger.
     const dot = 1 / Math.max(1, box.height * Math.min(1, scale));
     /** Tells the program in use which tile it draws, and draws it. Without one that is all of the picture. */
-    const paint = (p: Program, tile: Tile | null) => {
+    const paint = (p: Program, tile: Tile | null, soft = 1) => {
       const all = [0, 0, 1, 1] as const, sheet = { w: sheetW, h: sheetH }, put = (name: string, v: readonly number[]) => gl.uniform4f(p.at(name), v[0]!, v[1]!, v[2]!, v[3]!);
       const whole = plan?.whole ?? null, glass = plan && (tile === plan.seen || tile === plan.screen) ? plan.glass : null, over = whole ? placed(sheet, whole) : all;
       const on = plan && tile === plan.screen ? plan.seen : tile;
@@ -526,12 +527,12 @@ export abstract class SolvarvPicture extends SolvarvElement {
       gl.uniform1f(p.at("uFar"), whole ? -Math.log2(whole.dense) : 0);
       gl.uniform2f(p.at("uAcross"), w, h);
       gl.uniform1f(p.at("uDot"), dot);
-      gl.uniform1f(p.at("uPixel"), tile ? dot / tile.dense : dot);
+      gl.uniform1f(p.at("uPixel"), (tile ? dot / tile.dense : dot) / soft);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     /** Draws a scene to a sheet: the picture, or when one has zoomed in each part of it that is read. */
-    const fill = (p: Program, glass: boolean) => {
-      if (!plan) return paint(p, null);
+    const fill = (p: Program, glass: boolean, soft = 1) => {
+      if (!plan) return paint(p, null, soft);
       if (plan.whole !== plan.seen) paint(p, plan.whole);
       if (glass && plan.glass) paint(p, plan.glass);
       paint(p, plan.seen);
@@ -564,7 +565,9 @@ export abstract class SolvarvPicture extends SolvarvElement {
           gl.blendColor(0, 0, 0, part);
           gl.blendFunc(gl.CONSTANT_ALPHA, gl.ZERO);
         }
-        drawTo(gl, sheet, sheetW, sheetH);
+        const soft = (!plan && layer.soft) || 1, across = Math.ceil(sheetW * soft), up = Math.ceil(sheetH * soft);
+        drawTo(gl, sheet, across, up);
+        gl.viewport(0, 0, across, up);
         gl.bindTexture(gl.TEXTURE_2D, sheet.blank);
         gl.activeTexture(gl.TEXTURE0);
         for (const one of [layer.program, ...layer.rest]) {
@@ -575,9 +578,10 @@ export abstract class SolvarvPicture extends SolvarvElement {
             gl.blendColor(0, 0, 0, part);
             gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
           }
-          fill(one, !!layer.glass);
+          fill(one, !!layer.glass, soft);
         }
         gl.disable(gl.BLEND);
+        gl.viewport(0, 0, w, h);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.activeTexture(gl.TEXTURE0 + UNDER_UNIT + i);
         gl.bindTexture(gl.TEXTURE_2D, sheet.texture);

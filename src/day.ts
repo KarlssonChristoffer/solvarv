@@ -206,7 +206,7 @@ export class SolvarvDay extends SolvarvPicture {
     const round = (at: number, reach: number) => sight(at - reach, at + reach), camp = sight(...CAMPS);
     return [
       // Made ready by day already, or the picture would stand still for it in the middle of the sunset.
-      { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night, passing: !seen, glass: true },
+      { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night, passing: !seen, glass: true, soft: 0.6 },
       { as: "uBack", scene: BACK, need: true, glass: true },
       // The low clouds, which a clear day does not have: its first picture does not wait for them.
       { as: "uHeap", scene: HEAPS, need: this.#deck[0]! > 0.03, idle: !(this.#deck[0]! > 0.03), glass: true },
