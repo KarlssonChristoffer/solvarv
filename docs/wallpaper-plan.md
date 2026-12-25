@@ -60,7 +60,7 @@ Read from the code on `main` at `921d3b1`.
 
 **What already fits**
 
-- **Full screen:** the demo's code sample already makes one with `--solvarv-height: 100svh` and `--solvarv-radius: 0` (`demo/demo.ts:651`). The shaders take the picture's width as `uWide`, so no aspect is built in.
+- **Full screen:** the demo's code sample already makes one with `--solvarv-height: 100svh` and `--solvarv-radius: 0` (`demo/day.ts`). The shaders take the picture's width as `uWide`, so no aspect is built in.
 - **The clock:** with `now` the time is read from the real clock every frame (`rest` in `src/day.ts`), and without `date` the day is today, so midnight needs nothing.
 - **Weather:** with `live` it asks Open-Meteo every quarter of an hour and NOAA for the storm (`src/live.ts`), sends no referrer and no cookies, and rounds the place to about a kilometre. With no answer it draws weather made up from the date, so it works offline.
 - **Frame rate:** a picture that only moves by itself (water, clouds) is held to 30 a second whatever the screen can do, and 60 while something is on its way (`Loop` in `src/gl.ts`, `REST` and `FULL` in `src/pace.ts`). So it does not draw 165 times a second today.

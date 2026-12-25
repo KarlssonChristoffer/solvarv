@@ -189,7 +189,7 @@ solvarv-year, solvarv-day {
 | `--solvarv-radius` | `14px` | Corner radius, on `<solvarv-day>` and `<solvarv-aurora>` |
 | `--solvarv-clear-right` | `0px` | Room at the right edge of the window that the names around `<solvarv-year>` keep out of, for something fixed there |
 
-Three inks are enough for a look of its own: the small components mix every other colour from them. [The showcase](https://solvarv.xyz) has eight sets to try. These three are made for dashboards and tools at work:
+Three inks are enough for a look of its own: the small components mix every other colour from them. [The showcase](https://solvarv.xyz/lines/) has eight sets to try. These three are made for dashboards and tools at work:
 
 | | scheme | `--solvarv-night` | `--solvarv-dusk` | `--solvarv-day` | `--solvarv-surface` |
 | --- | --- | --- | --- | --- | --- |
@@ -287,7 +287,7 @@ An unknown time zone throws here, unlike in the components.
 
 ## Work on it
 
-`npm run dev` opens the showcase, `npm test` checks the sun against NOAA's equations and the rules for sharpness against made-up devices, `npm run build` makes `dist/`, and `npm run build:demo` makes the showcase as a site in `site/`.
+`npm run dev` opens the showcase, `npm test` checks the sun against NOAA's equations and the rules for sharpness against made-up devices, `npm run build` makes `dist/`, and `npm run build:demo` makes the showcase as a site in `site/`. Its pages are `index.html`, `year/`, `day/`, `space/`, `clock/` and `lines/`, with their scripts and styles in `demo/`.
 
 ## License
 
