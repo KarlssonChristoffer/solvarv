@@ -52,7 +52,8 @@
 #p-lake img { object-position: 50% 75%; }
 .lights { flex: 0 0 24%; }
 .lights .pic::after { content: ""; position: absolute; inset: 60% 0 0; background: linear-gradient(transparent, rgb(4 6 14 / .6)); }
-.lights figcaption { position: absolute; left: calc(14 * var(--u)); bottom: calc(12 * var(--u)); }
+/* As large as the picture, so that all of it leads to the lights. */
+.lights figcaption { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: calc(12 * var(--u)) calc(14 * var(--u)); }
 /* The ring is larger than its place, as what is round it is empty. */
 .year .show { height: calc(258 * var(--u)); justify-content: center; }
 #p-ring { flex: none; width: calc(313 * var(--u)); height: calc(290 * var(--u)); margin-top: calc(-12 * var(--u)); mask-image: radial-gradient(closest-side, #000 90%, transparent); pointer-events: none; }

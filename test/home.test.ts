@@ -30,6 +30,11 @@ test("the page has the categories of the menu, by the same names and in the same
   for (const [, at, name] of groups) expect(lines).toContain(`<h2 id="${at}">${name}</h2>`);
 });
 
+test("all of the picture of the northern lights leads to them", () => {
+  // A link covers the nearest box that has a position, which here is the caption.
+  expect(read("demo/home.css")).toMatch(/\.lights figcaption \{ position: absolute; inset: 0;/);
+});
+
 test("each piece leads to its page, and to the exact thing where it has a place of its own", () => {
   for (const to of ["./day/#lights", "./space/#moon", "./lines/#daylight", "./lines/#month", "./lines/#team", "./lines/#card", "./lines/#dim-site"]) expect(html).toContain(`href="${to}"`);
   // Those written by the script, which the test of all links does not see.
