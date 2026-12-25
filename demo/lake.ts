@@ -171,7 +171,9 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   /** Writes the time into the sentence, as it runs. */
   function sayTime() {
-    const text = el.minute === null ? "" : clockTime(sunPace ? wrap(Math.round(sunAt)) : el.minute);
+    // Until the picture says its time, the one the page started with stands.
+    if (el.minute === null) return;
+    const text = clockTime(sunPace ? wrap(Math.round(sunAt)) : el.minute);
     const out = $("w-time");
     if (out.textContent !== text) out.textContent = text;
   }

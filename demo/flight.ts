@@ -234,7 +234,8 @@ export function fly(stage: HTMLElement, leave: () => void) {
         clear = clamp(gap / 28);
         if (clear <= 0) return hide(el);
       }
-      tell(el, "opacity", clear.toFixed(2));
+      // Written as the browser gives it back, or it would count as changed every frame, and the Earth would draw anew for each.
+      tell(el, "opacity", String(+clear.toFixed(2)));
       tell(el, "visibility", "visible");
       if (rests || (abs(dx) < 0.3 && abs(dy) < 0.3 && abs(size - 1) < 0.002 && abs(rolled) < 0.002)) return tell(el, "transform", "none");
       tell(el, "transform-origin", `${lies.half}px ${lies.half}px`);
