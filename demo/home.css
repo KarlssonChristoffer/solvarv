@@ -1,13 +1,87 @@
-/* The landing page, for now: a stand-in with the name, the links and how to install it. */
-.intro { max-width: 1680px; margin: 0 auto; padding: clamp(28px, 7svh, 80px) var(--edge) 72px; }
-.intro > p { max-width: 32em; margin-top: 24px; }
-.intro ul { display: grid; gap: 14px; margin: 36px 0 0; padding: 0; list-style: none; color: var(--soft); }
-.intro a { margin-right: 10px; color: var(--text); font-weight: 600; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-.intro a:hover { color: var(--ember); }
-.install { scroll-margin-top: 24px; }
-/* A link here has to be tall enough for a thumb. */
-@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
-  .intro { padding-block: 24px 48px; }
-  .intro li a { display: flex; align-items: center; min-height: 44px; }
-  .intro ul { gap: 6px; margin-top: 20px; }
-}
+/* The landing page: everything there is, smaller, on the first screen. On a computer three uneven columns that fit the shapes of what is in them,
+   measured in --u, which is a pixel on a screen of 1440 by 900 and grows and shrinks with it. On a phone the same pieces in two or three screens. */
+.home { overflow-x: clip; }
+.say { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 4vw; padding: calc(6 * var(--u)) var(--edge) calc(16 * var(--u)); }
+.home { --u: clamp(.88px, min(100vw / 1440, 100svh / 900), 1.7px); --small: max(12px, 12.5 * var(--u)); }
+.say h1 { font-size: calc(50 * var(--u)); line-height: 1; white-space: nowrap; }
+.say p { max-width: 50em; margin-top: calc(9 * var(--u)); font-size: max(14px, 15.5 * var(--u)); line-height: 1.4; color: var(--soft); }
+
+/* The place and the moment: two thin lines of light, the day and the year, each with a knob. */
+.when { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; width: calc(500 * var(--u)); }
+.when button, .when .find input { min-height: 38px; font-size: 15px; }
+.when button { padding: 0 15px; }
+.when button:disabled { opacity: .45; cursor: default; background: var(--raised); }
+.track { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 6.6em; align-items: center; gap: 12px; height: 24px; font-size: 15px; }
+.track > canvas, .track > input { grid-area: 1 / 1; width: 100%; }
+.track > canvas { height: 10px; border-radius: 5px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); }
+.track output { color: var(--text); white-space: nowrap; }
+.track > input { -webkit-appearance: none; appearance: none; height: 24px; background: none; border-radius: 12px; }
+.track > input::-webkit-slider-runnable-track { background: none; }
+.track > input::-moz-range-track { background: none; }
+.track > input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--space), 0 0 0 4px rgb(255 255 255 / .35); }
+.track > input::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--space), 0 0 0 4px rgb(255 255 255 / .35); }
+
+/* ---- The pieces ---- */
+.bit { position: relative; margin: 0; min-width: 0; }
+.bit .pic { position: relative; overflow: hidden; }
+.pic img, .pic svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.bit figcaption { font-size: var(--small); line-height: 1.3; color: var(--soft); }
+.bit figcaption a { color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 38%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+/* All of a piece leads to its page. */
+.bit:not(.chips) figcaption a::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; }
+.bit:hover figcaption a, .bit figcaption a:focus-visible { color: var(--ember); text-decoration-color: currentColor; }
+.bit figcaption a:focus-visible { outline: 0; }
+.bit:not(.chips) figcaption a:focus-visible::after { outline: 2px solid var(--ember); outline-offset: 2px; }
+.chips figcaption a:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; }
+.over figcaption, .lake figcaption, .lights figcaption, .round figcaption { position: absolute; z-index: 1; color: #fff; text-shadow: 0 0 2px rgb(0 0 0 / .7), 0 1px 10px rgb(0 0 0 / .8); }
+.lake figcaption, .lights figcaption, .round figcaption { left: calc(12 * var(--u)); bottom: calc(9 * var(--u)); }
+:is(.lake, .lights, .round) figcaption a { color: #fff; }
+.home solvarv-daylight, .home solvarv-month, .home solvarv-team { --solvarv-surface: var(--space); }
+
+.all { display: grid; grid-template-columns: minmax(calc(530 * var(--u)), 1.7fr) calc(452 * var(--u)) minmax(calc(318 * var(--u)), 1fr); column-gap: calc(22 * var(--u)); padding-right: var(--edge); }
+.col { position: relative; min-width: 0; }
+
+.left { display: grid; grid-template-columns: minmax(0, 1fr) calc(252 * var(--u)); gap: calc(12 * var(--u)) calc(14 * var(--u)); align-content: start; }
+.lake { grid-column: 1 / -1; }
+.lake .pic { height: calc(318 * var(--u)); border-radius: 0 calc(16 * var(--u)) calc(16 * var(--u)) 0; }
+.lake figcaption { left: var(--edge); font-size: max(14px, 15 * var(--u)); }
+.chips { grid-column: 1 / -1; margin-left: var(--edge); }
+.chips ul { display: flex; flex-wrap: wrap; gap: calc(5 * var(--u)) calc(6 * var(--u)); margin: calc(6 * var(--u)) 0 0; padding: 0; list-style: none; font-size: max(11.5px, 12 * var(--u)); line-height: 1.3; }
+.chips li a { display: block; border-radius: 1.1em; color: inherit; text-decoration: none; }
+.chips li a:hover { background: var(--raised); }
+.chips .log a { padding: .3em .2em; }
+.chips time { color: var(--soft); }
+.lights .pic { height: calc(136 * var(--u)); border-radius: 0 calc(12 * var(--u)) calc(12 * var(--u)) 0; }
+.lights figcaption { left: var(--edge); }
+.card .pic { aspect-ratio: 1200 / 630; border-radius: calc(8 * var(--u)); background: var(--raised); }
+
+.mid { display: grid; grid-template-columns: minmax(0, 1fr) calc(196 * var(--u)); gap: 0 calc(18 * var(--u)); align-content: start; }
+.ring { grid-column: 1 / -1; }
+.ring .pic { aspect-ratio: 820 / 760; }
+
+.right { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+.earth .pic, .moon .pic { aspect-ratio: 1; border-radius: 50%; }
+.earth ul { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.earth li { position: absolute; font-size: var(--small); line-height: 1.1; color: #fff; text-shadow: 0 0 3px #000c, 0 1px 10px #000c; white-space: nowrap; }
+.earth li::before { content: ""; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #8f9bd6; box-shadow: 0 0 0 2px #0009; }
+.earth li.up::before { background: #ffd98a; }
+.earth li b, .earth li i { display: block; margin-left: 9px; font-style: normal; translate: 0 -50%; }
+.earth li b { font-weight: 600; }
+.earth li.left { translate: -100% 0; text-align: right; }
+.earth li.left::before { left: auto; right: -4px; }
+.earth li.left :is(b, i) { margin: 0 9px 0 0; }
+.moon #moon-say { display: block; }
+.moon .south { rotate: 180deg; }
+
+.dial { position: relative; aspect-ratio: 1; }
+.dial::before { content: ""; position: absolute; inset: 6%; border-radius: 50%; background: linear-gradient(var(--top, #14161f), var(--low, #282b40)) content-box, var(--rim, #282b40) border-box; border: calc(4 * var(--u)) solid transparent; background-clip: padding-box, border-box; }
+.dial b { position: absolute; inset: 0; display: grid; place-content: center; font-size: calc(34 * var(--u)); letter-spacing: -.045em; color: #fff; text-shadow: 0 1px 10px rgb(0 10 40 / .6); }
+.dial solvarv-clock { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
+.dial.runs solvarv-clock { opacity: 1; }
+.dial.runs::before, .dial.runs b { opacity: 0; transition: opacity .1s .6s; }
+
+.round { height: calc(100 * var(--u)); margin-top: calc(12 * var(--u)); }
+.round .pic { height: 100%; }
+.round figcaption { left: var(--edge); }
+.install { scroll-margin-top: 24px; padding-top: 72px; }
+.install p.soft { font-size: 16px; }
