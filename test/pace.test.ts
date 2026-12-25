@@ -117,7 +117,8 @@ test("nothing extra is built in the middle of a sunset, unless it goes on and on
   expect(nextPart([away], moment({ rest: 600, since: 5000 }))).toBe(-1);
 });
 test("the time under a still picture is for what is in sight only", () => {
-  expect(nextPart([away, extra], moment({ covered: true, rest: 0, since: 0 }))).toBe(1);
+  expect(nextPart([away, extra], moment({ covered: true, rest: 0, since: 0 }))).toBe(-1);
+  expect(nextPart([away, extra], moment({ covered: true, rest: 0, since: 120 }))).toBe(1);
   expect(nextPart([away], moment({ covered: true }))).toBe(-1);
   expect(nextPart([bird], moment({ covered: true }))).toBe(-1);
 });
