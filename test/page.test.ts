@@ -86,8 +86,8 @@ test("the navigation is the same on every page, with the page one is on marked",
   });
   for (const nav of navs) expect(nav).toEqual(navs[0]);
   const names = [...navs[0]![0]!.matchAll(/<a\b[^>]*>(\w+)<\/a>/g)].map((m) => m[1]);
-  expect(names).toEqual(["solvarv", "Year", "Day", "Space", "Clock", "Lines", "Install"]);
-  expect([...navs[0]![1]!.matchAll(/<\/svg>(\w+)<\/a>/g)].map((m) => m[1])).toEqual(["Year", "Day", "Space", "Clock", "Lines"]);
+  expect(names).toEqual(["solvarv", "Day", "Year", "Space", "Clock", "Lines", "Install"]);
+  expect([...navs[0]![1]!.matchAll(/<\/svg>(\w+)<\/a>/g)].map((m) => m[1])).toEqual(["Day", "Year", "Space", "Clock", "Lines"]);
 });
 
 /** The places a page's script knows by the address, as they are no element's id. */

@@ -2,12 +2,12 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { expect, test } from "vitest";
 import { STILLS, stillFor } from "../demo/stills";
-import { EARTH_DATES, EARTH_HOURS, EARTH_SIDES, MOONS, RING_ENDS, RING_LATS, ROUND_NAMES, earthName, lakeName, moonNumber, ringName, roundName } from "../demo/home-pictures";
-import { OLD } from "../demo/nav";
+import { EARTH_DATES, EARTH_HOURS, EARTH_SIDES, MOONS, RING_ENDS, RING_LATS, earthName, lakeName, moonNumber, ringName } from "../demo/home-pictures";
+import { OLD, PAGES } from "../demo/nav";
 
 const read = (file: string): string => readFileSync(file, "utf8");
 const html = read("index.html"), live = read("demo/home-live.ts");
-const STOCKHOLM = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" }, KIRUNA = { lat: 67.86, lon: 20.23, timeZone: "Europe/Stockholm" }, SYDNEY = { lat: -33.87, lon: 151.21, timeZone: "Australia/Sydney" };
+const STOCKHOLM = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" }, SYDNEY = { lat: -33.87, lon: 151.21, timeZone: "Australia/Sydney" };
 
 test("every component there is stands on the first page, as itself or as a picture of it", () => {
   const pictures: Record<string, string> = { day: "p-lake", aurora: "p-lights", year: "p-ring", earth: "p-earth", moon: "p-moon", theme: "mini" };
@@ -21,11 +21,17 @@ test("every component there is stands on the first page, as itself or as a pictu
   expect(html).toContain('id="card"');
 });
 
+test("the page has the categories of the menu, by the same names and in the same order", () => {
+  const cats = [...html.matchAll(/<section class="cat [^]*?<h2 id="[\w-]+"><a[^>]* href="\.\/([\w-]+)\/">([^<]+)<svg/g)].map((m) => [m[1], m[2]]);
+  expect(cats).toEqual(PAGES.map((p) => [p.id, p.name]));
+  // And the small ones are in the groups of their own page.
+  const groups = [...html.matchAll(/<h3><a href="\.\/lines\/#([\w-]+)">([^<]+)</g)], lines = read("lines/index.html");
+  expect(groups.length).toBe(3);
+  for (const [, at, name] of groups) expect(lines).toContain(`<h2 id="${at}">${name}</h2>`);
+});
+
 test("each piece leads to its page, and to the exact thing where it has a place of its own", () => {
-  const pieces = html.match(/<figure class="bit[^]*?<\/figure>/g)!;
-  expect(pieces.length).toBe(13);
-  for (const piece of pieces) expect(piece.match(/<a\b/g)?.length, piece.slice(0, 60)).toBe(1);
-  for (const to of ["./day/", "./day/#lights", "./year/", "./space/", "./space/#moon", "./clock/", "./lines/#in-a-line", "./lines/#daylight", "./lines/#month", "./lines/#team", "./lines/#card", "./lines/#dim-site"]) expect(html).toContain(`href="${to}"`);
+  for (const to of ["./day/#lights", "./space/#moon", "./lines/#daylight", "./lines/#month", "./lines/#team", "./lines/#card", "./lines/#dim-site"]) expect(html).toContain(`href="${to}"`);
   // Those written by the script, which the test of all links does not see.
   const lines = read("lines/index.html"), places = [...live.matchAll(/\["[\w-]+", "([\w-]+)"\]/g)].map((m) => m[1]!);
   expect(places.length).toBe(10);
@@ -37,11 +43,11 @@ test("every picture that can be asked for is there, and no other, and a visitor 
   const all = [
     ...RING_LATS.flatMap((lat) => RING_ENDS.map((_, i) => `ring-${lat}-${i}`)),
     ...EARTH_SIDES.flatMap((s) => EARTH_DATES.flatMap((_, i) => EARTH_HOURS.map((h) => `earth-${s.name}-${i}-${h}`))),
-    ...Array.from({ length: MOONS }, (_, i) => `moon-${i}`), ...ROUND_NAMES.map((n) => `round-${n}`),
+    ...Array.from({ length: MOONS }, (_, i) => `moon-${i}`),
   ];
   expect(readdirSync("public/home").sort()).toEqual(all.map((n) => `${n}.webp`).sort());
   const largest = (kind: string) => Math.max(...all.filter((n) => n.startsWith(kind)).map((n) => statSync(`public/home/${n}.webp`).size));
-  const kinds = ["ring", "earth", "moon", "round"].map(largest);
+  const kinds = ["ring", "earth", "moon"].map(largest);
   expect(Math.max(...kinds)).toBeLessThan(100_000);
   // With the lake and the northern lights, which are never larger than 90 kB.
   expect(kinds.reduce((a, b) => a + b) + 180_000).toBeLessThan(1_000_000);
@@ -56,10 +62,6 @@ test("the pictures follow the place and the moment", () => {
   // Full on 22 January 2027, and new on the 7th.
   expect(Math.abs(moonNumber(at("2027-01-22T12:00:00Z")) - MOONS / 2)).toBeLessThanOrEqual(1);
   expect([0, 1, MOONS - 1]).toContain(moonNumber(at("2027-01-07T20:00:00Z")));
-  expect(roundName(STOCKHOLM, at("2027-01-28T11:00:00Z"))).toBe("round-winter-noon");
-  expect(roundName(STOCKHOLM, at("2027-07-01T11:00:00Z"))).toBe("round-summer-noon");
-  expect(roundName(KIRUNA, at("2027-01-08T21:00:00Z"))).toBe("round-winter-lights");
-  expect(roundName(SYDNEY, at("2027-01-05T02:00:00Z"))).not.toMatch(/winter/);
   // The sun of a noon in summer is too high for a picture that has the lake in it.
   expect(lakeName(STOCKHOLM, at("2027-07-01T11:00:00Z"))).toBe("summer-forenoon");
   expect(lakeName(STOCKHOLM, at("2027-01-28T11:00:00Z"))).toBe("winter-noon");

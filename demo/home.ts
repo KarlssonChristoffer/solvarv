@@ -8,7 +8,7 @@ import { askFor } from "./asked";
 import { $, still } from "./base";
 import { codeSheets, type Tabs } from "./code";
 import type { Spot } from "./find";
-import { earthFor, earthSide, lakeFor, lakeName, moonFor, ringFor, roundFor } from "./home-pictures";
+import { earthFor, earthSide, lakeFor, lakeName, moonFor, ringFor } from "./home-pictures";
 import { firstPlace, followPlace, likelyPlace, placeOf } from "./place";
 import { stillFor } from "./stills";
 
@@ -56,7 +56,6 @@ function pictures({ place, ms }: Shown) {
   // The lights have a season too, but no light one.
   const cold = Math.cos(((day - 15) / 365.25) * 2 * Math.PI) * (place.lat < 0 ? -1 : 1) > 0.1 ? "winter" : "autumn";
   put($("p-lights"), stillFor({ lat: 67.86, lon: 20.23, timeZone: "Europe/Stockholm" }, Date.parse(cold === "winter" ? "2027-01-08" : "2026-10-09") / DAY, 1360, phone), "Green northern lights over the same lake");
-  put($("p-round"), roundFor(place, ms), "The whole way round the lake in one strip, from north by east, south and west to north");
 }
 
 // ---- The place and the moment, over the pictures ----
@@ -86,7 +85,7 @@ function controls({ spot, place, ms }: Shown) {
   $("dial").style.setProperty("--low", low!);
   hour.setAttribute("aria-valuetext", time);
   date.setAttribute("aria-valuetext", words);
-  $<HTMLButtonElement>("now").disabled = !held;
+  $("now").hidden = !held;
   $<HTMLAnchorElement>("to-day").href = `./day/${held ? askFor(day, Math.floor(minute)) : ""}`;
   // The day has this date's light, and the year the light at this time of day.
   const key = `${place.lat},${place.lon},${day},${Math.floor(minute / 10)}`;

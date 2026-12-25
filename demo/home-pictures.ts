@@ -1,9 +1,8 @@
-// The ready-made pictures on the landing page: the ring, the Earth, the moon and the whole way round the lake, each drawn by its own component.
+// The ready-made pictures on the landing page: the ring, the Earth and the moon, each drawn by its own component.
 // Each function picks the one nearest to a place and a moment. `tools/home-stills.mjs` makes them from these lists and puts them in `public/home/`.
 import { DAY, wallClock, type Place } from "../src/sun";
 import { moonAt } from "../src/luna";
-import { auroraAt } from "../src/oval";
-import { looks, nearest, STILLS } from "./stills";
+import { nearest } from "./stills";
 
 /** The ring at some latitudes, with the year ending in each season. */
 export const RING_LATS = [-34, 0, 34, 47, 59, 68, 78];
@@ -15,8 +14,6 @@ export const EARTH_SIDES = [
 export const EARTH_DATES = ["2027-03-20", "2027-06-21", "2027-12-21"];
 export const EARTH_HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 export const MOONS = 24;
-/** The moments the whole way round is there for, by their names in stills.ts. */
-export const ROUND_NAMES = ["winter-noon", "winter-dusk", "winter-lights", "spring-noon", "summer-noon", "summer-sunset", "summer-dusk", "autumn-afternoon", "autumn-dusk", "autumn-lights", "november-noon", "south-high"];
 
 /** From this file in `demo/`, and from the script that is built of it in `assets/`, it is the same way. */
 const folder = "../home/";
@@ -43,14 +40,6 @@ export function earthName(place: Place, ms: number): string {
 }
 export const moonNumber = (ms: number) => Math.round(moonAt(ms).age * MOONS) % MOONS;
 
-let known: { name: string; is: number[] }[] | undefined;
-export function roundName(place: Place, ms: number): string {
-  const { day, minute } = wallClock(ms, place.timeZone), wanted = looks(place, day, minute, auroraAt(place.lat, place.lon, 0).needs < 2.5);
-  known ??= STILLS.filter((s) => ROUND_NAMES.includes(s.name)).map((s) => ({ name: s.name, is: looks(s.place, s.day, s.minute, s.kp > 0) }));
-  // The way the sun is does not count, as all ways are in it.
-  return `round-${nearestOf(known, ({ is }) => is.reduce((sum, v, i) => sum + (i === 4 || i === 5 || i === 7 ? 0 : (v - wanted[i]!) ** 2), 0)).name}`;
-}
-
 /** The day over the lake. Where the sun is so high that a picture of it has no lake, one with the sun a little lower. */
 const LOWER: Record<string, string> = { "summer-noon": "summer-forenoon", "south-high": "south-low" };
 export function lakeName(place: Place, ms: number): string {
@@ -62,4 +51,3 @@ export const lakeFor = (place: Place, ms: number) => new URL(`${folder}../stills
 export const ringFor = (place: Place, ms: number) => at(ringName(place, ms));
 export const earthFor = (place: Place, ms: number) => at(earthName(place, ms));
 export const moonFor = (ms: number) => at(`moon-${moonNumber(ms)}`);
-export const roundFor = (place: Place, ms: number) => at(roundName(place, ms));

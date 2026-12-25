@@ -145,3 +145,5 @@ main { background: none; }
   .chips { gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .pieces, .pieces *, .card svg + svg { transition: none; animation: none; } }
+/* A link to one of the small ones shows its heading too. */
+.piece [id] { scroll-margin-top: 150px; }

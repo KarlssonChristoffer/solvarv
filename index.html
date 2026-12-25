@@ -17,45 +17,68 @@
     <main class="home">
       <!--nav-->
       <header class="say">
-        <div class="say-text">
-          <h1 id="title">The light over <span id="place-name">Stockholm</span></h1>
-          <p>solvarv is twenty-one web components that show dates and times against the light outside. About 220 kB gzipped, no dependencies.</p>
-        </div>
+        <h1 id="title">The light over <span id="place-name">Stockholm</span></h1>
+        <p>solvarv is twenty-one web components that show dates and times against the light outside. About 220 kB gzipped, no dependencies.</p>
         <form class="when" id="when" aria-label="Place and moment of everything on the page" onsubmit="return false">
           <div class="find"><input class="place" type="search" role="combobox" aria-label="Place" aria-autocomplete="list" aria-expanded="false" placeholder="Search a place" autocomplete="off" spellcheck="false" enterkeyhint="search" /><ul role="listbox" aria-label="Places" hidden></ul></div>
-          <button type="button" id="play" hidden>Play the day</button>
-          <button type="button" id="now" disabled>Now</button>
           <div class="track"><canvas id="day-light" width="288" height="1" aria-hidden="true"></canvas><input type="range" id="hour" min="0" max="1439" step="1" value="720" aria-label="Time of day" /><output id="hour-out" for="hour"></output></div>
-          <div class="track"><canvas id="year-light" width="365" height="1" aria-hidden="true"></canvas><input type="range" id="date" min="0" max="364" step="1" value="180" aria-label="Day of the year" /><output id="date-out" for="date"></output></div>
+          <div class="track of-year"><canvas id="year-light" width="365" height="1" aria-hidden="true"></canvas><input type="range" id="date" min="0" max="364" step="1" value="180" aria-label="Day of the year" /><output id="date-out" for="date"></output></div>
+          <button type="button" id="play" hidden>Play the day</button>
+          <button type="button" id="now" hidden>Now</button>
         </form>
       </header>
 
-      <!-- Everything there is, smaller. A large picture is a still made with its component, swapped for the nearest one when the place or the
-           moment changes; what is small is the component itself, and so is the clock once the page is at rest. home.ts sees to all of it. -->
+      <!-- Everything there is, smaller, in the categories of the menu and in its order. A large picture is a still made with its component, swapped
+           for the nearest one when the place or the moment changes; what is small is the component itself, and so is the clock once the page is
+           at rest. home.ts sees to all of it. -->
       <div class="all" id="all">
-        <div class="band sky">
-          <figure class="bit lake"><div class="pic" id="p-lake"></div><figcaption><a id="to-day" href="./day/">A day over a lake</a></figcaption></figure>
-          <figure class="bit lights"><div class="pic" id="p-lights"></div><figcaption><a href="./day/#lights">Northern lights</a></figcaption></figure>
-          <figure class="bit ring"><div class="pic" id="p-ring"></div><figcaption><a href="./year/">A year around the sun</a></figcaption></figure>
-          <figure class="bit earth"><div class="pic" id="p-earth"></div><ul id="awake" aria-label="Who is awake"></ul><figcaption><a href="./space/">Who is awake</a></figcaption></figure>
-          <figure class="bit clock"><div class="dial" id="dial"><b id="dial-time"></b></div><figcaption><a href="./clock/">A clock</a></figcaption></figure>
-          <figure class="bit moon"><div class="pic" id="p-moon"></div><figcaption><a href="./space/#moon">The moon</a> <span id="moon-say"></span></figcaption></figure>
-        </div>
-        <div class="band ground">
-          <figure class="bit chips">
-            <figcaption><a href="./lines/#in-a-line">Small ones for a line of text</a></figcaption>
+        <section class="cat day" aria-labelledby="day-title">
+          <header><h2 id="day-title"><a id="to-day" href="./day/">Day<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></a></h2><p>The sky over a lake, at any place, date and time</p></header>
+          <div class="show">
+            <div class="pic" id="p-lake"></div>
+            <figure class="lights"><div class="pic" id="p-lights"></div><figcaption><a href="./day/#lights">Northern lights</a></figcaption></figure>
+          </div>
+        </section>
+        <section class="cat year" aria-labelledby="year-title">
+          <header><h2 id="year-title"><a href="./year/">Year<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></a></h2><p>One lap around the sun, with everything you did on it</p></header>
+          <div class="show"><div class="pic" id="p-ring"></div></div>
+        </section>
+        <section class="cat space" aria-labelledby="space-title">
+          <header><h2 id="space-title"><a href="./space/">Space<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></a></h2><p>The Earth and the moon, as they are this minute</p></header>
+          <div class="show">
+            <figure class="earth"><div class="pic" id="p-earth"></div><ul id="awake" aria-label="Who is awake"></ul></figure>
+            <figure class="moon"><div class="pic" id="p-moon"></div><figcaption><a href="./space/#moon">The moon</a> <span id="moon-say"></span></figcaption></figure>
+          </div>
+        </section>
+        <section class="cat clock" aria-labelledby="clock-title">
+          <header><h2 id="clock-title"><a href="./clock/">Clock<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></a></h2><p>The time, with the sky of the place in the glass</p></header>
+          <div class="show"><div class="dial" id="dial"><b id="dial-time"></b></div></div>
+        </section>
+        <section class="cat lines" aria-labelledby="lines-title">
+          <header><h2 id="lines-title"><a href="./lines/">Lines<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></a></h2><p>Sixteen small ones, for a line of text or a panel</p></header>
+          <div class="group" id="group-line">
+            <h3><a href="./lines/#in-a-line">In a line<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></a></h3>
             <ul id="chips"></ul>
-          </figure>
-          <figure class="bit daylight"><figcaption><a href="./lines/#daylight">How long the day is</a></figcaption><div class="live" inert><solvarv-daylight></solvarv-daylight></div></figure>
-          <figure class="bit month"><figcaption><a href="./lines/#month">A month of light</a></figcaption><div class="live" inert><solvarv-month></solvarv-month></div></figure>
-          <figure class="bit team"><figcaption><a href="./lines/#team">When everybody works</a></figcaption><div class="live" inert><solvarv-team hours="8-18"></solvarv-team></div></figure>
-          <figure class="bit card"><div class="pic" id="card" role="img" aria-label="The sky of the moment as a picture, with a title and the place"></div><figcaption><a href="./lines/#card">A picture for each post</a></figcaption></figure>
-          <figure class="bit dusk">
-            <div class="mini" id="mini" aria-hidden="true"><p class="mini-tab"><i id="tab-icon"></i>Any page</p><div class="mini-page"><b>Any page</b><span id="mini-words"></span><u>A button</u></div></div>
-            <figcaption><a href="./lines/#dim-site">A page and tab that dim</a></figcaption>
-          </figure>
-        </div>
-        <figure class="bit round"><div class="pic" id="p-round"></div><figcaption><a href="./day/">Look around the lake, all the way</a></figcaption></figure>
+          </div>
+          <div class="group" id="group-panel">
+            <h3><a href="./lines/#in-a-panel">In a panel<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></a></h3>
+            <div class="panels">
+              <figure class="daylight"><figcaption><a href="./lines/#daylight">How long the day is</a></figcaption><div class="live" inert><solvarv-daylight></solvarv-daylight></div></figure>
+              <figure class="month"><figcaption><a href="./lines/#month">A month of light</a></figcaption><div class="live" inert><solvarv-month></solvarv-month></div></figure>
+              <figure class="team"><figcaption><a href="./lines/#team">When everybody works</a></figcaption><div class="live" inert><solvarv-team hours="8-18"></solvarv-team></div></figure>
+            </div>
+          </div>
+          <div class="group" id="group-page">
+            <h3><a href="./lines/#for-the-page">For the whole page<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></a></h3>
+            <div class="panels two">
+              <figure class="dusk">
+                <figcaption><a href="./lines/#dim-site">A page and tab that dim</a></figcaption>
+                <div class="mini" id="mini" aria-hidden="true"><p class="mini-tab"><i id="tab-icon"></i>Any page</p><div class="mini-page"><b>Any page</b><span id="mini-words"></span><u>A button</u></div></div>
+              </figure>
+              <figure class="card"><figcaption><a href="./lines/#card">A picture for each post</a></figcaption><div class="pic" id="card" role="img" aria-label="The sky of the moment as a picture, with a title and the place"></div></figure>
+            </div>
+          </div>
+        </section>
       </div>
 
       <section class="install" id="install" aria-labelledby="install-title">

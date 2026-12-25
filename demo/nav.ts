@@ -7,8 +7,8 @@ const icon = (inside: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${
 
 /** The pages in their order. `id` is also the folder of the page. */
 export const PAGES = [
-  { id: "year", name: "Year", icon: `<ellipse cx="12" cy="12" rx="9" ry="6"/><circle cx="12" cy="12" r="1.5"/>` },
   { id: "day", name: "Day", icon: `<circle cx="12" cy="13" r="4"/><path d="M12 4v2M5 13H3M21 13h-2M6.3 7.3l1.4 1.4M17.7 7.3l-1.4 1.4M4 20h16"/>` },
+  { id: "year", name: "Year", icon: `<ellipse cx="12" cy="12" rx="9" ry="6"/><circle cx="12" cy="12" r="1.5"/>` },
   { id: "space", name: "Space", icon: `<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.2 3.5 5 3.5 8s-1 5.8-3.5 8c-2.5-2.2-3.5-5-3.5-8s1-5.8 3.5-8z"/>` },
   { id: "clock", name: "Clock", icon: `<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>` },
   { id: "lines", name: "Lines", icon: `<path d="M4 7h16M4 12h16M4 17h10"/>` },

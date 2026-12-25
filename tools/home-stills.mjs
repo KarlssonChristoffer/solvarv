@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Makes the ready-made pictures of the landing page: the ring, the Earth, the moon and the whole way round the lake, drawn by the components
+// Makes the ready-made pictures of the landing page: the ring, the Earth and the moon, drawn by the components
 // themselves in headless Firefox, from the lists in `demo/home-pictures.ts`. They go to `public/home/`. The day's own are made by `tools/stills.mjs`.
 //
 //   node tools/home-stills.mjs                      all of them
@@ -23,7 +23,6 @@ const KINDS = {
   ring: { view: [1040, 900], crop: [820, 760, 115, 140], most: 80_000 },
   earth: { view: [560, 560], most: 34_000 },
   moon: { view: [360, 360], most: 16_000 },
-  round: { view: [2560, 400], crop: [2560, 256, 0, 92], most: 95_000 },
 };
 
 const run = promisify(execFile), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -97,15 +96,10 @@ async function main() {
       P.linkProgram = function (p) { window.built = performance.now(); return link.call(this, p); };
       P.clientWaitSync = function () { return this.CONDITION_SATISFIED; }; // never told that it is slow, or it would draw less sharply
       window.H = await import("/demo/home-pictures.ts");
-      const { STILLS } = await import("/demo/stills.ts"), { sample } = await import("/demo/sample.ts"), { SolvarvDay } = await import("/src/day.ts"), { moonAt } = await import("/src/luna.ts");
+      const { sample } = await import("/demo/sample.ts"), { moonAt } = await import("/src/luna.ts");
       const day = 864e5, iso = (ms) => new Date(ms).toISOString();
       document.body.style.cssText = "margin: 0; overflow: hidden; background: #07080f; color-scheme: dark";
-      customElements.define("solvarv-bare", class extends SolvarvDay {
-        path = 0;
-        touch = false;
-        template() { return '<style>.scene { position: relative; width: 100%; height: 100vh; overflow: hidden; } canvas { position: absolute; inset: 0; width: 100%; height: 100%; }</style><div class="scene"><canvas></canvas></div>'; }
-      });
-      const e = (window.piece = document.createElement({ ring: "solvarv-year", earth: "solvarv-earth", moon: "solvarv-moon", round: "solvarv-bare" }[${JSON.stringify(kind)}]));
+      const e = (window.piece = document.createElement({ ring: "solvarv-year", earth: "solvarv-earth", moon: "solvarv-moon" }[${JSON.stringify(kind)}]));
       const put = (all) => { for (const [k, v] of Object.entries(all)) e.setAttribute(k, v); };
       put({ calm: "" });
       window.jobs = {
@@ -123,15 +117,6 @@ async function main() {
           let best = from;
           for (let ms = from; ms < from + 29.6 * day; ms += day / 24) if (off(ms) < off(best)) best = ms;
           put({ time: iso(best) });
-        }]),
-        round: () => STILLS.filter((s) => H.ROUND_NAMES.includes(s.name)).map((s) => ["round-" + s.name, async () => {
-          // While it looks around it holds the time it had.
-          if (e.isConnected) { e.peek(null); await new Promise((r) => setTimeout(r, 300)); }
-          put({ lat: s.place.lat, lon: s.place.lon, timezone: s.place.timeZone, date: iso(s.day * day).slice(0, 10), kp: s.kp, ceiling: 0.86,
-            time: String(Math.floor(s.minute / 60)).padStart(2, "0") + ":" + String(s.minute % 60).padStart(2, "0") });
-          e.weather = { cloud: s.cloud, low: s.cloud, mid: 0, high: s.cloud / 2, wind: 2, direction: 250, at: Date.now() };
-          // What there is to see in the middle: the noon sun in the south, and the northern lights in the north.
-          setTimeout(() => e.peek({ turn: s.place.lat < 0 || s.kp ? 0 : 0.5, up: 0.5, zoom: 1 }), 500);
         }]),
       }[${JSON.stringify(kind)}]();
       // Only the picture: no words, and no more than fits.
@@ -152,10 +137,10 @@ async function main() {
         if (!e.isConnected) document.body.append(e);
         window.plain();
         await frames(6);
-        const quiet = ${first ? 4000 : kind === "round" ? 1100 : 150}, since = performance.now();
+        const quiet = ${first ? 4000 : 150}, since = performance.now();
         while (performance.now() - Math.max(window.built, since) < quiet) await frames(3);
         // The ring draws by itself when it has something new, and is only waited for.
-        for (const start = performance.now(); performance.now() - start < ${{ round: 1500, ring: 700 }[kind] ?? 250}; await frames(1)) e.wake?.();`);
+        for (const start = performance.now(); performance.now() - start < ${{ ring: 700 }[kind] ?? 250}; await frames(1)) e.wake?.();`);
       first = false;
       if (!wanted) continue;
       const png = join(work, `${name}.png`);

@@ -32,30 +32,25 @@ const CHIPS: [tag: string, at: string][] = [
   ["wind", "weathers"], ["stars-chip", "weathers"], ["zone-chip", "lines"], ["moon-chip", "lines"],
 ];
 const NAMES: Record<string, string> = {
-  "weather-chip": "The weather", gap: "The next sun", "sunset-chip": "The sunset", "stars-chip": "The stars", uv: "UV index", wind: "The wind", "aurora-chip": "Northern lights tonight",
-  "moon-chip": "The moon", golden: "Golden hour", "zone-chip": "The time somewhere else", when: "A time with its sky",
+  "weather-chip": "The weather", gap: "The next sun", "sunset-chip": "The sunset", "stars-chip": "The stars", uv: "UV index", wind: "The wind", "aurora-chip": "Northern lights",
+  "moon-chip": "The moon", golden: "Golden hour", "zone-chip": "Another place", when: "A time with its sky",
 };
 const FAR = PLACES[6]!;
 
 function lines() {
   const list = $("chips"), at = new Date(Date.now() - 7.2 * 3_600_000);
-  list.innerHTML = CHIPS.map(([tag, to]) => `<li><a href="./lines/#${to}" title="${NAMES[tag]}"><solvarv-${tag}${tag === "zone-chip" ? ` timezone="${FAR.zone}" lat="${FAR.lat}" lon="${FAR.lon}"` : /golden|moon/.test(tag) ? " data-here" : " live data-here"}></solvarv-${tag}></a></li>`).join("")
-    + `<li class="log"><a href="./lines/#log" title="${NAMES.when}"><solvarv-when data-here time="${at.toISOString()}"><time datetime="${at.toISOString()}"></time></solvarv-when> Label days of polar night</a></li>`;
+  list.innerHTML = CHIPS.map(([tag, to]) => `<li><span>${NAMES[tag]}</span><a href="./lines/#${to}" title="${NAMES[tag]}"><solvarv-${tag}${tag === "zone-chip" ? ` timezone="${FAR.zone}" lat="${FAR.lat}" lon="${FAR.lon}"` : /golden|moon/.test(tag) ? " data-here" : " live data-here"}></solvarv-${tag}></a></li>`).join("")
+    + `<li class="log"><span>${NAMES.when}</span><a href="./lines/#log" title="${NAMES.when}"><solvarv-when data-here time="${at.toISOString()}"><time datetime="${at.toISOString()}"></time></solvarv-when> Label days of polar night</a></li>`;
 }
 
-/** On a computer the lines have a room of a fixed height, and how long they are goes with the weather: they are made a little smaller until
- *  they fit. And what cannot be known, as the weather in half a year, is said once and not by each of them. */
-function fit() {
-  const list = $("chips"), said = new Set<string>();
-  for (const line of list.children as Iterable<HTMLElement> & HTMLCollection) {
-    const words = line.firstElementChild!.firstElementChild!.shadowRoot?.textContent?.trim() ?? "";
+/** What cannot be known, as the weather in half a year, is said once and not by each of them. */
+function once() {
+  const said = new Set<string>();
+  for (const line of $("chips").children as Iterable<HTMLElement> & HTMLCollection) {
+    const words = line.querySelector("a")!.firstElementChild!.shadowRoot?.textContent?.trim() ?? "";
     line.hidden = !!words && said.has(words);
     said.add(words);
   }
-  list.style.removeProperty("--fit");
-  if (!matchMedia("(min-width: 1260px)").matches) return;
-  const room = list.parentElement!.clientHeight - list.offsetTop;
-  for (let size = 0.97; size > 0.84 && list.offsetHeight > room; size -= 0.03) list.style.setProperty("--fit", size.toFixed(2));
 }
 
 // ---- The names on the picture of the Earth ----
@@ -150,9 +145,8 @@ export function start(follow: (show: (now: Shown) => void) => void) {
   new ResizeObserver(() => { if (last) awake(last); }).observe($("awake"));
   // Each of them writes its words when it has its weather, also one that is hidden.
   let asked = 0;
-  const later = () => { asked ||= requestAnimationFrame(() => { asked = 0; fit(); }); }, words = new MutationObserver(later);
-  for (const line of $("chips").children) words.observe(line.firstElementChild!.firstElementChild!.shadowRoot!, { childList: true, characterData: true, subtree: true });
-  new ResizeObserver(later).observe($("chips").parentElement!);
+  const later = () => { asked ||= requestAnimationFrame(() => { asked = 0; once(); }); }, words = new MutationObserver(later);
+  for (const line of $("chips").children) words.observe(line.querySelector("a")!.firstElementChild!.shadowRoot!, { childList: true, characterData: true, subtree: true });
 
   // The clock: when it is in sight, and nothing has moved for a while. Making it holds up the page for a moment.
   let busy = performance.now();
