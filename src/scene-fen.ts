@@ -167,12 +167,17 @@ vec4 fen(vec2 at) {
   // Mist comes in a calm at dawn, when the lake is warmer than the air. There is less of it as the sun climbs.
   float dawn = smoothstep(-7.0, -1.0, a) * (1.0 - smoothstep(6.0, 17.0, a)) * step(uMinute, uNoon) * open_ * (1.0 - smoothstep(0.1, 0.35, uFall.z)) * (1.0 - max(uFall.x, uFall.y)) * (1.0 - 0.7 * veil);
   float wool = smoothstep(0.55, 0.75, uWarm) * uLand.y * (1.0 - uYear.y) * (1.0 - uYear.x);
+  //<far
   mist(c, 34.0, 1.0, dawn);
   snags(c, round_, show, rip);
   mist(c, 21.0, 2.0, dawn);
+  //far>
   if (at.y < SHORE + ${f(FEN_LOW)} && uLand.y > 0.0) {
+    //<far
     for (int i = 0; i < 6; i++) bed(c, 19.0 - 1.15 * float(i), float(i), show, wool);
     mist(c, 13.0, 3.0, dawn);
+    //far>
+    //<near
     for (int i = 0; i < ${TUSSOCKS.length}; i++) {
       vec4 t = uTuft[i];
       float r = length(t.xy - eye_.xz), y = eye_.y + m * r, px = uPixel * r / F_, x = (round_ - atan(t.x - eye_.x, t.y - eye_.z)) * r, own = float(i) * 0.137;
@@ -192,6 +197,7 @@ vec4 fen(vec2 at) {
       lay(c, mix(white, top * 1.15, 0.15 + 0.2 * smoothstep(0.16, -0.04, y)) + 0.12 * glow_ * smoothstep(0.02, 0.16, y), uYear.x * min(1.0, 1.7 * uLand.x) * smoothstep(0.0, -0.09, heap) * smoothstep(-0.21, -0.03, y));
       if (i == 6) mist(c, 8.5, 4.0, dawn * 0.8);
     }
+    //near>
   }
   return c;
 }

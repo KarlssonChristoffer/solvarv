@@ -5,7 +5,7 @@ import type { Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 
 /** Takes comments and spaces out of the shaders, which the minifier sees as plain text. The marks of the
- *  headland's two halves, `//<back` and `//back>`, look like comments but stay: scene-day.ts splits by them. */
+ *  parts of a scene, such as `//<front` and `//front>`, look like comments but stay: `part` in parts.ts goes by them. */
 export const glsl = {
   name: "glsl",
   apply: "build" as const,
@@ -13,7 +13,7 @@ export const glsl = {
   transform(code: string, id: string) {
     if (!/src[\\/](scene-\w+|gl|ring)\.ts$/.test(id)) return;
     return code.replace(/`[^`]*`/g, (text) => !/\b(vec[234]|float)\b/.test(text) ? text : text
-      .replace(/\/\/(?!<(?:back|front)\s*$|(?:back|front)>).*$/gm, "")
+      .replace(/\/\/(?!<[\w,]+\s*$|[\w,]+>\s*$).*$/gm, "")
       .split("\n").map((l) => l.trim()).filter((l, i) => l || !i)
       .map((l) => (l.startsWith("#") || l.startsWith("`#") ? l : l.replace(/\s*([=+\-*/<>,;{}()?:&|])\s*/g, "$1")))
       .join("\n"));

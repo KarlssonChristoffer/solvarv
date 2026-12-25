@@ -1,6 +1,7 @@
 import { css, still } from "./element.js";
 import { Gaze, Peek, type Peeking } from "./gaze.js";
 import { DEGREE, ROUND, SHORE, Tilt, around, sunUpAt, tiltFor, upAt } from "./tilt.js";
+import { lightOf, sunHigh } from "./light.js";
 import { linger } from "./linger.js";
 import { Feed, stormNow, type Weather } from "./live.js";
 import { lean, slid } from "./head.js";
@@ -17,7 +18,7 @@ import { airAt, airOf, between, dice, swims, swum, type Air } from "./air.js";
 import { GOOSE, SWIFT, birdsAt } from "./birds.js";
 import { CYGNET, DIVER, FOX, SWAN, foxAt, swimmersAt } from "./swimmers.js";
 import { SWIMS } from "./scene-swim.js";
-import { BACK, BLAZE, CAMP, FALLING, FAR, FLOCK, FROZEN, GROVE, HEAVENS, HOMEFRONT, HOMELAND, INLET, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, SKERRIES, SUNNY, WILD } from "./scene-day.js";
+import { BACK, BANK, BLAZE, BUGS, CAMP, FALLING, FAR, FLOCK, FROZEN, GROUND, GROVE, HEAPS, HEAVENS, HILLS, HOMEFRONT, HOMELAND, HOMEWOOD, INLET, LAKE, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, PINED, SKERRIES, STONE, STORM, SUNNY, TUFTS, WILD, WOOD } from "./scene-day.js";
 import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { FEN_AT, FEN_REACH, NEST, SNAG, STAND } from "./scene-fen.js";
 import { BRINK_AT, BRINK_REACH, EYE, F as FLAT, PINE } from "./scene-brink.js";
@@ -185,16 +186,24 @@ export class SolvarvDay extends SolvarvPicture {
       // Made ready by day already, or the picture would stand still for it in the middle of the sunset.
       { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night, glass: true },
       { as: "uBack", scene: BACK, need: true, glass: true },
+      // The low clouds, which a clear day does not have: its first picture does not wait for them.
+      { as: "uHeap", scene: HEAPS, need: this.#deck[0]! > 0.03, idle: !(this.#deck[0]! > 0.03), glass: true },
+      // Only a day with a thunderhead has this one built. The picture waits for it when it opens on such a day, not when one is on its way.
+      { as: "uStorm", scene: this.#kind[1]! > 0.01 ? STORM : null, need: this.#kind[1]! > 0.5, glass: true },
       { as: "uClear", scene: HEAVENS, need: true, glass: true },
+      { as: "uHills", scene: HILLS, need: true, glass: true },
+      { as: "uWood", scene: WOOD, need: true, glass: true },
       { as: "uSky", scene: FAR, need: true, mips: true, glass: true },
-      { as: "uNear", scene: NEAR, need: true, glass: true },
+      { as: "uNear", scene: NEAR, more: [BANK], need: true, glass: true },
       // The shore at one's feet to the west-south-west comes a moment after the first picture. The headland reads it, so as not to
       // lay its own shallows and stones over the rock there.
-      { as: "uBrink", scene: LEDGE, idle: Math.abs(this.#across(BRINK_AT) - 0.5) > 0.55 + (BRINK_REACH * ROUND) / this.#aspect() },
-      // The headland is to the north, and is not drawn while one looks away from it.
-      { as: "uHome", scene: HOMELAND, need: true, idle: away, glass: true },
+      { as: "uStone", scene: STONE, idle: Math.abs(this.#across(BRINK_AT) - 0.5) > 0.55 + (BRINK_REACH * ROUND) / this.#aspect() },
+      { as: "uBrink", scene: LEDGE, more: [PINED], idle: Math.abs(this.#across(BRINK_AT) - 0.5) > 0.55 + (BRINK_REACH * ROUND) / this.#aspect() },
+      // The headland is to the north, and is not drawn while one looks away from it. The first picture waits for it only when it is in sight.
+      { as: "uFloor", scene: GROUND, need: !away, idle: away, glass: true },
+      { as: "uHome", scene: HOMELAND, need: !away, idle: away, glass: true },
       // Its pines and grass are a picture of their own, so that neither program takes long to build.
-      { as: "uFront", scene: HOMEFRONT, need: true, idle: away, glass: true },
+      { as: "uFront", scene: HOMEWOOD, more: [HOMEFRONT], need: !away, idle: away, glass: true },
       // The camp on it, and what grows round it, come a moment after the rest, the first time: the
       // picture does not wait for them. The camp's fire lights the headland, so it reads the two before it.
       { as: "uCamp", scene: CAMP, idle: away },
@@ -202,11 +211,13 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uInlet", scene: INLET, idle: away },
       { as: "uGrove", scene: GROVE, idle: away },
       { as: "uFowl", scene: this.#iced ? (this.#rush > 0.02 && !this.#stocked ? null : FROZEN) : this.#birds + this.#swims ? FLOCK : null, glass: true },
-      { as: "uWild", scene: this.#wilds ? WILD : null },
+      { as: "uWild", scene: this.#wilds ? WILD : null, more: [BUGS] },
       // The islets to the south come a moment after the first picture, and are not drawn while one looks away from them.
       { as: "uIsles", scene: SKERRIES, idle: Math.abs(this.#across(ISLES_AT) - 0.5) > 0.55 + (ISLES_REACH * ROUND) / this.#aspect() },
       // And the marsh to the east.
-      { as: "uFen", scene: MARSH, idle: Math.abs(this.#across(FEN_AT) - 0.5) > 0.55 + (FEN_REACH * ROUND) / this.#aspect() },
+      { as: "uFen", scene: MARSH, more: [TUFTS], idle: Math.abs(this.#across(FEN_AT) - 0.5) > 0.55 + (FEN_REACH * ROUND) / this.#aspect() },
+      // The sky and the lake, which mirrors what is in the ones before it. The picture lays the shores that are near over it.
+      { as: "uLake", scene: LAKE, need: true },
     ];
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them, and the sun's light in the air by day. */
@@ -1581,7 +1592,8 @@ export class SolvarvDay extends SolvarvPicture {
   protected override extra(gl: GL, p: Program) {
     gl.uniform1f(p.at("uPath"), this.path * this.#written);
     const { kp, away, wide } = this.#oval!;
-    gl.uniform4f(p.at("uOval"), away, wide, 0.3 + (kp / 9) * 0.8, Math.exp(-Math.max(0, Math.abs(away) - wide) / 420));
+    const oval = [away, wide, 0.3 + (kp / 9) * 0.8, Math.exp(-Math.max(0, Math.abs(away) - wide) / 420)];
+    gl.uniform4fv(p.at("uOval"), oval);
 
     // On its way between two dates the sun stands between their two paths.
     const day = this.#day;
@@ -1600,15 +1612,18 @@ export class SolvarvDay extends SolvarvPicture {
     const mild = ramp(24, 40, north);
     const snow = this.#white;
     const bare = mild * (turn > 0 ? ramp(0.1, 0.45, -warm) : ramp(-0.3, 0.05, -warm));
-    gl.uniform4f(p.at("uYear"), snow, mild * ramp(0.72, 0.95, turn), bare, mild * ramp(0.45, 0.8, -turn));
+    const year = [snow, mild * ramp(0.72, 0.95, turn), bare, mild * ramp(0.45, 0.8, -turn)];
+    gl.uniform4fv(p.at("uYear"), year);
     const ice = iced(warm, north);
     // From too far off their tops would still stand over the horizon, but the air there puts them out.
     const { needs } = auroraAt(this.lat, this.lon, kp);
     const reach = needs > 9 ? 0 : ramp(needs - 1.2, needs, kp);
-    gl.uniform4f(p.at("uLand"), Math.max(ice, ramp(78, 84, north)), 1 - ramp(70, 74, north), reach * this.#glow, 1 - ramp(35, 37, north));
+    const land = [Math.max(ice, ramp(78, 84, north)), 1 - ramp(70, 74, north), reach * this.#glow, 1 - ramp(35, 37, north)];
+    gl.uniform4fv(p.at("uLand"), land);
     // No two nights have the lights in the same places.
     gl.uniform4f(p.at("uShape"), this.#form[0]!, this.#form[1]!, this.#form[2]!, dice(this.#night, 9));
-    gl.uniform4f(p.at("uAir"), this.#cloud, this.#spot[0]!, this.#spot[1]!, this.#veil);
+    const air = [this.#cloud, this.#spot[0]!, this.#spot[1]!, this.#veil];
+    gl.uniform4fv(p.at("uAir"), air);
     gl.uniform4f(p.at("uFall"), this.#fall[0]!, this.#fall[1]!, this.#fall[2]!, this.#fall[3]!);
     gl.uniform4f(p.at("uKind"), this.#kind[0]!, this.#kind[1]! * (1 - this.#rush), this.#kind[2]!, this.#kind[3]!);
     gl.uniform4f(p.at("uRoam"), this.#roam[0]!, this.#roam[1]!, this.#roam[2]!, this.#bow);
@@ -1646,7 +1661,8 @@ export class SolvarvDay extends SolvarvPicture {
     const hour = ((this.#along - noon) / 1440 - age) * 2 * Math.PI;
     const up = Math.asin(Math.sin(lat) * Math.sin(declination) + Math.cos(lat) * Math.cos(declination) * Math.cos(hour)) * (180 / Math.PI);
     const across = this.#across(bearing(hour, declination, lat));
-    gl.uniform4f(p.at("uLuna"), across, upAt(up), full * ramp(-1, 8, up) * (1 - this.#rush) * (1 - this.#cloud * 0.5), age);
+    const shines = full * ramp(-1, 8, up) * (1 - this.#rush) * (1 - this.#cloud * 0.5);
+    gl.uniform4f(p.at("uLuna"), across, upAt(up), shines, age);
 
     // It leans as it does in the sky there: north is up only when it stands in the south.
     const lean = Math.atan2(Math.sin(hour), Math.tan(lat) * Math.cos(declination) - Math.sin(declination) * Math.cos(hour));
@@ -1672,6 +1688,13 @@ export class SolvarvDay extends SolvarvPicture {
     const dim = skyline && up > -3 ? cover(skyline, tall, bearing(hour, declination, lat), up * DEGREE, 0.031, 0.031) : none;
     gl.uniform4f(p.at("uShut"), shut.part, shut.x, shut.y, dim.behind);
     gl.uniform1f(p.at("uAgainst"), shut.behind);
+    // The light of the hour, and where the sun is drawn.
+    const sunAcross = this.#across(bearing(way, sun, lat));
+    gl.uniform2f(p.at("uSun"), sunAcross, sunHigh(high));
+    const { uTop, uLow, uKey, uAmb, uLeaf, uHour, uVeil } = lightOf({ inks: this.inks, up: high, moon: shines, against: shut.behind, year, air, land, oval, fall: this.#fall, deck: this.#deck });
+    for (const [name, value] of Object.entries({ uTop, uLow, uKey, uAmb, uLeaf })) gl.uniform3fv(p.at(name), value);
+    gl.uniform4fv(p.at("uHour"), uHour);
+    gl.uniform2fv(p.at("uVeil"), uVeil);
     gl.activeTexture(gl.TEXTURE0);
   }
 
