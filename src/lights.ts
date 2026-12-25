@@ -156,11 +156,12 @@ vec3 curtains(vec2 p) {
     // Only the part of the look between the lower edge and the top of the light is searched. Most
     // of the sky is under or over most sheets, so there is nothing to search at all, and where there
     // is, the steps are shorter. Always as many steps, so that the next pixel finds the same folds.
+    // With half as many a narrow fold was found on some rows of pixels and not on others, and showed as a ladder.
     lo = max(lo, over(88.0));
     hi = min(hi, over(stop));
     if (lo >= hi) continue;
-    float dg = (hi - lo) / 16.0, g0 = lo, f0 = past(lo), fb = f0;
-    for (int i = 1; i < 17; i++) {
+    float dg = (hi - lo) / 32.0, g0 = lo, f0 = past(lo), fb = f0;
+    for (int i = 1; i < 33; i++) {
       float g1 = lo + dg * float(i), f1 = past(g1);
       if (f0 * f1 <= 0.0 && f0 != f1) {
         if (hits < MOST) { hitK[hits] = float(k); hitA[hits] = g0; hitB[hits] = g1; hitS[hits] = 0.0; hits++; }
@@ -243,7 +244,8 @@ vec3 curtains(vec2 p) {
   float spin = atan(q.x, -q.y);
   float spoke = noise(vec2(spin * 46.0 + steadily(25.0), steadily(10.0))) * smoothstep(0.3, 0.8, noise(vec2(spin * 9.0 - steadily(12.0), 4.0)));
   sum += mix(vec3(0.1, 0.9, 0.45), vec3(0.75, 0.2, 0.5), smoothstep(0.5, 1.2, length(q)) * red) * over * spoke * 0.8 * smoothstep(0.35, 0.95, e) * exp(-length(q) * 1.3);
-  sum *= uOval.z * (0.25 + 0.75 * uOval.z) * 0.85 * smoothstep(0.0, 0.08, e);
+  // A calm night has fewer and stiller lights, but they are still bright to eyes used to the dark.
+  sum *= (0.45 + 0.55 * uOval.z) * 0.85 * smoothstep(0.0, 0.08, e);
   // Never brighter than the picture can show: the brightest folds roll off softly.
   return 1.0 - exp(-sum * 1.18);
 }

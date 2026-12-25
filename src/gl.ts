@@ -20,11 +20,20 @@ let live = 0;
 /** How many pictures on the page have a context of their own. A browser allows about 16, some phones 8. */
 export const contexts = () => live;
 
+const most = new WeakMap<GL, number>();
+/** How many samples a point can have. It is asked for with the context: later the answer would wait for the programs that are being
+ *  built, and the page with it. */
+export function samples(gl: GL): number {
+  if (!most.has(gl)) most.set(gl, (gl.getParameter(gl.MAX_SAMPLES) as number) || 0);
+  return most.get(gl)!;
+}
+
 export function context(canvas: HTMLCanvasElement): GL | null {
   const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "high-performance" });
   const host = (canvas.getRootNode() as ShadowRoot).host;
   if (gl && !meters.has(canvas)) {
     measure(canvas, gl);
+    samples(gl);
     serial ||= !gl.getExtension("KHR_parallel_shader_compile");
     if (host) {
       veil(host, canvas);
@@ -62,6 +71,12 @@ function take(host: Element) {
  * asked while any of these is still in that queue.
  */
 const queued: { gl: GL; fence: WebGLSync }[] = [];
+let made = -Infinity;
+/** If the graphics card was at work on programs a moment ago. How long a picture took then says nothing about the picture. */
+const disturbed = () => {
+  if (queued.length) made = performance.now();
+  return serial && performance.now() - made < 400;
+};
 
 function clear(): boolean {
   for (let i = queued.length - 1; i >= 0; i--) {
@@ -92,16 +107,44 @@ let painted = -Infinity, hushed = -Infinity, granted = 0, rested = 0, pumping = 
 
 /** If programs are prepared one at a time here, so that each one made is a wait. */
 export const oneAtATime = () => serial;
-const preparing = () => serial && !clear();
+/** If a program is being prepared. */
+export const preparing = () => serial && !clear();
 /** If nothing may be drawn now, as a program is being prepared or is about to be. */
 export const holding = () => serial && (performance.now() < hushed || !clear());
+/** Which scenes may be asked for. Nothing is while a program is being prepared, but a frame that is on its way by then goes on with those
+ *  it has: the first asking for a new scene in the middle of a frame starts one, and all that came after it in that frame was
+ *  once left out, so the picture stood without it until the new program was done. */
+export class Asked {
+  #had = new Set<string>();
+  /** If a frame is on its way. */
+  drawing = false;
+  may(scene: string, held: boolean): boolean { return !held || (this.drawing && this.#had.has(scene)); }
+  /** Notes if the scene can be drawn with. */
+  was(scene: string, ready: boolean): boolean {
+    if (ready) this.#had.add(scene); else this.#had.delete(scene);
+    return ready;
+  }
+}
 /** Call after drawing outside of a Loop. */
 export const drew = () => { painted = performance.now(); };
 /** If making something new now would be seen as a pause in a picture that moves. */
 export const disturbs = () => serial && movers.size > 0;
 
+/** Calls `then` in the frame after the one where all that has been drawn so far is there. */
+export function onceDrawn(gl: GL, then: () => void) {
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), start = performance.now();
+  gl.flush();
+  const look = () => {
+    if (sync && !gl.isContextLost() && performance.now() - start < 5000 && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED) return void requestAnimationFrame(look);
+    gl.deleteSync(sync);
+    requestAnimationFrame(then);
+  };
+  requestAnimationFrame(look);
+}
+
 /** Asks every picture to hold still. True when the last one drawn has had time to get to the screen. */
-function hush(): boolean {
+export function hush(): boolean {
+  if (!serial) return true;
   const now = performance.now();
   hushed = now + 60;
   return now - painted > 45;
@@ -127,6 +170,8 @@ export function alone(): () => void {
   };
 }
 let shows = 0;
+/** If something fills the screen now and making a program would be a pause in it. */
+export const occupied = () => serial && shows > 0;
 /** The component is off the page and no longer waits for its turn. */
 export const leave = (host: Element) => { turns.delete(host); };
 
@@ -191,8 +236,24 @@ export function looped(source: string): string {
   return changed ? `uniform highp int uLoopZero;\n${out}` : source;
 }
 
-// The texture unit of the noise grid, above those the pictures use for their own.
-const HASH_UNIT = 15;
+/**
+ * Direct3D's compiler takes a fifth to a half less time when it is told to keep to the rules for numbers that are not
+ * numbers, as it then leaves out its slowest rearranging. The browser tells it so for a shader that asks if a value is one.
+ * This asks that of a uniform that is never set, and is 0. The picture is the same but for how the last decimals are rounded. The
+ * graphics card then takes 10 to 30 % longer to draw with the program, so it is only for those that are slow to build.
+ */
+export function strict(source: string): string {
+  let found = false;
+  const out = source.replace(/\bvoid\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, (main) => {
+    found = true;
+    return `${main} if (isnan(uNever)) return;`;
+  });
+  return found ? `uniform highp float uNever;\n${out}` : source;
+}
+
+// The texture unit of the noise grid, above those the pictures use for their own. One program reads at most 16 textures,
+// but there are at least 32 units to keep them on.
+const HASH_UNIT = 31;
 const SIDE = 256;
 let grid: Uint8Array | undefined;
 const grids = new WeakSet<GL>();
@@ -232,7 +293,12 @@ function lay(gl: GL) {
   gl.activeTexture(gl.TEXTURE0);
 }
 
-export function program(gl: GL, vertex: string, fragment: string): Program {
+/** If the wait for a program is worth shortening at the price of drawing a little slower: only where the page waits for each one, and only Windows
+ *  has the compiler that `strict` helps. */
+const hurries = () => serial && /Windows/.test(globalThis.navigator?.userAgent ?? "");
+
+/** `hurried`: it is to be ready soon rather than drawn with as fast as can be, where that makes a difference. */
+export function program(gl: GL, vertex: string, fragment: string, hurried = false): Program {
   // A lost context makes nothing. The picture is built again when it comes back.
   if (gl.isContextLost()) return { use() {}, at: () => null, ready: () => true, before: [] };
   const hashed = fragment.includes("uHash") || vertex.includes("uHash");
@@ -242,7 +308,7 @@ export function program(gl: GL, vertex: string, fragment: string): Program {
   // it was given, and that would undo preparing the programs on the side, for every picture on the page.
   const shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([kind, source]) => {
     const shader = gl.createShader(kind)!;
-    gl.shaderSource(shader, `#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n${looped(source)}`);
+    gl.shaderSource(shader, `#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n${looped(hurried && hurries() && kind === gl.FRAGMENT_SHADER ? strict(source) : source)}`);
     gl.compileShader(shader);
     gl.attachShader(p, shader);
     return shader;
@@ -254,6 +320,15 @@ export function program(gl: GL, vertex: string, fragment: string): Program {
   // known without waiting, so the program is asked about only once it has.
   const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   if (fence) queued.push({ gl, fence });
+  // Firefox on Windows hears of a fence behind a program a whole second late, however small the program is, unless a query comes
+  // after it. Nobody reads this one.
+  const nudge = gl.createQuery();
+  if (nudge) {
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED, nudge);
+    gl.endQuery(gl.ANY_SAMPLES_PASSED);
+    gl.deleteQuery(nudge);
+  }
+  made = performance.now();
   flushSoon(gl);
   let checked = false;
   const check = () => {
@@ -305,9 +380,10 @@ export function program(gl: GL, vertex: string, fragment: string): Program {
   };
 }
 
-/** One triangle that covers everything. */
-export const COVER = `out vec2 vAt;
-void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vAt = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+/** One triangle that covers everything. vAt is the place in the picture, 0 to 1 across and up. uFrame is which part of the picture it covers:
+ *  its lower left corner, and its width and height less 1, so where nothing is said it is all of it. */
+export const COVER = `uniform vec4 uFrame; out vec2 vAt;
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vAt = p + (uFrame.xy + p * uFrame.zw); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
 export const INKS = `uniform vec3 uNight, uDusk, uDay, uInk, uSurface; uniform float uDark;`;
 
@@ -390,7 +466,7 @@ const frame = { now: 0, goal: FULL };
 
 /** Runs a drawing every frame while it is on screen, and only as long as the drawing asks for more.
  *  A drawing that answers "slow" has nothing in a hurry and gets about 30 frames a second, until
- *  something calls `wake`. While the graphics are lost it waits, or draws `anyway`. */
+ *  something calls `wake`. One that answers "unseen" is called as seldom, and has not touched its canvas. While the graphics are lost it waits, or draws `anyway`. */
 export class Loop {
   #frame = 0;
   #seen = false;
@@ -400,9 +476,9 @@ export class Loop {
   #anyway: boolean;
   #target: Element;
   #watch: IntersectionObserver;
-  #draw: (now: number) => boolean | "slow";
+  #draw: (now: number) => boolean | "slow" | "unseen";
 
-  constructor(target: Element, draw: (now: number) => boolean | "slow", anyway = false) {
+  constructor(target: Element, draw: (now: number) => boolean | "slow" | "unseen", anyway = false) {
     this.#anyway = anyway;
     this.#draw = draw;
     this.#target = target;
@@ -433,9 +509,11 @@ export class Loop {
       this.#last = now;
       Object.assign(frame, { now, goal: this.#slow ? REST : FULL });
       const more = this.#draw(now);
-      drew();
-      unveil(this.#target);
-      this.#slow = more === "slow";
+      if (more !== "unseen") {
+        drew();
+        unveil(this.#target);
+      }
+      this.#slow = more === "slow" || more === "unseen";
       if (more && this.#seen) movers.set(this.#target, !this.#slow);
       else movers.delete(this.#target);
       if (more) this.#next();
@@ -466,8 +544,9 @@ class Meter {
   begin() {
     if (frame.now === this.#last) return;
     const gap = frame.now - this.#last;
-    this.pacer.frame(gap, frame.goal);
     this.#last = frame.now;
+    if (disturbed()) return;
+    this.pacer.frame(gap, frame.goal);
     if (this.#busy || (this.#turn++ % 3 && gap < 50)) return;
     this.#busy = true;
     queueMicrotask(() => {
@@ -486,7 +565,7 @@ class Meter {
         }
         gl.deleteSync(sync);
         this.#busy = false;
-        this.pacer.worked(worked);
+        if (!disturbed()) this.pacer.worked(worked);
       };
       setTimeout(look, 1);
     });

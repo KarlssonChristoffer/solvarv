@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { FULL, Pacer, REST, START, STEPS, judge } from "../src/pace";
+import { FULL, Pacer, REST, START, STEPS, judge, nextPart, waitsFor, type Moment } from "../src/pace";
+import day from "../src/day.ts?raw";
 
 type Device = {
   /** Time between two pictures of the screen. */
@@ -87,4 +88,57 @@ test("a step up that does not last is tried less and less often", () => {
   }
   expect(changes.length).toBeLessThan(20);
   expect(changes.filter((s) => s > 1800).length).toBeLessThan(5);
+});
+
+// ---- What is built when ----
+const need = { need: true }, away = { need: true, idle: true }, extra = {}, bird = { passing: true }, hidden = { idle: true };
+const moment = (m: Partial<Moment> = {}): Moment => ({ opened: true, covered: false, free: false, rest: Infinity, since: Infinity, took: 0, lacked: 0, ...m });
+
+test("the first picture waits for what it shows and cannot be without, and for nothing else", () => {
+  expect([need, away, extra, bird, hidden, { need: true, passing: true }].map(waitsFor)).toEqual([true, false, false, false, false, false]);
+  expect(nextPart([hidden, bird, away, need], moment({ opened: false }))).toBe(3);
+  expect(nextPart([hidden, bird, away, extra], moment({ opened: false }))).toBe(-1);
+});
+test("after that, what is in sight comes before what is not", () => {
+  expect(nextPart([away, bird, extra, need], moment())).toBe(3);
+  expect(nextPart([away, bird, extra], moment())).toBe(2);
+  // The headland one turns to in the evening comes before a bird, which nobody misses, and the bird before a rain that may never fall.
+  expect(nextPart([bird, away], moment())).toBe(1);
+  expect(nextPart([hidden, bird], moment())).toBe(1);
+  expect(nextPart([hidden, away], moment())).toBe(1);
+  expect(nextPart([hidden], moment())).toBe(0);
+  expect(nextPart([], moment())).toBe(-1);
+});
+test("nothing extra is built in the middle of a sunset, unless it goes on and on", () => {
+  expect(nextPart([extra], moment({ rest: 0, since: 1000 }))).toBe(-1);
+  expect(nextPart([extra], moment({ rest: 0, since: 1000, lacked: 3500 }))).toBe(0);
+  // What the picture is not whole without comes at once, with some frames in between.
+  expect(nextPart([need], moment({ rest: 0, since: 100 }))).toBe(-1);
+  expect(nextPart([need], moment({ rest: 0, since: 300 }))).toBe(0);
+  // What is out of sight waits for a longer rest.
+  expect(nextPart([away], moment({ rest: 0, since: 5000, lacked: 9000 }))).toBe(-1);
+  expect(nextPart([away], moment({ rest: 600, since: 5000 }))).toBe(-1);
+});
+test("a picture left alone goes on nearly all of the time, however slow the computer", () => {
+  for (const part of [bird, away, hidden]) {
+    expect(nextPart([part], moment({ since: 1000, took: 100 }))).toBe(0);
+    expect(nextPart([part], moment({ since: 5000, took: 1000 }))).toBe(-1);
+    expect(nextPart([part], moment({ since: 6500, took: 1000 }))).toBe(0);
+  }
+  // What is in sight and missing does not wait for that.
+  expect(nextPart([extra], moment({ since: 300, took: 1000 }))).toBe(0);
+  expect(nextPart([need], moment({ since: 300, took: 1000 }))).toBe(0);
+});
+test("the time under a still picture is for what is in sight only", () => {
+  // One right after the other: nothing is drawn under it meanwhile, so there is nobody to wait for.
+  expect(nextPart([away, extra], moment({ covered: true, rest: 0, since: 0 }))).toBe(1);
+  expect(nextPart([away], moment({ covered: true }))).toBe(-1);
+  expect(nextPart([bird], moment({ covered: true }))).toBe(-1);
+});
+test("where building disturbs nothing, nothing waits", () => {
+  for (const part of [need, extra, bird, away, hidden]) expect(nextPart([part], moment({ free: true, rest: 0, since: 0 }))).toBe(0);
+});
+test("northern lights that cannot be seen from there hold nothing up", () => {
+  expect(day).toMatch(/LIGHTS : null, idle: !night, passing: !seen/);
+  expect(day).toMatch(/const seen = kp >= needs && /);
 });

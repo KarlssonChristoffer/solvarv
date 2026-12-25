@@ -1,8 +1,11 @@
-// Makes a picture of what is on the screen, in two parts: a sheet with the backgrounds and the WebGL pictures,
+// Makes a picture of what is on the screen but for the ring, in two parts: a sheet with the backgrounds and the WebGL pictures,
 // and every word and button by itself, so that each can fall on its own.
 
 export type Piece = { x: number; y: number; w: number; h: number; u: number; v: number };
-export type Shot = { sheet: HTMLCanvasElement; things: HTMLCanvasElement; pieces: Piece[] };
+/** The sheet is left out when there is nothing on it. */
+export type Shot = { sheet: HTMLCanvasElement | null; things: HTMLCanvasElement; pieces: Piece[] };
+
+import type { SolvarvYear } from "../src/index";
 
 type Pen = CanvasRenderingContext2D;
 type Box = { x: number; y: number; w: number; h: number };
@@ -31,8 +34,8 @@ function canvasesIn(root: ParentNode): HTMLCanvasElement[] {
 }
 
 /** A WebGL canvas can only be copied in the frame it was drawn, and not all of them draw every frame. */
-async function copies(): Promise<Map<Element, HTMLCanvasElement>> {
-  const left = new Set(canvasesIn(document).filter((c) => c.width && visible(boxOf(c.getBoundingClientRect()))));
+async function copies(but: (c: HTMLCanvasElement) => boolean): Promise<Map<Element, HTMLCanvasElement>> {
+  const left = new Set(canvasesIn(document).filter((c) => !but(c) && c.width && visible(boxOf(c.getBoundingClientRect()))));
   const done = new Map<Element, HTMLCanvasElement>();
   const look = canvas(24, 24, true);
   for (let i = 0; i < 12 && left.size; i++) {
@@ -113,12 +116,14 @@ function drawControl(pen: Pen, el: HTMLInputElement | HTMLSelectElement | HTMLTe
   if (list) drawText(pen, "\u2304", { x: b.x + b.w - 16, y: middle - size / 2 - 3, w: 0, h: size }, s, alpha);
 }
 
-export async function shoot(sharp: number): Promise<Shot> {
-  const pictures = await copies();
+/** What is on the screen but for `cover` and the ring of the year, which goes on by itself. */
+export async function shoot(sharp: number, year: SolvarvYear, cover: Element): Promise<Shot> {
+  const pictures = await copies((c) => cover.contains(c) || year.shadowRoot!.contains(c));
   await frame();
   const screen: Box = { x: 0, y: 0, w: innerWidth, h: innerHeight };
   const back = canvas(screen.w * sharp, screen.h * sharp);
   back.scale(sharp, sharp);
+  let bare = true;
   // The page's own background is left out, as it is space already.
   const space = getComputedStyle(document.documentElement).backgroundColor;
   let things: Thing[] = [];
@@ -144,6 +149,7 @@ export async function shoot(sharp: number): Promise<Shot> {
   };
 
   const walk = (el: Element, clip: Box, seen: number, within?: Thing) => {
+    if (el === cover) return;
     const s = getComputedStyle(el);
     const flat = s.display !== "contents";
     const b = boxOf(el.getBoundingClientRect());
@@ -154,28 +160,33 @@ export async function shoot(sharp: number): Promise<Shot> {
     if (flat && s.visibility === "visible" && visible(overlap(b, clip))) {
       const picture = pictures.get(el), small = b.w * b.h < screen.w * screen.h * 0.05;
       const own = el instanceof HTMLInputElement; // these are drawn by the browser, and by drawControl
-      const fill = fillOf(s), boxed = !own && !clear(fill) || (parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== "none");
+      const fill = fillOf(s), boxed = el.getRootNode() !== year.shadowRoot && !own && !clear(fill) || (parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== "none");
       if (picture && small) add(b, (pen) => {
         pen.globalAlpha = alpha;
         pen.drawImage(picture, b.x, b.y, b.w, b.h);
       });
       else if (picture) {
-        back.save();
-        back.beginPath();
-        back.rect(clip.x, clip.y, clip.w, clip.h);
-        back.clip();
-        back.globalAlpha = alpha;
-        back.drawImage(picture, b.x, b.y, b.w, b.h);
-        back.restore();
+        const pen = back;
+        bare = false;
+        pen.save();
+        pen.beginPath();
+        pen.rect(clip.x, clip.y, clip.w, clip.h);
+        pen.clip();
+        pen.globalAlpha = alpha;
+        pen.drawImage(picture, b.x, b.y, b.w, b.h);
+        pen.restore();
       } else if (boxed || control) {
         const draw = (pen: Pen) => { if (boxed) drawBox(pen, b, s, alpha); };
         if (within) within.draw.push(draw);
         else if (control || small) within = add(b, draw);
-        else {
+        else if (!el.contains(year) && !year.shadowRoot!.contains(el)) {
           // A solid box hides what was painted before it, as when text passes under the ring on a phone.
           if (/^rgb\(/.test(fill)) things = things.filter((t) => !holds(b, t));
           if (fill === space) back.clearRect(b.x, b.y, b.w, b.h);
-          else draw(back);
+          else {
+            draw(back);
+            bare = false;
+          }
         }
       }
       if (control) within!.draw.push((pen) => drawControl(pen, el as HTMLInputElement, b, s, alpha));
@@ -191,7 +202,7 @@ export async function shoot(sharp: number): Promise<Shot> {
   };
   walk(document.body, screen, 1);
   await frame();
-  return { sheet: back.canvas, ...pack(things, sharp) };
+  return { sheet: bare ? null : back.canvas, ...pack(things, sharp) };
 }
 
 /** Lays the pieces out side by side on one canvas, so that none has a bit of its neighbour in it. */

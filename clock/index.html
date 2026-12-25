@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="sub">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -7,20 +7,14 @@
     <title>solvarv: a clock with its sky</title>
     <meta name="description" content="A web component that shows the time at a place, with the light of its whole day around the rim and its sky in the glass." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='none' stroke='%237d83ee' stroke-width='5'/%3E%3Ccircle cx='16' cy='15' r='5' fill='%23f5d391'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/demo/demo.css" />
+    <link rel="stylesheet" href="/demo/base.css" />
     <link rel="stylesheet" href="/demo/clock.css" />
     <script type="module" src="/demo/clock.ts"></script>
   </head>
   <body>
     <solvarv-favicon></solvarv-favicon>
     <main class="clock-page">
-      <nav aria-label="solvarv">
-        <strong><a href="../">solvarv</a></strong>
-        <a href="../">The year</a>
-        <a href="../lines/" aria-label="Lines and panels">Lines<span class="long"> and panels</span></a>
-        <a class="get" href="../#install">Install</a>
-        <a class="gh" href="https://github.com/KarlssonChristoffer/solvarv" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
-      </nav>
+      <!--nav-->
 
       <section class="clock-stage" aria-labelledby="clock-title">
         <div class="clock-text">
@@ -34,25 +28,29 @@
             </div>
           </div>
           <p class="reading" id="reading"></p>
-          <ul class="key">
+          <ul class="key fold">
             <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 13.5a7 7 0 0 1 14 0" fill="none" stroke="var(--string)" stroke-width="2.5" stroke-linecap="round"/></svg><span><strong>Rim</strong> today's daylight, from sunrise to sunset</span></li>
             <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4.5" fill="var(--string)"/></svg><span><strong>Sun</strong> the hour. Pull it to turn the day</span></li>
-            <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12.5" cy="8" r="1" fill="currentColor"/></svg><span><strong>Glass</strong> the sky overhead. Point at the moon or a star</span></li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12.5" cy="8" r="1" fill="currentColor"/></svg><span><strong>Glass</strong> the sky overhead. <span class="roomy">Point at</span><span class="tap">Tap</span> the moon or a star</span></li>
           </ul>
         </div>
         <div class="clock-orb"><solvarv-clock id="clock" live></solvarv-clock></div>
       </section>
     </main>
     <section class="worn" aria-labelledby="worn-title">
-      <div class="plate">
-        <img src="/demo/wrist.webp" alt="A wrist resting on a dark desk, with a round watch seen from straight above" width="1280" height="720" loading="lazy" decoding="async" />
-        <solvarv-clock id="worn" worn calm live flare="0.15"></solvarv-clock>
+      <div class="view">
+        <div class="plate">
+          <img src="/demo/wrist.webp" alt="A wrist resting on a dark desk, with a round watch seen from straight above" width="1280" height="720" loading="lazy" decoding="async" />
+          <solvarv-clock id="worn" worn calm live flare="0.15"></solvarv-clock>
+        </div>
       </div>
       <div class="worn-text">
         <h2 id="worn-title">Made for a glance</h2>
-        <p>At the size of a watch it keeps to what a glance can take: the time, how long the light lasts, and the sky. This one follows the clock above.</p>
+        <p>At the size of a watch it keeps to what a glance can take: the time, how long the light lasts, and the sky. This one follows the clock above. The clock is made for this site, and is not in the npm package.</p>
         <p class="aside">A picture of where it could sit. The watch face is in beta for the Garmin Venu 3, in the <a href="https://apps.garmin.com/apps/03816b07-d77e-4e7c-9217-35a1d0a91a35" rel="noopener">Connect IQ Store</a></p>
       </div>
     </section>
+    <!--footer-->
+    <!--tabbar-->
   </body>
 </html>

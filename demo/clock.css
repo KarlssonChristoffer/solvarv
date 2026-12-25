@@ -1,8 +1,6 @@
 /* ---- The clock, on a page of its own ---- */
-/* No lift here, so nothing keeps a lane for it. */
-:root { --right: var(--edge); }
-.clock-page { min-height: 100svh; display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 28px var(--edge) 0; --solvarv-surface: var(--space); }
-.clock-page nav strong a { padding: 0; }
+.clock-page { min-height: 100svh; display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 0 var(--edge); --solvarv-surface: var(--space); }
+.clock-page > .site { margin: 0 calc(var(--edge) * -1); }
 .clock-stage { display: grid; grid-template-columns: var(--column) minmax(0, 1fr); align-items: center; gap: 4vw; min-height: 0; }
 .clock-text h1 { font-size: clamp(32px, 3.5vw, 54px); line-height: 1.04; letter-spacing: -0.035em; text-wrap: nowrap; }
 /* What it shows the sky of is the one thing to choose, so the name in the headline is where it is chosen. */
@@ -55,30 +53,37 @@
 .worn-text .aside { margin-top: 12px; color: var(--soft); font-size: 16px; }
 .worn-text .aside a { color: var(--text); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
+/* The box the photo is slid about in. On a wide screen it is the whole part. */
+.view { display: contents; }
+.tap { display: none; }
+body > footer { padding-block: 40px 88px; }
+
 /* One column: the clock has the top, and its words and settings come under it. */
 @media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
-  .clock-page { padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
-  .clock-page nav { gap: 0 20px; font-size: 16px; overflow-x: auto; scrollbar-width: none; }
-  .clock-page nav strong { font-size: 26px; }
-  /* A phone has no room for the long name beside Install and the GitHub mark, so the link is its first word. */
-  @media (max-width: 479px) {
-    .clock-page nav { gap: 0 12px; }
-    .clock-page nav .long { display: none; }
-    .clock-page nav a.get { margin-left: 0; }
-  }
-  .clock-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
+  .tap { display: inline; }
+  .clock-page { min-height: calc(100svh - var(--tabbar)); grid-template-rows: auto 1fr; padding-bottom: 12px; }
+  .clock-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(240px, 1fr) auto; gap: 10px; }
   .clock-orb { order: -1; min-height: 240px; }
   .clock-text h1 { font-size: 26px; line-height: 1.15; }
   .where { display: inline-block; }
+  #where { min-height: 44px; }
+  #found button { min-height: 44px; }
   .places { right: -8px; top: auto; bottom: calc(100% + 8px); width: auto; }
-  .when { min-height: 24px; margin-bottom: 4px; font-size: 15px; }
-  .when button { font-size: 15px; }
+  .when { font-size: 15px; margin-bottom: 4px; }
+  .when button { min-height: 44px; font-size: 15px; }
   .reading { margin-top: 8px; min-height: 2.9em; font-size: 15.5px; line-height: 1.45; }
-  .key { gap: 4px; margin-top: 12px; padding-top: 12px; font-size: 15px; }
-  .worn { height: 82svh; --x: .5; }
-  .worn::before { height: 46%; background: linear-gradient(var(--space) 10%, color-mix(in srgb, var(--space) 70%, transparent) 60%, transparent); }
-  .worn-text { top: 32px; width: auto; right: var(--edge); }
-  .worn-text h2 { font-size: 24px; }
-  .worn-text p { margin-top: 8px; font-size: 15.5px; line-height: 1.45; }
+  /* What the parts of the clock are waits behind More. */
+  .key { display: none; gap: 4px; margin-top: 4px; padding-top: 12px; font-size: 15px; }
+  .unfolded .key { display: grid; }
+  /* The picture first, with nothing over it, and the words under. */
+  .worn { height: auto; min-height: 0; overflow: visible; container-type: normal; background: none; --x: .5; }
+  .worn::before { display: none; }
+  .view { display: block; position: relative; aspect-ratio: 1; overflow: hidden; container-type: size; background: #050608; }
+  .view::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 18%; background: linear-gradient(var(--space), transparent); pointer-events: none; }
+  .worn-text { position: static; width: auto; padding: 16px var(--edge) 0; }
+  .worn-text h2 { font-size: 28px; }
+  .worn-text p { margin-top: 8px; font-size: 16px; line-height: 1.45; }
   .worn-text .aside { font-size: 15px; }
+  .sheet pre { white-space: pre-wrap; overflow-wrap: break-word; }
+  body > footer { padding-block: 40px 48px; }
 }

@@ -1,0 +1,181 @@
+/* The day page: the picture fills the screen, and its controls and the navigation lie on it. */
+.lake { position: relative; height: calc(100svh - var(--tabbar)); min-height: 480px; overflow: hidden; color: #fff; background: #23233c; --solvarv-radius: 0px; --solvarv-height: 100%; isolation: isolate; }
+.lake solvarv-day { display: block; height: 100%; }
+/* The ready-made picture that stands there until the live one is drawn. */
+.lake [slot="still"] { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* The navigation lies on the picture, so it is lit as the other words on it. */
+.lake .site { position: absolute; z-index: 3; inset: 0 0 auto; pointer-events: none; text-shadow: 0 0 2px rgb(10 10 35 / .6), 0 1px 14px rgb(10 10 35 / .6); }
+.lake .site a { color: #fff; pointer-events: auto; }
+.lake .site .get { background: rgb(16 17 29 / .72); text-shadow: none; }
+.lake .site .get:hover { background: rgb(16 17 29 / .9); }
+.lake .site .gh svg { filter: drop-shadow(0 1px 3px rgb(10 10 35 / .6)); }
+/* The sentence over the lake. It lets the picture be touched through it: only its words and buttons take a press. */
+.lake-head { position: absolute; z-index: 2; left: var(--edge); right: var(--edge); top: calc(var(--nav) + clamp(8px, 2svh, 20px)); max-width: 560px; pointer-events: none; text-shadow: 0 1px 14px rgb(10 10 35 / .45), 0 0 3px rgb(10 10 35 / .35); }
+.lake-head h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px .24em; margin: 0; font-size: clamp(34px, 6vw, 60px); line-height: 1.05; font-weight: 600; letter-spacing: -0.045em; }
+.lake-head h1 .year { font-weight: 400; color: rgb(255 255 255 / .8); }
+.lake-head h1 .year:empty { display: none; }
+.lake-head p { margin: 0; max-width: none; }
+.lake-head .where { margin-top: 8px; font-size: 20px; line-height: 1.3; font-weight: 600; letter-spacing: -0.015em; }
+.lake-head .where output { color: inherit; font-variant-numeric: tabular-nums; }
+.lake-head .sun { margin-top: 4px; font-size: 16px; line-height: 1.4; font-weight: 500; color: rgb(255 255 255 / .88); }
+.lake-head .lights { margin-top: 16px; max-width: 26em; font-size: 16px; line-height: 1.4; font-weight: 500; }
+.lake-head .note { max-width: 28em; margin-top: 12px; font-size: 16px; line-height: 1.4; }
+.lake-head .note:empty { display: none; }
+/* A word of the sentence that can be changed: underlined, with a small chevron, as a field on a form. */
+.word, .word:hover { appearance: none; min-height: 0; padding: 0; margin: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-shadow: inherit; white-space: nowrap; border-radius: 6px; pointer-events: auto; text-decoration: underline; text-decoration-thickness: max(1.5px, .05em); text-underline-offset: .16em; text-decoration-color: rgb(255 255 255 / .55); }
+.word::after { content: ""; display: inline-block; width: .26em; height: .26em; margin: 0 .1em 0 .2em; vertical-align: .2em; border: solid currentColor; border-width: 0 max(1.5px, .07em) max(1.5px, .07em) 0; rotate: 45deg; opacity: .8; }
+.word:hover, .word[aria-expanded="true"] { text-decoration-color: #fff; }
+.word:focus-visible, .day-steps button:focus-visible, .lake-acts button:focus-visible, .look-bar button:focus-visible, .pop button:focus-visible { outline: 1.5px solid #fff; outline-offset: 2px; }
+/* The day of the month can be pressed too, but it is the month that shows it. */
+.word.bare { text-decoration: none; }
+.word.bare::after { display: none; }
+.word.bare:hover, .word.bare[aria-expanded="true"] { text-decoration: underline; text-decoration-thickness: max(1.5px, .05em); text-decoration-color: rgb(255 255 255 / .55); }
+.word[aria-expanded="true"]::after { rotate: -135deg; vertical-align: .02em; }
+/* In the small lines a word is low, so it takes a press a little above and under itself too. */
+.where .word, .lights .word { padding: 9px 0; margin: -9px 0; }
+/* The day before and the day after. Held, they keep going. */
+.day-steps { display: inline-flex; gap: 6px; margin-left: .1em; }
+.day-steps button { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0 0 3px; border-radius: 50%; background: rgb(16 17 29 / .72); color: #f3f2f8; font: 600 22px/1 system-ui; letter-spacing: 0; text-shadow: none; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.day-steps button:hover { background: rgb(16 17 29 / .9); }
+.day-steps button:active { background: #f3f2f8; color: #07080f; }
+/* What a pressed word opens, right under its own line: the months, the month as a calendar, or the search for a place. */
+/* It lies over the lines under it, and does not push them down. */
+.pop { position: absolute; z-index: 3; display: grid; gap: 2px; width: fit-content; max-width: 100%; margin-top: 10px; box-shadow: 0 18px 50px rgb(0 0 0 / .4); padding: 6px; border-radius: 16px; background: rgb(16 17 29 / .88); color: #f3f2f8; text-shadow: none; pointer-events: auto; font-size: 15px; font-weight: 500; letter-spacing: 0; line-height: 1; }
+.pop[hidden] { display: none; }
+.pop button { min-height: 0; height: 40px; padding: 0 14px; border-radius: 11px; background: none; text-align: left; }
+.pop button:hover { background: rgb(255 255 255 / .12); }
+.pop button[aria-pressed="true"] { background: #f3f2f8; color: #07080f; }
+.pop.months { grid-template-columns: repeat(3, auto); }
+.pop.cal { display: block; width: min(400px, 100%); padding: 14px 14px 12px; border-radius: 20px; background: rgb(16 17 29 / .94); color-scheme: dark; font-size: 14px; font-weight: 400; line-height: 1.2; --solvarv-surface: #10111d; }
+.pop.cal[hidden] { display: none; }
+.pop.finder { display: block; width: min(300px, 100%); padding: 0; background: none; box-shadow: none; font-size: 16px; font-weight: 400; line-height: 1.5; }
+.pop.finder[hidden] { display: none; }
+.lake .find { --raised: #1a1c2b; --lift: #282b40; --text: #f3f2f8; --soft: #a7a9c0; --ember: #f0976c; color: var(--text); }
+.lake .find input, .lake .find input:hover, .lake .find input:focus { background-color: #171929; }
+.lake .find [role="listbox"] { max-height: min(340px, 46svh); }
+
+/* The places to go, along the bottom. */
+.lake-acts { position: absolute; z-index: 2; left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; pointer-events: none; }
+.lake-acts .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lake-acts .row > span { margin-right: 6px; font-size: 14px; font-weight: 600; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+.lake-acts button, .look-bar button { display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 36px; padding: 0 14px; border-radius: 18px; font-size: 14px; color: #f3f2f8; background: rgb(16 17 29 / .72); pointer-events: auto; }
+.lake-acts button:hover, .look-bar button:hover { background: rgb(16 17 29 / .9); }
+.lake-acts button[aria-pressed="true"], .lake-acts .strong, .lake-acts .strong:hover { background: #f3f2f8; color: #07080f; }
+.lake-acts button[hidden], #b-goto { display: none; }
+.lake-acts svg { width: 11px; height: 11px; fill: currentColor; }
+
+/* The sun is what is held to change the time of day, so the picture's own time by it is left out. */
+.lake solvarv-day::part(time), .lake solvarv-day::part(moon) { display: none; }
+.sun-hold { position: absolute; z-index: 1; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: opacity .2s; }
+.sun-hold b { position: absolute; left: -38px; top: -38px; width: 76px; height: 76px; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .8); box-shadow: 0 0 0 1px rgb(10 10 35 / .25); transition: scale .15s, border-color .3s, box-shadow .3s; pointer-events: auto; cursor: grab; touch-action: none; }
+.sun-hold.held b { cursor: grabbing; scale: 1.1; }
+.sun-hold.down b { border-style: dashed; border-color: rgb(255 255 255 / .55); }
+/* By day the sun itself is there to take hold of, and needs no ring. */
+.sun-hold.day b, .sun-hold.moon b { border-color: transparent; box-shadow: none; }
+.sun-hold i { position: absolute; top: -13px; padding: 0 6px; font: 600 22px/26px system-ui; font-style: normal; color: rgb(255 255 255 / .85); text-shadow: 0 0 8px rgb(10 10 35 / .7); pointer-events: auto; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sun-hold u { position: absolute; left: 0; top: -1px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, rgb(255 255 255 / .25), rgb(255 255 255 / .95)); opacity: 0; pointer-events: none; text-decoration: none; }
+.sun-hold u.back { background: linear-gradient(270deg, rgb(255 255 255 / .25), rgb(255 255 255 / .95)); }
+.sun-hold u::after { content: ""; position: absolute; right: -3px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+.sun-hold u.back::after { right: auto; left: -3px; }
+.sun-hold.held i { opacity: 0; }
+.sun-hold i:first-child { right: 46px; }
+.sun-hold i:nth-of-type(2) { left: 46px; }
+.sun-hold span { position: absolute; top: 46px; left: 0; translate: -50% 0; white-space: nowrap; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+.sun-hold span small { font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.sun-hold em { position: absolute; top: 74px; left: 0; translate: -50% 0; white-space: nowrap; font-size: 13px; font-style: normal; color: rgb(255 255 255 / .85); text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); transition: opacity .3s; }
+.sun-used .sun-hold em, .sun-hold.led em { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .sun-hold, .sun-hold b, .sun-hold em { transition: none; } }
+
+/* ---- Looking around: the words and the handle step aside, and a layer over the picture takes the hand. ---- */
+.lake-head, .lake-acts, .lake .site { transition: opacity .25s; }
+/* Only the way out waits to be hidden: coming back, they can be given the focus at once. */
+.lake.looking :is(.lake-head, .lake-acts, .site) { opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+.lake.looking .sun-hold { display: none; }
+.look { position: absolute; z-index: 4; inset: 0; }
+.look[hidden], .look-name[hidden] { display: none; }
+.look-view { position: absolute; inset: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.look-view:active { cursor: grabbing; }
+.look-view:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
+.look-bar { position: absolute; left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 16px; pointer-events: none; }
+.look-bar p { margin: 0; font-size: 14px; font-weight: 600; }
+.look-bar p, .look-name { text-shadow: 0 0 2px rgb(10 10 35 / .8), 0 1px 4px rgb(10 10 35 / .7), 0 0 14px rgb(10 10 35 / .75); }
+.look-name { position: absolute; margin: 0; white-space: nowrap; font-size: 15px; line-height: 18px; font-weight: 600; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .lake-head, .lake-acts, .lake .site, .lake.looking :is(.lake-head, .lake-acts, .site) { transition: none; } }
+
+/* On a phone: the day over the lake. The place and the date stand small at the top left the picture is
+   free, and one slim row under the thumb has the rest. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  /* What the row keeps from the sides, and from the foot. A wide upright screen keeps it together in the middle. */
+  .lake { --side: max(10px, (100% - 520px) / 2); --foot: 10px; }
+
+  .lake-head, .lake-acts { inset: 0; max-width: none; }
+  .lake-head { z-index: 3; padding: var(--nav) var(--edge) 0; }
+  .lake .site { z-index: 4; }
+  .lake-head h1 { gap: 0 6px; font-size: 24px; letter-spacing: -0.03em; }
+  .lake-head .word { min-height: 44px; }
+  .lake-head .where { margin-top: 0; font-size: 17px; }
+  .lake-head .where .word { padding: 0; margin: 0; }
+  /* A word inside a sentence keeps its line, and is pressed above and below it. */
+  .lake-head .lights .word { min-height: 0; padding: 13px 0; margin: -13px 0; }
+  .lake-head .sun, .lake-head .lights { margin-top: 0; font-size: 14px; }
+  .lake-head .lights { margin-top: 6px; }
+  .lake-head .lights.news { display: block; }
+  .lake-head .fold-toggle { padding: 0; color: #fff; font-size: 14px; pointer-events: auto; }
+  /* What just happened is said right above the row, where the thumb asked for it. */
+  .lake-head .note { position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--foot) + 54px); max-width: none; padding: 10px 14px; border-radius: 16px; background: #10111d; font-size: 14px; }
+
+  /* The day before and the day after stand by the date, with the circle smaller than what takes the press. */
+  .day-steps { gap: 0; margin-left: 0; }
+  .day-steps button { width: 44px; height: 44px; border: 5px solid transparent; background-clip: padding-box; font-size: 19px; }
+
+  /* One slim row at the foot: the places to go behind one button, and across from it what plays, looks round and gives the code. */
+  .lake-acts { top: auto; bottom: var(--foot); padding: 0 var(--side); flex-wrap: nowrap; }
+  .lake-acts button, .look-bar button { justify-content: center; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 14px; white-space: nowrap; }
+  .look-bar { left: var(--side); right: var(--side); bottom: var(--foot); }
+  #b-goto { display: inline-flex; }
+  #b-goto::after { content: ""; width: 6px; height: 6px; margin: 4px 0 0 2px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; rotate: 45deg; }
+  #b-goto[aria-expanded="true"]::after { rotate: -135deg; margin-top: -4px; }
+  #row { position: absolute; left: var(--side); bottom: 52px; display: none; min-width: 190px; padding: 6px; border-radius: 20px; background: #10111d; box-shadow: 0 18px 50px rgb(0 0 0 / .4); pointer-events: auto; }
+  #row.open { display: grid; gap: 2px; }
+  #row > span { display: none; }
+  #row button { justify-content: flex-start; border-radius: 14px; font-size: 16px; }
+  #row button:not([aria-pressed="true"]) { background: none; }
+  .lake-acts .row { flex-wrap: nowrap; }
+  #b-day, .lake-acts [data-get] { width: 44px; padding: 0; }
+  #b-day span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #b-day svg { width: 15px; height: 15px; }
+  .lake-acts [data-get] { font-size: 0; background: rgb(16 17 29 / .72); color: #f3f2f8; }
+  .lake-acts [data-get]::before { content: "</>" / ""; font-size: 14px; letter-spacing: -0.02em; }
+  .look-bar button { padding: 0 22px; }
+
+  /* A word's choices come up from the foot of the picture, over the row. The search for a place stays under
+     its word, where the keyboard does not cover it. */
+  .pop:not(.finder) { left: var(--side); right: var(--side); bottom: var(--foot); width: auto; margin: 0; background: #10111d; transition: translate .22s ease-out, opacity .22s; }
+  .pop.finder { max-width: calc(100% - 2 * var(--edge)); }
+  .pop button { height: 44px; }
+  .pop.months { grid-template-columns: repeat(3, 1fr); }
+  .pop.cal { max-height: calc(100% - var(--nav) - 20px); overflow: auto; }
+
+  /* The sun is pulled by itself here: no arrows beside it, and the time stands at the top until the sun is held. */
+  .sun-hold i { display: none; }
+  .sun-hold:not(.held, .led) span { opacity: 0; }
+  .sun-hold.held em, .sun-hold.led em, .lake:has(.note:not(:empty)) .sun-hold em { opacity: 0; }
+}
+/* A phone on its side: all of it is in sight, also the row at the foot. */
+@media (max-height: 560px) and (min-width: 640px) and (orientation: landscape) {
+  .lake { min-height: 0; }
+  .lake-head h1 { font-size: 30px; }
+  .lake-head .where { margin-top: 2px; font-size: 17px; }
+  .lake-head .lights { margin-top: 6px; font-size: 14px; }
+}
+@starting-style {
+  @media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+    .pop:not(.finder) { translate: 0 40px; opacity: 0; }
+  }
+}
+@media (max-width: 359px) {
+  .lake-head h1 { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop { transition: none !important; }
+}

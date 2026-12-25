@@ -1,0 +1,131 @@
+/* The space page: the Earth and the moon on one screen, with one camera. */
+/* ---- One frame, and what is in it changes: the old one goes, then the new one comes ---- */
+.layer { position: absolute; inset: 0; }
+.orb .layer, .around .scene {
+  transition: opacity .24s ease-in, scale .24s ease-in, translate .24s ease-in, display .24s allow-discrete, visibility .24s allow-discrete;
+}
+.orb .layer:not(.on), .around .scene:not(.on) { display: none; opacity: 0; }
+.orb .layer.on, .around .scene.on {
+  opacity: 1;
+  transition: opacity .5s ease-out .24s, scale .7s cubic-bezier(.2, .7, .2, 1) .24s, translate .6s cubic-bezier(.2, .7, .2, 1) .24s;
+}
+@starting-style {
+  .orb .layer.on { opacity: 0; scale: .96; }
+  .around .scene.on { opacity: 0; translate: 0 18px; }
+  .around-stage[data-way="up"] .scene.on { translate: 0 -18px; }
+}
+.orb .layer:not(.on) { scale: .96; }
+.around-stage[data-way="down"] .scene:not(.on) { translate: 0 -14px; }
+.around-stage[data-way="up"] .scene:not(.on) { translate: 0 14px; }
+
+/* ---- The Earth and the moon ---- */
+.around { --solvarv-surface: var(--space); }
+.around-stage { position: relative; height: 100svh; min-height: 420px; display: grid; grid-template-columns: var(--column) minmax(0, 1fr); align-items: center; gap: 4vw; padding: 0 var(--edge); overflow: hidden; }
+.around .site { position: absolute; z-index: 4; inset: 0 0 auto; }
+.around h1 { font-size: clamp(32px, 3.5vw, 54px); line-height: 1; letter-spacing: -0.035em; }
+.around h1 + p { margin-top: 20px; }
+.around-text { display: grid; grid-template-rows: auto auto; margin-block: var(--nav) 24px; }
+.scene-tabs { justify-self: start; margin-bottom: clamp(24px, 5svh, 48px); }
+.around .scene { grid-area: 2 / 1; align-self: start; }
+/* Both texts take the room of the taller one, so the tabs and the discs stay where they are from one to the next. */
+.around .scene:not(.on) { display: block; visibility: hidden; }
+.around .tools { margin-top: 24px; }
+/* The moon and the Earth are in one space with stars behind, and one camera. The moon is in the Earth's
+   sky too, and going from one to the other is a flight on which both are there. */
+.around-stage > .stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .4s; }
+.around-text { position: relative; z-index: 3; }
+.around-stage[data-scene="0"] .orb .layer[data-layer="1"], .around-stage[data-flying] .orb .layer { display: block; opacity: 1; scale: 1; }
+.around-stage[data-flying] .orb .layer { transition: none; }
+/* Each layer covers the whole orb, and the one whose ball is nearer the camera lies on top. Only the balls take
+   the pointer, or a moon on the near side, out of the picture, would keep every grab from the Earth under it. */
+.orb .layer { pointer-events: none; }
+.orb .layer > * { pointer-events: auto; }
+.around-stage:not([data-at="moon"]) solvarv-moon, .around-stage[data-at="between"] solvarv-earth { pointer-events: none; }
+.orb solvarv-earth::part(people) { opacity: calc(1 - var(--fly, 0) * 8); }
+.orb solvarv-moon::part(text) { opacity: calc(var(--fly, 1) * 6 - 5); }
+/* Both discs are the same size, in the same place. The moon's words hang under it, so the centre sits a little high. */
+.orb { position: relative; height: 100%; container-type: size; --d: min(78cqw, 78cqh - 130px); --cy: calc(50cqh - 46px); }
+.orb .layer > * { position: absolute; left: 50%; top: var(--cy); width: var(--w); margin-top: calc(var(--w) / -2); translate: -50% 0; }
+.orb solvarv-moon { --w: calc(var(--d) / .80); }
+.orb solvarv-earth { --w: calc(var(--d) / .86); }
+.orb[data-view="year"] solvarv-moon { --w: min(100cqw, (100cqh - 140px) * 2.6); top: 50%; margin-top: 0; translate: -50% -50%; }
+
+/* ---- Turning the Earth ---- */
+.turn { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 4px 14px; min-height: 92px; margin-top: 26px; }
+.turn label { font-weight: 600; }
+.turn button { justify-self: end; }
+.turn input { grid-column: 1 / -1; width: 100%; }
+.turn output { white-space: nowrap; }
+/* A narrow column has no room for all three in a row, so the time ahead goes under the name and the button keeps the right. */
+@media (max-width: 1420px) {
+  .turn { grid-template-columns: 1fr auto; gap: 0 14px; }
+  .turn output { grid-area: 2 / 1; }
+  .turn button { grid-area: 1 / 2 / span 2; }
+}
+
+/* A phone on its side. */
+@media (max-height: 560px) and (min-width: 640px) and (orientation: landscape) {
+  .around-stage { min-height: 0; }
+  /* So low a screen holds the scenes only with less text and tighter rows. */
+  .around-text { margin-block: 58px 6px; }
+  .scene-tabs { margin-bottom: 6px; }
+  .scene-tabs button { min-height: 34px; }
+  .around .turn input { height: 30px; }
+  .around button { min-height: 38px; }
+  .around h1 { font-size: 24px; }
+  .around .scene p { font-size: 14.5px; }
+  .around h1 + p { margin-top: 8px; }
+  .around .more { display: none; }
+  .around .tools { margin-top: 10px; }
+  .around .turn { margin-top: 6px; min-height: 0; }
+}
+/* On a phone: the Earth and the moon. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  /* The switch is a row across the top, the disc has the middle, and the text of the one on show is under it. */
+  .around-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-items: stretch; gap: 10px; height: calc(100svh - var(--tabbar)); padding: calc(var(--nav) + 6px) var(--edge) 12px; }
+  .around-text { display: contents; }
+  .scene-tabs { order: -2; position: relative; z-index: 3; display: flex; justify-self: stretch; margin: 0; }
+  .scene-tabs button { flex: 1; }
+  /* Both texts are as tall as the taller one, and the row of controls is at the foot of each, under the thumb. */
+  .around .scene { grid-area: 3 / 1; align-self: stretch; position: relative; z-index: 3; display: flex; flex-direction: column; }
+  .around .scene [data-get] { position: absolute; right: 0; top: 0; }
+  /* The Earth has all of the room over the text. The moon's name and date hang under it, so the moon leaves them room. */
+  .orb { order: -1; --d: min(84cqw, 86cqh); --cy: 50cqh; }
+  .orb solvarv-moon { --d: min(84cqw, 88cqh - 112px); --cy: calc(50cqh - var(--d) * .0625 - 57px); }
+  .orb[data-view="year"] .layer { overflow-y: auto; }
+  .orb[data-view="year"] solvarv-moon { --w: 100cqw; top: 0; translate: -50% 0; }
+  .around .scene p { font-size: 15.5px; line-height: 1.45; }
+  .around h1 { min-height: 38px; padding-right: 104px; align-content: center; font-size: 22px; line-height: 1.12; }
+  .around h1 + p { margin-top: 6px; }
+  .around .roomy { display: none; }
+  .around .more { margin-top: 6px; }
+  /* The scene out of sight takes its notes with it, or they would take room from the one on show. */
+  .around .scene:not(.on) .fold, .around .scene:not(.on) #find-moon { display: none; }
+  .around .fold-toggle { align-self: start; justify-self: start; margin-top: 0; }
+  .around .tools { display: flex; margin: auto 0 0; padding-top: 4px; }
+  .around .tools .seg { display: flex; flex: 1; }
+  .around .tools .seg button { flex: 1; }
+  /* The Earth's one row is the button that plays a day, and the slider with its name over it. The button
+     that goes back to now takes the other's place, and the column is wide enough for both, so the slider holds still. */
+  .around .scene[data-scene="0"] { display: grid; grid-template-columns: 118px auto minmax(0, 1fr); align-content: end; column-gap: 8px; }
+  .around .scene[data-scene="0"] > * { grid-column: 1 / -1; }
+  .turn, .around .scene[data-scene="0"] .tools { display: contents; }
+  .around .turn label { grid-area: 6 / 2; align-self: end; margin-top: 4px; font-size: 15px; }
+  .around .turn output { grid-area: 6 / 3; align-self: end; font-size: 15px; color: var(--soft); }
+  .around .turn input { grid-area: 7 / 2 / auto / -1; }
+  .around #play-earth, .around .turn button { grid-area: 6 / 1 / span 2; align-self: end; justify-self: stretch; padding: 0 8px; }
+  .around .scene:has(#now:not([hidden])) #play-earth { visibility: hidden; }
+  /* Finding the moon waits with the longer note. */
+  .around #find-moon { grid-area: 4 / 1 / auto / -1; justify-self: start; }
+  .around .scene:not(.unfolded) #find-moon { display: none; }
+  /* A small moon keeps its text as wide as the words need, not as narrow as itself. */
+  .orb:not([data-view="year"]) solvarv-moon::part(text) { width: max(100%, 260px); margin-left: calc((100% - max(100%, 260px)) / 2); }
+}
+/* A short or narrow phone: the line under the heading waits with the longer note, so the discs keep their size. */
+@media (max-width: 639px) and (max-height: 700px) {
+  .around .scene:not(.unfolded) h1 + p, .around .scene:not(.on) h1 + p { display: none; }
+}
+@media (max-width: 359px) {
+  .around .scene[data-scene="0"] { grid-template-columns: 96px auto minmax(0, 1fr); }
+  .around .turn label, .around .turn output { font-size: 13px; }
+}

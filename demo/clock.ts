@@ -1,16 +1,19 @@
 // The page of the clock: one clock, the place it shows chosen in the headline, and what it shows said in words.
-import "@fontsource-variable/familjen-grotesk";
-import "../src/index";
-import "./clock-element";
-import type { SolvarvClock } from "./clock-element";
-import { cloudAt, duration, moonAt, overhead, skyAt, visitorPlace } from "../src/index";
-import { sunAhead, type Turn } from "../src/clock";
-import { wallClock } from "../src/sun";
-import { refreshCode } from "./code";
+import { SolvarvClock, sunAhead, type Turn } from "../src/clock";
+import { define } from "../src/element";
+import { cloudAt } from "../src/live";
+import { moonAt } from "../src/luna";
+import { skyAt, visitorPlace } from "../src/sky";
+import { overhead } from "../src/stars";
+import { duration, wallClock } from "../src/sun";
+import { $, foldNotes } from "./base";
+import { keep, keptPlace } from "./find";
 import { AROUND } from "./places";
 
+// The clock is no part of the npm package: it is made for the faces of real watches. The pages register it themselves.
+define("solvarv-clock", SolvarvClock);
+
 type Spot = { name: string; lat: number; lon: number; zone: string };
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const RAD = Math.PI / 180;
 const clock = document.querySelector<SolvarvClock>("#clock")!;
@@ -22,16 +25,16 @@ const out = $("ahead-out"), back = $("now"), reading = $("reading");
 const here = visitorPlace();
 const known = AROUND.find((c) => c.zone === here.timeZone);
 const home: Spot = known ?? { name: here.timeZone.split("/").pop()!.replaceAll("_", " "), lat: here.lat, lon: here.lon, zone: here.timeZone };
-// It opens on the visitor's own sky, which is the one they can check by looking out.
-let at: Spot = home;
+// It opens on the place chosen last, on any of the pages, else on the visitor's own sky, which is the one they can check by looking out.
+const kept = keptPlace(), same = kept && [home, ...AROUND].find((c) => c.name === kept.name && c.zone === kept.zone);
+let at: Spot = same ?? kept ?? home;
 /** The last place that was looked up by name, kept in the list. */
-let looked: Spot | null = null;
+let looked: Spot | null = same ? null : kept;
 
 function show() {
   for (const [k, v] of [["lat", at.lat], ["lon", at.lon], ["timezone", at.zone]] as const) clock.setAttribute(k, String(v));
   whereName.textContent = at.name;
   document.title = `solvarv: the sky over ${at.name}`;
-  refreshCode();
   read();
 }
 
@@ -83,6 +86,7 @@ function open() {
 }
 function pick(spot: Spot) {
   at = spot;
+  keep(spot);
   if (spot !== home && !AROUND.includes(spot as (typeof AROUND)[number])) looked = spot;
   // A new place is seen as it is now.
   clock.removeAttribute("time");
@@ -176,6 +180,9 @@ back.addEventListener("click", () => {
   read();
   clock.shadowRoot?.querySelector<HTMLElement>("[part=face]")?.focus();
 });
+
+// On a phone, what the parts of the clock are waits behind More.
+foldNotes();
 
 told();
 show();

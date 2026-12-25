@@ -1,0 +1,204 @@
+@import "@fontsource-variable/familjen-grotesk";
+/* What every page has: the colours, the type, buttons, sliders, the place search, the navigation (its markup is in
+   nav.ts), the code sheets, the install block and the footer. A page links this first and then its own file, so what a
+   page says about the same thing wins. Colours are the variables on :root, and .light or .paper turns a part light.
+   --nav is the height of the navigation and --tabbar that of the bar on a phone: what fills a screen takes them off. */
+:root {
+  color-scheme: dark;
+  --space: #07080f;
+  --raised: #1a1c2b;
+  --lift: #282b40;
+  --text: #f3f2f8;
+  --soft: #a7a9c0;
+  --string: #f5d391;
+  --ember: #f0976c;
+  --edge: max(clamp(16px, 3.4vw, 56px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --nav: 76px;
+  --tabbar: 0px;
+  --column: clamp(270px, 27vw, 420px);
+  font: 400 18px/1.5 "Familjen Grotesk Variable", sans-serif;
+  background: var(--space);
+  color: var(--text);
+  -webkit-text-size-adjust: 100%;
+}
+.light, .paper {
+  color-scheme: light;
+  --space: #f7f8fa;
+  --raised: #e4e6ee;
+  --lift: #d6d9e5;
+  --text: #171927;
+  --soft: #55586e;
+  --string: #9a4a1f;
+  --ember: #bf5a2c;
+  background: var(--space);
+  color: var(--text);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+main { background: var(--space); }
+body { margin: 0; overflow-x: clip; }
+h1, h2, h3, p, figure { margin: 0; }
+h1 { font-size: clamp(40px, min(5.9vw, 10.4svh), 104px); line-height: .94; font-weight: 600; letter-spacing: -0.045em; text-wrap: balance; }
+h2 { font-size: clamp(32px, 3.5vw, 54px); line-height: 1; font-weight: 600; letter-spacing: -0.035em; text-wrap: balance; }
+p { text-wrap: pretty; }
+p + p { margin-top: 14px; }
+h2 + p { margin-top: 20px; }
+b { font-weight: 600; }
+.soft { color: var(--soft); }
+p code { font: .86em ui-monospace, "Cascadia Code", Consolas, monospace; color: var(--string); }
+
+button, textarea { font: inherit; color: inherit; }
+button { white-space: nowrap; min-height: 44px; border: 0; border-radius: 22px; padding: 0 20px; background: var(--raised); cursor: pointer; transition: background .15s, color .15s; }
+button:hover { background: var(--lift); }
+/* A link that goes to another page, and looks like the buttons beside it. */
+a.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 22px; background: var(--raised); color: inherit; text-decoration: none; white-space: nowrap; transition: background .15s; }
+a.button:hover, .paper a.button:hover { background: var(--lift); color: inherit; }
+.strong { background: var(--text); color: var(--space); }
+.strong:hover { background: color-mix(in srgb, var(--text) 84%, var(--space)); }
+:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.seg { display: inline-flex; padding: 4px; border-radius: 26px; background: var(--raised); }
+.seg button { padding: 0 16px; background: none; color: var(--soft); }
+.seg button:hover { color: var(--text); }
+.seg [aria-pressed="true"], .seg [aria-pressed="true"]:hover { background: var(--text); color: var(--space); }
+input { accent-color: var(--ember); }
+input[type="range"] { height: 44px; margin: 0; cursor: pointer; }
+
+/* Sliders: a thin line and a round knob, in whatever colour the text around them has. */
+:is(.controls, .turn) input[type="range"] { -webkit-appearance: none; appearance: none; background: none; color: inherit; }
+:is(.controls, .turn) input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, currentColor 24%, transparent); }
+:is(.controls, .turn) input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, currentColor 24%, transparent); }
+:is(.controls, .turn) input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--ember); }
+:is(.controls, .turn) input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: currentColor; box-shadow: 0 1px 5px rgb(0 0 0 / .35); transition: scale .12s; }
+:is(.controls, .turn) input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: currentColor; box-shadow: 0 1px 5px rgb(0 0 0 / .35); }
+:is(.controls, .turn) input[type="range"]:hover::-webkit-slider-thumb { scale: 1.15; }
+:is(.controls, .turn) input[type="range"]:active::-webkit-slider-thumb { scale: 1.25; background: var(--ember); }
+output { color: var(--soft); font-variant-numeric: tabular-nums; }
+
+/* Notes that fold away on a phone, and the button that opens them there. */
+.fold-toggle { display: none; }
+
+/* ---- The navigation ---- */
+.site { display: flex; align-items: baseline; gap: 4px 20px; height: var(--nav); padding: 28px var(--edge) 0; }
+.site strong, footer strong { font-size: 30px; line-height: 1; font-weight: 700; letter-spacing: -0.04em; }
+.site strong { margin-right: auto; }
+.site a { color: var(--text); text-decoration: none; padding: 10px 0; white-space: nowrap; }
+.site strong a { padding: 0; }
+.site a:hover, .site .page[aria-current] { text-decoration: underline; text-underline-offset: 5px; }
+.site .page[aria-current] { text-decoration-color: var(--ember); text-decoration-thickness: 2px; }
+/* The one thing to do, and the one way out, stand apart from the pages. */
+.site .get { margin-left: 8px; padding: 6px 16px; border-radius: 22px; background: var(--raised); transition: background .15s; }
+.site .get:hover { background: var(--lift); text-decoration: none; }
+.site .gh { align-self: center; display: flex; padding: 10px 0; color: var(--soft); transition: color .15s; }
+.site .gh:hover { color: var(--text); }
+.site .gh svg { width: 22px; height: 22px; fill: currentColor; }
+
+/* A place search: a field, and under it a list of places to pick from. */
+.find { position: relative; min-width: 0; }
+.find input {
+  width: 100%; min-height: 44px; padding: 0 20px 0 40px; border: 0; border-radius: 22px; font: inherit; color: inherit;
+  background: var(--raised) no-repeat 15px 50% / 16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a7a9c0' stroke-width='1.8'%3E%3Ccircle cx='6.8' cy='6.8' r='4.6'/%3E%3Cpath d='m10.3 10.3 3.6 3.6'/%3E%3C/svg%3E");
+  text-overflow: ellipsis; transition: background-color .15s;
+}
+.find input:hover, .find input:focus { background-color: var(--lift); }
+.find input:focus { outline: 2px solid var(--ember); outline-offset: 0; }
+.find input::-webkit-search-cancel-button { display: none; }
+.find input::placeholder { color: var(--soft); }
+.find [role="listbox"] {
+  position: absolute; z-index: 5; left: 0; top: calc(100% + 6px); width: max(100%, 280px); max-height: min(420px, 60svh); overflow-y: auto;
+  margin: 0; padding: 6px; list-style: none; border-radius: 20px; background: var(--raised); color: var(--text); scrollbar-width: thin; scrollbar-color: var(--lift) transparent;
+  box-shadow: 0 18px 50px rgb(0 0 0 / .45), inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+}
+.find li { padding: 9px 14px; border-radius: 14px; line-height: 1.25; cursor: pointer; }
+.find li small { display: block; font-size: 13px; color: var(--soft); }
+.find [aria-selected="true"] { background: var(--lift); }
+.find li.note { cursor: default; font-size: 14px; color: var(--soft); }
+
+/* ---- Code, behind a button in each part ---- */
+.sheet { width: min(860px, 100vw - 24px); max-height: min(88svh, 900px); padding: 26px 28px 30px; border: 0; border-radius: 22px; background: var(--space); color: var(--text); box-shadow: 0 30px 120px rgb(0 0 0 / .5); }
+.sheet::backdrop { background: rgb(4 5 12 / .62); backdrop-filter: blur(3px); }
+.sheet, pre { scrollbar-width: thin; scrollbar-color: var(--lift) transparent; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.sheet h2 { font-size: clamp(26px, 2.4vw, 36px); }
+.sheet-head + p { margin: 10px 0 20px; max-width: 40em; }
+.tools { margin-top: 22px; }
+.code { min-width: 0; }
+.code-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.copy { margin-left: auto; }
+/* With nothing else in its row, the button sits in the corner of the code it copies. */
+.code[data-code] { position: relative; }
+.code[data-code] .code-head { position: absolute; z-index: 1; top: 10px; right: 10px; margin: 0; }
+.code[data-code] .code-head:not(:has(.seg)) .copy { min-height: 36px; padding: 0 16px; font-size: 15px; background: var(--lift); }
+.code[data-code] .code-head:not(:has(.seg)) .copy:hover { background: color-mix(in srgb, var(--lift) 80%, var(--text)); }
+/* With a choice beside it, the row is back above the code, and words wrap as words do. */
+.code[data-code] .code-head:has(.seg) { position: static; align-items: center; margin-bottom: 12px; }
+.code[data-code]:has(.seg) pre { white-space: pre-wrap; overflow-wrap: break-word; }
+pre { margin: 0; padding: 24px 26px; overflow-x: auto; border-radius: 16px; background: color-mix(in srgb, var(--raised) 62%, var(--space)); font: 15px/1.65 ui-monospace, "Cascadia Code", Consolas, monospace; }
+pre span { color: var(--string); }
+
+/* ---- How to install it, and the last line of a page ---- */
+.install { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; gap: 48px 6vw; max-width: 1680px; margin: 0 auto; padding: 0 var(--edge); }
+.install a, footer a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.install a:hover, footer a:hover { color: var(--ember); }
+footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; width: 100%; max-width: 1680px; margin: 0 auto; padding: 48px var(--edge); }
+footer .out { display: flex; gap: 22px; margin-left: auto; }
+
+.tabbar { display: none; }
+.tabbar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* On a phone: what every part shares. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  :root { font-size: 17px; --column: 100%; --nav: calc(44px + max(16px, env(safe-area-inset-top))); --tabbar: calc(58px + env(safe-area-inset-bottom)); }
+  /* Every part is built the same way here: what changes the picture is a row across the top, then the picture,
+     a heading with the code button beside it, a line of words, and the settings in rows of one height. */
+  button { min-height: 44px; padding: 0 14px; border-radius: 19px; font-size: 15px; }
+  .seg { padding: 3px; border-radius: 22px; }
+  .seg button { min-height: 44px; padding: 0 14px; }
+  .site { align-items: center; gap: 0 16px; height: var(--nav); padding-top: max(16px, env(safe-area-inset-top)); font-size: 16px; }
+  .site strong { font-size: 26px; }
+  .site .get { min-height: 44px; display: inline-flex; align-items: center; margin-left: 0; }
+  .site .gh { min-width: 44px; min-height: 44px; justify-content: center; }
+  /* The pages are in the bar at the bottom. */
+  .site .page { display: none; }
+  .roomy { display: none; }
+  /* The longer notes wait behind a link. */
+  .fold { display: none; }
+  .unfolded .fold { display: revert; }
+  .fold-toggle { display: inline-block; min-height: 44px; padding: 6px 0; border-radius: 0; background: none; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+  .fold-toggle:hover { background: none; color: var(--text); }
+  span.fold + .fold-toggle { margin-left: 6px; padding: 0; }
+  pre { padding: 18px; font-size: 14px; }
+  /* Code and tables come up from the bar, as the settings do. */
+  .sheet { inset: auto 0 var(--tabbar); width: 100%; max-width: none; max-height: calc(100svh - var(--tabbar) - 24px); margin: 0; padding: 20px 16px 24px; border-radius: 22px 22px 0 0; box-sizing: border-box; }
+  .install { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .install h2 { font-size: 22px; line-height: 1.12; }
+  .install h2 + p { margin-top: 8px; }
+  /* A long text scrolls in its own box, so the footer stays near. */
+  .install pre { max-height: max(180px, 100svh - var(--tabbar) - 320px); overflow-y: auto; }
+  footer { align-items: center; padding-block: 20px; }
+  footer .out { margin-left: 0; }
+  footer .out a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+
+  /* The bar along the bottom: the same five pages on every page. */
+  body { padding-bottom: var(--tabbar); }
+  html { scroll-padding-bottom: var(--tabbar); }
+  .tabbar { position: fixed; z-index: 11; left: 0; right: 0; bottom: 0; height: var(--tabbar); padding: 0 0 env(safe-area-inset-bottom); box-sizing: border-box; display: flex; align-items: stretch; gap: 0; background: color-mix(in srgb, var(--space) 92%, var(--text)); color: var(--soft); border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
+  .tabbar a { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; font-size: 12px; line-height: 1; color: inherit; text-decoration: none; }
+  .tabbar a:hover { text-decoration: none; }
+  .tabbar a[aria-current] { color: var(--text); font-weight: 600; }
+  .tabbar a[aria-current] svg { color: var(--ember); }
+  html.on-paper .tabbar { --space: #f7f8fa; --text: #171927; --soft: #55586b; }
+}
+@media (max-width: 359px) {
+  .seg button { padding: 0 11px; }
+  .code-head .copy { padding: 0 14px; }
+  .code-head .seg button { padding: 0 9px; }
+}
+/* A phone on its side has room for all the names, if they stand closer. */
+@media (max-width: 799px) and (orientation: landscape) and (min-width: 640px) {
+  :root { --nav: 60px; }
+  .site { gap: 4px 14px; padding-top: 14px; }
+}
+@media (max-height: 560px) and (min-width: 640px) and (orientation: landscape) {
+  :root { font-size: 16px; }
+}

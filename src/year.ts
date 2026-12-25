@@ -50,6 +50,16 @@ function lend(): GL | null {
   return (common = context(document.createElement("canvas")));
 }
 
+const TIPPED = 0.30; // how the disk leans that the ring becomes, in radians
+/** What a falling sun does to its ring: how hard it pulls, how far it has wound it up in radians, how large it is and
+ *  how bright, how much of the ring has gone down in it, and how far that has tipped over into the plane of a disk. */
+export type Pull = { pull: number; wind: number; sun: number; lit: number; fall: number; tip: number;
+  /** The hole it leaves: the radius of its shadow, how far round it light is bent and how far its ripple has gone, in CSS pixels,
+   *  and how much of the sun's own light is left. */
+  hole?: { size: number; bend: number; ripple: number; light: number } };
+/** Years whose sun is being held. One in here does not turn by itself. */
+export const pulled = new WeakMap<Element, Pull>();
+
 /** A year of days against the light: a ring around the sun, or unrolled into a map.
  *
  * @tag solvarv-year
@@ -527,7 +537,10 @@ export class SolvarvYear extends SolvarvElement {
     this.#picked = day;
     if (face) this.#face(day);
     this.#show(day);
+    this.#given = null;
+    this.#tell();
   }
+  /** A mouse over a day only reads it. It may just rest where the ring comes in, so nothing else is told. */
   #hover(day: DayNumber | null) {
     if (day === this.#hovered) return;
     this.#hovered = day;
@@ -535,7 +548,7 @@ export class SolvarvYear extends SolvarvElement {
   }
 
   #day = 0;
-  /** Puts the marker and its label on a day, and tells the linked day and the page. */
+  /** Puts the marker and its label on a day. */
   #show(day: DayNumber) {
     const [from, to] = this.range;
     const n = to - from + 1;
@@ -570,11 +583,21 @@ export class SolvarvYear extends SolvarvElement {
 
     const aria = { label: this.getAttribute("aria-label") ?? "Day", valuemin: 0, valuemax: n - 1, valuenow: start - from, valuetext: text ?? `${head}, ${rest}` };
     for (const [name, value] of Object.entries(aria)) this.#plot.setAttribute(`aria-${name}`, String(value));
+  }
 
+  /** The linked day and the date it was last given. */
+  #given: { to: SolvarvDay; date: string } | null = null;
+  /** Tells the linked day and the page which day is picked. The linked day can be sent to another date
+   *  on its own, so drawing again does not give it the same one twice. */
+  #tell() {
+    const s = this.selection;
     const id = this.getAttribute("for");
     const linked = id ? (this.getRootNode() as Document | ShadowRoot).getElementById(id) : null;
-    const date = isoDay(start + (s.days === 7 ? 3 : 0));
-    if (linked instanceof SolvarvDay && linked.getAttribute("date") !== date) linked.date = date;
+    const date = isoDay(parseDay(s.date) + (s.days === 7 ? 3 : 0));
+    if (linked instanceof SolvarvDay && (this.#given?.to !== linked || this.#given.date !== date)) {
+      this.#given = { to: linked, date };
+      if (linked.getAttribute("date") !== date) linked.date = date;
+    }
 
     const sent = JSON.stringify(s);
     if (sent === this.#sent) return;
@@ -613,6 +636,7 @@ export class SolvarvYear extends SolvarvElement {
     if (this.#ring) this.#fill();
     else if (!this.#building) this.#drawFlat(w, h, from, to);
     this.#show(this.#hovered ?? parseDay(this.selected));
+    this.#tell();
   }
 
   /** Reads where the plot is and how far the picture reaches past the screen. Runs when the size changes. */
@@ -773,6 +797,8 @@ export class SolvarvYear extends SolvarvElement {
     }
 
     const spin = (this.number("spin", 4) * Math.PI) / 180;
+    const held = quiet || view !== "orbit" ? undefined : pulled.get(this);
+    if (held) this.#speed = this.#tilt = 0;
     if (!this.#drawn) {
       // The first look is across the ring at the longest night and the longest day at once.
       this.#yaw = ((to - first) / YEAR) * TAU + 0.9;
@@ -782,7 +808,7 @@ export class SolvarvYear extends SolvarvElement {
       const left = turnTo(this.#yaw, this.#facing);
       this.#yaw += quiet ? left : left * (1 - Math.exp(-passed * 5));
     } else if (!this.#drag) {
-      const idle = quiet || calm || this.#inside || view !== "orbit" ? 0 : spin * this.#way;
+      const idle = quiet || calm || held || this.#inside || view !== "orbit" ? 0 : spin * this.#way;
       this.#speed = idle + (this.#speed - idle) * Math.exp(-passed * 1.15);
       this.#yaw += this.#speed * passed;
     }
@@ -801,9 +827,10 @@ export class SolvarvYear extends SolvarvElement {
     if (!w || !h) return true;
     const { x, y, pw, ph } = this.#where;
     const small = w < 560;
-    const cam = (this.#camera = camera(
-      this.#yaw - (1 - opened) * 1.5, this.#pitch + (1 - opened) * (1.35 - this.#pitch), -0.13, w / h, small ? 1.74 : 1.96, 1 + (1 - opened) * 0.7,
-    ));
+    const yaw = this.#yaw + (held?.wind ?? 0) - (1 - opened) * 1.5, pitch = this.#pitch + (1 - opened) * (1.35 - this.#pitch);
+    const cam = (this.#camera = camera(yaw, pitch, -0.13, w / h, small ? 1.74 : 1.96, 1 + (1 - opened) * 0.7));
+    // Tipped over it is as large as it was.
+    if (held?.tip) Object.assign(cam, camera(yaw, pitch + (0.34 - pitch) * held.tip, -0.13 + (TIPPED + 0.13) * held.tip, w / h, 1, 1), { lens: cam.lens });
     const monday_ = monday(from) - first;
     const weeks = (monday(to) + 7 - monday(from)) / 7;
     // With a context that is shared, the picture is drawn in a corner of its canvas and copied from there.
@@ -813,6 +840,7 @@ export class SolvarvYear extends SolvarvElement {
       if (from_.width < cw) from_.width = cw;
       if (from_.height < ch) from_.height = ch;
     }
+    const hole = held?.hole, unit = (2 * 5.4) / (h * cam.lens[1]!); // of the ring's lengths to a CSS pixel, where the sun is
     ring.draw({
       camera: cam, inks: this.inks, dark: isDark(this.inks), time: quiet ? 0 : now / 1000, scale,
       lat: this.lat, span: this.#span, range: [from - first, to + 1 - first], turn: 0,
@@ -820,7 +848,7 @@ export class SolvarvYear extends SolvarvElement {
       morph: this.#morph, cells: this.#cellsOn, shown, field: this.#field,
       // In a small picture the sparks shrink with it, or they would cover it.
       dot: this.#dot * (clamp(Math.min(w, h) / 760, 0.42, 1) * (1 - this.#morph) + clamp(pw / 900, 0.6, 1) * this.#morph),
-      picked: this.#hand, pickedOn: Math.min(1, shown * 8), beat: quiet ? 9 : calm ? Math.min(3, beat) : beat, lit,
+      picked: this.#hand, pickedOn: Math.min(1, shown * 8), beat: quiet ? 9 : calm ? Math.min(3, beat) : beat, lit: lit * (held?.lit ?? 1), sun: held?.sun ?? 1, pull: held?.pull ?? 0, fall: held?.fall ?? 0, hole: hole ? [hole.size * unit, hole.bend * unit, hole.light, hole.ripple * unit] : [0, 0, 0, 0], stars: Math.min(1, lit),
       grid: [monday_, weeks, pw / weeks, ph / 24],
     }, from_ && cw, from_ && ch);
     if (from_) {
@@ -833,7 +861,7 @@ export class SolvarvYear extends SolvarvElement {
 
     const settled = this.#morph === flat && this.#cellsOn === cells && shown === 2 && this.#hand === target && beat > 3 && this.#span.every((v, i) => v === span[i])
       && Math.abs(this.#tilt) < 0.001 && (this.#facing === null ? Math.abs(this.#speed) < 0.001 : Math.abs(turnTo(this.#yaw, this.#facing)) < 0.001);
-    if (!sized(this.#canvas)) return true;
+    if (held || !sized(this.#canvas)) return true;
     if (quiet || (settled && (calm || view === "cells"))) return false;
     // Left alone it only drifts, and half the frames are enough for that.
     const drifting = !this.#drag && !this.#run && this.#facing === null && Math.abs(this.#speed) <= Math.abs(spin) * 1.1

@@ -1,4 +1,6 @@
 import { REACH } from "./scene-moon.js";
+import { PEAKS } from "./scene-peaks.js";
+import { WOODS } from "./scene-shore.js";
 
 /** The sky, the sun and the moon, and the far shores. Drawn as a picture of its
  *  own in two halves, which the lake reads for its mirror. Light is laid on as a screen, so it never burns out to a flat white patch. Thin clouds
@@ -18,7 +20,9 @@ float grey(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
 vec3 screen_(vec3 c, vec3 l) { return 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(l, 0.0, 1.0)); }
 `;
 // What both halves of the sky start from: the air of the hour, and where the moon is.
-const AIR = `  float e = clamp((p.y - SHORE) / (1.0 - SHORE), 0.0, 1.0);
+const AIR = `  // How high in the sky: 1 where the picture ends when the camera stands as near as it goes, and 2.5 right overhead.
+  // high_ is that for the clouds, which lie in perspective all the way up. The colour of the air changes less and less up there.
+  float high_ = max(0.0, (p.y - SHORE) / (1.0 - SHORE)), e = high_ < 1.0 ? high_ : 1.35 - 0.35 * exp((1.0 - high_) / 0.35);
   // q goes with the world as the camera turns, d is how far from the sun on the picture.
   vec2 q = vec2(p.x * uWide + uLook, p.y), d = (p - sun) * vec2(uWide, 1.0);
   float rise = smoothstep(-13.0, -1.0, a), golden = rise * (1.0 - smoothstep(9.0, 30.0, a));
@@ -44,13 +48,24 @@ const AIR = `  float e = clamp((p.y - SHORE) / (1.0 - SHORE), 0.0, 1.0);
   vec3 blue = mix(vec3(0.17, 0.27, 0.60), vec3(0.30, 0.46, 0.80), smoothstep(-6.0, 4.0, a));
   blue *= grey(c) / grey(blue);
   c = mix(c, blue, dusk * mix(0.8, 0.12 + 0.68 * smoothstep(0.08, 0.6, e), sunside));
-  float glowing = smoothstep(-10.0, -3.0, a) * (1.0 - smoothstep(2.0, 10.0, a)) * thin;
+  float glowing = smoothstep(-12.0, -2.0, a) * (1.0 - smoothstep(2.0, 10.0, a)) * thin;
   c = screen_(c, vec3(1.0, 0.50, 0.38) * exp(-e * 4.2) * (0.25 + 0.75 * sunside) * 0.34 * glowing);
   c = screen_(c, vec3(1.0, 0.62, 0.20) * exp(-e * 9.0) * (0.2 + 0.8 * sunside) * 0.56 * glowing);
   c = screen_(c, vec3(1.0, 0.86, 0.42) * exp(-e * 22.0) * sunside * sunside * 0.45 * glowing);
+  // The afterglow. When the sun is gone an arch of light stands where it went down, wide and yellow
+  // at first, then lower and redder, and over it the high air has a rose light for a while. The
+  // last of it lies along the horizon until the sun is 15 degrees under.
+  float after = smoothstep(-15.0, -5.0, a) * (1.0 - smoothstep(-3.0, 1.0, a)) * thin;
+  if (after > 0.0) {
+    float sink = 1.0 - smoothstep(-13.0, -1.0, a), arch = length(vec2(d.x * mix(0.55, 0.42, sink), e * mix(1.7, 3.6, sink)));
+    // Laid over the sky and not added to it: added, it would only turn the pale horizon white.
+    c = mix(c, mix(vec3(1.0, 0.56, 0.24), vec3(0.50, 0.17, 0.13), sink), exp(-arch * arch * 7.0) * 0.72 * after);
+    c = mix(c, mix(vec3(1.0, 0.74, 0.36), vec3(0.72, 0.30, 0.14), sink), exp(-e * 15.0 - d.x * d.x * 0.6) * 0.75 * after);
+    c = screen_(c, vec3(0.86, 0.34, 0.50) * bell((arch - 0.62) / 0.34) * exp(-d.x * d.x * 0.5) * 0.34 * after * smoothstep(-10.0, -5.0, a));
+  }
   // Away from the sun the shadow of the earth rises dark blue from the horizon as the sun goes
   // down, with a pink belt over it where the last red light still reaches the air.
-  float edge_ = clamp((0.6 - a) / uTop * 2.2, 0.0, 0.3), belt = smoothstep(-7.5, -4.0, a) * (1.0 - smoothstep(0.0, 3.0, a)) * away;
+  float edge_ = clamp((0.6 - a) * DEGREE / (1.0 - SHORE), 0.0, 0.3), belt = smoothstep(-7.5, -4.0, a) * (1.0 - smoothstep(0.0, 3.0, a)) * away;
   c = screen_(c, vec3(0.95, 0.52, 0.60) * bell((e - edge_ - 0.10) / 0.10) * 0.26 * belt);
   c = mix(c, vec3(0.20, 0.28, 0.46) * grey(c) / 0.35, (1.0 - smoothstep(edge_ - 0.07, edge_ + 0.10, e)) * 0.5 * belt * smoothstep(0.5, 2.5, -a));
   }
@@ -68,7 +83,7 @@ const AIR = `  float e = clamp((p.y - SHORE) / (1.0 - SHORE), 0.0, 1.0);
   // Light comes through the gaps of a broken cover in beams that fan out from the sun, with the
   // shadows of the clouds between them. They show when the sun is low.
   float broken = max(smoothstep(0.12, 0.35, uDeck.x) * (1.0 - smoothstep(0.75, 0.95, uDeck.x)), uKind.x * 0.7);
-  float beams = 0.6 * broken * smoothstep(-5.0, 0.0, a) * (1.0 - smoothstep(6.0, 15.0, a)) * thin * exp(-r0 * 1.5) * smoothstep(0.03, 0.16, r0);
+  float beams = 0.6 * broken * smoothstep(-8.0, -1.0, a) * (1.0 - smoothstep(6.0, 15.0, a)) * thin * exp(-r0 * 1.5) * smoothstep(0.03, 0.16, r0);
   if (beams > 0.003) {
     vec2 way = d / max(r0, 1e-4);
     float fan = noise(way * 3.4 + vec2(uDeck.w * 0.004, uAir.z)) * 0.65 + noise(way * 7.5 + vec2(7.0 - uDeck.w * 0.006, 3.0)) * 0.35;
@@ -78,10 +93,18 @@ const AIR = `  float e = clamp((p.y - SHORE) / (1.0 - SHORE), 0.0, 1.0);
   }
   vec3 air = c;
 
-  // The moon hides the stars behind it, also the part of it that is in shadow.
+  // The moon looks larger low down, where the air presses it flat as it does the sun. s is the place on its
+  // face, 1 at its edge. It hides the stars behind it, also the part of it that is in shadow.
   vec2 l = (p - uLuna.xy) * vec2(uWide, 1.0);
-  float lr = length(l), face = 0.03;
-  float on = (1.0 - smoothstep(face - uPixel * 1.4, face, lr)) * smoothstep(0.0, 0.02, p.y - SHORE) * (1.0 - uAir.w);
+  float moonUp = degreesAt(uLuna.y), lr = length(l), face = mix(0.042, 0.036, smoothstep(2.0, 24.0, moonUp));
+  vec2 s = l / face * vec2(1.0, mix(1.2, 1.0, smoothstep(0.0, 7.0, moonUp)));
+  float on = (1.0 - smoothstep(1.0 - uPixel * 1.6 / face, 1.0, length(s))) * smoothstep(0.0, 0.02, p.y - SHORE) * (1.0 - uAir.w);
+  // Its light comes from the part that is lit: share is how much that is, and off_ how far this is from it.
+  float share = 0.5 + 0.5 * uLunar.z, moony = uLuna.z * (1.0 - day);
+  float gr = length(l - uLunar.xy / max(1e-4, length(uLunar.xy)) * face * 0.85 * (1.0 - share)), off_ = max(0.0, gr - face * share);
+  // Through much air its light goes from white through gold to copper, its lower edge first.
+  float lift = moonUp + clamp(l.y, -face, face) * 70.0;
+  vec3 tint = mix(mix(vec3(0.98, 0.46, 0.20), vec3(1.0, 0.76, 0.48), smoothstep(-1.0, 8.0, lift)), vec3(1.0, 0.985, 0.95), smoothstep(6.0, 24.0, lift));
 `;
 /** The sky behind the clouds: the air, the stars, the northern lights and the moon. */
 export const BEHIND = `vec3 behind(vec2 p, float soft) {
@@ -103,20 +126,18 @@ ${AIR}  shimmer = vec3(0.0);
     // The northern lights, where the ring of them can be seen from here. They put out the stars behind them.
     vec3 glow = vec3(0.0);
     if (lights > 0.0) {
-      glow = textureLod(uGlow, p, 0.0).rgb;
+      glow = textureLod(uGlow, HERE(p), 0.0).rgb;
       glow *= glow * lights;
     }
     shimmer = glow * thin;
     far *= 1.0 - clamp(max(glow.g, glow.r) * 1.3, 0.0, 0.85);
-    c += (far * dark * (1.0 - 0.55 * uLuna.z) + glow * (1.0 - 0.3 * uLuna.z)) * thin;
+    c += (far * dark * (1.0 - 0.55 * uLuna.z) + glow * (1.0 - 0.1 * uLuna.z)) * thin;
   }
-  // Its light in the air lies round the part that is lit, not round the whole disc.
-  float share = 0.5 + 0.5 * uLunar.z;
-  float gr = length(l - uLunar.xy / max(1e-4, length(uLunar.xy)) * face * 0.85 * (1.0 - share));
-  c += (uNight * 0.5 + 0.28) * uLuna.z * (exp(-gr * mix(16.0, 7.0, veil)) * 0.36 + exp(-gr * 3.4) * 0.22) * (1.0 - day);
+  // Its light in the air: a bright rim close to it, and a wide faint one that the night takes its colour from.
+  vec3 cool = mix(uNight * 0.6 + 0.4, vec3(0.74, 0.85, 1.0), 0.6) * mix(tint, vec3(1.0), 0.35);
+  c = screen_(c, moony * (mix(cool, tint, 0.85) * (exp(-off_ * 60.0) * 0.20 + exp(-off_ * 22.0) * 0.24) + cool * (exp(-off_ * 8.0) * 0.19 + exp(-off_ * 2.4) * 0.15)));
   if (on > 0.0) {
-    vec2 s = l / face;
-    float r = length(s);
+    float r = min(length(s), 1.0);
     vec3 n = vec3(s, sqrt(max(0.0, 1.0 - r * r)));
     float flat_ = dot(n, uLunar.xyz);
     vec3 stone = vec3(1.0, 0.97, 0.9) * (0.86 + 0.14 * smoothstep(0.2, 0.7, noise(s * 2.2 + 7.0)));
@@ -126,68 +147,116 @@ ${AIR}  shimmer = vec3(0.0);
       vec3 m = uTurn * n;
       vec4 g = texture(uGround, m.xy / sqrt(2.0 * max(0.05, 1.0 + m.z)) / ${REACH} * 0.5 + 0.5);
       vec3 lean = ((g.xyz - 0.5) / 0.30) * uTurn;
-      vec3 bumpy = normalize(n - lean * mix(0.42, 0.14, smoothstep(0.0, 0.7, flat_)) * smoothstep(0.0, 0.30, n.z));
-      // Dust throws light back the way it came, so a full moon is as bright at its edge as in the middle.
+      vec3 bumpy = normalize(n - lean * mix(0.62, 0.2, smoothstep(0.0, 0.6, flat_)) * smoothstep(0.0, 0.30, n.z));
+      // Dust throws light back the way it came, so a full moon is nearly as bright at its edge as in the
+      // middle. It is taken a little darker there than it is: that is what makes it a ball and not a coin.
       float up = max(0.0, dot(bumpy, uLunar.xyz)), see = max(0.06, n.z);
-      light = mix(up * 1.15, 1.62 * up / (up + see), 0.62) * 1.42 * smoothstep(-0.05, 0.07, flat_);
-      stone = mix(vec3(0.82, 0.83, 0.88), vec3(1.0, 0.965, 0.90), smoothstep(0.22, 0.75, g.a)) * pow(g.a, 1.18);
+      light = mix(up * 1.15, 1.62 * up / (up + see), 0.45) * 1.5 * smoothstep(-0.06, 0.10, flat_) * mix(0.80, 1.0, smoothstep(0.0, 0.7, n.z)) * mix(1.7, 1.0, smoothstep(0.0, 0.6, share));
+      stone = mix(vec3(0.80, 0.83, 0.90), vec3(1.0, 0.97, 0.91), smoothstep(0.25, 0.72, g.a)) * pow(g.a, 1.45) * 1.12;
     }
-    vec3 lamp = stone * light;
-    lamp /= 1.0 + max(0.0, max(lamp.r, lamp.g) - 0.75) * 0.55;
+    // By night the eye is open to the dark, so its bright ground is all but white.
+    vec3 lamp = stone * light * tint * mix(0.72, 1.0, smoothstep(0.0, 14.0, moonUp));
+    lamp = 1.0 - exp(-lamp * 2.8);
     // Around new moon the Earth lights the rest.
-    float shine = smoothstep(0.42, 0.0, share) * (1.0 - smoothstep(-0.12, 0.10, flat_));
-    lamp += stone * vec3(0.62, 0.68, 0.80) * 0.07 * shine * shine * (0.55 + 0.45 * n.z) * (1.0 - day);
+    float shine = (1.0 - smoothstep(0.05, 0.62, share)) * (1.0 - smoothstep(-0.12, 0.10, flat_));
+    lamp += stone * vec3(0.55, 0.68, 0.92) * tint * 0.13 * shine * (0.45 + 0.55 * n.z) * (1.0 - day);
     // Its light is laid on the sky's. By night the part in shadow is sky, by day the seas are too.
     // A thin moon stands close to the sun, and by day the bright sky there drowns it.
-    c = mix(c, mix(1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(lamp, 1.0)), c + lamp * 0.5, day), on * (1.0 - 0.8 * veil) * mix(1.0, smoothstep(0.1, 0.42, share), day));
+    c = mix(c, mix(1.0 - (1.0 - min(c, 1.0) * mix(1.0, 0.5, min(1.0, lamp.g * 2.0))) * (1.0 - min(lamp, 1.0)), c + lamp * 0.45, day), on * mix(1.0, smoothstep(0.1, 0.42, share), day));
   }
   return c;
 }
 `;
-/** The clouds, the sun and the far shores, over the sky behind them that is read from `uBack`. */
-export const AHEAD = `vec3 sky(vec2 p, float soft) {
-${AIR}  c = textureLod(uBack, p, 0.0).rgb;
-  c = clouds(c, p, q, e, near, golden, side, thin);
-  float r = length(d), size = mix(0.034, 0.027, smoothstep(0.0, 20.0, a));
+/** The clouds and the sun, over the sky behind them that is read from `uBack`. */
+export const AHEAD = `//<heap,storm
+vec4 heaps(vec2 p) {
+//heap,storm>
+//<sky
+vec3 sky(vec2 p, float soft) {
+//sky>
+${AIR}  c = textureLod(uBack, HERE(p), 0.0).rgb;
+  //<heap,storm
+  return clouds(c, p, q, high_, near, golden, side, thin);
+}
+  //heap,storm>
+  //<sky
+  vec3 back = c;
+  c = clouds(c, p, q, high_, near, golden, side, thin);
+  // The moon behind the clouds. They are lit by it already: wool is what they give of their own light here, and
+  // bare is how much of the sky behind them shows. The eye sees less of a cloud's light close to a lamp as bright as
+  // the moon, so there it is held back, and the moon's face stands out from it.
+  if (moony > 0.003) {
+    float bare = 1.0 - shut, near_ = moony * exp(-off_ * 9.0);
+    vec3 wool = max(c - back * bare, 0.0);
+    wool *= mix(vec3(1.0), tint, 0.7 * near_) / (1.0 + 2.2 * near_ * grey(wool) * (1.0 - 0.83 * shut));
+    // The moon is far brighter than a cloud, so a thin one hardly dims it, and little is seen of that cloud against
+    // it. As the cloud gets thicker its own light takes over, so the disc is never darker than what is round it.
+    float straight = 1.0 - shut * shut;
+    // bright is where its lit face is: the part in shadow is sky, and has all of the cloud over it. Cloud that
+    // drifts across the face is lit right through, so it is white there and not blue as the rest. A thick one hides
+    // the face, edge and all.
+    float bright = on * smoothstep(0.45, 0.7, grey(back)) * (1.0 - smoothstep(0.5, 0.95, shut));
+    wool = mix(wool, tint * grey(wool) * 1.2, 0.75 * bright);
+    c = max(wool * (1.0 - 0.8 * bright * straight) + back * (bare + bright * max(straight - bare, 0.0)), wool + back * bare * (1.0 - 0.19 * bright));
+    // Behind more cloud it has no edge: a bright core that melts into the light round it, still with its phase. It
+    // shows where the cloud lets most light through, and the thick middle of a heap hides it. The streaks of the cloud
+    // count for more here than in its own light, so that they are seen to go across it.
+    float lets = min(pow(grey(wool) / max(shut, 0.05) / 0.45, 2.6), 1.3), rim_ = length(s);
+    vec3 n = vec3(s, sqrt(max(0.0, 1.0 - min(rim_ * rim_, 1.0))));
+    float ghost = exp(-rim_ * rim_ * 1.5) * smoothstep(-0.5, 0.5, dot(n, uLunar.xyz));
+    c = screen_(c, moony * vec3(0.82, 0.88, 1.0) * tint * smoothstep(0.35, 0.95, shut) * lets * (ghost * 0.78 + exp(-off_ * 18.0) * 0.24 + exp(-off_ * 6.0) * 0.24));
+  }
+  float r = length(d), size = mix(0.034, 0.014, smoothstep(3.0, 26.0, a));
   // Ice crystals in thin high cloud bend the light into a ring 22 degrees from the sun or the moon:
   // sharp and a little red on the inside, fading outward, and broken where the cloud is.
   float icy = smoothstep(0.15, 0.5, uDeck.z) * (1.0 - smoothstep(0.25, 0.6, uDeck.x)) * (1.0 - smoothstep(0.4, 0.8, uDeck.y)) * (1.0 - wet);
   if (icy > 0.003) {
-    float ring = 22.0 / uTop * (uCeil - SHORE), patchy = 0.45 + 0.55 * smoothstep(0.25, 0.7, noise(q * 2.4 + vec2(uDeck.w * 0.01, 5.0)));
-    float off = (r - ring) / ring, moony = (lr - ring) / ring;
+    float ring = 22.0 * DEGREE, patchy = 0.45 + 0.55 * smoothstep(0.25, 0.7, noise(q * 2.4 + vec2(uDeck.w * 0.01, 5.0)));
+    float off = (r - ring) / ring, far_ = (lr - ring) / ring;
     float sunny = smoothstep(2.0, 10.0, a) * 0.11;
     c = screen_(c, mix(vec3(1.0, 0.80, 0.66), vec3(0.90, 0.95, 1.0), smoothstep(-0.03, 0.06, off)) * (off < 0.0 ? bell(off / 0.035) : bell(off / 0.16)) * sunny * icy * patchy);
     c *= 1.0 - 0.03 * icy * sunny / 0.11 * (1.0 - smoothstep(-0.35, -0.02, off)) * smoothstep(-0.9, -0.4, off);
-    c = screen_(c, (uNight * 0.4 + 0.5) * (moony < 0.0 ? bell(moony / 0.035) : bell(moony / 0.16)) * 0.09 * uLuna.z * (1.0 - day) * icy * patchy);
+    c = screen_(c, (uNight * 0.4 + 0.5) * (far_ < 0.0 ? bell(far_ / 0.03) : bell(far_ / 0.13)) * 0.07 * uLuna.z * (1.0 - day) * icy * patchy);
   }
   // Low down the air squeezes the sun flat, reddens it, and its edge is darker than its middle.
   float flat_ = length(d * vec2(1.0, mix(1.22, 1.0, smoothstep(0.0, 5.0, a)))) / size;
+  // The sun is behind the clouds. A thin one dims it, a thick one hides it, and what light gets
+  // through lights the cloud round it in a soft spot.
+  // A whole cover has no holes in it that the bare sun could shine through, only thinner places, so
+  // there every place hides most of it.
+  float hide = mix(shut, 0.74 + 0.26 * shut, veil), open_ = 1.0 - smoothstep(0.05, mix(0.85, 1.0, veil), hide);
+  // Rain hangs before it too, and takes the edge from it and much of its light.
+  vec3 bare_ = c; float pour = smoothstep(0.0, 0.5, uFall.x);
+  hide = max(hide, 0.5 * pour); open_ *= 1.0 - 0.6 * pour * (1.0 - veil);
   // Behind a low cover it is a pale spot with no edge.
   // High up it is too bright to have an edge: a white middle that goes over into its glare.
   float high = smoothstep(4.0, 26.0, a) * thin;
-  float blur = soft + veil * 0.9 + high * 0.3;
+  float blur = soft + veil * 0.55 + high * 0.75 + 0.35 * smoothstep(0.1, 0.8, hide) * (1.0 - veil);
   float disc = (1.0 - smoothstep(-blur, blur, flat_ - 1.0)) * smoothstep(-2.5, -0.5, a) * (1.0 - 0.45 * veil);
-  // The sun is behind the clouds. A thin one dims it, a thick one hides it, and what light gets
-  // through lights the cloud round it in a soft spot.
-  float open_ = 1.0 - smoothstep(0.12, 0.9, shut);
   disc *= open_;
-  vec3 hot = mix(mix(uDusk, vec3(1.0, 0.58, 0.26), 0.45) * 1.12, vec3(1.0, 0.95, 0.80), smoothstep(0.5, 7.0, a));
-  hot = mix(hot, vec3(1.0, 0.995, 0.97), smoothstep(7.0, 24.0, a)) * (1.0 - 0.14 * flat_ * flat_ * (1.0 - smoothstep(2.0, 8.0, a)));
-  vec3 halo = mix(mix(uDusk, uDay, 0.6), vec3(1.0, 0.97, 0.88), smoothstep(0.0, 18.0, a));
+  // However low it is, it is the brightest thing there: never an orange coin darker than its own glow.
+  vec3 hot = mix(mix(uDusk / max(uDusk.r, 0.05), vec3(1.0, 0.86, 0.50), 0.88), vec3(1.0, 0.95, 0.80), smoothstep(0.0, 6.0, a));
+  hot = mix(hot, vec3(1.0, 0.995, 0.97), smoothstep(7.0, 24.0, a)) * (1.0 - 0.14 * min(flat_ * flat_, 1.0) * (1.0 - smoothstep(2.0, 8.0, a)));
+  vec3 halo = mix(mix(uDusk, uDay, 0.6), vec3(1.0, 0.97, 0.88), smoothstep(0.0, 18.0, a)) * mix(vec3(1.0), vec3(1.0, 0.80, 0.62), smoothstep(0.0, 5.0, a) * (1.0 - smoothstep(9.0, 24.0, a)));
+  // The holes in a whole cover have cloud behind them too: near the sun they fill with its light, and
+  // none of them stands out as a patch with an edge.
+  c = mix(c, mix(low, top, 0.35) * 1.12, veil * (1.0 - shut) * 0.8 * exp(-r * 1.6));
   // The glow close round it is as flat as the disc, so that behind a hill no ring of it stands over
   // the ridge where the disc is not.
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, flat_ - 1.0) * size * 17.0) * mix(0.4, 0.62, smoothstep(0.0, 14.0, a)) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a) * (1.0 - 0.6 * veil) * (1.0 - 0.6 * shut));
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - clamp(halo, 0.0, 1.0) * (exp(-max(0.0, flat_ - 1.0) * size * 17.0) * mix(mix(0.4, 0.46, smoothstep(0.0, 14.0, a)), 0.14, high) + exp(-r * 5.0) * mix(0.4, 0.24, smoothstep(3.0, 20.0, a))) * smoothstep(-5.0, 1.0, a) * (1.0 - 0.6 * veil) * (1.0 - 0.6 * hide));
   float out_ = max(0.0, r - size * 0.8);
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - vec3(1.0, 0.99, 0.96) * (exp(-out_ * 55.0) * 0.9 * open_ + exp(-out_ * 16.0) * 0.3 * (1.0 - 0.5 * shut)) * high);
-  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(hot, vec3(1.0, 0.98, 0.94), 0.5) * (exp(-r * 22.0) * 0.55 + exp(-r * 7.0) * 0.2) * shut * (1.0 - open_ * 0.5) * smoothstep(-2.0, 2.0, a) * (1.0 - 0.4 * veil));
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - vec3(1.0, 0.99, 0.96) * (exp(-out_ * 48.0) * 0.62 * open_ + exp(-out_ * 15.0) * 0.27 * (1.0 - 0.8 * hide) + exp(-out_ * 4.0) * 0.12) * high);
+  c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - mix(hot, vec3(1.0, 0.98, 0.94), 0.5) * (exp(-r * 22.0) * mix(0.46, 0.66, veil) + exp(-r * 7.0) * 0.27 + exp(-r * 2.6) * 0.30 * veil) * hide * (1.0 - open_ * 0.5) * (1.0 - 0.15 * shut * veil) * smoothstep(-2.0, 2.0, a));
   c = min(mix(c, mix(hot, vec3(1.0, 0.985, 0.96), max(veil * 0.7, high)), disc), 1.0);
-  return c;
-}`;
+  return mix(c, bare_, 0.3 * pour);
+}
+//sky>
+`;
 
-/** The far shores, over the sky with its clouds that is read from `uClear`: three ridges of hills,
+/** The far shores, over the sky with its clouds that is read from `uClear`: three low ridges,
  *  each hazier than the one in front, and along the water a forest edge of spruce spires with
- *  round crowns of birch among them, clearings, and rocks at the water. A pass of its own, so the
- *  clouds' program stays small. */
+ *  round crowns of birch among them, clearings, and rocks at the water. Three programs, so that none takes long to build: the mountains over
+ *  the sky (`peaks`), the wood along the water alone (`wood`), and the ridges with the rest put together (`sky`). */
 export const SHORES = `// The far shores go once round the lake and meet where they began. Each of these is the plain kind
 // at t * n + o, where t goes 0 to 1 round the horizon and n is how many steps there are on the way
 // round, made a whole number so that the two ends meet.
@@ -209,202 +278,112 @@ float noiseR(float t, float f, float o, float y) {
   vec2 m = mix(h.xz, g.xz, u.x);
   return mix(m.x, m.y, u.y);
 }
-// The tops of a far forest: spires where spruce grows, round crowns where it is warm all year.
-float topsR(float t, float f, float o) {
-  if (uLand.w < 0.5) {
-    float n = steps_(f), x = t * n + o, i = floor(x), h = hash(vec2(mod(i, n), 3.0));
-    return (0.3 + 0.7 * h) * max(0.0, 1.0 - abs(fract(x) - 0.35 - 0.3 * h) * 2.9);
-  }
-  float n = steps_(f * 0.55), x = t * n + o * 0.55, i = floor(x), k = fract(x) * 2.0 - 1.0;
-  return (0.3 + 0.7 * hash(vec2(mod(i, n), 3.0))) * sqrt(max(0.0, 1.0 - k * k));
+${PEAKS}// How high over the far shore the three ridges stand that way, the farthest first, without the trees on them. They are
+// long and low all round: the sun goes down behind them, in the north in summer and in the south in winter, and so
+// does the moon, and a hill as tall as a finger's width would take the last hour of the day away. What the sun is
+// hidden by is asked here too, so the two can't come apart.
+vec3 ridges(float t) {
+  return vec3(0.003 + 0.0145 * smoothstep(0.22, 0.8, hillR(t, 1.25, 40.0)), 0.002 + 0.0125 * smoothstep(0.22, 0.8, hillR(t, 2.1, 3.0)), 0.0015 + 0.0085 * smoothstep(0.25, 0.8, hillR(t, 2.9, 21.0))) * mix(1.0, smoothstep(0.026, 0.05, abs(t - 0.514)), 0.97) * mix(1.0, 0.3 * uPeak.x + 1.0 - uPeak.x, smoothstep(0.012, 0.03, t) * (1.0 - smoothstep(0.07, 0.088, t)));
 }
-// How much higher the far ridges stand: most behind the near point, and not at all to the south,
-// where one looks far down the lake.
-float backOf(float t) {
-  float d = (fract(t - CAPE + 0.5) - 0.5) * SPAN;
-  return (1.0 - smoothstep(0.05, 0.75, d)) * smoothstep(-2.2, -1.0, d);
-}
-// A far forest edge, across in tree widths: spires of uneven height with a gap here and there,
-// and where broad is more than 0, as many round crowns of broadleaves among them. Returns how tall
-// the trees are at x, 0 to 1, 1 where the tallest one there is a round crown, and which side of
-// it x is on, -1 to 1.
-vec3 forest(float t, float f, float o, float broad) {
-  float steps = steps_(f), x = t * steps + o, i = floor(x), tall = 0.0, round_ = 0.0, side = 1.0;
-  for (int k = -1; k < 2; k++) {
-    float n = i + float(k), w = mod(n, steps), h = hash(vec2(w, 3.0)), g = hash(vec2(w, 8.0));
-    float off = x - n - 0.5 - (g - 0.5) * 0.6, dx = abs(off), size = (0.25 + 0.75 * h * h) * step(0.07, fract(h * 13.0));
-    float leafy = step(hash(vec2(w, 12.0)), broad);
-    // A birch is a round crown, lower and broader than a spruce, which is a spire with a broad foot.
-    float r = dx / (0.42 + 0.2 * g);
-    float top_ = leafy > 0.5 ? (0.25 + 0.4 * size) * sqrt(max(0.0, 1.0 - r * r)) : size * (1.0 - pow(min(1.0, dx / (0.3 + 0.3 * size)), 0.75));
-    if (top_ > tall) { tall = top_; round_ = leafy; side = clamp(off * 3.5, -1.0, 1.0); }
-  }
-  return vec3(tall, round_, side);
-}
-// How much of this pixel an islet covers, for the part of it under the far shore's waterline, which
-// the lake takes from here.
-float isle_ = 0.0;
-/** An islet of granite out on the lake with a few spruces on it, in the middle distance to the
- *  north-west or the north-east, where the near point and the reeds are not. It stands a little
- *  nearer than the far shore, so its foot is a little below it. Only the one nearer the way one looks
- *  at this pixel is drawn, so two cost what one does. t is the way one looks, y the height over the
- *  far shore's waterline. */
-vec3 islet(vec3 c, vec2 p, float t, float y, vec3 haze, float thick) {
-  float b = step(abs(fract(t - ISLE_B + 0.5) - 0.5), abs(fract(t - ISLE_A + 0.5) - 0.5));
-  float Ki = K * mix(0.42, 0.3, b);
-  // Across from its middle and up from its waterline, in its own size.
-  float x = (fract(t - mix(ISLE_A, ISLE_B, b) + 0.5) - 0.5) * ROUND / Ki, v = (y + 0.006 - 0.002 * b) / Ki;
-  if (abs(x) > 0.3 || v > 0.27 || v < 0.0) return c;
-  edge = uPixel / Ki * 1.1;
-  float seed = b * 17.0, toSun = sign(sun.x - p.x);
-  // The rock: a low hump, steeper on one side, rounded smooth by the ice long ago.
-  float u = x / 0.24 - 0.12 * (b - 0.5);
-  float rock = max(0.0, 1.0 - u * u) * (0.026 + 0.012 * u * (b - 0.5)) * (0.85 + 0.3 * one(x * 30.0 + seed)) - 0.0015;
-  float rag = noise(vec2(x * 240.0, v * 380.0) + seed);
-  // A few spruces, tallest in the middle. Only the three nearest can reach this pixel.
-  float cell = floor(x / 0.036 + 0.5), best = -1.0, facing = 0.0, tier = 0.0, kind = 0.0;
-  for (int k = -1; k < 2; k++) {
-    float n = cell + float(k), h = hash(vec2(n, 31.0 + seed));
-    float at = n * 0.036 + 0.014 * (h - 0.5);
-    float tall = (0.2 - 0.06 * abs(n) + 0.04 * h) * step(abs(n), 2.0 + b) * uLand.y;
-    float foot = max(0.0, 1.0 - at * at * 17.4) * 0.022, s = (v - foot) / max(tall, 1e-3);
-    if (s < 0.0 || s > 1.0) continue;
-    // Too far off to see it sway, but a strong wind leans it over.
-    float off = x - at - tall * 0.03 * uFall.w * uFall.z * s * s;
-    float layer = fract(s * sqrt(s) * (8.0 + 4.0 * h) + abs(off) * 30.0 + rag * 0.3);
-    float wide = tall * (0.15 + 0.06 * h) * (1.0 - s) * (1.0 - 0.38 * layer) * (0.75 + 0.45 * rag) * mix(0.35, 1.0, smoothstep(0.02, 0.1, s)) + 0.001;
-    // The stem shows under the lowest boughs.
-    float inside = max(wide - abs(off), s < 0.3 ? tall * 0.012 - abs(off) : -1.0);
-    if (inside > best) { best = inside; facing = smoothstep(-0.6, 1.0, off / wide * toSun); tier = layer; kind = h; }
-  }
-  vec3 bough = lit(vec3(0.07, 0.14, 0.11) * (0.8 + 0.4 * kind) * (1.2 - 0.6 * tier), 0.65 * facing);
-  bough = mix(bough, white * (0.6 + 0.35 * facing), uYear.x * smoothstep(0.35, 0.65, rag * 0.6 + 0.5 - 0.5 * tier) * 0.8);
-  float trees = under(-best);
-  // Granite, grey and a little pink. The camera looks toward the sun, so the side one sees is in
-  // shade: only its top takes the light, and its edge on the sun's side.
-  float face = clamp((v / max(rock, 0.002)) * 0.7 + 0.25 * smoothstep(0.3, 1.0, u * toSun), 0.0, 1.0);
-  vec3 stone = lit(vec3(0.42, 0.38, 0.37) * (0.75 + 0.4 * rag) * (0.55 + 0.45 * face), 0.04 + 0.4 * face * face);
-  stone = mix(stone * mix(0.5, 1.0, smoothstep(0.0, 0.004, v)), white * 0.95, uYear.x * smoothstep(0.003, 0.008, v));
-  float on = under(v - rock);
-  vec3 isle = mix(bough, stone, on);
-  isle_ = max(trees, on);
-  // It is a long way off: the air lies between, more of it when the air is wet.
-  return mix(c, mix(isle, haze, 0.14 + 0.08 * b + 0.45 * thick), isle_);
-}
-vec3 far(vec2 p, float soft) {
-${AIR}  c = textureLod(uClear, p, 0.0).rgb;
+${WOODS}//<peaks
+vec4 far(vec2 p, vec4 rock) {
+//peaks>
+//<wood
+vec4 far(vec2 p) {
+//wood>
+//<sky
+vec3 far(vec2 p) {
+//sky>
+${AIR}  //<peaks
+  c = textureLod(uClear, HERE(p), 0.0).rgb;
+  //peaks>
+  //<sky
+  vec4 rock = textureLod(uHills, HERE(p), 0.0);
+  c = rock.rgb;
+  //sky>
   float y = p.y - SHORE;
-  edge = uPixel * (1.0 + soft * 4.0);
+  edge = uPixel * 1.24;
   // t is the way one looks, for the shores, which stay where they are. fx goes with the world too,
   // for what drifts over them.
-  float t = turnAt(p.x), back = backOf(t), fx = q.x / K;
+  float t = turnAt(p.x), fx = q.x / K;
   // The air between here and the far shores: bluer than the sky's rim by day, thicker when it is wet.
   vec3 haze = mix(mix(low, top, 0.25), air, 0.6);
   haze = mix(haze, grey(haze) * vec3(0.84, 0.97, 1.22), 0.28 * day * (1.0 - golden) * thin);
   float thick = 0.55 * wet + 0.12 * veil;
+  //<sky
   vec3 pine = mix(mix(vec3(0.13, 0.2, 0.15), vec3(0.09, 0.22, 0.09), uLand.w), vec3(0.74, 0.8, 0.88), uYear.x * 0.55);
-  float wood = noiseR(t, 130.0, 0.0, y * 160.0) * 0.55 + noiseR(t, 390.0, 0.0, y * 520.0) * 0.45;
-  float low_ = (uCeil - SHORE) / 0.57; // where the sun goes lower, so do the hills it sets behind
-  float sunward = sign(sun.x - p.x) * smoothstep(-4.0, 6.0, a);
+  vec3 hills = ridges(t);
   // Where a broken cover lets the sun through, the shadows of the clouds lie in patches on the hills.
   float patchy = smoothstep(0.08, 0.3, uDeck.x) * (1.0 - smoothstep(0.7, 0.95, uDeck.x)) * smoothstep(2.0, 12.0, a);
   float shade = 1.0 - 0.32 * patchy * smoothstep(0.42, 0.68, noise(vec2(fx * 2.3 - uDeck.w * 0.03, 1.7)));
-  // The farthest ridge is almost the colour of the air in front of it, a little lighter where it faces the sun.
-  float h0 = (0.02 + (0.032 + 0.06 * back) * hillR(t, 1.25, 40.0)) * low_;
-  float lean0 = clamp(0.5 - (hillR(t, 1.25, 40.03) - hillR(t, 1.25, 39.97)) * 7.0 * sunward, 0.0, 1.0);
-  c = mix(c, mix(lit(pine, 0.3 + 0.4 * lean0), haze, mix(0.82, 0.97, thick)), under(y - h0));
-  // The nearer ridge has forest on it, so its line is rough with treetops, finer the farther off.
-  float h1 = (0.018 + (0.034 + 0.055 * back) * hillR(t, 2.1, 3.0)) * low_ + 0.0024 * uLand.y * (0.6 * oneR(t, 470.0, 0.0) + 0.4 * topsR(t, 290.0, 3.0)) * (0.3 + 0.9 * oneR(t, 31.0, 0.0));
-  // A slope that faces the sun is lighter, gullies run down it, and the forest on it is not all one colour.
-  float slope = (hillR(t, 2.1, 3.03) - hillR(t, 2.1, 2.97)) * 9.0;
-  float facing = clamp(0.5 - slope * sunward, 0.0, 1.0);
-  float patch_ = noiseR(t, 46.0, 0.0, y * 150.0 + 4.0 * sin(t * TAU * 13.0)) * 0.6 + wood * 0.4;
-  float gully = smoothstep(0.3, 0.75, noiseR(t, 38.0, y * 40.0 * sunward, y * 9.0 + 2.0));
-  vec3 snowy = mix(lit(pine * (0.55 + 0.9 * patch_) * (1.0 - 0.25 * gully), (0.2 + 0.6 * facing) * shade), white * (0.85 + 0.15 * facing) * mix(1.0, 0.8, 1.0 - shade), uYear.x * smoothstep(0.35, 0.65, oneR(t, 13.0, y * 90.0)));
+  //sky>
+  //<peaks,sky
+  // With the sun behind them the sky over their edge glows, most where it is, in faint beams that go with it.
+  float r = length(d), ts = sunTurn(uMinute), ray_ = r > 0.8 ? 0.0 : smoothstep(0.42, 0.8, noise(d / max(r, 0.001) * 5.0 + vec2(ts * 240.0, 3.0)));
+  vec3 glare = mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5), hot = vec3(1.0, 0.9, 0.72);
+  //peaks,sky>
+  //<peaks
+  c = screen_(c, mix(glare, hot, exp(-r * 6.0)) * uAgainst * smoothstep(-2.5, 0.5, a) * (1.0 - 0.8 * veil) * (0.62 * exp(-r * 4.2) + 0.4 * exp(-r * 11.0)) * (0.8 + 0.45 * ray_));
+  // And its colour reaches far up and out over the sky, though the ground is in the shade.
+  c = screen_(c, glare * vec3(1.0, 0.8, 0.72) * uAgainst * smoothstep(-2.5, 0.5, a) * (1.0 - smoothstep(6.0, 16.0, a)) * (1.0 - 0.9 * veil) * 0.3 * exp(-length(d * vec2(0.75, 1.25)) * 1.6));
+  c = screen_(c, vec3(0.72, 0.83, 1.0) * moony * uShut.w * (0.34 * exp(-lr * 4.5) + 0.3 * exp(-lr * 13.0)) * (1.0 - 0.8 * veil));
+  // The mountains, behind every hill. High up there is nothing else.
+  if (rock.a > 0.002) c = rocks(c, rock, p, t, y, haze, thick);
+  return vec4(c, rock.a);
+  //peaks>
+  //<sky
+  // The ridges are seen only as a line of blue over the wood on the shore, so they have little on them: the farthest is
+  // almost the colour of the air in front of it, and those before it are a little darker and rough with treetops.
+  float h0 = hills.x, rough_ = oneR(t, 470.0, 0.0) * uLand.y;
+  c = mix(c, mix(lit(pine, 0.5), haze, mix(0.82, 0.97, thick)), under(y - h0));
+  float h1 = hills.y + 0.0018 * rough_, h2 = hills.z + 0.0032 * uLand.y * oneR(t, 230.0, 4.0) * rough_;
+  vec3 snowy = mix(lit(pine, 0.5 * shade), white * 0.92 * mix(0.8, 1.0, shade), 0.5 * uYear.x);
   // The air lies thickest in the valleys, so every ridge fades toward its foot.
   c = mix(c, mix(snowy, haze, mix(0.5 + 0.34 * (1.0 - clamp(y / max(h1, 0.001), 0.0, 1.0)), 0.95, thick)), under(y - h1));
-  // Haze lies in a thin layer in the valley behind the nearer ridge, not quite even along it.
-  c = mix(c, mix(haze, vec3(grey(haze)) * 1.08, 0.3), bell((y - 0.016 * low_ - 0.006) / 0.009) * (0.16 + 0.4 * wet) * (0.5 + 0.7 * noise(vec2(fx * 7.0 + slowly(5.0), 4.0))) * step(y, h1));
-  // Birches stand among the spruces, and in autumn they are the yellow in the far forest.
-  float broad = uLand.w > 0.5 ? 1.0 : 0.24 * uLand.y;
-  vec3 birch = mix(leaf, vec3(0.24, 0.19, 0.2), uYear.z);
-  vec3 mixed = mix(pine, leaf, 0.7 * smoothstep(0.4, 0.7, wood) * (1.0 - uYear.x * 0.7) * uLand.y * (1.0 - uLand.w));
-  // The hills near the shore, low down the lake to the south and higher the more one turns from it,
-  // with forest along their tops.
-  vec3 t2 = forest(t, 170.0, 0.0, broad);
-  float h2 = 0.004 + 0.044 * low_ * hillR(t, 2.9, 21.0) * (0.45 + 1.5 * min(0.8, abs(t - 0.5) * 3.05)) + uLand.y * (0.0015 + 0.005 * t2.x) * (0.35 + 0.8 * oneR(t, 19.0, 4.0));
-  vec3 ridge = mix(mixed, birch, t2.y * smoothstep(h2 - 0.004, h2 - 0.001, y)) * (0.8 + 0.2 * facing);
-  c = mix(c, mix(lit(ridge * 0.8, 0.5 * shade), haze, mix(0.28 + 0.34 * (1.0 - clamp(y / max(h2, 0.001), 0.0, 1.0)), 0.86, thick)), under(y - h2));
-  // The forest along the water: thick in some stretches and thin in others, with clearings, in two
-  // rows, the one behind smaller and hazier.
-  // The shore is not level: it comes toward one in low points and draws back in bays between them.
-  float dip = max(0.0, 0.0075 * oneR(t, 13.0, 3.0) * oneR(t, 5.0, 8.0) + 0.0018 * oneR(t, 57.0, 6.0) - 0.0012), y0 = y;
-  y += dip;
-  // Boughs make the flanks of the trees ragged.
-  float tr = t + (noise(vec2(t * 2600.0, y * 900.0)) - 0.5) * 0.3 / steps_(132.0);
-  float stand = (0.45 + 0.7 * oneR(t, 11.0, 0.0)) * smoothstep(0.1, 0.3, oneR(t, 4.7, 17.0)) * uLand.y;
-  float floor_ = 0.003 + 0.005 * oneR(t, 3.0, 2.0) + 0.002 * oneR(t, 61.0, 0.0);
-  vec3 t3 = forest(tr, 205.0, 0.5, broad);
-  float h3 = floor_ + stand * (0.004 + 0.013 * t3.x);
-  vec3 bank = lit(mix(mixed, leaf, uYear.y * 0.3) * 0.5, 0.35);
-  // A bare birch far off is a haze of twigs the sky shows through.
-  float see3 = t3.y * uYear.z * 0.7;
-  c = mix(c, mix(lit(mix(pine, birch, t3.y) * 0.75, 0.45), haze, 0.42 + 0.45 * thick), under(y - h3) * (1.0 - see3));
-  vec3 t4 = forest(tr, 132.0, 0.0, broad);
-  float see4 = t4.y * uYear.z * 0.7;
-  float h4 = floor_ * 0.8 + stand * (0.004 + 0.021 * t4.x * (0.55 + 0.6 * oneR(t, 23.0, 5.0)));
-  // Each tree is a little lighter or darker than the next, lighter at its top than down between
-  // the trees, and lighter on the side toward the sun, most when the sun is low and warm.
-  float own = hash(vec2(floor(t * steps_(132.0)), 9.0)), down = clamp((h4 - y) / 0.011, 0.0, 1.0);
-  float warm = (1.0 - smoothstep(4.0, 25.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - 0.8 * veil);
-  float tone = (0.8 + 0.4 * own) * (1.08 - 0.22 * down) + (0.16 + 0.2 * warm) * sunward * t4.z * (1.0 - down);
-  vec3 trees = lit(mix(pine * 0.72, birch * 0.7, t4.y) * tone, 0.4 + 0.45 * warm * max(0.0, sunward * t4.z) * (1.0 - down));
-  // Snow lies on them in patches, more toward their tops, and on some more than on others.
-  trees = mix(trees, white, uYear.x * (1.0 - t4.y) * smoothstep(0.4, 0.7, noiseR(t, 900.0, 0.0, y * 1400.0) + 0.2 * (own - 0.5) + 0.12 - 0.3 * down) * 0.6);
-  c = mix(c, mix(trees, haze, 0.17 + 0.48 * thick), under(y - h4) * (1.0 - see4));
-  // The foot of the forest is in its own shadow, and where it is open the bank shows.
-  c = mix(c, mix(bank * 0.8, haze, 0.06 + 0.5 * thick), under(y - floor_ * 0.55) * (1.0 - smoothstep(0.0, floor_, y)) * 0.6);
-  // Reeds and sedge stand in the bays, a pale strip along the water.
-  float reedy = smoothstep(0.45, 0.6, oneR(t, 29.0, 4.0)) * (1.0 - uYear.x) * uLand.y * (1.0 - uLand.w);
-  c = mix(c, mix(lit(mix(vec3(0.2, 0.27, 0.1), vec3(0.45, 0.36, 0.18), max(uYear.y, uYear.z)), 0.45), haze, 0.25 + 0.45 * thick), 0.8 * reedy * under(y - 0.0013 - 0.0016 * oneR(t, 700.0, 0.0)));
-  // Rocks lie along the water in stretches, pale against the dark forest; in winter all of it is snow.
-  float rocky = smoothstep(0.5, 0.68, oneR(t, 47.0, 9.0)) * (1.0 - uYear.x);
-  float stone = under(y - 0.0024 * smoothstep(0.35, 0.85, oneR(t, 420.0, 0.0))) * rocky;
-  c = mix(c, mix(lit(vec3(0.38, 0.36, 0.35), 0.6), haze, 0.3 + 0.4 * thick), stone * 0.85);
-  c = mix(c, mix(white, haze, 0.1 + 0.4 * thick), uYear.x * under(y - 0.0012 - 0.0014 * oneR(t, 90.0, 0.0)) * 0.85);
-  float ashore = y0 < 0.0 ? under(-y) : 0.0;
-  y = y0;
+  // Haze lies in a thin layer in the valley behind the nearer ridge.
+  c = mix(c, mix(haze, vec3(grey(haze)) * 1.08, 0.3), bell((y - 0.0055) / 0.0035) * (0.12 + 0.3 * wet) * step(y, h1));
+  c = mix(c, mix(lit(mix(pine, leaf, 0.3 * uLand.y * (1.0 - uYear.x)) * 0.8, 0.5 * shade), haze, mix(0.28 + 0.34 * (1.0 - clamp(y / max(h2, 0.001), 0.0, 1.0)), 0.86, thick)), under(y - h2));
+  //sky>
+  //<wood,sky
   // The mist thins through the morning and is gone a little after noon: it never goes all at once.
   float mist = smoothstep(-9.0, 0.0, a) * (1.0 - smoothstep(6.0, 18.0, a)) * (1.0 - smoothstep(uNoon - 150.0, uNoon + 30.0, uMinute)) * (1.0 - uYear.x);
+  //wood,sky>
+  //<wood
+  // On a still morning the mist lies thickest just over the water, before the feet of the trees.
+  return shore(p, t, y, haze, min(1.0, thick + mist * (1.0 - smoothstep(0.1, 0.4, uFall.z)) * exp(-110.0 * max(0.0, y + 0.02))));
+  //wood>
+  //<sky
   c = mix(c, mix(low, vec3(1.0), 0.25) * 0.92, mist * 0.65 * exp(-y * 34.0));
   // A sun just behind the hills. Whether it is behind them is told by the two ridges where the sun
   // stands, without their treetops, the same for every pixel: told by the ridge under each pixel,
   // the treetops switched the glow on and off from one column to the next. sunk is how far its
   // middle is under them.
-  float ts = sunTurn(uMinute), sunk = SHORE + 0.004 - heightOf(a) + low_ * max(0.018 + (0.034 + 0.055 * backOf(ts)) * hillR(ts, 2.1, 3.0), 0.02 + (0.032 + 0.06 * backOf(ts)) * hillR(ts, 1.25, 40.0));
-  float lowSun = smoothstep(-2.0, 0.3, a) * (1.0 - smoothstep(3.0, 8.0, a));
+  vec3 there = ridges(ts);
+  float sunk = SHORE + 0.002 + max(there.x, max(there.y, there.z)) - sun.y;
+  float lowSun = smoothstep(-1.7, -0.2, a) * (1.0 - smoothstep(3.0, 8.0, a));
   float behind = lowSun * smoothstep(-0.006, 0.006, sunk) * (1.0 - 0.6 * veil);
-  hidden = smoothstep(-0.028, 0.028, sunk);
-  float r = length(d);
+  // The mountains hide it too, where it goes behind them.
+  float shut_ = uShut.x, low2 = smoothstep(0.0, 0.028, sunk);
+  hidden = max(smoothstep(0.0, 0.028, sunk), shut_);
   // The hill stands dark against it. The sky over the ridge glows, brightest and palest just over
   // the sun and fading up and to the sides, and over the hill there is only a faint glare in the
   // air in front of it, more of it when the air is wet. It is gone before the top of this picture,
   // where the sky is only copied.
-  float line_ = max(max(max(h0, h1), max(h2, h3)), h4), open_ = 1.0 - under(y - line_);
-  vec3 glare = mix(uDusk, vec3(1.0, 0.78, 0.5), 0.5), hot = vec3(1.0, 0.9, 0.72);
+  float line_ = max(h0, max(h1, h2)), open_ = (1.0 - under(y - line_)) * (1.0 - min(1.0, rock.a * 2.0));
   vec3 glow = (glare * mix(exp(-r * 9.0) * (0.05 + 0.22 * thick), exp(-r * 34.0) * 0.95 + exp(-r * 9.0) * 0.24, open_) + hot * exp(-r * 42.0) * 0.6 * open_) * behind * (1.0 - smoothstep(0.07, 0.14, y));
-  // Where the ridge crosses the sun or lies just over it, the treetops are lit from behind in a
-  // thin bright edge, and the light gets through the gaps between them in specks that change as the
-  // sun goes along behind. It starts as the ridge reaches the sun and is gone once it has sunk a
-  // little further. What still shows of the sun over the ridge is blinding, not a dim disc.
-  float crossing = smoothstep(-2.0, 0.3, a) * smoothstep(-0.034, -0.012, sunk) * exp(-max(0.0, sunk) / 0.035) * (1.0 - veil);
-  float across = length(vec2(d.x, SHORE + line_ - sun.y)) / 0.032;
-  float specks = 0.55 + 0.9 * smoothstep(0.35, 0.8, noise(vec2(t * steps_(290.0) * 0.7, ts * 900.0 + (sun.y - SHORE) * 300.0)));
-  float rim = exp(-abs(y - line_) / (edge * 1.2)) * exp(-max(0.0, across - 0.8) * 2.2) * specks;
+  // What still shows of the sun over the ridge is golden and bright to the last, not a dim disc.
+  float crossing = smoothstep(-2.0, 0.3, a) * smoothstep(-0.034, -0.012, sunk) * (1.0 - veil);
   float sliver = (1.0 - smoothstep(0.9, 1.08, length(d * vec2(1.0, mix(1.22, 1.0, smoothstep(0.0, 5.0, a)))) / mix(0.034, 0.027, smoothstep(0.0, 20.0, a)))) * open_ * smoothstep(-0.014, 0.004, sunk);
-  c = screen_(c, glow + hot * (rim * 1.3 + sliver * 0.6) * crossing);
-  c = islet(c, p, t, y, haze, thick);
-  // What of it lies under the far waterline the lake takes from here too.
-  isle_ = max(isle_, ashore);
+  c = mix(screen_(c, glow), mix(vec3(1.0, 0.74, 0.4), vec3(1.0, 0.97, 0.74), crossing), sliver * crossing);
+  // Where a low sun shines through the wood its glare lies over the trees, eats at their edges, and breaks into rays. Some of it is left until the sun has set.
+  float shines = lowSun * (1.0 - 0.5 * low2 * low2 * low2) * (1.0 - veil);
+  c = shore(c, p, t, y, ts, lowSun);
+  if (shines > 0.0) {
+    // What the mountains leave of it is as bright as ever, and its glare goes out from there and sinks with how much that is.
+    float left_ = pow(1.0 - shut_, 0.6), e_ = length(d - uShut.yz), core = mix(left_ * exp(-e_ * e_ * 1500.0), exp(-r * r * 1500.0), open_ * min(1.0, 20.0 * uAgainst));
+    c = screen_(c, mix(glare, hot, exp(-e_ * 12.0) * (1.0 - low2)) * shines * (0.7 * core + left_ * (0.36 * exp(-e_ * 26.0) + (0.1 + 0.42 * ray_ * smoothstep(0.02, 0.05, e_) * smoothstep(-0.004, 0.012, y)) * exp(-e_ * 9.0))) * (1.0 - smoothstep(0.07, 0.14, y)));
+  }
   return c;
-}`;
+  //sky>
+}
+`;

@@ -32,7 +32,8 @@ dependencies (React is an optional peer). The showcase built from this repo is s
 ## Layout
 
 - `src/`: the components. `test/`: Vitest tests.
-- `demo/`, `index.html`, `clock/`, `lines/`: the pages of the site.
+- `index.html`, `year/`, `day/`, `space/`, `clock/`, `lines/`: the pages of the site. `demo/` has their scripts
+  and styles, one of each per page. The navigation and the list of pages are in `demo/nav.ts`.
 - `twin/`: a separate page, typechecked and tested but not part of the site build.
 - `garmin/`: the watch face. The three commands above don't build it.
 - `tools/`: pictures, films, performance and publishing.

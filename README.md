@@ -1,6 +1,6 @@
 # solvarv
 
-Twenty-one web components that put your timestamps against the light that was outside. Five large ones drawn with WebGL 2, sixteen lines and panels in plain HTML and SVG. No dependencies, about 103 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
+Twenty-one web components that put your timestamps against the light that was outside. Five large ones drawn with WebGL 2, sixteen lines and panels in plain HTML and SVG. No dependencies, about 230 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
 
 See them move, and try them with your own dates, at [solvarv.xyz](https://solvarv.xyz).
 
@@ -73,13 +73,17 @@ All of them take `lat`, `lon` and `timezone` (an IANA name). Without them they s
 
 Set `moments` from script: dates, ms or ISO strings. `describe` takes a function that writes the label. `selection`, `summary` (`total` and `sunDown`) and `weeks` are there to read. `play(ms)` runs through the year and `stop()` stops it. `solvarv-select` fires when the picked day changes, with the day's sun and count in `event.detail`.
 
-**`<solvarv-day>`** takes `date` (default today) and `time` ("17:30", or "noon" for when the sun is highest), or `now` to follow the clock. Without a time it rests a little before sunset. Drag across the picture, or use the arrow keys, to set the time: it stays where it is let go, until `time` is set again. `minute` is the minute on show, and `solvarv-time` fires with it (`minute`, `playing`, `held`) when it changes. `play(seconds, rounds)` runs through the day from the time on show, once around in `seconds`, and ends where it began; give `Infinity` rounds to go on until `pause()`. `ceiling` is how high in the picture the midsummer sun goes, 0.5 to 0.97 (default 0.93): lower it when there is text at the top.
+**`<solvarv-day>`** takes `date` (default today) and `time` ("17:30", or "noon" for when the sun is highest), or `now` to follow the clock. Without a time it rests a little before sunset. Drag across the picture, or use the arrow keys, to set the time: it stays where it is let go, until `time` is set again. `minute` is the minute on show, and `solvarv-time` fires with it (`minute`, `playing`, `held`) when it changes. `play(seconds, rounds)` runs through the day from the time on show, once around in `seconds` and slowest at sunrise and sunset, and ends where it began; give `Infinity` rounds to go on until `pause()`. `ceiling` is how high in the picture the midsummer sun goes, 0.5 to 0.97 (default 0.93): lower it when there is text at the top.
+
+The first live picture takes some seconds where the browser builds its shaders one at a time, as Firefox does. Until then an image of your own can stand in, in the slot `still`: `<solvarv-day><img slot="still" src="lake.webp" alt=""></solvarv-day>`. It fills the picture at once, and fades away when the live one has been drawn with all that is in sight, or at the first press or key once there is a live one. Without WebGL 2 it stays until the first press or key, and then the plain drawing is there. Give the element its size with CSS, and have the image there before the script runs, or there is nothing to see until then. `<solvarv-aurora>` takes one too.
 
 `kp` is the strength of the solar storm, 0 to 9, or `live` for the last one NOAA measured. Without it the storm is made up from the date, as the clouds are. When the sun is far enough down, the northern lights stand where that storm puts them over the place, and `sight` and `solvarv-aurora` are as on `<solvarv-aurora>`.
 
 With `live`, today is drawn with the weather that is there now: the clouds, low, middle and high, the rain or snow that falls, the wind on the water, the snow on the ground, and the storm. Other dates keep the weather that is made up from the date: some of the grey days have rain, or snow in winter. A date's own weather is at its noon, and it goes over into the next day's little by little, halfway at midnight. Or set `weather` from script, such as `{ cloud: 0.8, rain: 2, wind: 9, direction: 270 }`, and every date is drawn with it. A full cover of low clouds leaves the sun as a pale spot. The kind of cloud follows the weather too: heaps that tower where the air rises hard (`cape`), a thunderhead with thunder and fog over the lake with fog (`code`, a WMO weather code, or a low `visibility`), and small clouds in rows where middle clouds leave some of the sky open. `solvarv-weather` fires when there is new weather.
 
 By day there are birds, by the date and the latitude. Skeins of geese and cranes pass in spring, toward the pole, and in autumn, away from it: about the middle of April and the start of October at 59 degrees north, later in spring and earlier in autumn farther from the equator, and never between the tropics. Swifts hunt over the water in the low sun of summer mornings and evenings, and all year where it is warm all year. A gull crosses now and then, or a raven when the ground is white. None fly at night, in fog or in thunder, and few in rain. They fly by the clock, as the waves do, whatever time the picture shows.
+
+Animals live in the trees where pines and spruces grow. By day red squirrels run down one pine, over the ground and up the next, great tits and chaffinches (bullfinches when the ground is white) flit between the boughs, a woodpecker drums, and hooded crows have the spruces on the near point. At night there are two owls, one by the camp and one on the point. They stay away in storms, thick fog and hard rain, and go by the clock too. In the warm half of the year there are insects as well, in dry weather without much wind: butterflies and bumblebees in the bushes, dragonflies over the shore and the reeds in summer, moths round the camp fire at night, and glow-worms in the grass about midsummer. What goes on the ground follows the plants up and down, and those in front hide its feet.
 
 **`<solvarv-earth>`** takes `people` from script, a list of `{ name, lat, lon, timezone }`. Those with a time zone count as awake from 7 to 23, or the hours in `awake="8-18"`; the rest while the sun is up. `.awake` is the list of them. `time` holds it still at a moment, `spin` is degrees per second (default 3), and `lat` and `lon` say where it looks first (without them, where there is both day and night). `face(lat, lon)` turns to a place and `play(seconds)` runs through a day. The coasts, lakes and cities come from Natural Earth (public domain) and are a file of their own, 21 kB gzipped, that only loads where there is a globe. The colour of the ground, the clouds, the suburbs and the roads are made up. `tools/map.mjs` makes the file.
 
@@ -187,7 +191,7 @@ solvarv-year, solvarv-day {
 | `--solvarv-radius` | `14px` | Corner radius, on `<solvarv-day>` and `<solvarv-aurora>` |
 | `--solvarv-clear-right` | `0px` | Room at the right edge of the window that the names around `<solvarv-year>` keep out of, for something fixed there |
 
-Three inks are enough for a look of its own: the small components mix every other colour from them. [The showcase](https://solvarv.xyz) has eight sets to try. These three are made for dashboards and tools at work:
+Three inks are enough for a look of its own: the small components mix every other colour from them. [The showcase](https://solvarv.xyz/lines/) has eight sets to try. These three are made for dashboards and tools at work:
 
 | | scheme | `--solvarv-night` | `--solvarv-dusk` | `--solvarv-day` | `--solvarv-surface` |
 | --- | --- | --- | --- | --- | --- |
@@ -232,7 +236,7 @@ The components work on a page with a strict policy, such as `default-src 'self'`
 
 - `live` needs `connect-src https://api.open-meteo.com https://services.swpc.noaa.gov`, or the address of your own source.
 - `<solvarv-favicon>` needs `img-src data:`, as the icon is a picture written into the page.
-- `<solvarv-earth>` draws its map in a worker from the same place as the script, which `worker-src 'self'` allows. Loaded from another site, such as a CDN, the worker is not allowed by the browser, and the map is drawn on the page instead.
+- `<solvarv-earth>` draws its map, and `<solvarv-day>` works out its mountains, in a worker from the same place as the script, which `worker-src 'self'` allows. Loaded from another site, such as a CDN, the worker is not allowed by the browser, and it is done on the page instead.
 
 ## Weather
 
@@ -285,7 +289,7 @@ An unknown time zone throws here, unlike in the components.
 
 ## Work on it
 
-`npm run dev` opens the showcase, `npm test` checks the sun against NOAA's equations and the rules for sharpness against made-up devices, `npm run build` makes `dist/`, and `npm run build:demo` makes the showcase as a site in `site/`.
+`npm run dev` opens the showcase, `npm test` checks the sun against NOAA's equations and the rules for sharpness against made-up devices, `npm run build` makes `dist/`, and `npm run build:demo` makes the showcase as a site in `site/`. Its pages are `index.html`, `year/`, `day/`, `space/`, `clock/` and `lines/`, with their scripts and styles in `demo/`.
 
 ## License
 

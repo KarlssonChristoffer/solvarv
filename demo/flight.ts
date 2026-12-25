@@ -6,7 +6,9 @@
 // same from every side but for what is on it, so the camera only has to say where each one is on
 // the screen, how large, and which way up. The Earth is also told which side to show.
 import { face, toward, type Spot, type Vec3 } from "../src/globe";
-import { moonAt, type SolvarvEarth, type SolvarvMoon } from "../src/index";
+import type { SolvarvEarth } from "../src/earth";
+import { moonAt } from "../src/luna";
+import type { SolvarvMoon } from "../src/moon";
 
 // In Earth radii. The moon is really 60 away, and would be a dot that is nearly never in the picture: here it is 5.
 const FAR = 5;
@@ -232,7 +234,8 @@ export function fly(stage: HTMLElement, leave: () => void) {
         clear = clamp(gap / 28);
         if (clear <= 0) return hide(el);
       }
-      tell(el, "opacity", clear.toFixed(2));
+      // Written as the browser gives it back, or it would count as changed every frame, and the Earth would draw anew for each.
+      tell(el, "opacity", String(+clear.toFixed(2)));
       tell(el, "visibility", "visible");
       if (rests || (abs(dx) < 0.3 && abs(dy) < 0.3 && abs(size - 1) < 0.002 && abs(rolled) < 0.002)) return tell(el, "transform", "none");
       tell(el, "transform-origin", `${lies.half}px ${lies.half}px`);

@@ -4,11 +4,15 @@
 // taken hold of, it goes with the hand, and the time runs that way for as long as it is held. A row
 // of places to go takes the picture there in plain sight and says in a sentence what it did.
 
-import {
-  altitudes, clockTime, duration, isoDay, moonName, summerTime, sunDay, wallClock, weatherWord,
-  type AuroraSight, type DayNumber, type Place, type SolvarvDay, type SolvarvMonth,
-} from "../src/index";
+import { legs } from "./trip";
+import { HIGHEST, ROUND } from "../src/tilt";
+import type { AuroraSight } from "../src/aurora";
+import type { Animal, SolvarvDay } from "../src/day";
+import { moonName } from "../src/luna";
+import type { SolvarvMonth } from "../src/month";
+import { altitudes, clockTime, duration, isoDay, parseDay, summerTime, sunDay, wallClock, type DayNumber, type Place } from "../src/sun";
 import { MINE } from "./find";
+import { covered, foggy, outside } from "./out";
 
 export type LakeNeeds = {
   /** Where the picture is, as it has it. */
@@ -31,10 +35,26 @@ const dayOf = (y: number, m: number, n: number) => Date.UTC(y, m, n) / 86_400_00
 const daysIn = (y: number, m: number) => parts(dayOf(y, m + 1, 0)).n;
 const named = (d: number) => `${MONTHS[parts(d).m]} ${parts(d).n}`;
 
+/** What an animal in the picture is called. */
+const ANIMALS: Record<Animal, string> = {
+  skein: "Geese or cranes", swift: "Swift", gull: "Gull", raven: "Raven", osprey: "Osprey", swan: "Whooper swan", cygnet: "Cygnet",
+  diver: "Diver", goldeneye: "Goldeneye", fox: "Fox", squirrel: "Squirrel", tit: "Tit", bullfinch: "Bullfinch", chaffinch: "Chaffinch",
+  crow: "Crow", owl: "Owl", woodpecker: "Woodpecker", butterfly: "Butterfly", moth: "Moth", dragonfly: "Dragonfly", bee: "Bumblebee",
+  "glow-worm": "Glow-worm",
+};
+const WAYS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 /** The sun has to be this far under the horizon, in degrees, before the picture shows northern lights. */
 const DARK = -8;
 /** How strong the storm is set, and the word the sentence has for it. */
 const STORMS: Record<string, string> = { live: "as measured now", "1": "calm", "4": "active", "7": "strong", "9": "very strong" };
+
+/** The storm the button for the northern lights sets, or "" where the one there is will do. One just strong enough puts them low at the
+ *  horizon, so it takes a step more. In the far north they are there on most calm nights too, but then as a thin still line, and who
+ *  presses the button wants to see them dance. Not stronger than it takes: a great storm moves them south, away from there. */
+export function stormToShow(kp: number, needs: number): string {
+  const least = Math.max(needs + 1.5, 3.5);
+  return kp >= least ? "" : (["4", "7", "9"].find((k) => Number(k) >= least) ?? (kp < 9 ? "9" : ""));
+}
 
 export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -45,12 +65,15 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   const inPlace = () => (o.name() === MINE ? "here" : `in ${o.name()}`);
   const lightsName = () => (o.place().lat < 0 ? "southern lights" : "northern lights");
   const Lights = () => lightsName()[0]!.toUpperCase() + lightsName().slice(1);
+  /** The name on the button, of which a phone shows the last word only. */
+  const sayGoLights = () => ($("go-lights").textContent = Lights());
 
-  let day: DayNumber = today().day;
+  // A picture that already has a date or a time keeps it.
+  let day: DayNumber = el.hasAttribute("date") ? parseDay(el.date) : today().day;
   /** The date the headline says. On a trip to a date far off it is the one the picture has come to. */
   let shown = day;
   /** If the time or the date was moved off now. */
-  let moved = false;
+  let moved = day !== today().day || el.hasAttribute("time");
   let storm = "live";
   let settling = 0;
   /** Tells the page once things have come to rest, as its code is written from them. */
@@ -140,7 +163,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   function say() {
     sayDate();
-    $("now-text").hidden = moved;
+    sayWeather();
     if (open === "month") fill();
     if (open === "day") showMonth();
     mark();
@@ -148,7 +171,9 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   /** Writes the time into the sentence, as it runs. */
   function sayTime() {
-    const text = el.minute === null ? "" : clockTime(sunPace ? wrap(Math.round(sunAt)) : el.minute);
+    // Until the picture says its time, the one the page started with stands.
+    if (el.minute === null) return;
+    const text = clockTime(sunPace ? wrap(Math.round(sunAt)) : el.minute);
     const out = $("w-time");
     if (out.textContent !== text) out.textContent = text;
   }
@@ -189,7 +214,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     moved = true;
     $("sun-hold").classList.add("held");
     lake.classList.add("sun-used");
-  });
+    // Before the picture hears of it: what runs by itself stops first, and then the hand has hold.
+  }, true);
   addEventListener("pointerup", () => {
     if (!touched) return;
     touched = false;
@@ -245,6 +271,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   function goTo(d: number) {
     stopAll();
     moved = true;
+    el.look();
     if (d === day) return say();
     glideYear(d);
   }
@@ -419,6 +446,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     hold.style.visibility = seen * inside < 0.05 ? "hidden" : "visible";
     hold.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     hold.classList.toggle("day", !down);
+    hold.classList.toggle("moon", down && onMoon);
     hold.classList.toggle("down", down && !onMoon);
     const hint = `Hold the ${onMoon ? "moon" : "sun"} and pull to a side`;
     if ($("sun-hint").textContent !== hint) $("sun-hint").textContent = hint;
@@ -477,17 +505,20 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       pull.classList.toggle("back", dx < 0);
       pull.style.opacity = far ? "1" : "0";
     };
-    let grip: { id: number; x: number; steady: number; at: number } | null = null;
-    const take = (e: PointerEvent, steady: number) => {
+    let grip: { id: number; x: number; way: number; steady: number; at: number } | null = null;
+    const take = (e: PointerEvent, side: number) => {
       if (e.button || el.minute === null) return;
       e.preventDefault();
       closePick();
       stopAll();
-      el.hold();
+      el.hold(undefined, true);
       moved = true;
       sunAt = el.minute;
+      // The sun goes the way it is pulled. Which way is later depends on the place and the season, and stays the same
+      // for as long as it is held.
+      const way = el.heading, steady = side * way;
       sunPace = steady;
-      grip = { id: e.pointerId, x: e.clientX, steady, at: performance.now() };
+      grip = { id: e.pointerId, x: e.clientX, way, steady, at: performance.now() };
       try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* A pointer the page made up cannot be captured. */ }
       hold.classList.add("held");
       lake.classList.add("sun-used");
@@ -507,10 +538,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     knob.addEventListener("pointermove", (e) => {
       if (!grip || e.pointerId !== grip.id || grip.steady) return;
       const dx = e.clientX - grip.x;
-      // North of the equator the sun crosses the sky to the right, so there the right is later;
-      // south of it, where it crosses to the left, the left is.
       drawn(dx);
-      sunPace = pace(dx) * (o.place().lat < 0 ? -1 : 1);
+      sunPace = pace(dx) * grip.way;
     });
     const [back, on] = [...hold.querySelectorAll("i")] as HTMLElement[];
     back!.addEventListener("pointerdown", (e) => take(e, -110));
@@ -522,13 +551,18 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   /** The time is taken to a minute of the day on show at a pace the eye can follow. */
   let sweep = 0;
   let ledOff = 0;
-  function sweepTo(m: number, done: () => void) {
+  /** The date it is on its way to, which may be a day off the one the date runs to. */
+  let bound: number | null = null;
+  /** `by` is how far the time runs to get there, back if below 0. Where it passes midnight, so does the date, to `d`. */
+  function sweepTo(d: number, m: number, by: number, done: () => void) {
     cancelAnimationFrame(sweep);
-    const from = el.minute ?? m, start = performance.now(), long = still() ? 0 : clamp(Math.abs(m - from) * 4, 700, 2400);
+    const from = m - by, start = performance.now(), long = still() ? 0 : clamp(Math.abs(by) * 4, 700, 2400);
     const step = (now: number) => {
       const t = long ? Math.min(1, (now - start) / long) : 1;
+      const at = from + by * t * t * (3 - 2 * t);
+      if (day !== d && (t >= 1 || (by > 0 ? at >= 0 : at < 1440))) setDay(d);
       if (t < 1) {
-        el.hold(from + (m - from) * t * t * (3 - 2 * t), true);
+        el.hold(wrap(at), "led");
         sweep = requestAnimationFrame(step);
       } else {
         sweep = 0;
@@ -539,7 +573,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     sweep = requestAnimationFrame(step);
   }
   /** Goes to a date and a time in plain sight, one after the other: first the date runs, and the sun's
-   *  path rises or sinks day by day, then the hours run. All the while the date stands by the sun.
+   *  path rises or sinks day by day, then the hours run, on past midnight if that is the nearer way. All the
+   *  while the date stands by the sun, and the camera makes one turn to what there is to see at the end.
    *  With `stay` the hour is left as it is. */
   function travel(d: number, m: number, done?: () => void, stay = false) {
     stopAll();
@@ -547,19 +582,28 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     const hold = $("sun-hold");
     hold.classList.add("led");
     const arrived = () => {
+      leading = false;
+      bound = null;
       ledOff = window.setTimeout(() => hold.classList.remove("led"), 1800);
       say();
       done?.();
     };
-    const hours = () => (stay ? arrived() : sweepTo(m, arrived));
-    if (d === day) hours();
-    else {
-      // The sun keeps its place in the day while the date runs, also where the clocks are changed on
-      // the way: else it would go an hour one way with the date and then back with the hours.
-      if (!stay) el.hold();
-      glideYear(d, hours);
-    }
+    // The sun keeps its place in the day while the date runs, also where the clocks are changed on
+    // the way: else it would go an hour one way with the date and then back with the hours.
+    const from = wrap((el.minute ?? m) - info(day).ahead + info(d).ahead);
+    const { start, by } = stay ? { start: d, by: 0 } : legs(day, d, from, m);
+    const hours = () => (stay ? arrived() : sweepTo(d, m, by, arrived));
+    leading = true;
+    bound = d;
+    if (start !== day && !stay) el.hold();
+    // The camera turns at once to what will be there.
+    if (stay) el.look();
+    else el.look(m, d, by);
+    if (start === day) hours();
+    else glideYear(start, hours);
   }
+  /** If a trip is leading the time to where it goes. */
+  let leading = false;
   /** Whatever runs by itself stops where it is. */
   function stopAll() {
     cancelAnimationFrame(yearRoll);
@@ -572,6 +616,9 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     }
     cancelAnimationFrame(sweep);
     sweep = 0;
+    if (leading) el.hold();
+    leading = false;
+    bound = null;
     clearTimeout(ledOff);
     $("sun-hold").classList.remove("led");
     if (el.playing) el.pause();
@@ -579,7 +626,10 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     pressed();
   }
   function pressed() {
-    $("b-day").setAttribute("aria-pressed", String(el.playing));
+    // Its words say what a press does, so it is not also a pressed button. It keeps the lit look while it plays.
+    $("b-day").classList.toggle("strong", el.playing);
+    $("b-day").querySelector("span")!.firstChild!.textContent = el.playing ? "Stop" : "Play";
+    $("b-day").querySelector("path")!.setAttribute("d", el.playing ? "M3.5 3.5h9v9h-9z" : "M4.5 2.6v10.8L13.4 8z");
   }
   $("b-day").hidden = still();
   $("b-day").addEventListener("click", () => {
@@ -589,6 +639,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     if (on) return;
     moved = true;
     el.play(14, 1);
+    pressed();
     say();
   });
   /** Lets go of the time, so the picture follows the clock again. */
@@ -602,9 +653,10 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   const row = $("row");
   /** The pressed one of the row is what the picture shows: now, the northern lights, or the date of the
    *  longest or the shortest day. */
+  const isNow = () => !moved && !cleared && storm === "live";
   function mark() {
-    const { long, short } = turnsOf(parts(day).y);
-    const on: Record<string, boolean> = { now: !moved, lights: el.sight.seen, long: moved && day === long, short: moved && day === short };
+    const at = bound ?? day, { long, short } = turnsOf(parts(at).y);
+    const on: Record<string, boolean> = { now: isNow(), lights: el.sight.seen && !covered(el.weather), long: moved && at === long, short: moved && at === short };
     for (const b of row.querySelectorAll<HTMLElement>("[data-to]")) {
       const is = String(!!on[b.dataset.to!]);
       if (b.getAttribute("aria-pressed") !== is) b.setAttribute("aria-pressed", is);
@@ -613,6 +665,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   function go(id: string) {
     closePick();
     if (id === "lights") return showLights();
+    const already = isNow();
     cloudsBack();
     if (id === "now") {
       // Now is the sky as it is, so the solar activity goes back to what is measured too.
@@ -623,6 +676,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
         follow();
         say();
       });
+      // A press that has nowhere to go says so, or it looks as if the button is broken.
+      if (already) $("lights-note").textContent = `This is already now ${inPlace()}.${foggy(el.weather) ? " The fog hides most of the view." : ""}`;
       return;
     }
     const y = parts(day).y, d = turnsOf(y)[id === "long" ? "long" : "short"], k = info(d);
@@ -639,7 +694,26 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   row.addEventListener("click", (e) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>("[data-to]")?.dataset.to;
-    if (id) go(id);
+    if (!id) return;
+    unfold(false);
+    go(id);
+  });
+  // On a phone the places wait behind one button, so that they do not lie over the picture.
+  const goto = $("b-goto");
+  function unfold(on: boolean, back = false) {
+    goto.ariaExpanded = String(on);
+    row.classList.toggle("open", on);
+    if (back) goto.focus();
+  }
+  goto.addEventListener("click", () => {
+    closePick();
+    unfold(goto.ariaExpanded !== "true");
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!(e.target as Element | null)?.closest?.("#row, #b-goto")) unfold(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && goto.ariaExpanded === "true") unfold(false, true);
   });
   el.addEventListener("solvarv-time", () => {
     pressed();
@@ -652,12 +726,14 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     // With the weather of today the picture hides them behind the clouds, so the words say so too.
     const cloud = el.weather?.cloud ?? 0;
     $("lights-say").textContent = sight.seen
-      ? `${Lights()} ${sight.above ? "right above" : `to the ${sight.facing}`}${cloud > 0.9 ? ", but the clouds hide them" : cloud > 0.6 ? ", in the gaps in the clouds" : ""}.`
+      ? `${Lights()} ${sight.above ? "right above" : `to the ${sight.facing}`}${covered(el.weather) ? ", but the clouds hide them" : cloud > 0.6 ? ", in the gaps in the clouds" : ""}.`
       : sight.needs > 9 ? `Too far from the pole for ${lightsName()}.`
       : !sight.dark ? `No ${lightsName()} now: the sky is too light.`
       : `No ${lightsName()} now: they need more solar activity.`;
     // The storm is only spoken of once it has been set to something: until then it is as measured.
     $("storm-say").hidden = sight.needs > 9 || storm === "live";
+    // A phone folds this line away with the longer notes, unless it has something to report.
+    $("lights-say").parentElement!.classList.toggle("news", sight.seen || storm !== "live");
     mark();
   }
   function setStorm(kp: string) {
@@ -711,23 +787,24 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
       cleared = true;
       el.weather = w ? { cloud: 0.05, rain: 0, snowfall: 0, wind: Math.min(w.wind, 3), temperature: w.temperature, snow: w.snow } : { cloud: 0.05, rain: 0, snowfall: 0, wind: 2 };
       if (cloud > 0.25) said.push(`The clouds were cleared away so the ${lightsName()} show.`);
-    } else if (sight.seen) return;
-    let raised = "";
-    // A storm just strong enough puts them low at the horizon. One step more is a show.
-    if (sight.kp < sight.needs + 1.5) {
-      raised = ["4", "7", "9"].find((kp) => Number(kp) >= sight.needs + 1.5) ?? "9";
-      if (Number(raised) <= sight.kp) raised = "";
-      else setStorm(raised);
-    }
+    // A storm that was chosen by hand is left as it is while its lights are in sight.
+    } else if (sight.seen && (storm !== "live" || !stormToShow(sight.kp, sight.needs))) return el.look();
+    const raised = stormToShow(sight.kp, sight.needs);
+    if (raised) setStorm(raised);
     if (!el.sight.dark) said.push(toDark());
-    else stopAll();
+    else {
+      stopAll();
+      el.look();
+    }
     if (raised) said.push(`${Lights()} ${said.length ? "also " : ""}need an active sun, so solar activity was set to ${STORMS[raised]}.`);
     note.textContent = said.join(" ");
+    mark();
   }
   el.addEventListener("solvarv-aurora", (e) => lights((e as CustomEvent<AuroraSight>).detail));
   function chooseStorm(kp: string) {
     stopAll();
     setStorm(kp);
+    el.look();
     // Asking for a storm is asking to see the lights: if the sky is too light for them, it goes dark.
     const sight = el.sight;
     if (kp !== "live" && Number(kp) >= sight.needs && !sight.dark) $("lights-note").textContent = toDark();
@@ -735,13 +812,227 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
 
   // ---- What it is like out, while the picture shows this very moment. ----
   function weather() {
-    const w = cleared ? null : el.weather;
-    $("now-text").textContent = w
-      ? `. Now ${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}° and ` : ""}${{ clear: w.cloud < 0.2 ? "clear" : "some clouds", cloudy: "cloudy", rain: "rain", snow: "snow" }[weatherWord(w)]}.`
-      : "";
+    sayWeather();
     lights(el.sight);
   }
+  function sayWeather() {
+    const w = cleared ? null : el.weather;
+    $("now-text").hidden = moved;
+    $("now-text").textContent = w
+      ? `. Now ${Number.isFinite(w.temperature) ? `${Math.round(w.temperature)}° and ` : ""}${outside(w)}.`
+      : "";
+  }
   el.addEventListener("solvarv-weather", weather);
+
+  // ---- Looking around. The time is held, and a layer over the picture takes the hand: a pull turns
+  // the camera and the picture goes with it, the wheel and two fingers zoom in towards where they
+  // are, and an animal that is pointed at is named. Done, or Escape, gives the picture back. ----
+  type Look = NonNullable<SolvarvDay["peeking"]>;
+  const layer = $("look"), view = $("look-view"), name = $("look-name");
+  /** Where it was last asked to look, which the picture is on its way to. Null when one does not look around. */
+  let look: Look | null = null;
+  /** The place in what is seen that an animal is looked for at, in parts from the top left, and until when. A finger is less exact. */
+  let pointed: { x: number; y: number; until: number; finger: boolean } | null = null;
+  /** The mouse, while it is over the picture: the keys zoom towards it. */
+  let mouse: { x: number; y: number } | null = null;
+  /** What is down on the picture, where it went down and is now. */
+  const hands = new Map<number, { x: number; y: number }>();
+  /** How one hand has moved since it went down: to tell a tap from a pull, and how fast it let go. */
+  let grip = { far: 0, two: false, trail: [] as [number, number, number][] };
+
+  function ask(to: Look) {
+    // Not past the water or straight up, or the hand would have to come all that way back.
+    to.up = clamp(to.up, 0.5 / to.zoom, HIGHEST - 0.5 / to.zoom);
+    look = to;
+    el.peek({ ...to });
+  }
+  /** A pull of so many pixels: the picture goes with the hand. */
+  function pull(dx: number, dy: number) {
+    const { height } = view.getBoundingClientRect(), { turn, up, zoom } = look!;
+    ask({ turn: turn - dx / height / zoom / ROUND, up: up + dy / height / zoom, zoom });
+  }
+  /** Zooms so that the place at `x`, `y` of what is seen stays where it is. */
+  function zoomAt(x: number, y: number, to: number) {
+    const { width, height } = view.getBoundingClientRect(), { turn, up, zoom } = look!;
+    const next = clamp(to, 1, 8), by = 1 / zoom - 1 / next;
+    ask({ turn: turn + ((x - 0.5) * (width / height) * by) / ROUND, up: up + (0.5 - y) * by, zoom: next });
+  }
+  /** A place on the screen in parts of the picture. */
+  function spot(e: { clientX: number; clientY: number }) {
+    const box = view.getBoundingClientRect();
+    return { x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height };
+  }
+
+  /** Says which animal is where one points, beside it, or nothing. */
+  function sayAnimal() {
+    let found: ReturnType<SolvarvDay["within"]> = null;
+    if (pointed && performance.now() < pointed.until && el.peeking && el.peeking.zoom > 1.05) {
+      const { width, height } = view.getBoundingClientRect();
+      // Round a finger too, as far as it may be off.
+      const slip = pointed.finger ? [[0, 0], [0, -18], [0, 18], [-18, 0], [18, 0]] : [[0, 0]];
+      for (const [dx, dy] of slip) if (!found) found = el.within(pointed.x + dx! / width, pointed.y + dy! / height);
+      if (found) {
+        name.textContent = ANIMALS[found.kind];
+        name.hidden = false;
+        const half = (name.offsetWidth || 0) / 2 + 8, above = (found.y - found.size) * height - 8;
+        // Under it where there is no room above.
+        const under = above < (name.offsetHeight || 0) + 8;
+        const top = clamp(under ? (found.y + found.size) * height + 8 : above, 8, height - 8);
+        name.style.left = `${clamp(found.x * width, half, width - half).toFixed(1)}px`;
+        name.style.top = `${top.toFixed(1)}px`;
+        name.style.translate = under ? "-50% 0" : "-50% -100%";
+        // A tapped animal is gone along with while it moves.
+        if (pointed.finger) pointed = { ...pointed, x: found.x, y: found.y };
+      }
+    }
+    if (!found) name.hidden = true;
+  }
+
+  function startLook() {
+    if (look || el.minute === null) return;
+    closePick();
+    stopAll();
+    el.peek({});
+    look = { ...el.peeking! };
+    pointed = mouse = null;
+    hands.clear();
+    name.hidden = true;
+    layer.hidden = false;
+    lake.classList.add("looking");
+    sayWay();
+    view.focus({ preventScroll: true });
+  }
+  function endLook(back = false) {
+    if (!look) return;
+    look = null;
+    pointed = null;
+    hands.clear();
+    name.hidden = true;
+    el.peek(null);
+    layer.hidden = true;
+    lake.classList.remove("looking");
+    if (back) $("b-look").focus({ preventScroll: true });
+    say();
+  }
+  function sayWay() {
+    const at = el.peeking;
+    if (!at) return;
+    const text = `Looking ${WAYS[Math.round(at.turn * 8) % 8]}`;
+    if ($("look-way").textContent !== text) $("look-way").textContent = text;
+  }
+  el.addEventListener("solvarv-peek", sayWay);
+  $("b-look").addEventListener("click", startLook);
+  $("look-done").addEventListener("click", () => endLook(true));
+
+  view.addEventListener("pointerdown", (e) => {
+    if (!look || e.button) return;
+    e.preventDefault();
+    view.focus({ preventScroll: true });
+    try { view.setPointerCapture(e.pointerId); } catch { /* A pointer the page made up cannot be captured. */ }
+    if (!hands.size) {
+      grip = { far: 0, two: false, trail: [[e.timeStamp, e.clientX, e.clientY]] };
+      // A picture that still glides stops under the hand.
+      ask({ ...el.peeking! });
+    } else grip.two = true;
+    hands.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  });
+  view.addEventListener("pointermove", (e) => {
+    if (!look) return;
+    const had = hands.get(e.pointerId);
+    if (e.pointerType === "mouse") {
+      mouse = spot(e);
+      pointed = hands.size ? null : { ...mouse, until: Infinity, finger: false };
+    }
+    if (!had) return sayAnimal();
+    const now = { x: e.clientX, y: e.clientY };
+    if (hands.size === 1) {
+      grip.far += Math.abs(now.x - had.x) + Math.abs(now.y - had.y);
+      grip.trail.push([e.timeStamp, now.x, now.y]);
+      while (grip.trail.length > 2 && e.timeStamp - grip.trail[0]![0] > 90) grip.trail.shift();
+      hands.set(e.pointerId, now);
+      pointed = null;
+      pull(now.x - had.x, now.y - had.y);
+    } else {
+      // Two fingers: what is between them goes along, and grows as they part.
+      const other = [...hands].find(([id]) => id !== e.pointerId)![1];
+      const apart = (a: typeof other) => Math.hypot(a.x - other.x, a.y - other.y);
+      const was = apart(had), is = apart(now);
+      hands.set(e.pointerId, now);
+      pull((now.x - had.x) / 2, (now.y - had.y) / 2);
+      const mid = spot({ clientX: (now.x + other.x) / 2, clientY: (now.y + other.y) / 2 });
+      if (was > 0) zoomAt(mid.x, mid.y, look.zoom * (is / was));
+    }
+    sayAnimal();
+  });
+  view.addEventListener("pointerup", (e) => {
+    if (!look || !hands.delete(e.pointerId)) return;
+    if (hands.size) {
+      // The finger that stays goes on alone, from where it is.
+      grip.trail = [];
+      return;
+    }
+    if (grip.two) return;
+    if (grip.far < (e.pointerType === "mouse" ? 4 : 10)) {
+      pointed = { ...spot(e), until: e.pointerType === "mouse" ? Infinity : performance.now() + 3000, finger: e.pointerType !== "mouse" };
+      return sayAnimal();
+    }
+    // Let go while it moves, and it goes on a quarter of a second of that, and comes softly to rest.
+    const first = grip.trail[0], last = grip.trail[grip.trail.length - 1];
+    if (still() || !first || !last || last[0] - first[0] <= 10 || e.timeStamp - last[0] >= 80) return;
+    const on = 250 / (last[0] - first[0]), { height } = view.getBoundingClientRect();
+    // Never so far that the picture takes it for a long way to go.
+    const wide = 0.07 * ROUND * look.zoom * height, high = (0.3 * height) / look.zoom;
+    pull(clamp((last[1] - first[1]) * on, -wide, wide), clamp((last[2] - first[2]) * on, -high, high));
+  });
+  for (const type of ["pointercancel", "lostpointercapture"]) view.addEventListener(type, (e) => hands.delete((e as PointerEvent).pointerId));
+  view.addEventListener("pointerleave", (e) => {
+    if ((e as PointerEvent).pointerType !== "mouse" || hands.size) return;
+    mouse = pointed = null;
+    sayAnimal();
+  });
+  view.addEventListener("contextmenu", (e) => e.preventDefault());
+  layer.addEventListener("wheel", (e) => {
+    if (!look) return;
+    // The page stays where it is. A pinch on a trackpad comes as a wheel with Ctrl, in small steps.
+    e.preventDefault();
+    const by = e.deltaY * (e.deltaMode ? 33 : 1) * (e.ctrlKey ? 0.01 : 0.002);
+    const at = spot(e);
+    zoomAt(at.x, at.y, look.zoom * Math.exp(-clamp(by, -0.5, 0.5)));
+    mouse = at;
+    pointed = { ...at, until: Infinity, finger: false };
+  }, { passive: false });
+  // Safari on a Mac says a pinch in its own way, and would else zoom the whole page.
+  let pinched = 1;
+  layer.addEventListener("gesturestart", (e) => {
+    e.preventDefault();
+    pinched = look?.zoom ?? 1;
+  });
+  layer.addEventListener("gesturechange", (e) => {
+    e.preventDefault();
+    const { scale, clientX, clientY } = e as Event & { scale: number; clientX: number; clientY: number };
+    // On a touch screen the two fingers are followed already.
+    if (!look || hands.size) return;
+    const at = spot({ clientX, clientY });
+    zoomAt(at.x, at.y, pinched * scale);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!look || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Escape") return endLook(true);
+    const { turn, up, zoom } = look, at = mouse ?? { x: 0.5, y: 0.5 };
+    const turned = (by: number) => ask({ turn: turn + by / zoom / ROUND, up, zoom });
+    const raised = (by: number) => ask({ turn, up: up + by / zoom, zoom });
+    const acts: Record<string, () => void> = {
+      ArrowLeft: () => turned(-0.25), ArrowRight: () => turned(0.25), ArrowUp: () => raised(0.12), ArrowDown: () => raised(-0.12),
+      "+": () => zoomAt(at.x, at.y, zoom * 1.5), "=": () => zoomAt(at.x, at.y, zoom * 1.5),
+      "-": () => zoomAt(at.x, at.y, zoom / 1.5), _: () => zoomAt(at.x, at.y, zoom / 1.5),
+      // Space would take the page on from under the look round. On the button it presses it.
+      ...(e.target === $("look-done") ? {} : { " ": () => {} }),
+    };
+    const act = acts[e.key];
+    if (!act) return;
+    e.preventDefault();
+    act();
+  });
 
   // ---- The picture is only followed while it is in sight. ----
   let seen = false, looping = 0;
@@ -754,6 +1045,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     runSun();
     sayTime();
     sayMoon();
+    if (look) sayAnimal();
     if (wanted && el.minute !== null) {
       wanted = false;
       showLights();
@@ -762,6 +1054,8 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   new IntersectionObserver(([entry]) => {
     seen = entry!.isIntersecting;
+    // Left behind, it does not stay held.
+    if (!seen) endLook();
     if (seen && !looping) looping = requestAnimationFrame(frame);
   }).observe(lake);
 
@@ -769,12 +1063,24 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   let at = `${o.name()},${o.place().lat},${o.place().lon},${o.place().timeZone}`;
   el.toggleAttribute("live", true);
   el.kp = "live";
-  follow();
+  if (!el.hasAttribute("time")) follow();
   setDay(day);
   $("w-place").textContent = o.name();
-  $("go-lights").textContent = Lights();
+  sayGoLights();
   lights(el.sight);
   weather();
+
+  // The picture's date is the only one there is. Whatever else gives it another, the headline and the
+  // buttons go along.
+  new MutationObserver(() => {
+    const d = parseDay(el.date);
+    if (d === day) return;
+    // What is stopped first puts the date where the picture has come to, so the new one is given after it.
+    stopAll();
+    el.look();
+    if (d !== today().day) moved = true;
+    setDay(d);
+  }).observe(el, { attributeFilter: ["date"] });
 
   return {
     /** The date on show. */
@@ -783,28 +1089,24 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
     get minute() { return moved ? el.minute : null; },
     /** The strength of the storm that was chosen. Null is the one measured last. */
     get storm() { return storm === "live" ? null : storm; },
-    /** The date was picked somewhere else on the page, and the picture already has it. */
-    picked(d: DayNumber) {
-      stopAll();
-      day = shown = d;
-      if (d !== today().day) moved = true;
-      say();
-    },
     /** The place was changed. */
     placed() {
       const place = o.place(), now = `${o.name()},${place.lat},${place.lon},${place.timeZone}`;
       if (now === at) return;
       at = now;
       closePick();
+      endLook();
       stopAll();
+      el.look();
       $("w-place").textContent = o.name();
-      $("go-lights").textContent = Lights();
+      sayGoLights();
       if (!moved) setDay(today().day);
       else say();
       lights(el.sight);
     },
     /** Goes to where the northern lights show. */
     lights() {
+      endLook();
       if (el.minute === null) wanted = true;
       else showLights();
     },

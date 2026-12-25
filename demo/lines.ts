@@ -1,14 +1,26 @@
 // The page of the lines and panels: sixteen in plain HTML and SVG, and the colours to try them in.
-import "@fontsource-variable/familjen-grotesk";
-import "../src/index";
-import type { SolvarvTeam } from "../src/index";
 import { dayCard } from "../src/card";
+import { SolvarvAuroraChip } from "../src/chip";
+import { SolvarvDaylight } from "../src/daylight";
+import { define } from "../src/element";
+import { SolvarvGolden, SolvarvMoonChip, SolvarvZoneChip } from "../src/lines";
+import { SolvarvMonth } from "../src/month";
+import { SolvarvTeam } from "../src/team";
+import { SolvarvTheme } from "../src/theme";
 import { fromHex, toHex, tones } from "../src/tone";
+import { SolvarvGap, SolvarvStarsChip, SolvarvSunsetChip, SolvarvUv, SolvarvWeatherChip, SolvarvWind } from "../src/weather";
+import { SolvarvWhen } from "../src/when";
+import { $ } from "./base";
 import { codeSheets, refreshCode, type Piece } from "./code";
 import { tintSite } from "./dim";
 import { PLACES } from "./places";
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+for (const [tag, element] of Object.entries({
+  when: SolvarvWhen, theme: SolvarvTheme, team: SolvarvTeam, daylight: SolvarvDaylight, month: SolvarvMonth, "aurora-chip": SolvarvAuroraChip,
+  "weather-chip": SolvarvWeatherChip, gap: SolvarvGap, "sunset-chip": SolvarvSunsetChip, "stars-chip": SolvarvStarsChip, uv: SolvarvUv, wind: SolvarvWind,
+  "moon-chip": SolvarvMoonChip, golden: SolvarvGolden, "zone-chip": SolvarvZoneChip,
+})) define(`solvarv-${tag}`, element);
+
 const HOME = PLACES[0]!;
 const where = (): [string, string][] => [["lat", String(HOME.lat)], ["lon", String(HOME.lon)], ["timezone", HOME.zone]];
 
@@ -62,6 +74,8 @@ function recolour(key: string) {
   const root = document.documentElement;
   root.style.background = ground;
   root.style.colorScheme = LOOKS[key]!.dark ? "dark" : "light";
+  // The bar along the bottom of a phone stands outside the part that is tinted.
+  root.classList.toggle("on-paper", !LOOKS[key]!.dark);
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = ground;
   tintSite(LOOKS[key]!.inks);
   showCard();

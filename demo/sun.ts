@@ -3,7 +3,7 @@
 // not in the way, and still hold. Two quick taps start it with nothing to hold at all.
 import type { SolvarvYear } from "../src/index";
 
-const PATIENCE = 200; // ms. A tap is shorter
+const PATIENCE = { mouse: 110, touch: 200 }; // ms. A tap is shorter, and a finger may be about to scroll
 const TWICE = 400; // ms. Two presses within this are a double tap
 
 /** Where the sun in the ring is on the screen, and its radius. The ring is fitted to its width, or to its height when that is less. */
@@ -15,16 +15,27 @@ export function sunOf(year: SolvarvYear) {
 export function holdSun(year: SolvarvYear) {
   let last = -TWICE; // when the sun was last tapped
   let held = false;
+  const load = () => import("./hole").catch(() => null);
+  const on = (e: PointerEvent, sun = sunOf(year)) => year.view === "orbit" && Math.hypot(e.clientX - sun.x, e.clientY - sun.y) <= Math.max(24, sun.r);
+  // What takes time is done as the mouse comes over the sun, so that nothing has to wait once it is held.
+  let over = false, leave = () => {};
+  const near = (now: boolean) => {
+    if (now === over) return;
+    over = now;
+    leave();
+    if (now) void load().then((there) => { if (over && there) leave = there.warm(); });
+  };
+  year.addEventListener("pointermove", (e) => { if (!e.buttons) near(e.pointerType === "mouse" && on(e)); });
+  year.addEventListener("pointerleave", () => near(false));
   // A finger that slides up or down would scroll the page, and the browser would take the finger away from us.
   year.addEventListener("touchmove", (t) => { if (held) t.preventDefault(); }, { passive: false });
   year.addEventListener("pointerdown", (e) => {
-    const sun = sunOf(year);
-    if (e.button || !e.isPrimary || year.view !== "orbit" || Math.hypot(e.clientX - sun.x, e.clientY - sun.y) > Math.max(24, sun.r)) return;
-    const hole = import("./hole").catch(() => null);
+    if (e.button || !e.isPrimary || !on(e)) return;
+    const hole = load();
     const twice = e.timeStamp - last < TWICE;
     last = twice ? -TWICE : e.timeStamp;
     // The second of two taps runs it to the end, whatever the finger does next.
-    if (twice) return void hole.then((there) => there?.open(year, new AbortController().signal, true));
+    if (twice) return void hole.then((there) => there?.open(year, new AbortController().signal, e.timeStamp, true));
     const until = new AbortController(), { signal } = until;
     signal.addEventListener("abort", () => (held = false));
     const slack = e.pointerType === "mouse" ? 8 : 16; // px. A finger rolls a little. Further is a drag, and turns the ring
@@ -49,9 +60,9 @@ export function holdSun(year: SolvarvYear) {
         held = true;
         // The ring would follow the pointer for as long as it has hold of it.
         try { year.shadowRoot!.querySelector("[part=plot]")!.releasePointerCapture(e.pointerId); } catch { /* it had let go already */ }
-        await there.open(year, signal);
+        await there.open(year, signal, e.timeStamp);
       }
       until.abort();
-    }, PATIENCE);
+    }, e.pointerType === "mouse" ? PATIENCE.mouse : PATIENCE.touch);
   });
 }

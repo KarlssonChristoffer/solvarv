@@ -78,3 +78,51 @@ export class Pacer {
     this.#span = 0;
   }
 }
+
+// ---- What is built when ----
+//
+// A picture is drawn by many programs, and where a browser builds them one at a time each is a pause of up to a second or two in
+// everything that moves. So the first picture waits for no more than what it shows, and the rest is built while nothing goes on.
+
+/** A part of a picture that has no program yet. `need`: the picture is not whole without it. `idle`: it is not in sight just now.
+ *  `passing`: nobody misses it, as it comes and goes by itself, as birds do, or is a sliver at the edge. */
+export type Part = { need?: boolean; idle?: boolean; passing?: boolean };
+/** What goes on, with times in ms. */
+export type Moment = {
+  /** If the first picture has been drawn, and if a still picture lies over it, so that nobody sees it stand still. */
+  opened: boolean;
+  covered: boolean;
+  /** If building disturbs nothing: nothing on the page moves, or the browser builds on the side. */
+  free: boolean;
+  /** Since something was last on its way somewhere, such as the sun or the camera. */
+  rest: number;
+  /** Since a program was last being built. */
+  since: number;
+  /** How long that one took. */
+  took: number;
+  /** For how long a part that is in sight has been missing. */
+  lacked: number;
+};
+/** If the first picture is to wait for a part. */
+export const waitsFor = (part: Part) => !!part.need && !part.idle && !part.passing;
+
+/** What nobody waits for is built this many times as long after the last one as that one took, so that a picture left alone goes on
+ *  nearly all of the time, whether the computer is fast or slow. */
+const REPOSE = 6;
+
+/** Which of the missing parts to build now, or -1 for none yet. */
+export function nextPart(parts: readonly Part[], at: Moment): number {
+  if (!at.opened) return parts.findIndex(waitsFor);
+  const first = parts.findIndex(waitsFor);
+  // Some frames are drawn between two of them, so that the picture goes on in small steps and does not stop.
+  if (first >= 0) return at.free || at.covered || at.since >= 250 ? first : -1;
+  const whole = parts.findIndex((p) => !p.idle && !p.passing);
+  // The still picture does not lie on for what nobody misses.
+  if (at.covered && whole < 0) return -1;
+  // It can come a moment late, but not in the middle of a sunset, unless that goes on and on.
+  if (whole >= 0) return at.free || at.covered || (at.since >= 250 && (at.rest >= 300 || at.lacked >= 3000)) ? whole : -1;
+  if (!at.free && (at.since < Math.max(900, at.took * REPOSE) || at.rest < 1200)) return -1;
+  // First what the picture is not whole without when the camera turns that way, then what flies past, then what may never come.
+  const needed = parts.findIndex((p) => p.need), passing = parts.findIndex((p) => !p.idle);
+  return needed >= 0 ? needed : passing >= 0 ? passing : parts.length ? 0 : -1;
+}

@@ -8,10 +8,13 @@
 //   npm run perf -- --no-base         this checkout only
 //   npm run perf -- --only builds     builds, first, frames (comma-separated)
 //   npm run perf -- --scenes camp     only the scenes whose names contain this (comma-separated)
+//   npm run perf -- --only frames --zoom 2,8   also the frames zoomed in so many times
+//   npm run perf -- --programs shore  builds only the programs whose names contain this (comma-separated)
 //
 // It measures:
 //   builds  every program the picture builds, cold: the fastest of three builds, each from a changed source so no cache helps
-//   first   how long a new picture takes to appear, and how long the page is frozen meanwhile
+//   first   how long the still picture and the live one take to appear, on a polar noon and on a clear day looking south, and
+//           how long the page is frozen meanwhile. --trace also says when each program was begun
 //   steps   the freezes while the date is stepped through a year, with made-up weather and northern lights
 //   frames  the graphics card's time per frame, in milliseconds per megapixel, for a few scenes
 //
@@ -40,6 +43,8 @@ const BUILD_MS = Number(option("budget-build", 2000));
 const BUILD_WARN = Number(option("warn-build", 1500));
 // This checkout may be this much heavier than the base before it fails: noise is a few per cent.
 const SLACK = Number(option("slack", 1.15));
+// And a frame with a part of the picture enlarged as much dearer than one of all of it.
+const ZOOM_SLACK = Number(option("zoom-slack", 1.2));
 const FIREFOX = process.env.FIREFOX ?? [
   "C:/Program Files/Mozilla Firefox/firefox.exe",
   "C:/Program Files (x86)/Mozilla Firefox/firefox.exe",
@@ -148,7 +153,9 @@ async function firefox(url) {
   const close = async () => {
     kill(child);
     await sleep(1000);
-    rmSync(profile, { recursive: true, force: true });
+    // Windows can hold on to the files after Firefox is gone. What was measured counts anyway.
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
+    catch { console.warn(`\nLeft ${profile} in place: Windows would not let go of it.`); }
   };
   cleanups.push(close);
   let ws;
@@ -209,7 +216,11 @@ const H = (low, mid, high, more) => ({ cloud: Math.max(low, mid, high), wind: 4,
 const STOCKHOLM = { lat: 59.33, lon: 18.07, tz: "Europe/Stockholm" };
 const KIRUNA = { lat: 67.85, lon: 20.22, tz: "Europe/Stockholm" };
 const SCENES = {
+  "marsh at dawn": { ...STOCKHOLM, date: "2026-04-08", time: "06:25", weather: H(0.05, 0, 0.05, { wind: 1 }) },
+  "west shore at sunset": { ...STOCKHOLM, date: "2026-09-15", time: "18:30", weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "clear day": { ...STOCKHOLM, date: "2026-07-10", time: "14:00", weather: H(0.05, 0, 0.05, { wind: 1 }) },
+  // The camera looks up, with only sky in the picture.
+  "sun overhead": { lat: -0.18, lon: -78.47, tz: "America/Guayaquil", date: "2026-12-21", time: "12:12", weather: H(0.3, 0, 0.1) },
   "heaped clouds": { ...STOCKHOLM, date: "2026-07-10", time: "14:00", weather: H(0.4, 0, 0.1) },
   "rain and gale": { ...STOCKHOLM, date: "2026-07-10", time: "15:00", weather: H(0.9, 0.6, 0.3, { rain: 3, wind: 14, code: 63 }) },
   "thunder": { ...STOCKHOLM, date: "2026-07-10", time: "15:00", weather: H(0.5, 0.3, 0.2, { rain: 3, code: 95, cape: 1500 }) },
@@ -219,14 +230,25 @@ const SCENES = {
   "summer evening": { ...STOCKHOLM, date: "2026-07-05", time: "20:30", weather: H(0.05, 0.1, 0.1, { wind: 1 }) },
   "blizzard": { ...STOCKHOLM, date: "2026-12-21", time: "11:35", weather: H(1, 0.8, 0.5, { wind: 13, snow: 0.3, snowfall: 2.5 }) },
   "swifts at dusk": { ...STOCKHOLM, date: "2026-07-10", time: "21:15", weather: H(0.05, 0, 0.05, { wind: 1 }) },
+  // Early on a summer morning, against the sun, when all that grows round the camp throws long shadows.
+  "camp at dawn": { ...STOCKHOLM, date: "2026-06-24", time: "04:50", weather: H(0.05, 0, 0.05, { wind: 1 }) },
   // Looking to the north-north-east, where the camp fire burns.
   "camp": { ...STOCKHOLM, date: "2026-08-12", time: "02:30", kp: 0, weather: H(0.05, 0, 0.05, { wind: 1 }) },
   "northern lights": { ...KIRUNA, date: "2026-12-18", time: "22:00", kp: 7, weather: H(0.05, 0, 0, { wind: 1 }) },
 };
 const ONLY_SCENES = ${JSON.stringify(option("scenes", "").split(",").filter(Boolean))};
 if (ONLY_SCENES.length) for (const name of Object.keys(SCENES)) if (!ONLY_SCENES.some((p) => name.includes(p))) delete SCENES[name];
+/** What each program draws, by its name in src/scene-day.ts. */
+const DRAWS = { LANDSCAPE: "whole picture", LAKE: "lake", NEAR: "near point's spruces", BANK: "near point", GROUND: "headland's ground", HOMELAND: "headland", HOMEWOOD: "headland's birches", HOMEFRONT: "headland's pines and grass",
+  LIT: "camp fire's light", CAMP: "camp", BLAZE: "camp fire", INLET: "inlet", GROVE: "undergrowth", BACK: "sky behind", HEAPS: "low clouds", STORM: "thunderhead", HEAVENS: "sky and high clouds", HILLS: "mountains", WOOD: "far shore's trees", FAR: "far shore",
+  SKERRIES: "islets", STONE: "west shore's rock", LEDGE: "west shore", PINED: "west shore's pine", MARSH: "marsh", TUFTS: "marsh's tufts", LIGHTS: "northern lights", FLOCK: "birds", FROZEN: "frozen lake", WILD: "animals", SONGS: "songbirds", BUGS: "insects",
+  SUNNY: "sunlight in the air", FALLING: "rain, snow, fog" };
+/** A program as it is written, without what src/gl.ts puts in it. */
+const bare = (fs) => fs.replace(/#version 300 es|precision highp (?:float|sampler2D);|uniform highp (?:int uLoopZero|float uNever);| \+ uLoopZero|if \(isnan\(uNever\)\) return;/g, "").replace(/\s+/g, "");
+const programs = new Map(Object.entries(await import("/src/scene-day.ts").catch(() => ({}))).filter(([, v]) => typeof v === "string").map(([name, v]) => [bare(v), DRAWS[name] || name]));
+const label = (fs) => programs.get(bare(fs)) || (/uSheds/.test(fs) ? "growing the trees" : "other");
 /** A day picture as wide as the window. */
-const picture = (o) => {
+const picture = (o, inside) => {
   const e = document.createElement("solvarv-day");
   e.setAttribute("lat", o.lat);
   e.setAttribute("lon", o.lon);
@@ -235,6 +257,7 @@ const picture = (o) => {
   e.setAttribute("time", o.time);
   if (o.kp) e.setAttribute("kp", o.kp);
   e.style.cssText = "display:block;width:" + innerWidth + "px;--solvarv-height:" + Math.round(innerWidth / 2.6) + "px";
+  if (inside) e.append(inside);
   document.body.append(e);
   if (o.weather) e.weather = o.weather;
   return e;
@@ -265,7 +288,7 @@ for (const [name, o] of Object.entries(SCENES)) {
   const start = performance.now();
   lastLink = start;
   // A scene is done when nothing new has been built for a few seconds.
-  while (performance.now() - Math.max(lastLink, start + 4000) < 3000 && performance.now() - start < 60000) await wait(250);
+  while (performance.now() - Math.max(lastLink, start + 4000) < 7000 && performance.now() - start < 60000) await wait(250);
   e.remove();
   await wait(300);
 }
@@ -276,14 +299,9 @@ for (const m of made) {
   if (!unique.has(key)) unique.set(key, { ...m, scenes: new Set() });
   unique.get(key).scenes.add(m.scene);
 }
-/** What a program draws, from the functions it has. */
-const label = (fs) => {
-  const has = (f) => new RegExp("\\b(?:vec[234]|float|void)\\s+" + f + "\\s*\\(").test(fs);
-  const named = [["curtains", "northern lights"], ["falling", "rain, snow, fog"], ["clouds", "clouds"], ["behind", "sky"], ["sky", "sky"], ["far", "far shores"], ["reeds", "lake and land"], ["shore", "near point"], ["spruces", "headland"], ["pine", "headland pines and grass"], ["flock", "birds"], ["cloth", "camp"], ["plant", "undergrowth and fire"]].filter(([f]) => has(f)).map(([, n]) => n);
-  return [...new Set(named)].join(" + ") || "other";
-};
 const result = [];
 for (const p of unique.values()) {
+  if (PROGRAMS.length && !PROGRAMS.some((n) => label(p.fs).includes(n))) continue;
   const times = [];
   let error = "";
   for (let i = 0; i < 3; i++) {
@@ -307,24 +325,47 @@ for (const p of unique.values()) {
 return result;
 `;
 
-// A new picture appearing, then the date stepped through a year twice a second.
+// A new picture appearing with a still picture over it, as on the site, and for the first scene then the date stepped
+// through a year twice a second. OPENING is its scene.
 const STEPS = String.raw`
 const probe = document.createElement("canvas").getContext("webgl2"), px = new Uint8Array(4);
 // Every fragment shader is changed a little, so that none comes from a cache: a first visit.
-const fragments = new WeakSet(), create = P.createShader, source = P.shaderSource;
+const fragments = new WeakSet(), create = P.createShader, source = P.shaderSource, link = P.linkProgram, attach = P.attachShader;
+const named = new WeakMap(), links = [];
+let t0 = performance.now();
 P.createShader = function (kind) { const s = create.call(this, kind); if (kind === this.FRAGMENT_SHADER) fragments.add(s); return s; };
-P.shaderSource = function (s, src) { return source.call(this, s, fragments.has(s) ? salt(src) : src); };
+P.shaderSource = function (s, src) { if (fragments.has(s)) named.set(s, label(src)); return source.call(this, s, fragments.has(s) ? salt(src) : src); };
+P.attachShader = function (p, s) { if (named.has(s)) named.set(p, named.get(s)); return attach.call(this, p, s); };
+P.linkProgram = function (p) { links.push([Math.round(performance.now() - t0), named.get(p)]); return link.call(this, p); };
 const draw = P.drawArrays;
 let drew = null;
-P.drawArrays = function (...a) { if (!drew && this.getParameter(this.FRAMEBUFFER_BINDING) === null) drew = this; return draw.apply(this, a); };
+// Two frames of the picture this far from one another are a standstill, whatever the reason.
+let last = 0, halt = 0;
+P.drawArrays = function (...a) {
+  if (this !== probe && this.getParameter(this.FRAMEBUFFER_BINDING) === null) {
+    drew ||= this;
+    const now = performance.now();
+    if (phase === "steps" && last) halt = Math.max(halt, now - last);
+    last = now;
+  }
+  return draw.apply(this, a);
+};
 // While the graphics process is busy, asking it for one pixel waits.
 const stalls = [];
-let frames = 0, phase = "load", first = 0, stepping = 0, stepped = -1;
-const t0 = performance.now();
-const e = picture({ ...KIRUNA, date: "2026-01-01", time: "13:00", kp: 5 });
+let frames = 0, phase = "load", first = 0, stepping = 0, stepped = -1, still = 0, gone = 0;
+// Drawn here and not fetched, so what is timed is how long the component takes to show it.
+const flat = Object.assign(document.createElement("canvas"), { width: 1600, height: 900 });
+flat.getContext("2d").fillRect(0, 0, 1600, 900);
+const img = Object.assign(new Image(), { slot: "still", alt: "", src: flat.toDataURL("image/webp") });
+t0 = performance.now();
+const e = picture(OPENING, img);
+const TO = STEPPED ? 30000 : 12000;
 await new Promise((done) => {
   const tick = () => {
     const a = performance.now();
+    // The still picture is seen in the frame after the one where it is whole and has a size.
+    if (!still && img.complete && img.naturalWidth && img.getBoundingClientRect().height > 1 && getComputedStyle(img).visibility === "visible") requestAnimationFrame(() => (still ||= performance.now() - t0));
+    if (still && !gone && (!img.getClientRects().length || +getComputedStyle(img).opacity * +getComputedStyle(img.assignedSlot || img).opacity < 0.01 || getComputedStyle(img).visibility === "hidden")) gone = a - t0;
     probe.clear(probe.COLOR_BUFFER_BIT);
     probe.readPixels(0, 0, 1, 1, probe.RGBA, probe.UNSIGNED_BYTE, px);
     const took = performance.now() - a;
@@ -332,19 +373,20 @@ await new Promise((done) => {
     if (!first && drew) {
       drew.readPixels(0, 0, 1, 1, drew.RGBA, drew.UNSIGNED_BYTE, px);
       first = performance.now() - t0;
-      stepping = performance.now() + 2000;
     }
+    // What stands still under the still picture is not seen, so the dates go once that has left.
+    if (!stepping && first && (gone || !still)) stepping = a + 2000;
     if (phase === "load" && stepping && a > stepping) { phase = "steps"; stepping = a; }
     if (phase === "steps") {
       frames++;
       const step = Math.floor((a - stepping) / 500);
-      if (step !== stepped) {
+      if (STEPPED && step !== stepped) {
         stepped = step;
         const d = new Date(Date.UTC(2026, 0, 1 + step * 6));
         e.setAttribute("date", d.toISOString().slice(0, 10));
         e.setAttribute("time", ["13:00", "21:30", "02:00", "09:00", "17:00"][step % 5]);
       }
-      if (a - stepping > 30000) return done();
+      if (a - stepping > TO) return done();
     }
     if (a - t0 > 90000) return done();
     requestAnimationFrame(tick);
@@ -354,11 +396,16 @@ await new Promise((done) => {
 const sum = (list) => Math.round(list.reduce((s, x) => s + x.ms, 0));
 const load = stalls.filter((s) => s.phase === "load"), steps = stalls.filter((s) => s.phase === "steps");
 return {
+  still: Math.round(still) || null,
   first: Math.round(first) || null,
+  gone: Math.round(gone) || null,
   loadFrozen: sum(load),
   stepsFrozen: sum(steps),
   worst: Math.round(Math.max(0, ...steps.map((s) => s.ms))),
-  fps: Math.round(frames / 30),
+  halt: Math.round(halt),
+  fps: Math.round(frames / (TO / 1000)),
+  links,
+  stalls: stalls.map((s) => [Math.round(s.at), Math.round(s.ms)]),
 };
 `;
 
@@ -371,7 +418,9 @@ const timer = (gl) => {
   return timers.get(gl);
 };
 if (!timer(document.createElement("canvas").getContext("webgl2"))) return { error: "Firefox gave no timer" };
-let frameNo = 0, passNo = 0, timing = false, draws = 0;
+let frameNo = 0, passNo = 0, timing = false, draws = 0, linked = 0;
+const link = P.linkProgram;
+P.linkProgram = function (p) { linked++; return link.call(this, p); };
 const open = [], sums = new Map();
 const raf = W.requestAnimationFrame.bind(W);
 W.requestAnimationFrame = (cb) => raf((t) => { frameNo++; passNo = 0; cb(t); });
@@ -405,38 +454,53 @@ const collect = () => {
   }
 };
 const result = {};
-for (const name of ["clear day", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "camp", "northern lights"].filter((n) => SCENES[n])) {
+for (const name of ["clear day", "sun overhead", "heaped clouds", "rain and gale", "glitter on snow", "blizzard", "summer evening", "marsh at dawn", "west shore at sunset", "camp", "camp at dawn", "northern lights"].filter((n) => SCENES[n])) {
   const e = picture(SCENES[name]);
-  // Ready once it draws as many times a frame for two seconds: every program it uses is built.
+  // Ready once it has drawn a hundred frames and three seconds without a new program. The number of
+  // draws a frame never settles: birds and animals come and go.
   const start = performance.now();
-  let calls = -1, steady = performance.now();
+  let since = start, drawn = 0, links = linked;
   while (performance.now() - start < 60000) {
     const before = draws;
     await frame();
-    const now = draws - before;
-    if (now !== calls) { calls = now; steady = performance.now(); }
-    if (calls > 0 && performance.now() - steady > 2000) break;
+    if (linked !== links) { links = linked; since = performance.now(); drawn = 0; }
+    else if (draws > before) drawn++;
+    if (drawn > 100 && performance.now() - since > 3000) break;
   }
-  sums.clear();
-  passes.clear();
-  timing = true;
-  const until = performance.now() + 4000;
-  while (performance.now() < until) { await frame(); collect(); }
-  timing = false;
-  for (let i = 0; i < 30 && open.length; i++) { await frame(); collect(); }
+  const time = async (ms) => {
+    sums.clear();
+    passes.clear();
+    timing = true;
+    const until = performance.now() + ms;
+    while (performance.now() < until) { await frame(); collect(); }
+    timing = false;
+    for (let i = 0; i < 30 && open.length; i++) { await frame(); collect(); }
+    return [...sums.values()].sort((x, y) => x - y);
+  };
   const canvas = e.shadowRoot.querySelector("canvas");
-  const each = [...sums.values()].sort((x, y) => x - y);
+  const each = await time(4000);
   const mp = (canvas.width * canvas.height) / 1e6;
   result[name] = each.length ? { perMp: +(each[each.length >> 1] / mp).toFixed(3), ms: +each[each.length >> 1].toFixed(2), size: canvas.width + "x" + canvas.height,
     passes: [...passes].sort((x, y) => x[0] - y[0]).map(([, l]) => +(l.sort((x, y) => x - y)[l.length >> 1] / mp).toFixed(3)) } : null;
+  // Zoomed in, at the far shore with the water before it and what that mirrors, against all of the picture right after it.
+  if (each.length && e.peek) for (const zoom of ZOOMS) {
+    e.peek({ zoom, up: 0.36 });
+    await wait(1500);
+    const near = await time(2500);
+    const parts = [...passes].sort((x, y) => x[0] - y[0]).map(([, l]) => +(l.sort((x, y) => x - y)[l.length >> 1] / mp).toFixed(3));
+    e.peek(null);
+    await wait(1500);
+    const after = await time(1500);
+    if (near.length && after.length) (result[name].zoomed ||= {})[zoom] = { perMp: +(near[near.length >> 1] / mp).toFixed(3), plain: +(after[after.length >> 1] / mp).toFixed(3), passes: parts };
+  }
   e.remove();
   await wait(500);
 }
 return result;
 `;
 
-const MEASURES = { builds: [BUILDS, 600000], steps: [STEPS, 180000], frames: [FRAMES, 400000] };
-const wanted = (name) => (name === "steps" ? ONLY.has("first") || ONLY.has("steps") : ONLY.has(name));
+const MEASURES = { builds: [`const PROGRAMS = ${JSON.stringify(option("programs", "").split(",").filter(Boolean))};\n${BUILDS}`, 600000], steps: [`const STEPPED = true, OPENING = { ...KIRUNA, date: "2026-01-01", time: "13:00", kp: 5 };\n${STEPS}`, 180000], day: [`const STEPPED = false, OPENING = { ...STOCKHOLM, date: "2026-07-10", time: "13:00", weather: H(0.05, 0, 0.05, { wind: 1 }) };\n${STEPS}`, 120000], frames: [`const ZOOMS = ${JSON.stringify(option("zoom", "").split(",").filter(Boolean).map(Number))};\n${FRAMES}`, 400000] };
+const wanted = (name) => (name === "steps" ? ONLY.has("first") || ONLY.has("steps") : name === "day" ? ONLY.has("first") : ONLY.has(name));
 
 /** One measurement, in a Firefox of its own. */
 async function measure(url, what, name) {
@@ -489,16 +553,22 @@ function report(now, before) {
       else if (p.ms > BUILD_WARN) console.log(`  Note: ${p.label} takes ${p.ms} ms, close to the budget. It is the next to split.`);
     }
   }
-  if (now.steps) {
-    const s = now.steps, b = before.steps;
-    console.log("\nA new picture, then the date stepped through a year for 30 s (ms):");
+  for (const [name, title] of [["steps", "A polar noon opening, then the date stepped through a year for 30 s (ms):"], ["day", "A clear day looking south opening, then left alone for 12 s (ms):"]]) if (now[name]) {
+    const s = now[name], b = before[name];
+    console.log(`\n${title}`);
     console.log(`  ${pad("", 24)}${lpad("this", 8)}${b ? lpad("base", 8) : ""}`);
-    for (const [key, name] of [["first", "first picture after"], ["loadFrozen", "frozen while loading"], ["stepsFrozen", "frozen while stepping"], ["worst", "longest freeze"], ["fps", "frames a second"]]) {
-      console.log(`  ${pad(name, 24)}${lpad(s[key] ?? "-", 8)}${b ? lpad(b[key] ?? "-", 8) : ""}`);
+    const after = name === "steps" ? "while stepping" : "afterwards";
+    for (const [key, what] of [["still", "still picture after"], ["first", "live picture after"], ["gone", "still picture gone after"], ["loadFrozen", "frozen while loading"], ["stepsFrozen", `frozen ${after}`], ["worst", "longest freeze"], ["halt", "longest standstill"], ["fps", "frames a second"]]) {
+      console.log(`  ${pad(what, 24)}${lpad(s[key] ?? "-", 8)}${b ? lpad(b[key] ?? "-", 8) : ""}`);
+    }
+    // When each program was begun, and each freeze with its length.
+    if (args.includes("--trace")) for (const [who, x] of [["this", s], ["base", b]]) if (x) {
+      console.log(`    ${who}: programs ${x.links.map(([at, what]) => `${at} ${what}`).join(", ")}`);
+      console.log(`    ${who}: freezes ${x.stalls.map(([at, ms]) => `${at}+${ms}`).join(", ")}`);
     }
     if (s.first == null) failures.push("the picture never appeared");
     if (b) {
-      for (const key of ["first", "stepsFrozen", "worst"]) if (worse(s[key], b[key])) failures.push(`${key === "first" ? "the first picture" : key === "worst" ? "the longest freeze" : "the freezes while stepping"} took ${s[key]} ms, against ${b[key]} ms in the base`);
+      for (const key of ["first", "stepsFrozen", "worst"]) if (worse(s[key], b[key])) failures.push(`${key === "first" ? "the live picture" : key === "worst" ? "the longest freeze" : `the freezes ${after}`} took ${s[key]} ms, against ${b[key]} ms in the base`);
     }
   }
   if (now.frames) {
@@ -510,6 +580,11 @@ function report(now, before) {
       console.log(`  ${pad(name, 18)}${lpad(r?.perMp ?? "-", 8)}${before.frames ? lpad(b?.perMp ?? "-", 8) : ""}   ${r?.size ?? ""}${b && b.size !== r?.size ? ` (base ${b.size}: not comparable)` : ""}`);
       // What each pass costs, in the order they are drawn.
       if (args.includes("--passes")) for (const [who, x] of [["this", r], ["base", b]]) if (x?.passes) console.log(`    ${who}: ${x.passes.join("  ")}`);
+      for (const [zoom, z] of Object.entries(r?.zoomed ?? {})) {
+        console.log(`    zoomed ${zoom} times ${lpad(z.perMp, 8)}, ${(z.perMp / z.plain).toFixed(2)} of the ${z.plain} right after it`);
+        if (args.includes("--passes")) console.log(`      ${z.passes.join("  ")}`);
+        if (z.perMp > z.plain * ZOOM_SLACK) failures.push(`${name} costs ${z.perMp} ms per megapixel zoomed ${zoom} times, against ${z.plain} without`);
+      }
       if (!r) failures.push(`${name}: no frames were timed`);
       else if (b && r.perMp > b.perMp * SLACK) failures.push(`${name} costs ${r.perMp} ms per megapixel a frame, against ${b.perMp} in the base`);
     }

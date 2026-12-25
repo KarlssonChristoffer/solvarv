@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07080f" />
+    <title>solvarv: a day over a lake</title>
+    <meta name="description" content="A web component that draws the sky over a lake at any place, date and time, with the real sun, moon and northern lights." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='none' stroke='%237d83ee' stroke-width='5'/%3E%3Ccircle cx='16' cy='15' r='5' fill='%23f5d391'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/demo/base.css" />
+    <link rel="stylesheet" href="/demo/day.css" />
+    <script type="module" src="/demo/day-start.ts"></script>
+  </head>
+  <body>
+    <solvarv-favicon></solvarv-favicon>
+    <main>
+      <div class="lake" id="lake">
+        <!--nav-->
+        <!-- day-start.ts puts the ready-made picture in it, as <img slot="still" alt="">. -->
+        <solvarv-day id="day"></solvarv-day>
+
+        <div class="lake-head" id="lake-head" data-folds>
+          <h1 class="line">
+            <button type="button" class="word" id="w-month" aria-label="Month" aria-expanded="false"></button>
+            <button type="button" class="word bare" id="w-day" aria-label="Day of the month" aria-expanded="false"></button>
+            <span class="year" id="w-year"></span>
+            <span class="day-steps">
+              <button type="button" id="s-back" aria-label="Previous day">‹</button>
+              <button type="button" id="s-on" aria-label="Next day">›</button>
+            </span>
+          </h1>
+          <p class="line where"><output id="w-time"></output> in <button type="button" class="word" id="w-place" aria-label="Place" aria-expanded="false"></button></p>
+          <p class="sun"><span id="sun"></span><span id="now-text" aria-live="polite"></span></p>
+          <p class="sun fold" id="moon-say"></p>
+          <p class="line lights fold">
+            <span id="lights-say" aria-live="polite"></span>
+            <span id="storm-say" hidden>Solar activity is set to <button type="button" class="word" id="w-storm" aria-expanded="false">as measured now</button>.</span>
+          </p>
+          <p class="note" id="lights-note" aria-live="polite"></p>
+          <div class="pop" id="pick" hidden></div>
+          <div class="pop cal" id="cal-pick" hidden></div>
+          <div class="pop finder" id="place-pick" hidden><div class="find"><input class="place" type="search" role="combobox" aria-label="Place" aria-autocomplete="list" aria-expanded="false" placeholder="Search a town or a place" autocomplete="off" spellcheck="false" enterkeyhint="search" /><ul role="listbox" aria-label="Places" hidden></ul></div></div>
+        </div>
+
+        <div class="sun-hold" id="sun-hold" aria-hidden="true"><i>‹</i><b></b><i>›</i><u></u><span id="sun-time"></span><em id="sun-hint">Hold the sun and pull to a side</em></div>
+
+        <div class="look" id="look" hidden>
+          <div class="look-view" id="look-view" tabindex="0" role="application" aria-label="Looking around. Arrow keys turn and look up and down, plus and minus zoom, Escape is done."></div>
+          <p class="look-name" id="look-name" aria-live="polite" hidden></p>
+          <div class="look-bar"><p id="look-way" aria-live="polite"></p><button type="button" id="look-done">Done</button></div>
+        </div>
+
+        <div class="lake-acts">
+          <button type="button" id="b-goto" aria-expanded="false" aria-controls="row">Go to</button>
+          <div class="row" id="row" role="group" aria-label="Go to">
+            <span aria-hidden="true">Go to</span>
+            <button type="button" data-to="now" aria-pressed="true">Now</button>
+            <button type="button" data-to="lights" id="go-lights" aria-pressed="false">Northern lights</button>
+            <button type="button" data-to="long" aria-pressed="false">Longest day</button>
+            <button type="button" data-to="short" aria-pressed="false">Shortest day</button>
+          </div>
+          <div class="row">
+            <button type="button" id="b-look">Look around</button>
+            <button type="button" id="b-day"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.4 8z" /></svg><span>Play<span class="roomy"> the day</span></span></button>
+            <button type="button" class="strong" data-get="day" data-title="A day over a lake" data-note="The sun is real, and so is where the northern lights stand in a storm of that strength. Their shapes, the clouds, the rain and the snow are made up, unless you write live: then today has the clouds, the rain, the wind and the storm that are there now.">Get code</button>
+          </div>
+        </div>
+      </div>
+    </main>
+    <!--tabbar-->
+  </body>
+</html>

@@ -1,5 +1,5 @@
 // The slider that moves a picture ahead in time, and the button that takes it back to now.
-import { duration } from "../src/index";
+import { duration } from "../src/sun";
 
 const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
 const still = matchMedia("(prefers-reduced-motion: reduce)");
