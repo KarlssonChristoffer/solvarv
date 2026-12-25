@@ -123,7 +123,6 @@ function show(now: Shown) {
   if (!chipPace(moving)) return;
   const far = document.querySelector("#chips solvarv-zone-chip")!, other = place.timeZone === FAR.zone ? PLACES[0]! : FAR;
   if (far.getAttribute("timezone") !== other.zone) for (const [k, v] of [["lat", other.lat], ["lon", other.lon], ["timezone", other.zone]] as const) far.setAttribute(k, String(v));
-  setTimeout(fit);
   const iso = new Date(ms).toISOString();
   for (const el of all("#chips [data-here]:not(solvarv-when), #chips solvarv-zone-chip, solvarv-favicon")) {
     if (held) el.setAttribute("time", iso);
@@ -149,7 +148,11 @@ export function start(follow: (show: (now: Shown) => void) => void) {
   month.adoptedStyleSheets = [...month.adoptedStyleSheets, low];
   follow(show);
   new ResizeObserver(() => { if (last) awake(last); }).observe($("awake"));
-  new ResizeObserver(fit).observe($("chips"));
+  // Each of them writes its words when it has its weather, also one that is hidden.
+  let asked = 0;
+  const later = () => { asked ||= requestAnimationFrame(() => { asked = 0; fit(); }); }, words = new MutationObserver(later);
+  for (const line of $("chips").children) words.observe(line.firstElementChild!.firstElementChild!.shadowRoot!, { childList: true, characterData: true, subtree: true });
+  new ResizeObserver(later).observe($("chips").parentElement!);
 
   // The clock: when it is in sight, and nothing has moved for a while. Making it holds up the page for a moment.
   let busy = performance.now();

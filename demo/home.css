@@ -35,6 +35,8 @@
 .bit:not(.chips) figcaption a:focus-visible::after { outline: 2px solid var(--ember); outline-offset: -2px; }
 :is(.lake, .lights, .round) figcaption { position: absolute; z-index: 1; left: calc(12 * var(--u)); bottom: calc(18 * var(--u)); text-shadow: 0 0 2px rgb(0 0 0 / .8), 0 1px 10px rgb(0 0 0 / .9); }
 :is(.lake, .lights, .round) figcaption a { color: #fff; }
+/* A shade at the foot of a picture, for the words on it. */
+:is(.lake, .lights, .round) .pic::after { content: ""; position: absolute; inset: 60% 0 0; background: linear-gradient(transparent, rgb(4 6 14 / .55)); }
 .live { --solvarv-surface: var(--space); }
 
 .band { display: grid; }
