@@ -89,7 +89,7 @@ export class Pacer {
 export type Part = { need?: boolean; idle?: boolean; passing?: boolean };
 /** What goes on, with times in ms. */
 export type Moment = {
-  /** If the first picture has been drawn, and if a still picture is fading away over it, under which it is hardly seen to stand still. */
+  /** If the first picture has been drawn, and if a still picture lies over it, so that nobody sees it stand still. */
   opened: boolean;
   covered: boolean;
   /** If building disturbs nothing: nothing on the page moves, or the browser builds on the side. */
@@ -111,9 +111,11 @@ export function nextPart(parts: readonly Part[], at: Moment): number {
   // Some frames are drawn between two of them, so that the picture goes on in small steps and does not stop.
   if (first >= 0) return at.free || at.covered || at.since >= 250 ? first : -1;
   const whole = parts.findIndex((p) => !p.idle && !p.passing), seen = whole >= 0 ? whole : parts.findIndex((p) => !p.idle);
+  // The still picture does not lie on for what nobody misses.
+  if (at.covered && whole < 0) return -1;
   // It can come a moment late, but not in the middle of a sunset, unless that goes on and on.
   if (seen >= 0) return at.free || at.covered || (at.since >= 250 && (at.rest >= 300 || at.lacked >= 3000)) ? seen : -1;
-  if (at.covered || !at.free && (at.since < 900 || at.rest < 1200)) return -1;
+  if (!at.free && (at.since < 900 || at.rest < 1200)) return -1;
   const needed = parts.findIndex((p) => p.need);
   return needed >= 0 ? needed : parts.length ? 0 : -1;
 }

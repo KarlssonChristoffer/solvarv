@@ -370,8 +370,9 @@ await new Promise((done) => {
     if (!first && drew) {
       drew.readPixels(0, 0, 1, 1, drew.RGBA, drew.UNSIGNED_BYTE, px);
       first = performance.now() - t0;
-      stepping = performance.now() + 2000;
     }
+    // What stands still under the still picture is not seen, so the dates go once that has left.
+    if (!stepping && first && (gone || !still)) stepping = a + 2000;
     if (phase === "load" && stepping && a > stepping) { phase = "steps"; stepping = a; }
     if (phase === "steps") {
       frames++;

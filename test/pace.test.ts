@@ -119,6 +119,7 @@ test("nothing extra is built in the middle of a sunset, unless it goes on and on
 test("the time under a still picture is for what is in sight only", () => {
   expect(nextPart([away, extra], moment({ covered: true, rest: 0, since: 0 }))).toBe(1);
   expect(nextPart([away], moment({ covered: true }))).toBe(-1);
+  expect(nextPart([bird], moment({ covered: true }))).toBe(-1);
 });
 test("where building disturbs nothing, nothing waits", () => {
   for (const part of [need, extra, bird, away, hidden]) expect(nextPart([part], moment({ free: true, rest: 0, since: 0 }))).toBe(0);

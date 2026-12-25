@@ -96,7 +96,7 @@ slot[name="still"][hidden] { display: none; }
 /** A component that is one picture of the sky at one minute of one day.
  *
  * @attr {boolean} calm - Stands still until it is touched.
- * @slot still - An `<img>` to show at once, over all of the picture. It fades away when the live picture has been drawn, and stays where that cannot be.
+ * @slot still - An `<img>` to show at once, over all of the picture. It fades away when the live picture has been drawn with all that is in sight, or at the first press after it has been drawn at all, and stays where that cannot be.
  * @csspart canvas - The WebGL picture.
  */
 export abstract class SolvarvPicture extends SolvarvElement {
@@ -116,7 +116,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
   #planned = false;
   #cover: HTMLSlotElement | null = null; // where the still picture lies, until it has gone
   #lifting = false;
-  #fading = false;
+  #touched = false; // if someone has done something on the page since it came
   /** When each scene under the picture was first drawn, for those that come after the first picture: they fade in. */
   readonly #came = new Map<string, number>();
   /** When something was last on its way, when a program was last being built, and since when a part in sight is missing. */
@@ -255,10 +255,12 @@ export abstract class SolvarvPicture extends SolvarvElement {
     this.#now = this.#lost = 0;
     this.#queue();
     this.#loop = new Loop(this, (now) => this.#frame(now), true);
+    if (this.#cover && !this.#touched) this.#listen(true);
     this.#tend();
   }
   override disconnectedCallback() {
     this.#loop?.end();
+    this.#listen(false);
     leave(this);
     cancelAnimationFrame(this.#tending);
     this.#tending = 0;
@@ -291,7 +293,8 @@ export abstract class SolvarvPicture extends SolvarvElement {
     // One that has just come is drawn, also where the picture stands still.
     if (opened && seen < this.#lacking) this.wake();
     this.#lacking = seen;
-    if (opened && covered && !this.#fading) return again();
+    // A pause in the middle of the fade would be seen, and one before it keeps whoever has pressed waiting.
+    if (opened && this.#cover && (this.#lifting || (this.#touched && covered && this.#loop?.seen))) return again();
     if (!seen) this.#lacks = 0;
     else this.#lacks ||= now;
     const rest = this.onShow ? now - this.#moved : Infinity;
@@ -330,20 +333,29 @@ export abstract class SolvarvPicture extends SolvarvElement {
     const over = this.#cover?.assignedElements()[0];
     return !!over && !(over instanceof HTMLImageElement && over.complete && !over.naturalWidth);
   }
-  /** Lets the still picture fade away, once what is drawn under it is there. */
+  /** Lets the still picture fade away, once what is drawn under it is there. It lies on until all that is in sight has been built, or what it
+   *  shows would go and come back, and every program would be a pause in a picture that moves. Whoever does something on the page gets the live one at once. */
   #lift(gl: GL) {
     const cover = this.#cover;
-    if (!cover || this.#lifting) return;
+    if (!cover || this.#lifting || (!this.#touched && this.#missing().some((p) => !p.idle && !p.passing && !this.#broken.has(p.scene)))) return;
     this.#lifting = true;
+    this.#listen(false);
     onceDrawn(gl, () => {
       cover.classList.add("gone");
-      this.#fading = true;
       setTimeout(() => {
         cover.hidden = true;
         this.#cover = null;
         this.#built = performance.now();
       }, still() ? 0 : 550);
     });
+  }
+  #touch = () => {
+    this.#touched = true;
+    this.#listen(false);
+    this.wake();
+  };
+  #listen(on: boolean) {
+    for (const type of ["pointerdown", "keydown"]) if (on) window.addEventListener(type, this.#touch, true); else window.removeEventListener(type, this.#touch, true);
   }
   #prepare({ gl, program }: Brush): boolean {
     if (this.#prepared === program) return true;
@@ -444,7 +456,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
     let comes = false;
     /** How much of a scene shows. */
     const shows = (scene: string, idle: boolean | undefined) => {
-      if (!this.#came.has(scene) || opens) this.#came.set(scene, opens || idle || quiet ? -Infinity : now);
+      if (!this.#came.has(scene) || opens) this.#came.set(scene, opens || idle || quiet || (this.#cover && !this.#lifting && this.#covered) ? -Infinity : now);
       const part = Math.min(1, (now - this.#came.get(scene)!) / 700 + 0.02);
       if (part < 1 && !idle) comes = true;
       return part * part * (3 - 2 * part);
