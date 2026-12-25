@@ -898,7 +898,7 @@ const LAST = `  vec2 on_ = (vAt - uFrame.xy) / (1.0 + uFrame.zw), v = on_ - 0.5;
 `;
 /** The light of the hour, which every part of the picture is drawn in. All of it that is the same over the whole picture is worked out once, by
  *  `lightOf`, and given to the programs: a, day, dark and lights in uHour, and veil in uVeil.x. */
-const LIGHT = `uniform vec3 uTop, uLow, uKey, uAmb, uLeaf; uniform vec4 uHour; uniform vec2 uVeil, uSun;
+const LIGHT = `uniform vec3 uHigh, uLow, uKey, uAmb, uLeaf; uniform vec4 uHour; uniform vec2 uVeil, uSun;
 void light() {
   struck = strikeNow();
   sun = uSun;
@@ -906,7 +906,7 @@ void light() {
   BASE = baseNow();
   cape = onScreen(CAPE) * uWide - asideOf(POINT_DEEP);
   a = uHour.x; day = uHour.y; dark = uHour.z; lights = uHour.w; veil = uVeil.x;
-  top = uTop; low = uLow; leaf = uLeaf;
+  top = uHigh; low = uLow; leaf = uLeaf;
   key = uKey * (1.0 - hidden);
   // In the shadow of a mountain the sun still shines on all the sky over it. The ground lies in that light: it comes from
   // everywhere, cool from overhead and warm from where the sun is, and nothing there is black.
@@ -1404,22 +1404,22 @@ export const BLAZE = WORLD + LIGHT + GUSTS + FIRE;
 export const INLET = WORLD + LIGHT + GUSTS + BANKED(GROUND_AT);
 /** What grows round the camp, with the camp and its fire in among it, as the picture reads it from `uGrove`. */
 export const GROVE = WORLD + LIGHT + GUSTS + SUNFALL + GROWN(GROUND_AT);
-const SKYLINE = `void main() {
-  // Under the horizon there is no sky.
-  if (vAt.y < SHORE - 0.03) { oColour = vec4(0.0, 0.0, 0.0, 1.0); return; }
+const BLACK = "vec4(0.0, 0.0, 0.0, 1.0)";
+/** A picture of the sky, made by `what`, with `none` under the horizon, where there is no sky. */
+const SKYLINE = (what: string, none: string) => `void main() {
+  if (vAt.y < SHORE - 0.03) { oColour = ${none}; return; }
   light();
-  oColour = vec4(HALF(vAt, 0.06), 1.0);
+  oColour = ${what};
 }
 `;
 /** The sky behind the clouds, as the clouds' program reads it from `uBack`. */
-export const BACK = WORLD + BEYOND + BEHIND + LIGHT + SKYLINE.replace("HALF", "behind");
-const CLOUDLINE = SKYLINE.replace("vec4(0.0, 0.0, 0.0, 1.0)", "vec4(0.0)").replace("vec4(HALF(vAt, 0.06), 1.0)", "heaps(vAt)");
+export const BACK = WORLD + BEYOND + BEHIND + LIGHT + SKYLINE("vec4(behind(vAt, 0.06), 1.0)", BLACK);
 /** The low clouds alone, their light and how much of the sky they cover, as the program of the sky reads them from `uHeap`. */
-export const HEAPS = WORLD + part(CLOUDS, "heap") + BEYOND + part(AHEAD, "heap") + LIGHT + CLOUDLINE;
+export const HEAPS = WORLD + part(CLOUDS, "heap") + BEYOND + part(AHEAD, "heap") + LIGHT + SKYLINE("heaps(vAt)", "vec4(0.0)");
 /** The thunderhead and its lightning alone, as the program of the sky reads them from `uStorm` on the days that have one. */
-export const STORM = WORLD + part(CLOUDS, "storm") + BEYOND + part(AHEAD, "storm") + LIGHT + CLOUDLINE;
+export const STORM = WORLD + part(CLOUDS, "storm") + BEYOND + part(AHEAD, "storm") + LIGHT + SKYLINE("heaps(vAt)", "vec4(0.0)");
 /** The whole sky with its clouds, as the far shores' program reads it from `uClear`. */
-export const HEAVENS = WORLD + part(CLOUDS, "sky") + BEYOND + part(AHEAD, "sky") + LIGHT + SKYLINE.replace("HALF", "sky");
+export const HEAVENS = WORLD + part(CLOUDS, "sky") + BEYOND + part(AHEAD, "sky") + LIGHT + SKYLINE("vec4(sky(vAt, 0.06), 1.0)", BLACK);
 /** The sky with the mountains before it, as `FAR` reads it from `uHills`, with how much they cover. High up, away from them, the sky is only copied. */
 export const HILLS = WORLD + BEYOND + part(SHORES, "peaks") + LIGHT + `void main() {
   if (vAt.y < SHORE - 0.06) { oColour = vec4(0.0); return; }

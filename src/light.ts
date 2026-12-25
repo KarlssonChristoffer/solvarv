@@ -8,7 +8,7 @@ export type Hour = {
   year: readonly number[]; air: readonly number[]; land: readonly number[]; oval: readonly number[]; fall: readonly number[]; deck: readonly number[];
 };
 /** The names of the values that `lightOf` gives, as the scenes have them: colours first and then numbers. */
-export type Lit = { uTop: Three; uLow: Three; uKey: Three; uAmb: Three; uLeaf: Three; uHour: [a: number, day: number, dark: number, lights: number]; uVeil: [veil: number, shadow: number] };
+export type Lit = { uHigh: Three; uLow: Three; uKey: Three; uAmb: Three; uLeaf: Three; uHour: [a: number, day: number, dark: number, lights: number]; uVeil: [veil: number, shadow: number] };
 type Three = [number, number, number];
 
 const step = (from: number, to: number, v: number) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
@@ -49,7 +49,7 @@ export function lightOf({ inks, up: a, moon, against, year, air, land, oval, fal
   key = times(key, 1 - 0.65 * veil);
   amb = mix(amb, plus(times(lead, 0.72), times(night, 0.07 * dark)), veil * 0.8);
   const leaf = mix(mix(mix([0.15, 0.27, 0.09], [0.34, 0.46, 0.12], year[3]!), [0.86, 0.4, 0.07], year[1]!), [0.22, 0.17, 0.15], year[2]!);
-  return { uTop: top, uLow: low, uKey: key, uAmb: amb, uLeaf: leaf, uHour: [a, day, dark, lights], uVeil: [veil, against * step(-3, 0.5, a) * (1 - step(12, 30, a)) * (1 - veil)] };
+  return { uHigh: top, uLow: low, uKey: key, uAmb: amb, uLeaf: leaf, uHour: [a, day, dark, lights], uVeil: [veil, against * step(-3, 0.5, a) * (1 - step(12, 30, a)) * (1 - veil)] };
 }
 /** How high in the picture the sun is drawn. The hills are low, and it is drawn larger than it is, so its upper edge would stand over them a
  *  while after the time that is given for its setting. The last degrees down it sinks a little faster, and is gone when it says. */

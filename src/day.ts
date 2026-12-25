@@ -1691,8 +1691,8 @@ export class SolvarvDay extends SolvarvPicture {
     // The light of the hour, and where the sun is drawn.
     const sunAcross = this.#across(bearing(way, sun, lat));
     gl.uniform2f(p.at("uSun"), sunAcross, sunHigh(high));
-    const { uTop, uLow, uKey, uAmb, uLeaf, uHour, uVeil } = lightOf({ inks: this.inks, up: high, moon: shines, against: shut.behind, year, air, land, oval, fall: this.#fall, deck: this.#deck });
-    for (const [name, value] of Object.entries({ uTop, uLow, uKey, uAmb, uLeaf })) gl.uniform3fv(p.at(name), value);
+    const { uHigh, uLow, uKey, uAmb, uLeaf, uHour, uVeil } = lightOf({ inks: this.inks, up: high, moon: shines, against: shut.behind, year, air, land, oval, fall: this.#fall, deck: this.#deck });
+    for (const [name, value] of Object.entries({ uHigh, uLow, uKey, uAmb, uLeaf })) gl.uniform3fv(p.at(name), value);
     gl.uniform4fv(p.at("uHour"), uHour);
     gl.uniform2fv(p.at("uVeil"), uVeil);
     gl.activeTexture(gl.TEXTURE0);
