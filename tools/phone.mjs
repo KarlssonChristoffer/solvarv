@@ -123,10 +123,17 @@ const USE = {
     "the day view does not fill the screen down to the bar": `
       const r = $("day").getBoundingClientRect();
       return r.top !== 0 || r.left !== 0 || r.width !== innerWidth || Math.abs(r.bottom - (innerHeight - bar())) > 1;`,
-    "the day steps are not one row within reach": `
-      // Low enough for a thumb and clear of the bar.
-      const [a, b] = ["s-back", "s-on"].map((id) => $(id).getBoundingClientRect());
-      return Math.abs(a.top - b.top) > 4 || a.top / innerHeight < .6 || a.bottom - (innerHeight - bar()) > 1;`,
+    "the day steps are not beside the date": `
+      const [a, b, d] = ["s-back", "s-on", "w-day"].map((id) => $(id).getBoundingClientRect());
+      return Math.abs(a.top - b.top) > 4 || a.width < 44 || a.height < 44 || Math.abs((a.top + a.bottom) - (d.top + d.bottom)) > 16 || b.right > innerWidth;`,
+    "the controls take more than one row of the picture": `
+      const all = [...document.querySelectorAll(".lake-acts button")].filter((b) => b.checkVisibility()).map((b) => b.getBoundingClientRect());
+      return all.length < 4 || Math.max(...all.map((r) => r.bottom)) - Math.min(...all.map((r) => r.top)) > 46 || all.some((r) => r.left < 0 || r.right > innerWidth);`,
+    "the places to go do not open over the row": `
+      $("b-goto").click(); await wait(200);
+      const all = [...document.querySelectorAll("#row [data-to]")], bad = all.some((b) => !b.checkVisibility() || b.getBoundingClientRect().top < 60);
+      $("b-goto").click(); await wait(100);
+      return bad || all.some((b) => b.checkVisibility());`,
     "the place search runs off the day view": `
       $("w-place").click(); await wait(400);
       return $("place-pick").getBoundingClientRect().right > $("lake").getBoundingClientRect().right - 4;`,

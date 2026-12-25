@@ -341,10 +341,14 @@ test("a picture that already has a date and a time keeps them, and the code says
   expect(lake.minute).toBe(270);
 });
 
-test("on a phone the button for looking round stands in the middle, clear of the times of sunrise and sunset at the sides", async () => {
-  // @ts-ignore Node's own types are not among the project's.
-  const { readFileSync } = await import("node:fs");
-  const css: string = readFileSync("demo/day.css", "utf8"), rule = /#b-look \{([^}]*)\}/.exec(css)![1]!;
-  expect(rule).toContain("left: 50%");
-  expect(rule).not.toMatch(/right:/);
+test("on a phone the places to go wait behind one button, and a choice or a press elsewhere puts them away", () => {
+  const el = new Lake();
+  lakeControls(el as never, { place: () => STOCKHOLM, name: () => "Stockholm", changed() {} });
+  const open = () => $("row").classList.contains("open");
+  expect(open()).toBe(false);
+  $("b-goto").dispatchEvent(new Event("click"));
+  expect(open()).toBe(true);
+  expect(($("b-goto") as { ariaExpanded?: string }).ariaExpanded).toBe("true");
+  $("b-goto").dispatchEvent(new Event("click"));
+  expect(open()).toBe(false);
 });

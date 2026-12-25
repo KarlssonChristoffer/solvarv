@@ -61,7 +61,7 @@
 .lake-acts button, .look-bar button { display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 36px; padding: 0 14px; border-radius: 18px; font-size: 14px; color: #f3f2f8; background: rgb(16 17 29 / .72); pointer-events: auto; }
 .lake-acts button:hover, .look-bar button:hover { background: rgb(16 17 29 / .9); }
 .lake-acts button[aria-pressed="true"], .lake-acts .strong, .lake-acts .strong:hover { background: #f3f2f8; color: #07080f; }
-.lake-acts button[hidden] { display: none; }
+.lake-acts button[hidden], #b-goto { display: none; }
 .lake-acts svg { width: 11px; height: 11px; fill: currentColor; }
 
 /* The sun is what is held to change the time of day, so the picture's own time by it is left out. */
@@ -102,17 +102,16 @@
 .look-name { position: absolute; margin: 0; white-space: nowrap; font-size: 15px; line-height: 18px; font-weight: 600; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .lake-head, .lake-acts, .lake .site, .lake.looking :is(.lake-head, .lake-acts, .site) { transition: none; } }
 
-/* On a phone: the day over the lake. The place and the date stand small at the top left with "Get code"
-   across from them, the picture is free, and two rows under the thumb go to a time and step the days.
-   The headline and the rows lie over the whole picture, so each thing can be put where it belongs. */
+/* On a phone: the day over the lake. The place and the date stand small at the top left the picture is
+   free, and one slim row under the thumb has the rest. */
 @media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
-  /* What the rows keep from the sides, and from the foot. A wide upright screen keeps them together in the middle. */
+  /* What the row keeps from the sides, and from the foot. A wide upright screen keeps it together in the middle. */
   .lake { --side: max(10px, (100% - 520px) / 2); --foot: 10px; }
 
   .lake-head, .lake-acts { inset: 0; max-width: none; }
   .lake-head { z-index: 3; padding: var(--nav) var(--edge) 0; }
   .lake .site { z-index: 4; }
-  .lake-head h1 { gap: 0 8px; padding-right: 112px; font-size: 24px; letter-spacing: -0.03em; }
+  .lake-head h1 { gap: 0 6px; font-size: 24px; letter-spacing: -0.03em; }
   .lake-head .word { min-height: 44px; }
   .lake-head .where { margin-top: 0; font-size: 17px; }
   .lake-head .where .word { padding: 0; margin: 0; }
@@ -122,32 +121,35 @@
   .lake-head .lights { margin-top: 6px; }
   .lake-head .lights.news { display: block; }
   .lake-head .fold-toggle { padding: 0; color: #fff; font-size: 14px; pointer-events: auto; }
-  /* What just happened is said right above the rows, where the thumb asked for it. */
-  .lake-head .note { position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--foot) + 154px); max-width: none; padding: 10px 14px; border-radius: 16px; background: #10111d; font-size: 14px; }
+  /* What just happened is said right above the row, where the thumb asked for it. */
+  .lake-head .note { position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--foot) + 54px); max-width: none; padding: 10px 14px; border-radius: 16px; background: #10111d; font-size: 14px; }
 
-  /* The days: back, play and on, a third of the row each. The arrows are the headline's, the play button is below. */
-  .day-steps { position: absolute; left: var(--side); right: var(--side); bottom: var(--foot); display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
-  .day-steps button { display: flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: 44px; padding: 0 0 3px; border-radius: 22px; font: 500 14px/1 "Familjen Grotesk Variable", sans-serif; }
-  .day-steps button:first-child { grid-column: 1; font-size: 20px; }
-  .day-steps button:last-child { grid-column: 3; font-size: 20px; }
-  .day-steps button:first-child::after { content: "Previous"; position: relative; top: 1.5px; font-size: 14px; }
-  .day-steps button:last-child::before { content: "Next"; position: relative; top: 1.5px; font-size: 14px; }
+  /* The day before and the day after stand by the date, with the circle smaller than what takes the press. */
+  .day-steps { gap: 0; margin-left: 0; }
+  .day-steps button { width: 44px; height: 44px; border: 5px solid transparent; background-clip: padding-box; font-size: 19px; }
 
-  .lake-acts { display: block; }
-  .lake-acts .row { position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--foot) + 50px); flex-wrap: nowrap; }
-  .lake-acts .row > span { display: none; }
+  /* One slim row at the foot: the places to go behind one button, and across from it what plays, looks round and gives the code. */
+  .lake-acts { top: auto; bottom: var(--foot); padding: 0 var(--side); flex-wrap: nowrap; }
+  .lake-acts button, .look-bar button { justify-content: center; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 14px; white-space: nowrap; }
   .look-bar { left: var(--side); right: var(--side); bottom: var(--foot); }
-  .lake-acts button, .look-bar button { justify-content: center; height: 44px; padding: 0 6px; border-radius: 22px; font-size: 14px; }
-  .lake-acts .row [data-to] { flex: 1 1 auto; }
-  .lake-acts .cap { text-transform: capitalize; }
-  .lake-acts .row:last-child { position: static; }
-  #b-day { position: absolute; bottom: var(--foot); left: calc(var(--side) + (100% - 2 * var(--side) - 12px) / 3 + 6px); width: calc((100% - 2 * var(--side) - 12px) / 3); }
-  /* Over the row of places, in the middle: the times of sunrise and sunset stand at the sides. */
-  #b-look { position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--foot) + 100px); padding: 0 16px; }
+  #b-goto { display: inline-flex; }
+  #b-goto::after { content: ""; width: 6px; height: 6px; margin: 4px 0 0 2px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; rotate: 45deg; }
+  #b-goto[aria-expanded="true"]::after { rotate: -135deg; margin-top: -4px; }
+  #row { position: absolute; left: var(--side); bottom: 52px; display: none; min-width: 190px; padding: 6px; border-radius: 20px; background: #10111d; box-shadow: 0 18px 50px rgb(0 0 0 / .4); pointer-events: auto; }
+  #row.open { display: grid; gap: 2px; }
+  #row > span { display: none; }
+  #row button { justify-content: flex-start; border-radius: 14px; font-size: 16px; }
+  #row button:not([aria-pressed="true"]) { background: none; }
+  .lake-acts .row { flex-wrap: nowrap; }
+  #b-day, .lake-acts [data-get] { width: 44px; padding: 0; }
+  #b-day span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #b-day svg { width: 15px; height: 15px; }
+  .lake-acts [data-get] { font-size: 0; }
+  .lake-acts [data-get]::before { content: "</>" / ""; font-size: 14px; letter-spacing: -0.02em; }
   .look-bar button { padding: 0 22px; }
   .lake-acts [data-get] { position: absolute; top: calc(var(--nav) + 2px); right: var(--edge); padding: 0 16px; }
 
-  /* A word's choices come up from the foot of the picture, over the rows. The search for a place stays under
+  /* A word's choices come up from the foot of the picture, over the row. The search for a place stays under
      its word, where the keyboard does not cover it. */
   .pop:not(.finder) { left: var(--side); right: var(--side); bottom: var(--foot); width: auto; margin: 0; background: #10111d; transition: translate .22s ease-out, opacity .22s; }
   .pop.finder { max-width: calc(100% - 2 * var(--edge)); }

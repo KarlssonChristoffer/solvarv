@@ -66,7 +66,7 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   const lightsName = () => (o.place().lat < 0 ? "southern lights" : "northern lights");
   const Lights = () => lightsName()[0]!.toUpperCase() + lightsName().slice(1);
   /** The name on the button, of which a phone shows the last word only. */
-  const sayGoLights = () => ($("go-lights").querySelector(".roomy")!.textContent = o.place().lat < 0 ? "Southern " : "Northern ");
+  const sayGoLights = () => ($("go-lights").textContent = Lights());
 
   // A picture that already has a date or a time keeps it.
   let day: DayNumber = el.hasAttribute("date") ? parseDay(el.date) : today().day;
@@ -694,7 +694,26 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   row.addEventListener("click", (e) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>("[data-to]")?.dataset.to;
-    if (id) go(id);
+    if (!id) return;
+    unfold(false);
+    go(id);
+  });
+  // On a phone the places wait behind one button, so that they do not lie over the picture.
+  const goto = $("b-goto");
+  function unfold(on: boolean, back = false) {
+    goto.ariaExpanded = String(on);
+    row.classList.toggle("open", on);
+    if (back) goto.focus();
+  }
+  goto.addEventListener("click", () => {
+    closePick();
+    unfold(goto.ariaExpanded !== "true");
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!(e.target as Element | null)?.closest?.("#row, #b-goto")) unfold(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && goto.ariaExpanded === "true") unfold(false, true);
   });
   el.addEventListener("solvarv-time", () => {
     pressed();
