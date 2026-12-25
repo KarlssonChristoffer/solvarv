@@ -386,9 +386,10 @@ vec4 brink(vec2 at) {
 vec4 brink(vec2 at) {
   vec4 c = vec4(0.0), pads = vec4(0.0);
   look(at);
-  march();
   float m = way_.y;
   vec4 rock_ = textureLod(uStone, HERE(at), 0.0);
+  // Where that picture has none of the rock there is none to look for again.
+  if (rock_.a != 0.5) march();
   // Until that picture is there one sees no rock.
   if (rock_.a == 0.0) edge_ = 0.0;
   if (m < -0.02) {

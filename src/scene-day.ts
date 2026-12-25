@@ -1501,8 +1501,9 @@ export const FROZEN = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") +
   oColour = vAt.y > SHORE ? flock(vAt) : frost(vAt);
 }
 `;
-/** The animals in the trees alone, as the picture reads them from `uWild`, while any are in sight: the squirrels and the birds, and over them the insects. */
-export const WILD = WORLD + LIGHT + GUSTS + FLOOR + part(WILDLIFE, "birds");
+/** The animals in the trees alone, as the picture reads them from `uWild`, while any are in sight: the owls and the squirrels, over them the other birds, and last the insects. */
+export const WILD = WORLD + LIGHT + GUSTS + FLOOR + part(WILDLIFE, "ground");
+export const SONGS = WORLD + LIGHT + GUSTS + FLOOR + part(WILDLIFE, "birds");
 export const BUGS = WORLD + LIGHT + GUSTS + FLOOR + part(WILDLIFE, "insects");
 /** The sun's light in the air and in the eye, laid over the finished picture that it reads from `uScene`, by day. */
 export const SUNNY = WORLD + LIGHT + SUNLIGHT + `void main() {

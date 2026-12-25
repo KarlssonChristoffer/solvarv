@@ -18,7 +18,7 @@ import { airAt, airOf, between, dice, swims, swum, type Air } from "./air.js";
 import { GOOSE, SWIFT, birdsAt } from "./birds.js";
 import { CYGNET, DIVER, FOX, SWAN, foxAt, swimmersAt } from "./swimmers.js";
 import { SWIMS } from "./scene-swim.js";
-import { BACK, BANK, BLAZE, BUGS, CAMP, FALLING, FAR, FLOCK, FROZEN, GROUND, GROVE, HEAPS, HEAVENS, HILLS, HOMEFRONT, HOMELAND, HOMEWOOD, INLET, LAKE, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, PINED, SKERRIES, STONE, STORM, SUNNY, TUFTS, WILD, WOOD } from "./scene-day.js";
+import { BACK, BANK, BLAZE, BUGS, CAMP, FALLING, FAR, FLOCK, FROZEN, GROUND, GROVE, HEAPS, HEAVENS, HILLS, HOMEFRONT, HOMELAND, HOMEWOOD, INLET, LAKE, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, PINED, SKERRIES, SONGS, STONE, STORM, SUNNY, TUFTS, WILD, WOOD } from "./scene-day.js";
 import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { FEN_AT, FEN_REACH, NEST, SNAG, STAND } from "./scene-fen.js";
 import { BRINK_AT, BRINK_REACH, EYE, F as FLAT, PINE } from "./scene-brink.js";
@@ -175,13 +175,18 @@ const OSPREY = (() => {
 export class SolvarvDay extends SolvarvPicture {
   static override observedAttributes = [...SolvarvPicture.observedAttributes, "date", "time", "now", "ceiling", "live", "kp"];
   protected readonly scene = LANDSCAPE;
-  /** The sky is three pictures of its own under this one, the far shores in the last, the near point a fourth, the headland to the north two more (its ground and forest, and its pines and grass in front), the camp there and what grows round it two, the northern lights one on the nights that have them, and the birds one more while any are in sight, the animals in the trees another, and the islets to the south one. */
+  /** Each is a small program, or a few that draw in front of one another in the same picture, as the graphics card takes far longer to build one large
+   *  one. The sky is six pictures, each with what stands nearer than the one before it: the sky itself, the low clouds, a thunderhead on the
+   *  days that have one, all of them together, the mountains, and the far shore with its trees worked out just before it. Then comes what stands
+   *  nearer: the point, the shore to the west with its rock on its own, the headland to the north, the camp there and what grows round it, the birds and the
+   *  animals while any are in sight, the islets and the marsh. The last is the lake, with all that it mirrors. */
   protected override under(): ReturnType<SolvarvPicture["under"]> {
     // The storm drawn, which is on its way to the one asked for, decides, so the lights fade and do not go out at once.
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
     const { needs } = auroraAt(this.lat, this.lon, kp);
     const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
     const away = Math.abs(this.#across(0) - 0.5) > 0.55 + (HOME_REACH * ROUND) / this.#aspect();
+    const offWest = Math.abs(this.#across(BRINK_AT) - 0.5) > 0.55 + (BRINK_REACH * ROUND) / this.#aspect();
     return [
       // Made ready by day already, or the picture would stand still for it in the middle of the sunset.
       { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night, glass: true },
@@ -197,8 +202,8 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uNear", scene: NEAR, more: [BANK], need: true, glass: true },
       // The shore at one's feet to the west-south-west comes a moment after the first picture. The headland reads it, so as not to
       // lay its own shallows and stones over the rock there.
-      { as: "uStone", scene: STONE, idle: Math.abs(this.#across(BRINK_AT) - 0.5) > 0.55 + (BRINK_REACH * ROUND) / this.#aspect() },
-      { as: "uBrink", scene: LEDGE, more: [PINED], idle: Math.abs(this.#across(BRINK_AT) - 0.5) > 0.55 + (BRINK_REACH * ROUND) / this.#aspect() },
+      { as: "uStone", scene: STONE, idle: offWest },
+      { as: "uBrink", scene: LEDGE, more: [PINED], idle: offWest },
       // The headland is to the north, and is not drawn while one looks away from it. The first picture waits for it only when it is in sight.
       { as: "uFloor", scene: GROUND, need: !away, idle: away, glass: true },
       { as: "uHome", scene: HOMELAND, need: !away, idle: away, glass: true },
@@ -211,7 +216,7 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uInlet", scene: INLET, idle: away },
       { as: "uGrove", scene: GROVE, idle: away },
       { as: "uFowl", scene: this.#iced ? (this.#rush > 0.02 && !this.#stocked ? null : FROZEN) : this.#birds + this.#swims ? FLOCK : null, glass: true },
-      { as: "uWild", scene: this.#wilds ? WILD : null, more: [BUGS] },
+      { as: "uWild", scene: this.#wilds ? WILD : null, more: [SONGS, BUGS] },
       // The islets to the south come a moment after the first picture, and are not drawn while one looks away from them.
       { as: "uIsles", scene: SKERRIES, idle: Math.abs(this.#across(ISLES_AT) - 0.5) > 0.55 + (ISLES_REACH * ROUND) / this.#aspect() },
       // And the marsh to the east.
