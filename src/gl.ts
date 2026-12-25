@@ -293,7 +293,11 @@ function lay(gl: GL) {
   gl.activeTexture(gl.TEXTURE0);
 }
 
-/** `hurried`: it is to be ready soon rather than drawn with as fast as can be. */
+/** If the wait for a program is worth shortening at the price of drawing a little slower: only where the page waits for each one, and only Windows
+ *  has the compiler that `strict` helps. */
+const hurries = () => serial && /Windows/.test(globalThis.navigator?.userAgent ?? "");
+
+/** `hurried`: it is to be ready soon rather than drawn with as fast as can be, where that makes a difference. */
 export function program(gl: GL, vertex: string, fragment: string, hurried = false): Program {
   // A lost context makes nothing. The picture is built again when it comes back.
   if (gl.isContextLost()) return { use() {}, at: () => null, ready: () => true, before: [] };
@@ -304,7 +308,7 @@ export function program(gl: GL, vertex: string, fragment: string, hurried = fals
   // it was given, and that would undo preparing the programs on the side, for every picture on the page.
   const shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([kind, source]) => {
     const shader = gl.createShader(kind)!;
-    gl.shaderSource(shader, `#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n${looped(hurried && kind === gl.FRAGMENT_SHADER ? strict(source) : source)}`);
+    gl.shaderSource(shader, `#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n${looped(hurried && hurries() && kind === gl.FRAGMENT_SHADER ? strict(source) : source)}`);
     gl.compileShader(shader);
     gl.attachShader(p, shader);
     return shader;
@@ -462,7 +466,7 @@ const frame = { now: 0, goal: FULL };
 
 /** Runs a drawing every frame while it is on screen, and only as long as the drawing asks for more.
  *  A drawing that answers "slow" has nothing in a hurry and gets about 30 frames a second, until
- *  something calls `wake`. While the graphics are lost it waits, or draws `anyway`. */
+ *  something calls `wake`. One that answers "unseen" is called as seldom, and has not touched its canvas. While the graphics are lost it waits, or draws `anyway`. */
 export class Loop {
   #frame = 0;
   #seen = false;
@@ -472,9 +476,9 @@ export class Loop {
   #anyway: boolean;
   #target: Element;
   #watch: IntersectionObserver;
-  #draw: (now: number) => boolean | "slow";
+  #draw: (now: number) => boolean | "slow" | "unseen";
 
-  constructor(target: Element, draw: (now: number) => boolean | "slow", anyway = false) {
+  constructor(target: Element, draw: (now: number) => boolean | "slow" | "unseen", anyway = false) {
     this.#anyway = anyway;
     this.#draw = draw;
     this.#target = target;
@@ -505,9 +509,11 @@ export class Loop {
       this.#last = now;
       Object.assign(frame, { now, goal: this.#slow ? REST : FULL });
       const more = this.#draw(now);
-      drew();
-      unveil(this.#target);
-      this.#slow = more === "slow";
+      if (more !== "unseen") {
+        drew();
+        unveil(this.#target);
+      }
+      this.#slow = more === "slow" || more === "unseen";
       if (more && this.#seen) movers.set(this.#target, !this.#slow);
       else movers.delete(this.#target);
       if (more) this.#next();

@@ -4,6 +4,8 @@
  *  shadow away from it. The second has the undergrowth, the flames, the sparks and the smoke, and puts
  *  the first in among them. Both need WORLD, LIGHT and GUSTS from the day's scene before them. */
 
+import { part } from "./parts.js";
+
 /** Where things are, for both programs. Places are in metres: across, up, and away from the eye. */
 const PLACES = `const vec3 FIRE = vec3(HEARTH_X * 1.7, 0.0, 1.73) / HEARTH_DEEP, PINE_A = vec3(CAMP_X * 1.7, 0.0, 1.73) / CAMP_DEEP, PINE_B = vec3((CAMP_X + CAMP_SPAN) * 1.7, 0.0, 1.73) / CAMP_DEEP;
 // How strong the fire's light is that far from it, in metres.
@@ -13,11 +15,14 @@ float reach(float d) { return 4.4 / (1.0 + d * d / 4.6); }
 vec3 soft(vec3 c) { return 1.0 - exp(-c * 1.15); }
 `;
 
-/** The camp: a ring of stones with a fire in it, a log to sit on, a chair, a kettle, a boulder, and between
+/** The camp, drawn by two programs, as one took over a second to build. `LIT` has the light that the fire throws on the ground and the trees, and
+ *  `CAMP` the things themselves, laid over it. Both look along the way to the fire for what throws a shadow.
+ *
+ *  It is a ring of stones with a fire in it, a log to sit on, a chair, a kettle, a boulder, and between
  *  the two pines a hammock: olive cloth gathered at both ends, a black net over it that hangs from a
  *  line, and a rain fly over both, with a corner on each side pulled out to a peg. Light and cover, but where nothing of the
  *  camp is it has the light that the fire throws there, with no cover, to be laid on what is there. */
-export const CAMP = `${PLACES}
+const THERE = `${PLACES}
 mat2 turned(float r) { float s = sin(r), c = cos(r); return mat2(c, -s, s, c); }
 float seg(vec3 p, vec3 a, vec3 b) { vec3 d = b - a, q = p - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
 float slab(vec3 p, vec3 b) { vec3 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0); }
@@ -185,12 +190,14 @@ void main() {
   // The flame leans and jumps, and so does where its light comes from: the shadows are never still.
   vec3 lamp = FIRE + vec3(0.14 * (noise(vec2(steadily(420.0), 5.0)) - 0.5) + 0.12 * uFall.w * uFall.z, 0.56 + 0.12 * (noise(vec2(steadily(530.0), 9.0)) - 0.5), 0.1 * (noise(vec2(steadily(360.0), 14.0)) - 0.5));
 
+  vec3 at;
+  //<things
   // How far along the way there is something of the camp, and what it comes nearest to on the way.
   float s = 11.6 / way.z, end = 18.9 / way.z, near_ = 9.0, sNear = 0.0, kind = 0.0;
   if (way.y < 0.0) end = min(end, eye.y / -way.y);
   // What it only just goes past covers a part of the pixel.
   float cover = 0.0;
-  vec3 at, slope_ = vec3(0.0);
+  vec3 slope_ = vec3(0.0);
   // Once that is found, which way its surface faces is asked for by four places close round it. The same loop does both: camp() is long, and is
   // written out anew for each place in the program that asks for it.
   int tap = -1;
@@ -213,15 +220,18 @@ void main() {
     tap = 0;
   }
   bool thing = cover > 0.02;
+  //things>
 
   // What the fire's light falls on: something of the camp, the ground, or the trees round it.
   // What each is in itself, from how it looks in the light of the hour, whatever colour that has.
   vec3 hues = amb + key * 0.3; hues = mix(vec3(dot(hues, vec3(0.33))), hues, 0.85) + 0.012;
   vec3 n = vec3(0.0, 1.0, 0.0), stuff = vec3(0.0), glow = vec3(0.0);
   float wrap = 0.12, sheen = 0.0, onTree = 0.0, rim = 0.0, through = 0.0;
-  if (thing) {
-    n = normalize(slope_);
-  } else if (vAt.y < SHORE - 0.004 && fore_.a < 0.5) {
+  //<things
+  if (thing) n = normalize(slope_);
+  else
+  //things>
+  if (vAt.y < SHORE - 0.004 && fore_.a < 0.5) {
     if (home_.a < 0.02) return;
     at = eye + way * (eye.y / -way.y);
   } else {
@@ -234,9 +244,13 @@ void main() {
   float far_ = length(toLamp);
   toLamp /= far_;
   // Where next to none of its light comes there is no more to find out, and that is most of the picture.
-  float strong = flame.r * reach(far_), seen = thing ? 1.0 : smoothstep(0.06, 0.13, strong) * smoothstep(-0.35, 0.1, X) * smoothstep(1.25, 0.95, X);
+  float strong = flame.r * reach(far_), seen = smoothstep(0.06, 0.13, strong) * smoothstep(-0.35, 0.1, X) * smoothstep(1.25, 0.95, X);
+  //<things
+  if (thing) seen = 1.0;
+  //things>
   if (seen < 0.004) return;
   float rough = noise(at.xz * 9.0), rougher = noise(at.xz * 26.0 + 5.0);
+  //<things
   if (thing) {
     float grain = 0.5, coarse = noise(at.xy * vec2(9.0, 8.0) + at.z * 7.0);
     if (kind < 1.5) {
@@ -334,7 +348,10 @@ void main() {
     if (kind > 8.5 && kind < 9.5) lies = uYear.x * step(0.0, n.y) * (1.0 - smoothstep(0.2, 0.5, abs(at.z - PINE_A.z) + 0.3 * coarse));
     stuff = mix(stuff, vec3(0.88, 0.9, 0.94), lies);
     glow *= 1.0 - lies * 0.8;
-  } else if (onTree < 0.5) {
+  }
+  //things>
+  //<light
+  if (onTree < 0.5) {
     // The fire's light rakes over the ground and finds every bump in it.
     float bumps = 1.0 - smoothstep(0.02, 0.09, px * at.z), h2 = noise(at.xz * 9.0 + toLamp.xz * 0.22);
     wrap = 0.3;
@@ -350,12 +367,17 @@ void main() {
     stuff = mix(stuff, vec3(0.05, 0.045, 0.045), 1.0 - smoothstep(0.45, 0.62, by));
     glow = vec3(1.0, 0.24, 0.03) * (1.0 - smoothstep(0.2, 0.5, length(at.xz - FIRE.xz))) * (0.25 + 1.5 * smoothstep(0.4, 0.75, noise(at.xz * 24.0 + steadily(20.0)))) * (1.0 - 0.45 * day);
   }
+  //light>
 
   // The way from there to the fire: what stands in it throws a shadow, soft since a flame is wide.
   float open_ = 1.0, close_ = 1.0, t = 0.03;
   gone = 9.0;
   // It is only looked for where the light is strong enough for one to be seen, and not up in the trees.
-  if (strong > (onTree > 0.5 ? 9.0 : 0.2)) for (int i = 0; i < 18; i++) {
+  bool falls = strong > (onTree > 0.5 ? 9.0 : 0.2);
+  //<things
+  falls = falls && thing;
+  //things>
+  if (falls) for (int i = 0; i < 18; i++) {
     vec3 q = at + n * 0.03 + toLamp * t;
     fine = 0.012;
     float d = camp(q).x;
@@ -372,8 +394,11 @@ void main() {
   open_ = mix(1.0, open_, smoothstep(0.2, 0.4, strong));
 
   float facing = clamp((dot(n, toLamp) + wrap) / (1.0 + wrap), 0.0, 1.0);
+  //<things
   if (thing) facing = 0.05 + 0.95 * mix(facing, band(facing, 3.0), 0.25);
+  //things>
   vec4 c = vec4(0.0);
+  //<things
   if (thing) {
     float side = 0.5 + 0.5 * n.y, sunny = max(dot(n, normalize(vec3(sideOf((sun.x - vAt.x) * uWide), max(sin(radians(a)), 0.0), 0.7))), 0.0);
     vec3 eyeward = normalize(eye - at), shine = pow(max(dot(reflect(-toLamp, n), eyeward), 0.0), 18.0) * sheen * flame;
@@ -386,7 +411,10 @@ void main() {
     // The sky shines a little in what is polished.
     ink += min(sheen, 1.0) * 0.25 * low * pow(1.0 - max(dot(n, eyeward), 0.0), 3.0);
     c = vec4(ink * cover, cover);
-  } else if (onTree < 0.5) {
+  }
+  //things>
+  //<light
+  if (onTree < 0.5) {
     // Only its light, to lay on the ground that is drawn there, and the dark close by what stands on it.
     float shade_ = 0.55 * (1.0 - close_) * smoothstep(2.4, 1.9, length(vec2(at.x - clamp(at.x, FIRE.x - 3.4, FIRE.x + 2.5), (at.z - FIRE.z - 1.0) * 0.6)));
     float pool = reach(far_) * 0.55;
@@ -415,6 +443,10 @@ void main() {
     float deepIn = mix(0.7 * fore_.a, 1.0, isStem);
     c.rgb = soft(own * flame * takes * deepIn * reach(max(far_ - 0.8 * (1.0 - isStem), 1.0)) * (0.25 + 0.75 * open_) * 3.4);
   }
+  // Far out to the sides, where this is no longer worked out, no light is left.
+  c *= seen;
+  //light>
+  //<things
   // The net hangs from its line down to the edge of the hammock, and one sees through it. The fly is in front of its top.
   float s2 = PINE_A.z / way.z;
   if (!thing || sNear > s2 - 0.02) {
@@ -434,10 +466,12 @@ void main() {
     c = mix(c, vec4(net, 1.0), thick * on);
     cover = max(cover, on);
   }
-  // Far out to the sides, where this is no longer worked out, no light is left.
-  oColour = c * mix(seen, 1.0, cover);
+  c *= mix(seen, 1.0, cover);
+  //things>
+  oColour = c;
 }
 `;
+export const LIT = part(THERE, "light"), CAMP = part(THERE, "things");
 
 /** The shore of the inlet by the camp, for `GROVE` to read and grow its plants over. Apart from them, or it would be one program that takes long to build. */
 export const INLET = (ground: string) => `${PLACES}${ground}
