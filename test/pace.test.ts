@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { FULL, Pacer, REST, START, STEPS, judge, nextPart, waitsFor, type Moment } from "../src/pace";
+import day from "../src/day.ts?raw";
 
 type Device = {
   /** Time between two pictures of the screen. */
@@ -124,4 +125,8 @@ test("the time under a still picture is for what is in sight only", () => {
 });
 test("where building disturbs nothing, nothing waits", () => {
   for (const part of [need, extra, bird, away, hidden]) expect(nextPart([part], moment({ free: true, rest: 0, since: 0 }))).toBe(0);
+});
+test("northern lights that cannot be seen from there hold nothing up", () => {
+  expect(day).toMatch(/LIGHTS : null, idle: !night, passing: !seen/);
+  expect(day).toMatch(/const seen = kp >= needs && /);
 });

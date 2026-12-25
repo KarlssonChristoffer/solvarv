@@ -52,7 +52,7 @@ each drawing would hold up the next program. Whoever presses gets the live pictu
 done, once the first picture has been drawn. What comes later fades in.
 
 In Firefox on Windows the programs get a check (`strict` in `src/gl.ts`) that makes Direct3D build them about a fifth faster and
-rounds numbers another way. Where things drawn by chance would be seen to change, the program is listed in `STEADY` in
+rounds numbers another way. The graphics card then takes 8 to 20 % longer for a frame. Where things drawn by chance would be seen to change, the program is listed in `STEADY` in
 `src/day.ts` and does not get it.
 
 What does not help, tried on 25 December 2026: handing over many programs at once (Firefox builds them in a row, and between

@@ -193,6 +193,8 @@ export class SolvarvDay extends SolvarvPicture {
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
     const { needs } = auroraAt(this.lat, this.lon, kp);
     const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
+    // Too weak to be seen from here, or in a sky that is still light, they are no more than a hint at the horizon: the still picture does not lie on for that.
+    const seen = kp >= needs && (Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -8);
     const wide = this.#aspect(), point = this.#across(CAPE) * wide, k = Math.min(1.2, Math.max(0.8, wide * 0.55));
     // What lies outside of the picture is not drawn. The first picture does not wait for what has no more than a sliver at the edge, up to 3 %
     // of the width.
@@ -204,7 +206,7 @@ export class SolvarvDay extends SolvarvPicture {
     const round = (at: number, reach: number) => sight(at - reach, at + reach), camp = sight(...CAMPS);
     return [
       // Made ready by day already, or the picture would stand still for it in the middle of the sunset.
-      { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night, glass: true },
+      { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night, passing: !seen, glass: true },
       { as: "uBack", scene: BACK, need: true, glass: true },
       // The low clouds, which a clear day does not have: its first picture does not wait for them.
       { as: "uHeap", scene: HEAPS, need: this.#deck[0]! > 0.03, idle: !(this.#deck[0]! > 0.03), glass: true },
