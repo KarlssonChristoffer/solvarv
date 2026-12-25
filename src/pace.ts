@@ -107,8 +107,6 @@ export const waitsFor = (part: Part) => !!part.need && !part.idle && !part.passi
 /** Which of the missing parts to build now, or -1 for none yet. */
 export function nextPart(parts: readonly Part[], at: Moment): number {
   if (!at.opened) return parts.findIndex(waitsFor);
-  // Under a still picture there is a moment between two of them, for whoever presses to get the live one.
-  if (at.covered && !at.free && at.since < 100) return -1;
   const first = parts.findIndex(waitsFor);
   // Some frames are drawn between two of them, so that the picture goes on in small steps and does not stop.
   if (first >= 0) return at.free || at.covered || at.since >= 250 ? first : -1;

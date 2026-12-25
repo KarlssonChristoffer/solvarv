@@ -1,7 +1,7 @@
 import { FRAME } from "./frame.js";
 import { INKS, NOISE, SKY, SUN, SWING } from "./gl.js";
 import { CURTAINS } from "./lights.js";
-import { CAMP as CAMPED, GROVE as GROWN, INLET as BANKED } from "./scene-camp.js";
+import { CAMP as CAMPED, GROVE as GROWN, INLET as BANKED, LIT as FIRELIT } from "./scene-camp.js";
 import { FIRE } from "./scene-fire.js";
 import { CLOUDS } from "./scene-clouds.js";
 import { FALL, FLAKES } from "./scene-fall.js";
@@ -1395,8 +1395,9 @@ export const HOMELAND = WORLD + LIGHT + GUSTS + part(HOME, "trees") + HOME_MAIN;
  *  over them `HOMEFRONT`, the pines and the grass at one's feet. */
 export const HOMEWOOD = WORLD + LIGHT + GUSTS + part(HOME, "wood") + HOME_MAIN;
 export const HOMEFRONT = WORLD + LIGHT + GUSTS + part(HOME, "front") + HOME_MAIN;
-/** The camp on the headland, and the light its fire throws on what is round it, for `GROVE` to read
+/** The light the camp's fire throws on what is round it, and the camp on the headland, for `GROVE` to read
  *  from `uCamp`. Clear where neither is. */
+export const LIT = WORLD + LIGHT + FIRELIT;
 export const CAMP = WORLD + LIGHT + CAMPED;
 /** The camp's fire alone, as `GROVE` reads it from `uBlaze`. */
 export const BLAZE = WORLD + LIGHT + GUSTS + FIRE;

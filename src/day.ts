@@ -18,7 +18,7 @@ import { airAt, airOf, between, dice, swims, swum, type Air } from "./air.js";
 import { GOOSE, SWIFT, birdsAt } from "./birds.js";
 import { CYGNET, DIVER, FOX, SWAN, foxAt, swimmersAt } from "./swimmers.js";
 import { SWIMS } from "./scene-swim.js";
-import { BACK, BANK, BLAZE, BUGS, CAMP, FALLING, FAR, FLOCK, FROZEN, GROUND, GROVE, HEAPS, HEAVENS, HILLS, HOMEFRONT, HOMELAND, HOMEWOOD, INLET, LAKE, LANDSCAPE, LEDGE, LIGHTS, MARSH, NEAR, PINED, SKERRIES, SONGS, STONE, STORM, SUNNY, TUFTS, WILD, WOOD } from "./scene-day.js";
+import { BACK, BANK, BLAZE, BUGS, CAMP, FALLING, FAR, FLOCK, FROZEN, GROUND, GROVE, HEAPS, HEAVENS, HILLS, HOMEFRONT, HOMELAND, HOMEWOOD, INLET, LAKE, LANDSCAPE, LEDGE, LIGHTS, LIT, MARSH, NEAR, PINED, SKERRIES, SONGS, STONE, STORM, SUNNY, TUFTS, WILD, WOOD } from "./scene-day.js";
 import { ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { FEN_AT, FEN_REACH, NEST, SNAG, STAND } from "./scene-fen.js";
 import { BRINK_AT, BRINK_REACH, EYE, F as FLAT, PINE } from "./scene-brink.js";
@@ -111,8 +111,9 @@ const bearing = (hour: number, declination: number, lat: number) =>
 const iced = (warm: number, north: number) => ramp(0.55, 1, -warm) * ramp(48, 58, north);
 /** Back and forth from 0 to 1 over `days`. */
 const sway = (day: number, days: number) => Math.abs((((day / days) % 1) + 1) % 1 * 2 - 1);
-/** Those that take a second or two to build. */
-const SLOW = new Set([CAMP, PINED]);
+/** The programs that are not built in the way that is faster on Windows (`strict` in gl.ts). Numbers are rounded another way in that, and in these what is
+ *  drawn by chance would be seen to change: the cracks in the bark, the colour of each blade, the sparks. The last three gain nothing by it. */
+const STEADY = new Set([HOMEFRONT, TUFTS, BLAZE, SONGS, BUGS, LIGHTS]);
 /** The programs that have been told what stands on the shores. */
 const planted = new WeakSet<Program>();
 /** Birds are drawn this much lower than they fly, so that they are seen while the camera looks level. */
@@ -192,6 +193,8 @@ export class SolvarvDay extends SolvarvPicture {
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
     const { needs } = auroraAt(this.lat, this.lon, kp);
     const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
+    // Too weak to be seen from here, or in a sky that is still light, they are no more than a hint at the horizon: the still picture does not lie on for that.
+    const seen = kp >= needs && (Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -8);
     const wide = this.#aspect(), point = this.#across(CAPE) * wide, k = Math.min(1.2, Math.max(0.8, wide * 0.55));
     // What lies outside of the picture is not drawn. The first picture does not wait for what has no more than a sliver at the edge, up to 3 %
     // of the width.
@@ -203,7 +206,7 @@ export class SolvarvDay extends SolvarvPicture {
     const round = (at: number, reach: number) => sight(at - reach, at + reach), camp = sight(...CAMPS);
     return [
       // Made ready by day already, or the picture would stand still for it in the middle of the sunset.
-      { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night, glass: true },
+      { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night, passing: !seen, glass: true },
       { as: "uBack", scene: BACK, need: true, glass: true },
       // The low clouds, which a clear day does not have: its first picture does not wait for them.
       { as: "uHeap", scene: HEAPS, need: this.#deck[0]! > 0.03, idle: !(this.#deck[0]! > 0.03), glass: true },
@@ -226,7 +229,7 @@ export class SolvarvDay extends SolvarvPicture {
       { as: "uFront", scene: HOMEWOOD, more: [HOMEFRONT], need: true, ...sight(...FRONT), glass: true, group: "home" },
       // The camp on it, and what grows round it, come a moment after the rest, the first time: the
       // picture does not wait for them. The camp's fire lights the headland, so it reads the two before it.
-      { as: "uCamp", scene: CAMP, ...camp },
+      { as: "uCamp", scene: LIT, more: [CAMP], ...camp },
       { as: "uBlaze", scene: BLAZE, ...camp },
       { as: "uInlet", scene: INLET, ...camp },
       { as: "uGrove", scene: GROVE, ...camp },
@@ -249,7 +252,7 @@ export class SolvarvDay extends SolvarvPicture {
     // The rays are in the fog and the snowfall, not behind them.
     return [...(falls ? [{ as: "uScene", scene: FALLING }] : []), { as: "uScene", scene: SUNNY, need: true, idle: !sunny, mips: !(this.#altitude >= HIGH) }];
   }
-  protected override hurries(scene: string) { return SLOW.has(scene); }
+  protected override hurries(scene: string) { return !STEADY.has(scene); }
   /** Rain, birds and the northern lights are made ready in a quiet moment, one at a time, and not when a day rolls by that has the
    *  first of them: the picture stands still while a program is built. */
   protected override later(): string[] {

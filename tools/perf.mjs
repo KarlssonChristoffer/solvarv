@@ -238,12 +238,15 @@ const SCENES = {
 };
 const ONLY_SCENES = ${JSON.stringify(option("scenes", "").split(",").filter(Boolean))};
 if (ONLY_SCENES.length) for (const name of Object.keys(SCENES)) if (!ONLY_SCENES.some((p) => name.includes(p))) delete SCENES[name];
-/** What a program draws, from the functions it has. */
-const label = (fs) => {
-  const has = (f) => new RegExp("\\b(?:vec[234]|float|void)\\s+" + f + "\\s*\\(").test(fs);
-  const named = [["curtains", "northern lights"], ["falling", "rain, snow, fog"], ["clouds", "clouds"], ["behind", "sky"], ["sky", "sky"], ["far", "far shores"], ["castBy", "lake and land"], ["brink", "west shore"], ["fen", "marsh"], ["shore", "near point"], ["spruces", "headland"], ["pine", "headland pines and grass"], ["frost", "frozen lake"], ["flock", "birds"], ["squirrel", "animals in the trees"], ["cloth", "camp"], ["isles", "islets"], ["plant", "undergrowth"], ["shoreside", "inlet"], ["burning", "camp fire"]].filter(([f]) => has(f)).map(([, n]) => n);
-  return [...new Set(named)].join(" + ") || "other";
-};
+/** What each program draws, by its name in src/scene-day.ts. */
+const DRAWS = { LANDSCAPE: "whole picture", LAKE: "lake", NEAR: "near point's spruces", BANK: "near point", GROUND: "headland's ground", HOMELAND: "headland", HOMEWOOD: "headland's birches", HOMEFRONT: "headland's pines and grass",
+  LIT: "camp fire's light", CAMP: "camp", BLAZE: "camp fire", INLET: "inlet", GROVE: "undergrowth", BACK: "sky behind", HEAPS: "low clouds", STORM: "thunderhead", HEAVENS: "sky and high clouds", HILLS: "mountains", WOOD: "far shore's trees", FAR: "far shore",
+  SKERRIES: "islets", STONE: "west shore's rock", LEDGE: "west shore", PINED: "west shore's pine", MARSH: "marsh", TUFTS: "marsh's tufts", LIGHTS: "northern lights", FLOCK: "birds", FROZEN: "frozen lake", WILD: "animals", SONGS: "songbirds", BUGS: "insects",
+  SUNNY: "sunlight in the air", FALLING: "rain, snow, fog" };
+/** A program as it is written, without what src/gl.ts puts in it. */
+const bare = (fs) => fs.replace(/#version 300 es|precision highp (?:float|sampler2D);|uniform highp (?:int uLoopZero|float uNever);| \+ uLoopZero|if \(isnan\(uNever\)\) return;/g, "").replace(/\s+/g, "");
+const programs = new Map(Object.entries(await import("/src/scene-day.ts").catch(() => ({}))).filter(([, v]) => typeof v === "string").map(([name, v]) => [bare(v), DRAWS[name] || name]));
+const label = (fs) => programs.get(bare(fs)) || (/uSheds/.test(fs) ? "growing the trees" : "other");
 /** A day picture as wide as the window. */
 const picture = (o, inside) => {
   const e = document.createElement("solvarv-day");

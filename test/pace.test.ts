@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { FULL, Pacer, REST, START, STEPS, judge, nextPart, waitsFor, type Moment } from "../src/pace";
+import day from "../src/day.ts?raw";
 
 type Device = {
   /** Time between two pictures of the screen. */
@@ -117,11 +118,15 @@ test("nothing extra is built in the middle of a sunset, unless it goes on and on
   expect(nextPart([away], moment({ rest: 600, since: 5000 }))).toBe(-1);
 });
 test("the time under a still picture is for what is in sight only", () => {
-  expect(nextPart([away, extra], moment({ covered: true, rest: 0, since: 0 }))).toBe(-1);
-  expect(nextPart([away, extra], moment({ covered: true, rest: 0, since: 120 }))).toBe(1);
+  // One right after the other: nothing is drawn under it meanwhile, so there is nobody to wait for.
+  expect(nextPart([away, extra], moment({ covered: true, rest: 0, since: 0 }))).toBe(1);
   expect(nextPart([away], moment({ covered: true }))).toBe(-1);
   expect(nextPart([bird], moment({ covered: true }))).toBe(-1);
 });
 test("where building disturbs nothing, nothing waits", () => {
   for (const part of [need, extra, bird, away, hidden]) expect(nextPart([part], moment({ free: true, rest: 0, since: 0 }))).toBe(0);
+});
+test("northern lights that cannot be seen from there hold nothing up", () => {
+  expect(day).toMatch(/LIGHTS : null, idle: !night, passing: !seen/);
+  expect(day).toMatch(/const seen = kp >= needs && /);
 });

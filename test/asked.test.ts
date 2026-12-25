@@ -41,3 +41,12 @@ test("the picture asks this way, and only its own round starts what is missing",
   expect(picture).toMatch(/nextPart\(parts, moment\)/);
   expect(picture).toContain("!this.#missing().some(waitsFor)");
 });
+
+test("nothing is drawn under the still picture while a part is missing, or the next program would wait for it", () => {
+  const show = picture.slice(picture.indexOf("  #show(now"));
+  const stops = show.indexOf('this.#waits()) return "unseen"');
+  expect(stops).toBeGreaterThan(show.indexOf("this.step(passed, first)"));
+  expect(stops).toBeLessThan(show.indexOf("fit(canvas"));
+  // Whoever has pressed is not kept waiting for the parts that are missing.
+  expect(picture).toMatch(/#waits\(\): boolean \{\s+return !this\.#lifting && !this\.#touched/);
+});

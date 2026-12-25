@@ -336,11 +336,15 @@ export abstract class SolvarvPicture extends SolvarvElement {
     const over = this.#cover?.assignedElements()[0];
     return !!over && !(over instanceof HTMLImageElement && over.complete && !over.naturalWidth);
   }
+  /** If the still picture is to lie on, as something that is in sight has not been built and nobody has pressed. */
+  #waits(): boolean {
+    return !this.#lifting && !this.#touched && this.#covered && this.#missing().some((p) => !p.idle && !p.passing && !this.#broken.has(p.scene));
+  }
   /** Lets the still picture fade away, once what is drawn under it is there. It lies on until all that is in sight has been built, or what it
    *  shows would go and come back, and every program would be a pause in a picture that moves. Whoever does something on the page gets the live one at once. */
   #lift(gl: GL) {
     const cover = this.#cover;
-    if (!cover || this.#lifting || (!this.#touched && this.#missing().some((p) => !p.idle && !p.passing && !this.#broken.has(p.scene)))) return;
+    if (!cover || this.#lifting || this.#waits()) return;
     this.#lifting = true;
     this.#listen(false);
     onceDrawn(gl, () => {
@@ -417,11 +421,11 @@ export abstract class SolvarvPicture extends SolvarvElement {
     }
   }
 
-  #frame(now: number): boolean | "slow" {
+  #frame(now: number): boolean | "slow" | "unseen" {
     this.#asked.drawing = true;
     try { return this.#show(now); } finally { this.#asked.drawing = false; }
   }
-  #show(now: number): boolean | "slow" {
+  #show(now: number): boolean | "slow" | "unseen" {
     const host = size(this);
     if (!this.inks || !host.width || !host.height) return false;
     if (this.#make || !this.#ready()) return "slow";
@@ -461,6 +465,8 @@ export abstract class SolvarvPicture extends SolvarvElement {
       this.#opened = gl;
       this.#built = now;
     }
+    // Nobody sees what is drawn under the still picture, and each time the page would wait for it before the next program could be begun.
+    if (!opens && this.#cover && this.#waits()) return "unseen";
     let comes = false;
     /** How much of a scene shows. */
     const shows = (scene: string, idle: boolean | undefined) => {
