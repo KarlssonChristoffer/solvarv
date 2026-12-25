@@ -8,6 +8,7 @@ import { FALL, FLAKES } from "./scene-fall.js";
 import { ISLES, ISLES_AT, ISLES_REACH } from "./scene-islets.js";
 import { SWIMMERS } from "./scene-swim.js";
 import { FROST } from "./scene-frost.js";
+import { part } from "./parts.js";
 import { FEN, FEN_AT, FEN_REACH, FEN_TOP, SNAG } from "./scene-fen.js";
 import { BRINK, BRINK_AT, BRINK_REACH, BRINK_TOP, METRES } from "./scene-brink.js";
 import { AHEAD, BEHIND, BEYOND, SHORES } from "./scene-sky.js";
@@ -33,7 +34,7 @@ uniform vec4 uShut; uniform float uAgainst;
 uniform vec4 uYear, uAir, uLuna, uLand, uLunar, uFall, uDeck, uKind, uOval, uShape, uRoam;
 uniform vec3 uGusts; uniform float uFlakes[${FLAKES.length}]; // how far sideways the gusts in what falls, the curtains of rain and the swirls of snow have gone, and the snowflakes at each depth
 uniform vec4 uWaves; // how far the swell, first, and the gusts over the land, last, have run. The waves lie on the lake and follow uWave
-uniform sampler2D uGround, uGlow, uBack, uClear, uSky, uNear, uHome, uCamp, uBlaze, uInlet, uGrove, uFront, uScene, uFowl, uWild, uIsles, uBrink, uFen; uniform mat3 uTurn;
+uniform sampler2D uGround, uGlow, uBack, uClear, uHeap, uStorm, uHills, uWood, uFloor, uSky, uNear, uHome, uCamp, uBlaze, uInlet, uGrove, uFront, uScene, uFowl, uWild, uIsles, uStone, uLake, uBrink, uFen; uniform mat3 uTurn;
 uniform float uOver;
 const float SHORE = 0.36;
 // The far shores' picture keeps two things in its last part under what it draws: how far under the horizon the water's
@@ -275,6 +276,7 @@ vec4 shore(vec2 p, float soft) {
   float thicket = max(smoothstep(0.3, 0.65, one(x * 9.0 + 3.0)), bell((x - 0.1) / 0.14));
   float brush = (0.006 + 0.011 * one(x * 37.0) + knoll(x) + 0.026 * max(sprig(x * 46.0, 41.0), 0.6 * sprig(x * 97.0 + 0.3, 47.0)) * (0.25 + 0.75 * thicket))
     * (1.0 - smoothstep(0.19, 0.31, x)) * smoothstep(0.02, 0.3, land) * uLand.y * (1.0 - uLand.w);
+  //<trees
   for (int i = 0; i < 12; i++) {
     float n = float(i), h = hash(vec2(n, 5.0));
     float back = step(n, 4.5);
@@ -298,6 +300,8 @@ vec4 shore(vec2 p, float soft) {
     float turned = fract(h * 13.0) < 0.5 ? -1.0 : 1.0;
     grown(c, vec2(off * turned / (tall * (0.85 + 0.3 * fract(h * 7.0))), t), SPRUCE, floor(fract(h * 5.0) * 3.0), uPixel / (K * max(tall, 0.001)), toSun * aside * turned, behind, shade_, air_, back * (0.14 + 0.1 * h) + (1.0 - back) * 0.07 * fract(h * 7.3), h);
   }
+  //trees>
+  //<front
   // The low growth stands in front of the stems. Each plant is lighter at its top, where the sky
   // reaches it, and snow lies on top of every one of them.
   float grew = y / max(brush, 0.001);
@@ -371,6 +375,7 @@ vec4 shore(vec2 p, float soft) {
     rock = mix(rock * mix(0.55, 1.0, max(smoothstep(0.0, 0.0025, y), uYear.x)), mix(shade_, white, 0.15 + 0.7 * face), uYear.x * smoothstep(-0.25, 0.1, k.y));
     lay(c, rock, under(lump * r * 0.6));
   }
+  //front>
   return c;
 }`;
 
@@ -402,10 +407,10 @@ float shoreAt(float X, float d) {
  *  midnight sun and the low northern sky are seen through it. Returns light and cover. */
 const HOME = `// How far round from north a way is, in turns: -0.5 to 0.5, with east above 0.
 float northOf(float t) { return fract(t + 0.5) - 0.5; }
-${GROWN_TREES}${GROUND_AT}//<back
+${GROWN_TREES}${GROUND_AT}//<floor
 // Where along the shore there is a beach, 0 to 1.
 float beachAt(float X) { return smoothstep(0.7, 0.82, one(X * 4.3 + 12.0)); }
-${FLOOR}//back>
+${FLOOR}//floor>
 //<front
 // A pine that stands at a place along the horizon, with its foot at a height in the picture. The
 // stem is bare most of the way up: grey bark in plates at the foot, thin and red higher up, wider
@@ -487,6 +492,7 @@ void pine(inout vec4 c, float X, float y, float at, float foot, float tall, floa
   grown(c, vec2(q.x * turned / mix(1.0, 0.92 + 0.2 * fract(h * 5.0), smoothstep(0.012, 0.06, abs(q.x))), q.y), PINE, which_, uPixel / tall, turned * toSun, exp(-1.2 * abs((sun.x - vAt.x) * uWide)), shade_, mix(low, top, 0.35), 0.0, fract(h * 11.0));
 }
 //front>
+//<trees,wood
 // A row of spruces, one to a place cw wide. Only the three nearest can reach this pixel. Their feet
 // are drop.x to drop.x + drop.y under the horizon, they are size.x to size.x + size.y tall, and they
 // stand where u, in turns from north, is within the window. They are drawn from the furthest off to the nearest.
@@ -518,6 +524,8 @@ void spruces(inout vec4 c, float X, float y, float cw, float salt, vec2 drop, ve
     grown(c, vec2(off * turned / ((0.9 + 0.25 * fract(h * 9.0)) * (size.x < 0.05 ? 1.35 + 0.5 * g2 : 1.0)), t + 0.05 * abs(off) * bendS), SPRUCE, floor(fract(h * 5.0 + g2) * 3.0), uPixel / tall, toSun * turned, exp(-1.2 * abs((sun.x - vAt.x) * uWide)), shade_, air_, haze + (haze == 0.0 ? 0.07 : 0.2) * (1.0 - h), h);
   }
 }
+//trees,wood>
+//<wood
 // Birches at the forest's edge, green, yellow in autumn, and in winter bare, and in front of them young pines of all
 // heights. Both go through one loop, as every place that draws a tree is much to build.
 void birches(inout vec4 c, float X, float y, float trees, float toSun, vec3 shade_, vec3 air_) {
@@ -534,7 +542,7 @@ void birches(inout vec4 c, float X, float y, float trees, float toSun, vec3 shad
     grown(c, q, birch ? BIRCH : YOUNG, step(0.5, h), uPixel / tall, toSun * turned, exp(-1.2 * abs((sun.x - vAt.x) * uWide)), shade_, air_, 0.09, g2);
   }
 }
-//front>
+//wood>
 // How much of this place the rock to the west-south-west covers, 0 to 1. What is only seen under the water there counts for nothing.
 float rockyAt(vec2 p) { return smoothstep(0.9, 1.0, textureLod(uBrink, HERE(p), 0.0).a); }
 vec4 home(vec2 p) {
@@ -557,7 +565,10 @@ vec4 home(vec2 p) {
   vec3 shade_ = mix(white, top * 1.15, 0.55), air_ = mix(low, top, 0.35);
   float rag = noise(vec2(X * 190.0, y * 300.0));
   float lowSun = (1.0 - smoothstep(4.0, 30.0, a)) * smoothstep(-1.0, 3.0, a) * (1.0 - hidden) * (1.0 - 0.8 * veil);
-  //<back
+  //<trees
+  c = textureLod(uFloor, HERE(p), 0.0);
+  //trees>
+  //<floor
   // The forest behind: far in it one sees only the dark between the trees, paler with the air in front of
   // it. The wood ends where the headland's ground leaves the horizon.
   float thick = dense * (1.0 - smoothstep(0.088, 0.104, u));
@@ -724,6 +735,8 @@ vec4 home(vec2 p) {
       lay(c, st, under(d * rr.y * size_) * (1.0 - 0.4 * glass));
     }
   }
+  //floor>
+  //<trees
   // Spruces at the forest's edge, and nearer ones that stand out on the open ground in front of it.
   if (u < 0.17 && up < 0.9 && up > -0.1) {
     // Two rows of the forest behind, each paler, and then the edge of it.
@@ -733,9 +746,9 @@ vec4 home(vec2 p) {
         vec4(0.03, 0.045, 0.09, 0.105 + 0.02 * last), trees, toSun, shade_, air_, 0.44 - 0.17 * r);
     }
   }
-  //back>
-  //<front
-  // The birches and the nearer spruces are drawn with what stands in front, so that no one program is too much to build.
+  //trees>
+  //<wood
+  // The birches and the nearer spruces are drawn by a program of their own, over which the pines and the grass are laid.
   if (u < 0.17 && up < 0.9 && up > -0.1) {
     if (up < 0.45 && up > -0.05) birches(c, Xs, ys, trees, toSun, shade_, air_);
     // The nearer spruces, and small ones that have come up by themselves on the open ground.
@@ -744,18 +757,19 @@ vec4 home(vec2 p) {
       spruces(c, Xs, ys, 0.21 - 0.04 * r, 55.0 + 30.0 * r, vec2(0.03 + 0.01 * r, 0.055 - 0.02 * r), vec2(0.42 - 0.385 * r, 0.4 - 0.33 * r), vec4(0.045, 0.07, 0.1, 0.16), trees, toSun, shade_, air_, 0.0);
     }
   }
-  //front>
+  //wood>
+  //<trees,front
   // The old pines on the open ground, which are far taller in the picture than all the others: the nearer one stands, the lower its foot is in the picture and the
   // larger it is. They stand apart, fewer of them the further out along the shore, and none in the gap.
   // A crown is wider than the place its pine has, so the five nearest of the near ones are looked at.
   //<front
   bool casts = false;
   //front>
-  //<back
+  //<trees
   // Here the pines only cast their shadows, on the ground and while the sun is low. Otherwise none of them is looked at.
   bool casts = lowSun > 0.0 && up <= 0.0;
   if (casts)
-  //back>
+  //trees>
   for (int i = 0; i < 5; i++) {
     float cw = 0.27, salt = 61.0;
     float nn = floor(Xs / cw) + float(i - 2), h = hash(vec2(nn, salt));
@@ -773,7 +787,7 @@ vec4 home(vec2 p) {
     float foot = camp_ ? SHORE - CAMP_DEEP : min(groundAt(ua, at) * (0.5 + 0.4 * g2), SHORE - 0.045);
     // No two are as tall, and the crowns of most are in the picture.
     float tall = (SHORE - foot) * (3.9 + 2.6 * h) * trees;
-    //<back
+    //<trees
     // Its shadow lies along the ground, straight away from the sun: in the picture that is along a
     // line from the place on the horizon under the sun, and it grows wider the nearer it comes.
     float deep = SHORE - foot, grow = inl / deep, reach = deep / max(1.0 - tall / max(tan(radians(max(a, 0.5))), 0.02) * 0.5, 0.02);
@@ -784,11 +798,12 @@ vec4 home(vec2 p) {
       // Only the nearest pines are looked at, so a shadow that goes far to the side fades out.
       c.rgb *= 1.0 - 0.5 * lowSun * before * (1.0 - smoothstep(0.75, 1.2, across)) * (1.0 - smoothstep(0.6, 1.0, inl / reach)) * (1.0 - smoothstep(1.3, 1.9, abs(X - at) / cw));
     }
-    //back>
+    //trees>
     //<front
     pine(c, Xs + asideOf(SHORE - foot), ys + e_ * (SHORE - foot), at, foot, tall, h, g2, nn + (nn < 0.0 ? 4.0 : 2.0), toSun, shade_);
     //front>
   }
+  //trees,front>
   //<front
   // Grass at one's feet, nearest of all and a little out of focus: broad blades, and finer ones of
   // which some carry a seed head on a thin straw. They sway, and stand dry and few through the snow
@@ -830,9 +845,14 @@ vec4 home(vec2 p) {
     edge = uPixel * 0.9;
   }
   //front>
+  //<floor
+  return c;
+  //floor>
+  //<trees,wood,front
   // Out along the shores the headland's rock goes down under the water. It thins out there, and
   // does not end at a line where it is no longer drawn.
   return c * (1.0 - smoothstep(0.215, 0.28, abs(northOf(turnAt(p.x)))));
+  //trees,wood,front>
 }`;
 
 /** The birds in the air, which the day view works out and hands over: for each, where it is in the
@@ -876,42 +896,28 @@ const LAST = `  vec2 on_ = (vAt - uFrame.xy) / (1.0 + uFrame.zw), v = on_ - 0.5;
   c += (hash(on_ * 771.0 + fract(uTime)) - 0.5) / 170.0;
   oColour = vec4(clamp(c, 0.0, 1.0), 1.0);
 `;
-/** The light of the hour, which every part of the picture is drawn in. */
-const LIGHT = `void light() {
+/** The light of the hour, which every part of the picture is drawn in. All of it that is the same over the whole picture is worked out once, by
+ *  `lightOf`, and given to the programs: a, day, dark and lights in uHour, and veil in uVeil.x. */
+const LIGHT = `uniform vec3 uHigh, uLow, uKey, uAmb, uLeaf; uniform vec4 uHour; uniform vec2 uVeil, uSun;
+void light() {
   struck = strikeNow();
-  a = sunAt(uMinute);
-  // The hills are low, and the sun is drawn larger than it is, so its upper edge would stand over them a while after
-  // the time that is given for its setting. The last degrees down it sinks a little faster, and is gone when it says.
-  sun = vec2(onScreen(sunTurn(uMinute)), heightOf(a) - 0.014 * (1.0 - smoothstep(-0.833, 1.0, a)));
+  sun = uSun;
   K = clamp(uWide * 0.55, 0.8, 1.2);
   BASE = baseNow();
   cape = onScreen(CAPE) * uWide - asideOf(POINT_DEEP);
-  day = smoothstep(-7.0, 4.0, a);
-  dark = 1.0 - smoothstep(-17.0, -7.0, a);
-  lights = (1.0 - smoothstep(-12.0, -5.0, a)) * uLand.z;
-  // The lights colour the land under them: green, and redder in a storm.
-  vec3 green = mix(vec3(0.05, 0.34, 0.2), vec3(0.24, 0.14, 0.22), uOval.z * 0.35) * uOval.z * uOval.w * lights;
-  top = mix(zenith(a) + uNight * vec3(0.03, 0.045, 0.085) * dark, vec3(0.42, 0.52, 0.72), uAir.x * uAir.x * 0.45 * day);
-  low = rim(a) + vec3(-0.02, 0.0, 0.05) * uYear.x * day + uNight * 0.09 * dark;
-  key = mix(uDusk * vec3(1.15, 0.8, 0.62), vec3(1.0, 0.97, 0.88), smoothstep(0.0, 22.0, a)) * smoothstep(-3.0, 12.0, a) * (1.0 - 0.45 * uAir.x);
-  amb = mix(top, low, 0.4) * 0.72 + (uNight * (0.07 + 0.24 * uLuna.z) + green * 0.5) * dark;
-  // Under a low cover the light comes from everywhere and has little colour.
-  veil = smoothstep(0.6, 1.0, uDeck.x);
-  vec3 lead = mix(dot(mix(top, low, 0.5), vec3(0.34)) * vec3(0.90, 0.98, 1.14), vec3(0.50, 0.58, 0.70) * (0.12 + 0.88 * day), 0.5) * (1.0 - 0.18 * max(uFall.x, uFall.y));
-  top = mix(top, lead * 0.92, veil * 0.85);
-  low = mix(low, lead * 1.1, veil * 0.75);
-  key *= (1.0 - 0.65 * veil) * (1.0 - hidden);
-  amb = mix(amb, lead * 0.72 + uNight * 0.07 * dark, veil * 0.8);
+  a = uHour.x; day = uHour.y; dark = uHour.z; lights = uHour.w; veil = uVeil.x;
+  top = uHigh; low = uLow; leaf = uLeaf;
+  key = uKey * (1.0 - hidden);
   // In the shadow of a mountain the sun still shines on all the sky over it. The ground lies in that light: it comes from
   // everywhere, cool from overhead and warm from where the sun is, and nothing there is black.
-  float shadow_ = hidden * uAgainst * smoothstep(-3.0, 0.5, a) * (1.0 - smoothstep(12.0, 30.0, a)) * (1.0 - veil);
-  amb += shadow_ * (0.85 * amb + 0.2 * mix(top, vec3(dot(top, vec3(0.34))), 0.3) + 0.12 * mix(low, uDusk, 0.4));
+  float shadow_ = hidden * uVeil.y;
+  amb = uAmb + shadow_ * (0.85 * uAmb + 0.2 * mix(top, vec3(dot(top, vec3(0.34))), 0.3) + 0.12 * mix(low, uDusk, 0.4));
   white = lit(vec3(1.25), 0.45);
   white = mix(vec3(dot(white, vec3(0.34))), white, mix(0.62, 0.85, dark)) * vec3(0.97, 1.0, 1.05);
-  leaf = mix(mix(mix(vec3(0.15, 0.27, 0.09), vec3(0.34, 0.46, 0.12), uYear.w), vec3(0.86, 0.4, 0.07), uYear.y), vec3(0.22, 0.17, 0.15), uYear.z);
 }
 `;
-const ALL = `// How much of a lamp in the sky, the sun or the moon, the near point hides from a place on the lake
+const ALL = `//<lake
+// How much of a lamp in the sky, the sun or the moon, the near point hides from a place on the lake
 // in front of it. Light goes straight in the picture too: what stands between the place and the lamp
 // there shades it, where the line between them is as far off as the point is. A shadow's edge is
 // softer the further it has fallen: four readings round the place, further apart far from the point.
@@ -933,12 +939,18 @@ vec3 seenAt(vec2 lamp) {
   float in_ = (1.0 - smoothstep(0.47, 0.5, abs(at_.x - 0.5))) * (1.0 - smoothstep(0.96, 0.99, at_.y));
   return in_ <= 0.0 ? vec3(1.0) : mix(vec3(1.0), textureLod(uSky, WHOLE(lamp), 4.0 - uFar).rgb, in_);
 }
+//lake>
+//<front
 // How open a place is, past what stands on the headland.
 float openAt(vec2 p) { return (1.0 - textureLod(uHome, HERE(p), 0.0).a) * (1.0 - textureLod(uFront, HERE(p), 0.0).a); }
+//front>
 void main() {
   hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
   light();
   vec2 p = vAt;
+  vec3 c, bolt = strike();
+  bool water = p.y < SHORE;
+  //<lake
   // The place on the lake's surface that is seen at this pixel. With the head in the middle it is
   // the pixel itself. As the head moves, the surface slides under the eye, most at one's feet and
   // not at all at the horizon. What lies on the lake is drawn there: waves, ice, snow and the ski
@@ -951,10 +963,8 @@ void main() {
   vec2 w = vec2(p.x + pan / uWide, p.y < SHORE ? SHORE - under_ : p.y);
   // Across in picture heights, fixed to the world as the camera turns: the water's patterns go with the land.
   float wx = w.x * uWide + uLook;
-  vec3 c;
   float wave = 0.0, deep = 0.0, mirror = 1.0;
   // The sky is a picture of its own, read here for the point itself or for its mirror image in the lake.
-  bool water = p.y < SHORE;
   vec2 eye = p;
   float soft = 0.06, far_ = 0.0, swell = 0.0, wind = 0.0, crust = 0.0, drift = 0.0, dust = 0.0, crack = 0.0, open = 1.0 - uLand.x;
   // The bay in the north lies in the lee of the headland and the mountains: there it is calm when the lake is not.
@@ -966,7 +976,6 @@ void main() {
   // its neighbour by a whole picture, and be blurred to the sky's mean colour: a pale line along the horizon.
   vec2 thrown = vec2(p.x * uWide, SHORE), lean = vec2(0.0), shown = vec2(p.x * uWide, 0.0);
   vec2 lake = vec2(0.0);
-  vec3 bolt = strike();
   float sunless = 0.0, moonless = 0.0;
   if (water) {
     deep = (SHORE - w.y) / SHORE;
@@ -1210,6 +1219,7 @@ void main() {
   // The bare islets to the south stand nearer than the far shore and further off than the near point.
   vec4 rocks = textureLod(uIsles, HERE(p), 0.0);
   c = c * (1.0 - rocks.a) + rocks.rgb * (1.0 - 0.6 * bolt.x);
+  //lake>
   // The light of a low sun, or of the moon, comes round the edges of what stands in front of it: the
   // side of a trunk or a crown that faces the lamp in the picture is lit, more the nearer the lamp it
   // stands. As the head moves and a tree goes past the sun, the light goes from its one side to its other.
@@ -1225,6 +1235,7 @@ void main() {
   // In the middle of the lamp there is no way toward it, so there it is to the side.
   vec2 toward_ = (lamp_ - vAt) / max(from_, 1e-3), sunward = mix(vec2(toward_.x < 0.0 ? -1.0 : 1.0, 0.0) / uWide, toward_, smoothstep(0.0, 0.05, from_)) * uPixel * 3.0;
   float round_ = 1.0 - smoothstep(0.0, 0.16, from_);
+  //<lake
   // How much of this pixel is hidden by something that stands up between the eye and the sky, for the sun's light to go round.
   // The far trees too are in the way of the sun's light, which comes between them in rays. So is the rock of the islets, also
   // under the horizon, or the sun's light on the water would lie on it: only their mirror image is never quite solid.
@@ -1252,6 +1263,12 @@ void main() {
       - 0.4 * (1.0 - round_) * textureLod(uNear, HERE(at_ + sunward * 2.7), 0.0).a - 0.5 * round_ * textureLod(uNear, HERE(at_ - sunward), 0.0).a);
     c = c * (1.0 - land.a) + land.rgb * mix(1.0, 0.82, wet);
   }
+  oColour = vec4(c, stands);
+  //lake>
+  //<front
+  vec4 lake_ = textureLod(uLake, HERE(p), 0.0);
+  c = lake_.rgb;
+  float stands = lake_.a;
   // The birds that swim are nearer than the islets and the near point. They have the part of the birds' picture that lies under the horizon.
   if (water) {
     vec4 swim_ = textureLod(uFowl, HERE(p), 0.0);
@@ -1328,7 +1345,8 @@ void main() {
   // By day, and with fog, rain or snow, something is laid over the picture after this and finishes it.
   // It is told what stands between the eye and the sky.
   if (uOver > 0.5) { oColour = vec4(c, stands); return; }
-${LAST}}`;
+${LAST}  //front>
+}`;
 
 /** The same shore every day of the year, seen by a camera that turns to follow the sun. Across is
  *  the way one looks, north, east, south and west as they are, so the sun stands where it really
@@ -1338,12 +1356,11 @@ ${LAST}}`;
  *  The picture is drawn as a few small programs, each to a picture of its own that the next one
  *  reads, and not as one large program. The graphics card takes far longer to build one large
  *  program than the same work in parts, and a browser can draw nothing else meanwhile. */
-export const LANDSCAPE = WORLD + LIGHT + ALL;
-/** The near point and the headland one stands on, light and cover, as the picture reads them from
- *  `uNear`: the point for itself, for its mirror image, and for the shadow it throws over the lake,
- *  the headland only for itself. Clear where neither is.
- *  Its foot is drawn on a little way under the waterline, so that a blurred reading keeps its edge. */
-export const NEAR = WORLD + LIGHT + GUSTS + POINT + `void main() {
+export const LANDSCAPE = WORLD + LIGHT + part(ALL, "front");
+/** The sky, the lake with all it mirrors, the islets and the near point, which stand behind all the rest, as the picture reads them from `uLake`, with how much
+ *  of each pixel something hides the sky for. */
+export const LAKE = WORLD + LIGHT + part(ALL, "lake");
+const KNOLL = (one: string) => WORLD + LIGHT + GUSTS + part(POINT, one) + `void main() {
   // Most of the picture is not the point: nothing is worked out there, not even the light.
   float k = clamp(uWide * 0.55, 0.8, 1.2);
   BASE = baseNow();
@@ -1354,9 +1371,13 @@ export const NEAR = WORLD + LIGHT + GUSTS + POINT + `void main() {
   oColour = shore(vec2(s.x, max(s.y, 0.0)), 0.0);
 }
 `;
-/** One half of the headland's code: what is marked for the other half is left out, so each half
- *  is a small program that builds fast. */
-const half = (keep: "back" | "front") => HOME.replace(new RegExp(`//<${keep === "back" ? "front" : "back"}[\\s\\S]*?//${keep === "back" ? "front" : "back"}>`, "g"), "");
+/** The near point and the headland one stands on, light and cover, as the picture reads them from
+ *  `uNear`: the point for itself, for its mirror image, and for the shadow it throws over the lake,
+ *  the headland only for itself. Clear where neither is.
+ *  Its foot is drawn on a little way under the waterline, so that a blurred reading keeps its edge. Its spruces are one program, and
+ *  what stands in front of them, the low growth, the birches, the bank and the stones, is another. */
+export const NEAR = KNOLL("trees");
+export const BANK = KNOLL("front");
 const HOME_MAIN = `void main() {
   // Away from the north there is no headland: nothing is worked out there, not even the light.
   if (abs(northOf(turnAt(vAt.x))) > 0.29) { oColour = vec4(0.0); return; }
@@ -1365,13 +1386,15 @@ const HOME_MAIN = `void main() {
   oColour = home(vAt);
 }
 `;
-/** The headland one stands on, with its ground, its forest and the shadows of its pines, drawn once
- *  a frame for the picture to read from `uHome`. It is a program of its own so that neither it nor
- *  the point's takes long to build. */
-export const HOMELAND = WORLD + LIGHT + GUSTS + SUNFALL + half("back") + HOME_MAIN;
-/** What stands in front on the headland, the pines and the grass at one's feet, for the picture to
- *  read from `uFront` and lay over `uHome`. Apart from the rest for the same reason. */
-export const HOMEFRONT = WORLD + LIGHT + GUSTS + half("front") + HOME_MAIN;
+/** The ground of the headland one stands on, with what is on it and the dark of the forest behind, as `HOMELAND` reads it from `uFloor`. */
+export const GROUND = WORLD + LIGHT + GUSTS + SUNFALL + part(HOME, "floor") + HOME_MAIN;
+/** The headland, with its forest's edge and the shadows of its pines over the ground, drawn once a frame for the picture to read from
+ *  `uHome`. */
+export const HOMELAND = WORLD + LIGHT + GUSTS + part(HOME, "trees") + HOME_MAIN;
+/** What stands in front on the headland, for the picture to read from `uFront` and lay over `uHome`: the birches and the nearer spruces, and
+ *  over them `HOMEFRONT`, the pines and the grass at one's feet. */
+export const HOMEWOOD = WORLD + LIGHT + GUSTS + part(HOME, "wood") + HOME_MAIN;
+export const HOMEFRONT = WORLD + LIGHT + GUSTS + part(HOME, "front") + HOME_MAIN;
 /** The camp on the headland, and the light its fire throws on what is round it, for `GROVE` to read
  *  from `uCamp`. Clear where neither is. */
 export const CAMP = WORLD + LIGHT + CAMPED;
@@ -1381,25 +1404,44 @@ export const BLAZE = WORLD + LIGHT + GUSTS + FIRE;
 export const INLET = WORLD + LIGHT + GUSTS + BANKED(GROUND_AT);
 /** What grows round the camp, with the camp and its fire in among it, as the picture reads it from `uGrove`. */
 export const GROVE = WORLD + LIGHT + GUSTS + SUNFALL + GROWN(GROUND_AT);
-const SKYLINE = `void main() {
-  // Under the horizon there is no sky.
-  if (vAt.y < SHORE - 0.03) { oColour = vec4(0.0, 0.0, 0.0, 1.0); return; }
+const BLACK = "vec4(0.0, 0.0, 0.0, 1.0)";
+/** A picture of the sky, made by `what`, with `none` under the horizon, where there is no sky. */
+const SKYLINE = (what: string, none: string) => `void main() {
+  if (vAt.y < SHORE - 0.03) { oColour = ${none}; return; }
   light();
-  oColour = vec4(HALF(vAt, 0.06), 1.0);
+  oColour = ${what};
 }
 `;
 /** The sky behind the clouds, as the clouds' program reads it from `uBack`. */
-export const BACK = WORLD + BEYOND + BEHIND + LIGHT + SKYLINE.replace("HALF", "behind");
+export const BACK = WORLD + BEYOND + BEHIND + LIGHT + SKYLINE("vec4(behind(vAt, 0.06), 1.0)", BLACK);
+/** The low clouds alone, their light and how much of the sky they cover, as the program of the sky reads them from `uHeap`. */
+export const HEAPS = WORLD + part(CLOUDS, "heap") + BEYOND + part(AHEAD, "heap") + LIGHT + SKYLINE("heaps(vAt)", "vec4(0.0)");
+/** The thunderhead and its lightning alone, as the program of the sky reads them from `uStorm` on the days that have one. */
+export const STORM = WORLD + part(CLOUDS, "storm") + BEYOND + part(AHEAD, "storm") + LIGHT + SKYLINE("heaps(vAt)", "vec4(0.0)");
 /** The whole sky with its clouds, as the far shores' program reads it from `uClear`. */
-export const HEAVENS = WORLD + CLOUDS + BEYOND + AHEAD + LIGHT + SKYLINE.replace("HALF", "sky");
-/** The sky with the far shores in front of it, as the picture reads it from `uSky`. Over the hills
- *  the sky is only copied. */
-export const FAR = WORLD + BEYOND + SHORES + LIGHT + `void main() {
+export const HEAVENS = WORLD + part(CLOUDS, "sky") + BEYOND + part(AHEAD, "sky") + LIGHT + SKYLINE("vec4(sky(vAt, 0.06), 1.0)", BLACK);
+/** The sky with the mountains before it, as `FAR` reads it from `uHills`, with how much they cover. High up, away from them, the sky is only copied. */
+export const HILLS = WORLD + BEYOND + part(SHORES, "peaks") + LIGHT + `void main() {
   if (vAt.y < SHORE - 0.06) { oColour = vec4(0.0); return; }
   vec4 rock = rocksAt(turnAt(vAt.x), vAt.y - SHORE, max(0.0, log2(uPixel * PEAK_FINE)));
   if (vAt.y > SHORE + 0.14 && rock.a < 0.002 && uAgainst + uShut.w < 0.002) { oColour = vec4(textureLod(uClear, HERE(vAt), 0.0).rgb, 0.0); return; }
   light();
-  vec3 c = far(vAt, rock);
+  oColour = far(vAt, rock);
+}
+`;
+/** The wood and the stones on the far shore alone, light and cover, as `FAR` reads them from `uWood`. */
+export const WOOD = WORLD + BEYOND + part(SHORES, "wood") + LIGHT + `void main() {
+  if (vAt.y < SHORE - 0.06 || vAt.y > SHORE + 0.05) { oColour = vec4(0.0); return; }
+  light();
+  oColour = far(vAt);
+}
+`;
+/** The sky with the far shores in front of it, as the picture reads it from `uSky`. High up it is only copied. */
+export const FAR = WORLD + BEYOND + part(SHORES, "sky") + LIGHT + `void main() {
+  if (vAt.y < SHORE - 0.06) { oColour = vec4(0.0); return; }
+  if (vAt.y > SHORE + 0.14) { oColour = vec4(textureLod(uHills, HERE(vAt), 0.0).rgb, 0.0); return; }
+  light();
+  vec3 c = far(vAt);
   oColour = vec4(c, vAt.y < SHORE + HIDDEN_AT + 0.007 ? hidden : vAt.y < SHORE + WATER_AT + 0.006 ? line_ / WATER_MOST : isle_);
 }
 `;
@@ -1413,8 +1455,7 @@ export const SKERRIES = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "")
   oColour = isles(vAt);
 }
 `;
-/** The shore at one's feet to the west-south-west with its mirror image, as the picture reads it from `uBrink`. */
-export const LEDGE = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + GUSTS + METRES + BRINK + `void main() {
+const SHELF = (one: string) => WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + GUSTS + METRES + part(BRINK, one) + `void main() {
   // Nowhere else is there anything: nothing is worked out there, not even the light.
   if (vAt.y > SHORE + ${BRINK_TOP} || abs(fract(turnAt(vAt.x) - ${BRINK_AT} + 0.5) - 0.5) > ${BRINK_REACH}) { oColour = vec4(0.0); return; }
   hidden = textureLod(uSky, WHOLE(vec2(0.5, SHORE + HIDDEN_AT)), 0.0).a;
@@ -1422,8 +1463,13 @@ export const LEDGE = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + 
   oColour = brink(vAt);
 }
 `;
-/** The marsh to the east with its mirror image and its mist, as the picture reads it from `uFen`. */
-export const MARSH = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + GUSTS + METRES + FEN + `void main() {
+/** The rock of the shore at one's feet to the west-south-west alone, as the two programs that draw that shore read it from `uStone`. */
+export const STONE = SHELF("stone");
+/** That shore with its mirror image, as the picture reads it from `uBrink`: first the reeds and what is on the water, and over that the
+ *  water lilies, the rock and the fallen pine. */
+export const LEDGE = SHELF("reeds");
+export const PINED = SHELF("pine");
+const BOG = (one: string) => WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + GUSTS + METRES + part(FEN, one) + `void main() {
   // Nowhere else is there anything. High up there is only the dead pine.
   float off_ = fract(turnAt(vAt.x) - ${FEN_AT} + 0.5) - 0.5;
   if (vAt.y > SHORE + ${FEN_TOP} || abs(off_) > ${FEN_REACH} || vAt.y > SHORE + 0.17 && abs(off_ - ${(Math.atan2(SNAG.x, SNAG.z) / (2 * Math.PI)).toFixed(5)}) > 0.013) { oColour = vec4(0.0); return; }
@@ -1432,6 +1478,10 @@ export const MARSH = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") + 
   oColour = fen(vAt);
 }
 `;
+/** The marsh to the east with its mirror image and its mist, as the picture reads it from `uFen`: first the dead pines and the
+ *  beds of sedge, and over that the tussocks one has close by. */
+export const MARSH = BOG("far");
+export const TUFTS = BOG("near");
 /** The northern lights alone, as the sky reads them from `uGlow`, on the nights that have them. Dim
  *  light is stored finer than bright. */
 export const LIGHTS = WORLD + CURTAINS + `void main() { oColour = vec4(sqrt(clamp(curtains(vAt), 0.0, 1.0)), 1.0); }
@@ -1451,8 +1501,10 @@ export const FROZEN = WORLD + LIGHT.replace(/struck\s*=\s*strikeNow\(\);/, "") +
   oColour = vAt.y > SHORE ? flock(vAt) : frost(vAt);
 }
 `;
-/** The animals in the trees alone, as the picture reads them from `uWild`, while any are in sight. */
-export const WILD = WORLD + LIGHT + GUSTS + FLOOR + WILDLIFE;
+/** The animals in the trees alone, as the picture reads them from `uWild`, while any are in sight: the owls and the squirrels, over them the other birds, and last the insects. */
+export const WILD = WORLD + LIGHT + GUSTS + FLOOR + part(WILDLIFE, "ground");
+export const SONGS = WORLD + LIGHT + GUSTS + FLOOR + part(WILDLIFE, "birds");
+export const BUGS = WORLD + LIGHT + GUSTS + FLOOR + part(WILDLIFE, "insects");
 /** The sun's light in the air and in the eye, laid over the finished picture that it reads from `uScene`, by day. */
 export const SUNNY = WORLD + LIGHT + SUNLIGHT + `void main() {
   light();

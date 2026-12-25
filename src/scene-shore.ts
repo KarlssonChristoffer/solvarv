@@ -102,14 +102,20 @@ vec3 bank(float t, float up_, float rocky, float behind, vec3 shade_) {
   vec3 c = lit(mix(green, vec3(0.5, 0.47, 0.44), stones) * (0.7 + 0.6 * fine_) * (1.0 - 0.72 * wet), 0.2 + 0.25 * bright);
   return mix(c, shade_ * (0.4 + 0.5 * bright), uYear.x * mix(0.5, 0.95, max(wet, stones))) + key * vec3(0.9, 0.7, 0.3) * behind * 0.12 * bright;
 }
-vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, float lowSun) {
+//<wood,sky
+//<wood
+vec4 shore(vec2 p, float t, float y, vec3 haze, float thick) {
+//wood>
+//<sky
+vec3 shore(vec3 c, vec2 p, float t, float y, float ts, float lowSun) {
+//sky>
   float near_ = nearR(t), top_ = groundR(t), toSun = clamp(sideOf((sun.x - p.x) * uWide) * 9.0, -1.0, 1.0), rocky = oneR(t, 27.0, 9.0);
   bay_ = bayR(t);
   wet_ = bay_ + pointR(t) * (0.2 + 0.8 * smoothstep(0.0, 0.8, near_));
   float edge_ = near_ > 0.0 ? wet_ : bay_;
   line_ = mix(bay_, wet_, smoothstep(0.0, 0.25, near_));
+  //<sky
   if (y > 0.046) return c;
-  vec3 shade_ = mix(white, top * 1.15, 0.55);
   // Low down in the picture is written how much of the sun is hidden. The wood takes up to half of it before the ground does,
   // by how high and dense it is there and not by single trees, so it glides.
   if (y < HIDDEN_AT + 0.007) {
@@ -118,9 +124,18 @@ vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, f
     hidden = 1.0 - (1.0 - hidden) * (1.0 - 0.5 * uLand.y * mix(0.35, 1.0, north_) * smoothstep(-0.026, 0.026, high_ - sun.y + SHORE));
     return c;
   }
+  //sky>
+  //<wood
+  if (y > 0.046 || y < HIDDEN_AT + 0.007) return vec4(0.0);
+  //wood>
+  vec3 shade_ = mix(white, top * 1.15, 0.55);
   // Under the water's edge the shore is folded down, as in a mirror. The lake does not show that, but its blurred mirror image reads
   // a little over the edge, and finds the same stones and stems there: so the image begins right at the waterline.
   float down = -edge_ - y;
+  //<sky
+  vec4 land = textureLod(uWood, HERE(p), 0.0);
+  //sky>
+  //<wood
   y = abs(down) - edge_;
   float behind = exp(-abs((sun.x - p.x) * uWide) * 2.6) * (1.0 - smoothstep(6.0, 30.0, a)) * (1.0 - 0.8 * veil);
   vec4 land = vec4(0.0);
@@ -141,10 +156,15 @@ vec3 shore(vec3 c, vec2 p, float t, float y, vec3 haze, float thick, float ts, f
     one_.rgb = mix(one_.rgb, haze * one_.a, (fore_ ? 0.02 : 0.44 - 0.06 * row) + 0.45 * thick);
     land = land * (1.0 - one_.a) + one_;
   }
+  return land;
+  //wood>
+  //<sky
   isle_ = land.a * under(down);
   // Close under land there is no wind, and a thin line of still water shines there with the sky, between the stones and the reeds.
   float shine_ = bell((down - 0.9 * uPixel) / (0.6 * uPixel + 0.0002)) * bell((rocky - 0.42) / 0.07) * 0.6 * (1.0 - uLand.x);
   isle_ = max(isle_, shine_);
   return mix(c * (1.0 - land.a) + land.rgb, mix(low, top, 0.25), smoothstep(0.0, 0.3, shine_) * step(0.0, down));
+  //sky>
 }
+//wood,sky>
 `;

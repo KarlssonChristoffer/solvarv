@@ -165,6 +165,7 @@ float rockOf(vec2 p) {
   float bed_ = h * 3.5 + p.x * 0.75 - p.y * 1.15 + 0.3 * sin(p.x * 1.7 + p.y * 0.6), in_ = fract(bed_);
   return h + (h > 0.05 ? (smoothstep(0.32, 0.68, in_) - in_) * 0.085 * smoothstep(0.28, 0.44, h) : 0.0);
 }
+//<stone
 // Long cracks across the rock, 0 to 1, as wide as a pixel at least.
 float cracks(vec2 p, float px) {
   float bend = 0.12 * noise(p * 0.8) + 0.05 * noise(AWRY * p * 4.0), u = p.x * 0.42 + p.y * 0.16 + bend, v = p.y * 0.62 - p.x * 0.2 - 0.8 * bend;
@@ -212,6 +213,8 @@ vec3 stoneAt(vec2 p, float h, float px, float under_) {
   ink *= 1.0 - 0.6 * exp(-off * off / 0.06) * smoothstep(0.75, 0.1, mix(uRodA[0].y, uRodB[0].y, t) - h);
   return night_(ink) * (1.0 - 0.3 * under_);
 }
+//stone>
+//<reeds
 // A row of reeds that far away. Every one is a stem with a leaf or two that hang from it, and some have a brown club at the top.
 void reedsAt(inout vec4 c, float round_, float r, float n, float show) {
   float y = eye_.y + way_.y * r, up_ = abs(y), px = uPixel * r / F_;
@@ -246,6 +249,8 @@ void reedsAt(inout vec4 c, float round_, float r, float n, float show) {
   float side_ = x / r, heap = (0.05 + 0.2 * noise(vec2(x * 1.3, n * 2.7))) * smoothstep(-0.74, -0.55, side_) * (1.0 - smoothstep(-0.42, -0.22, side_));
   lay(c, mix(white, top * 1.15, 0.55 - 0.4 * smoothstep(0.0, 0.2, y)), uYear.x * uLand.x * smoothstep(0.0, 0.05, heap - y) * smoothstep(-0.3, 0.02, y) * smoothstep(0.01, 0.06, heap));
 }
+//reeds>
+//<pine
 // The end where the pine broke: a ragged ring of weathered wood round a hollow that is dark inside.
 void brokenAt(inout vec4 c, float rockR) {
   float s = dot(BROKE - eye_, SNAP) / min(dot(way_, SNAP), -1e-3), px = uPixel * s / F_;
@@ -265,68 +270,97 @@ void brokenAt(inout vec4 c, float rockR) {
   ink = mix(ink, mix(white, top * 1.15, 0.55), uYear.x * smoothstep(0.0, 0.03, -q.y - 0.45 * in_ - 0.02 * jag) * step(l, in_));
   lay(c, night_(ink), clamp(0.5 + (out_ - l) / px, 0.0, 1.0));
 }
-vec4 brink(vec2 at) {
-  vec4 c = vec4(0.0);
+//pine>
+// How this pixel is seen: the way round, how far off the water is, where on the lake that is, how large a pixel is there, the ripples there,
+// how clear the water mirrors, and how high the rock is there.
+float round_, open_, rw, pw, rip, blown, show, h0;
+vec2 lake;
+void look(vec2 at) {
   stand(at, ${f(BRINK_AT)});
   lamps(${f(BRINK_AT)});
-  float round_ = atan(way_.x, way_.z), open_ = 1.0 - uLand.x, still_ = open_ * open_ * mix(0.88, 0.5, smoothstep(0.02, 0.6, uFall.z)) * (1.0 - 0.3 * uFall.x);
-  float m = way_.y, rw = m < -0.02 ? -eye_.y / m : 1e4;
-  vec2 lake = (eye_ + way_ * min(rw, 60.0)).xz;
+  round_ = atan(way_.x, way_.z), open_ = 1.0 - uLand.x;
+  float still_ = open_ * open_ * mix(0.88, 0.5, smoothstep(0.02, 0.6, uFall.z)) * (1.0 - 0.3 * uFall.x);
+  rw = way_.y < -0.02 ? -eye_.y / way_.y : 1e4;
+  lake = (eye_ + way_ * min(rw, 60.0)).xz;
   // Ripples move what the water mirrors, and here and there show the sky instead of it.
-  float rip = rw < 60.0 ? noise(vec2(lake.x * 1.6 + 4.0, lake.y * 5.0 - steadily(40.0))) - 0.5 : 0.0, blown = 0.25 + 1.6 * uFall.z;
-  float show = still_ * (1.0 - 0.6 * smoothstep(0.1, 0.4, rip * blown * 1.6));
-  float rockR = 1e4, rockY = 0.0, edge_ = 1.0;
-  vec3 rock_ = vec3(0.0);
-  vec4 pads = vec4(0.0);
-  float pw = uPixel * rw / F_;
+  rip = rw < 60.0 ? noise(vec2(lake.x * 1.6 + 4.0, lake.y * 5.0 - steadily(40.0))) - 0.5 : 0.0, blown = 0.25 + 1.6 * uFall.z;
+  show = still_ * (1.0 - 0.6 * smoothstep(0.1, 0.4, rip * blown * 1.6));
+  pw = uPixel * rw / F_;
+  h0 = way_.y < -0.02 && rw < 14.0 ? rockOf(lake) : -3.0;
+}
+//<stone,pine
+// How far off one sees the rock, how high up that is, less than nothing in the water, and how much of the pixel it covers.
+float rockR = 1e4, rockY = 0.0, edge_ = 1.0;
+void march() {
+  float m = way_.y;
+  if (m >= -0.02) return;
+  // The rock: one goes along the way one looks until one is under it. Where that comes to the water it goes on upward, as
+  // what is mirrored there is what stands beyond, the other way up.
+  float from = max((eye_.y - 0.72) / -m, 2.2), to = min((eye_.y + 0.72) / -m, 13.0), was = 1.0, rl = from;
+  // Only on the stretch of the way that goes by a back of the rock is there anything to look for.
+  float near_ = 1e3, past_ = 0.0;
+  if (from < 11.0) for (int i = 0; i < ${BACKS.length}; i++) {
+    vec4 b = BACK[i];
+    vec2 v = b.xy - eye_.xz;
+    float along_ = dot(v, way_.xz), out_ = max(b.z, b.w) + 0.35, aside_ = v.x * way_.z - v.y * way_.x, half_ = out_ * out_ - aside_ * aside_;
+    if (half_ > 0.0) { half_ = sqrt(half_); near_ = min(near_, along_ - half_); past_ = max(past_, along_ + half_); }
+  }
+  from = max(from, near_); to = min(to, past_); rl = from;
+  // Once it is under the rock the place is halved in on. Where the way only goes close by the rock, the lowest of three places in a row,
+  // as on a bow through them, is tried last of all, and how close it is there says how much of the pixel the rock
+  // covers. So its outline is smooth.
+  float least = 1e3, leastR = from, past = 0.0, was2 = 1e3, into_ = 0.0, pace = (to - from) / 22.0;
+  int tries = 0;
+  if (from < 11.0 && from < to) for (int i = 0; i < 28; i++) {
+    float r = past > 0.0 ? 0.5 * (rl + past) : i > 21 ? leastR : from + pace * (float(i) + 0.5);
+    if (i == 22 && past == 0.0) { if (least > 0.1) break; rl = leastR - 0.5 * pace; was = 0.05; }
+    // One place is right where the water is: what is inside the rock there has met it before that, and not what is mirrored past it.
+    bool wet_ = past == 0.0 && i < 22 && h0 > 0.0 && rl < rw && r > rw;
+    if (wet_) r = rw;
+    float y = wet_ ? 0.0 : eye_.y + m * r;
+    vec3 w = y < 0.0 ? normalize(vec3(way_.x + rip * blown * 0.03, 0.0, way_.z)) : way_;
+    float gap = abs(y) - rockOf((eye_ + w * r).xz);
+    if (past > 0.0 || gap < 0.0) {
+      if (gap < 0.0) { past = r; into_ = gap; } else { rl = r; was = gap; }
+      if (++tries > 4) break;
+      continue;
+    }
+    if (i > 21) { least = gap; break; }
+    float bow = was2 - 2.0 * was + gap;
+    if (i > 1 && rl < rw && was <= was2 && was <= gap && bow > 1e-5) {
+      float k = 0.5 * (was2 - gap) / bow, low2 = was - 0.25 * (was2 - gap) * k;
+      if (low2 / rl < least / leastR) { least = low2; leastR = rl + k * pace; }
+    }
+    was2 = was; was = gap; rl = r;
+  }
+  if (past > 0.0) rockR = mix(rl, past, was / max(was - into_, 1e-6));
+  else if (least < 1e2) {
+    edge_ = clamp(1.0 - least * F_ / (uPixel * leastR), 0.0, 1.0);
+    if (edge_ > 0.0 && leastR < rw) rockR = leastR;
+  }
+  if (rockR < 1e3) rockY = eye_.y + m * rockR;
+}
+//stone,pine>
+//<stone
+// The rock alone, and in the last number how much of it covers the pixel: over a half where one sees it, under a half where the water mirrors it,
+// and never nothing at all, which is what an empty picture has.
+vec4 brink(vec2 at) {
+  look(at);
+  march();
+  if (rockR > 1e3) return vec4(0.0, 0.0, 0.0, 0.5);
+  vec2 p = (eye_ + (rockY < 0.0 ? normalize(vec3(way_.x + rip * blown * 0.03, 0.0, way_.z)) : way_) * rockR).xz;
+  return vec4(stoneAt(p, abs(rockY), uPixel * rockR / F_, step(rockY, 0.0)), 0.5 + 0.5 * (rockY > 0.0 ? edge_ : rockY < 0.0 ? -show * (1.0 - 0.4 * smoothstep(0.0, 0.6, -rockY)) : 0.0));
+}
+//stone>
+//<reeds
+// What stands behind and what is on the water: the reeds, the bottom close by the rock, and the rock's mirror image.
+vec4 brink(vec2 at) {
+  vec4 c = vec4(0.0);
+  look(at);
+  float m = way_.y;
   // The reeds stand further off than the rock and the pine, the farthest first.
   if (round_ < -0.2 && uLand.y > 0.0) for (int i = 0; i < 6; i++) reedsAt(c, round_ + rip * blown * 0.012 * step(m, -eye_.y / (11.2 - float(i) * 0.62)), 11.2 - float(i) * 0.62, float(i), show * 0.8);
   if (m < -0.02) {
-    // The rock: one goes along the way one looks until one is under it. Where that comes to the water it goes on upward, as
-    // what is mirrored there is what stands beyond, the other way up.
-    float h0 = rw < 14.0 ? rockOf(lake) : -3.0;
-    float from = max((eye_.y - 0.72) / -m, 2.2), to = min((eye_.y + 0.72) / -m, 13.0), was = 1.0, rl = from;
-    // Only on the stretch of the way that goes by a back of the rock is there anything to look for.
-    float near_ = 1e3, past_ = 0.0;
-    if (from < 11.0) for (int i = 0; i < ${BACKS.length}; i++) {
-      vec4 b = BACK[i];
-      vec2 v = b.xy - eye_.xz;
-      float along_ = dot(v, way_.xz), out_ = max(b.z, b.w) + 0.35, aside_ = v.x * way_.z - v.y * way_.x, half_ = out_ * out_ - aside_ * aside_;
-      if (half_ > 0.0) { half_ = sqrt(half_); near_ = min(near_, along_ - half_); past_ = max(past_, along_ + half_); }
-    }
-    from = max(from, near_); to = min(to, past_); rl = from;
-    // Once it is under the rock the place is halved in on. Where the way only goes close by the rock, the lowest of three places in a row,
-    // as on a bow through them, is tried last of all, and how close it is there says how much of the pixel the rock
-    // covers. So its outline is smooth.
-    float least = 1e3, leastR = from, past = 0.0, was2 = 1e3, into_ = 0.0, pace = (to - from) / 22.0;
-    int tries = 0;
-    if (from < 11.0 && from < to) for (int i = 0; i < 28; i++) {
-      float r = past > 0.0 ? 0.5 * (rl + past) : i > 21 ? leastR : from + pace * (float(i) + 0.5);
-      if (i == 22 && past == 0.0) { if (least > 0.1) break; rl = leastR - 0.5 * pace; was = 0.05; }
-      // One place is right where the water is: what is inside the rock there has met it before that, and not what is mirrored past it.
-      bool wet_ = past == 0.0 && i < 22 && h0 > 0.0 && rl < rw && r > rw;
-      if (wet_) r = rw;
-      float y = wet_ ? 0.0 : eye_.y + m * r;
-      vec3 w = y < 0.0 ? normalize(vec3(way_.x + rip * blown * 0.03, 0.0, way_.z)) : way_;
-      float gap = abs(y) - rockOf((eye_ + w * r).xz);
-      if (past > 0.0 || gap < 0.0) {
-        if (gap < 0.0) { past = r; into_ = gap; } else { rl = r; was = gap; }
-        if (++tries > 4) break;
-        continue;
-      }
-      if (i > 21) { least = gap; break; }
-      float bow = was2 - 2.0 * was + gap;
-      if (i > 1 && rl < rw && was <= was2 && was <= gap && bow > 1e-5) {
-        float k = 0.5 * (was2 - gap) / bow, low2 = was - 0.25 * (was2 - gap) * k;
-        if (low2 / rl < least / leastR) { least = low2; leastR = rl + k * pace; }
-      }
-      was2 = was; was = gap; rl = r;
-    }
-    if (past > 0.0) rockR = mix(rl, past, was / max(was - into_, 1e-6));
-    else if (least < 1e2) {
-      edge_ = clamp(1.0 - least * F_ / (uPixel * leastR), 0.0, 1.0);
-      if (edge_ > 0.0 && leastR < rw) rockR = leastR;
-    }
     if (rw < 14.0) {
       // Close by the rock one sees it go on down under the water, brown and then green, until it is lost.
       float sees = exp(min(h0, 0.0) * 5.0) * open_ * smoothstep(0.12, 0.34, -m);
@@ -341,12 +375,24 @@ vec4 brink(vec2 at) {
         lay(c, night_(mix(low, vec3(dot(low, vec3(0.34))), 0.4) * 0.95 + beam_ * 0.35), open_ * (0.4 * rim_ + 0.09 * max(ring, 0.0)));
       }
     }
-    if (rockR < 1e3) {
-      rockY = eye_.y + m * rockR;
-      vec2 p = (eye_ + (rockY < 0.0 ? normalize(vec3(way_.x + rip * blown * 0.03, 0.0, way_.z)) : way_) * rockR).xz;
-      rock_ = stoneAt(p, abs(rockY), uPixel * rockR / F_, step(rockY, 0.0));
-      if (rockY < 0.0) lay(c, rock_, show * (1.0 - 0.4 * smoothstep(0.0, 0.6, -rockY)));
-    }
+    vec4 rock_ = textureLod(uStone, HERE(at), 0.0);
+    lay(c, rock_.rgb, rock_.a > 0.0 ? max(1.0 - 2.0 * rock_.a, 0.0) : 0.0);
+  }
+  return c;
+}
+//reeds>
+//<pine
+// What is in front of that: the water lilies, the rock and the pine.
+vec4 brink(vec2 at) {
+  vec4 c = vec4(0.0), pads = vec4(0.0);
+  look(at);
+  float m = way_.y;
+  vec4 rock_ = textureLod(uStone, HERE(at), 0.0);
+  // Where that picture has none of the rock there is none to look for again.
+  if (rock_.a != 0.5) march();
+  // Until that picture is there one sees no rock.
+  if (rock_.a == 0.0) edge_ = 0.0;
+  if (m < -0.02) {
     // Water lilies, in the lee of the pine.
     if (uWarm > 0.0 && rw < 11.5 && rockY <= 0.0) {
       vec2 mid_ = (lake - vec2(-2.35, 6.9)) / vec2(2.7, 1.75);
@@ -392,7 +438,7 @@ vec4 brink(vec2 at) {
     bool up_ = j >= ${BUNDLES.length};
     if (j == ${BUNDLES.length}) {
       c = c * (1.0 - pads.a) + pads;
-      if (rockY > 0.0) lay(c, rock_, edge_);
+      if (rockY > 0.0) lay(c, rock_.rgb, edge_);
     }
     int g = up_ ? j - ${BUNDLES.length} : j;
     vec3 past = cross(uBundle[g].xyz * vec3(1.0, up_ ? 1.0 : -1.0, 1.0) - eye_, way_);
@@ -434,9 +480,10 @@ vec4 brink(vec2 at) {
   // Far to the sides there is nothing of the pine.
   else {
     c = c * (1.0 - pads.a) + pads;
-    if (rockY > 0.0) lay(c, rock_, edge_);
+    if (rockY > 0.0) lay(c, rock_.rgb, edge_);
   }
   if (round_ > 0.1 && round_ < 0.6) brokenAt(c, rockY > 0.0 && edge_ > 0.5 ? rockR : 1e4);
   return c;
 }
+//pine>
 `;

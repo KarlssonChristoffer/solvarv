@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import { swims, swum } from "../src/air";
-import { FALLING, LANDSCAPE, SUNNY } from "../src/scene-day";
+import { FALLING, LAKE, SUNNY } from "../src/scene-day";
 
-const main = LANDSCAPE.slice(LANDSCAPE.lastIndexOf("void main() {"));
+const main = LAKE.slice(LAKE.lastIndexOf("void main() {"));
 const water = main.slice(0, main.indexOf("// The far shore comes down over the lake"));
 
 test("no light on the lake is laid over the picture after the waves are drawn", () => {
@@ -27,7 +27,7 @@ test("what lies on the lake goes with the land as the head moves and as the came
 });
 
 test("a size of waves has faded to nothing where the next takes its place", () => {
-  const on = /size = float\(i\) \+ w, on = ([^;]*);/.exec(LANDSCAPE)![1]!;
+  const on = /size = float\(i\) \+ w, on = ([^;]*);/.exec(LAKE)![1]!;
   const much = new Function("size", `const fall = 0.75, { min } = Math, exp2 = (x) => 2 ** x; return ${on};`) as (size: number) => number;
   // At the end of an octave wave size i, at w = 1, is what size i + 1 is at w = 0. The first comes from nothing and the last goes to it.
   expect(much(0)).toBe(0);
@@ -36,7 +36,7 @@ test("a size of waves has faded to nothing where the next takes its place", () =
 });
 
 /** How steep the drawn waves are at one's feet, by how hard it blows and how rough the wind and the rain make the water. */
-const steepness = new Function("blow", "rough", `const open = 1, small_ = 1, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }; return ${/steep = (\(0\.[^;]*);/.exec(LANDSCAPE)?.[1] ?? NaN};`) as (blow: number, rough: number) => number;
+const steepness = new Function("blow", "rough", `const open = 1, small_ = 1, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }; return ${/steep = (\(0\.[^;]*);/.exec(LAKE)?.[1] ?? NaN};`) as (blow: number, rough: number) => number;
 
 test("still water is a whole mirror, by night as by day, and the wind breaks it up", () => {
   // The northern lights once lay in the still inlet as dark scratches: by night the lake had ripples of its own.
@@ -75,7 +75,7 @@ test("the waves do not jump when the wind turns back past where they began", () 
 
 test("the waves at one's feet run like water and not like syrup", () => {
   // As `waves` moves them: how many waves of the size seen there go by in a second. In a light breeze it once was one in six seconds.
-  const [, half, slower] = /P - ([\d.]+) \* exp2\(-([\d.]+) \* n\)/.exec(LANDSCAPE)!.map(Number), n = 5.4;
+  const [, half, slower] = /P - ([\d.]+) \* exp2\(-([\d.]+) \* n\)/.exec(LAKE)!.map(Number), n = 5.4;
   const pass = (wind: number) => swims(wind) * half! * 2 ** (n * (1 - slower!));
   expect(pass(0.2)).toBeGreaterThan(0.35);
   expect(pass(1)).toBeLessThan(1.2);

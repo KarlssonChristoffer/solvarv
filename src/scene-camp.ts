@@ -188,34 +188,39 @@ void main() {
   // How far along the way there is something of the camp, and what it comes nearest to on the way.
   float s = 11.6 / way.z, end = 18.9 / way.z, near_ = 9.0, sNear = 0.0, kind = 0.0;
   if (way.y < 0.0) end = min(end, eye.y / -way.y);
-  bool found = false;
-  if (near_camp) for (int i = 0; i < 76; i++) {
-    fine = 0.55 * px * s;
-    vec2 r = camp(eye + way * s);
+  // What it only just goes past covers a part of the pixel.
+  float cover = 0.0;
+  vec3 at, slope_ = vec3(0.0);
+  // Once that is found, which way its surface faces is asked for by four places close round it. The same loop does both: camp() is long, and is
+  // written out anew for each place in the program that asks for it.
+  int tap = -1;
+  if (near_camp) for (int i = 0; i < 80; i++) {
+    vec3 e = 0.5773 * (2.0 * vec3(float(((tap + 3) >> 1) & 1), float((tap >> 1) & 1), float(tap & 1)) - 1.0);
+    fine = 0.55 * px * (tap < 0 ? s : sNear);
+    vec2 r = camp(tap < 0 ? eye + way * s : at + e * 0.012);
+    if (tap >= 0) {
+      slope_ += e * r.x;
+      if (++tap > 3) break;
+      continue;
+    }
     float far_ = r.x / (px * s);
     if (far_ < near_) { near_ = far_; sNear = s; kind = r.y; }
-    if (far_ < 0.3) { found = true; break; }
     s += max(r.x * 0.94, px * s * 0.5);
-    if (s > end) break;
+    if (far_ >= 0.3 && s <= end && i < 75) continue;
+    cover = far_ < 0.3 ? 1.0 : clamp(1.0 - near_, 0.0, 1.0);
+    if (cover <= 0.02) break;
+    at = eye + way * sNear;
+    tap = 0;
   }
-  // What it only just goes past covers a part of the pixel.
-  float cover = found ? 1.0 : clamp(1.0 - near_, 0.0, 1.0);
   bool thing = cover > 0.02;
 
   // What the fire's light falls on: something of the camp, the ground, or the trees round it.
   // What each is in itself, from how it looks in the light of the hour, whatever colour that has.
   vec3 hues = amb + key * 0.3; hues = mix(vec3(dot(hues, vec3(0.33))), hues, 0.85) + 0.012;
-  vec3 at, n = vec3(0.0, 1.0, 0.0), stuff = vec3(0.0), glow = vec3(0.0);
+  vec3 n = vec3(0.0, 1.0, 0.0), stuff = vec3(0.0), glow = vec3(0.0);
   float wrap = 0.12, sheen = 0.0, onTree = 0.0, rim = 0.0, through = 0.0;
   if (thing) {
-    at = eye + way * sNear;
-    fine = 0.55 * px * sNear;
-    vec3 g = vec3(0.0);
-    for (int i = 0; i < 4; i++) {
-      vec3 e = 0.5773 * (2.0 * vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) - 1.0);
-      g += e * camp(at + e * 0.012).x;
-    }
-    n = normalize(g);
+    n = normalize(slope_);
   } else if (vAt.y < SHORE - 0.004 && fore_.a < 0.5) {
     if (home_.a < 0.02) return;
     at = eye + way * (eye.y / -way.y);

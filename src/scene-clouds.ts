@@ -9,7 +9,8 @@
  *  places glow with the sun or the moon behind them and thick ones stand dark. What slopes toward the
  *  lamp is lit and what slopes away is in shade. The noise gives its slope along with its value, so
  *  that costs no more readings.
- *  The low clouds stand up from their plane as well: see the rows in `clouds`. */
+ *  The low clouds stand up from their plane as well: see the rows in `clouds`. They are the largest part of it and a program of
+ *  their own, `heap`, and so is the thunderhead, `storm`; the rest is in `sky`. */
 export const CLOUDS = `
 // Smooth noise as noise() gives it, and in y and z how fast it rises across and up.
 vec3 slope(vec2 p) {
@@ -73,7 +74,12 @@ float shut;
 void lay_(inout vec3 c, vec3 cloud, float on) { on = clamp(on, 0.0, 1.0); c = mix(c, cloud, on); shut = 1.0 - (1.0 - shut) * (1.0 - on); }
 
 
+//<heap,storm
+vec4 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side, float thin) {
+//heap,storm>
+//<sky
 vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side, float thin) {
+//sky>
   shut = 0.0;
   float calm_ = 1.0 - uAir.w;
   float X = (p.x - 0.5) * uWide;
@@ -139,8 +145,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   // By night the moon is what falls on them.
   dull += silver * 0.07; sunlit = mix(sunlit, dull + silver * 0.42, dark);
   float lit_ = mix(0.3, 1.0, smoothstep(-12.0, -2.0, a));
-  // The low clouds are worked out first, though they are laid on last: where they hide all, the
-  // layers over them are left out.
+  //<heap
   vec3 heap = vec3(0.0); float full = 0.0;
   if (uDeck.x > 0.03 && uAir.w < 0.99) {
     // Seen from below, in perspective: R is how far off the pixel is on the plane of their bases,
@@ -224,6 +229,14 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
     float seen = calm_ * smoothstep(0.03, 0.055, uDeck.x) * smoothstep(0.0, 0.04, e);
     heap *= seen; full *= seen;
   }
+  return vec4(heap, full);
+}
+  //heap>
+  //<sky
+  // The low clouds are a picture of their own, though they are laid on last: where they hide all, the
+  // layers over them are left out.
+  vec4 low_ = textureLod(uHeap, HERE(p), 0.0);
+  vec3 heap = low_.rgb; float full = low_.a;
   // While the days rush by no cloud keeps its shape, and all there is of them is an even veil.
   vec3 fire = mix(slate, beam * 0.95, hi), wool = mix(plain, fire, dusk_), veil_ = under_;
   if (uAir.w > 0.0) lay_(c, wool, uAir.x * uAir.w * 0.4 * lit_);
@@ -307,6 +320,9 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
       lay_(c, k, flock * uKind.z * 0.92 * calm_);
     }
   }
+  //sky>
+  //<storm
+  vec4 all_ = vec4(0.0);
   {
     // A thunderhead: a tower of many swells with younger towers on its flank, a dark ragged
     // base, and on top the anvil, ice that the wind draws out far ahead of it.
@@ -347,7 +363,7 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
         float bx = X - bolt.y;
         storm += vec3(0.72, 0.78, 1.0) * bolt.x * (0.1 + exp(-bx * bx * 8.0 - (Y - 0.1) * (Y - 0.1) * 30.0) * 0.9) * (0.35 + 1.1 * form);
         // Its underside hangs in rags.
-        lay_(c, min(storm, 1.0), max(tower, ice) * smoothstep(0.0, 0.03, Y + 0.02 - 0.026 * noise(vec2(Xs * 9.0, 2.0))) * uKind.y * mix(0.6, 0.98, max(lit_, dark)));
+        lay(all_, min(storm, 1.0), clamp(max(tower, ice) * smoothstep(0.0, 0.03, Y + 0.02 - 0.026 * noise(vec2(Xs * 9.0, 2.0))) * uKind.y * mix(0.6, 0.98, max(lit_, dark)), 0.0, 1.0));
       }
       // The bolt itself, from the base down to the far shore: a thin bent line with branches
       // that end in the air, there only while the flash is bright.
@@ -363,10 +379,18 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
           float twig = abs(X - from0 - way * (e0 - e) * 1.1 - kink(e * 90.0 + s + n * 13.0, 3.0) * 0.016 * min(1.0, down * 4.0));
           line += step(0.0, down) * (1.0 - smoothstep(0.6, 1.0, down)) * 0.6 * ((1.0 - smoothstep(fine * 0.4, fine * 1.4, twig)) + 0.2 * exp(-twig * 260.0));
         }
-        c += vec3(0.86, 0.9, 1.0) * min(line, 1.0) * smoothstep(0.08, 0.4, bolt.x) * uKind.y * (1.0 - smoothstep(base0 - 0.01, base0 + 0.02, e));
+        all_.rgb += vec3(0.86, 0.9, 1.0) * min(line, 1.0) * smoothstep(0.08, 0.4, bolt.x) * uKind.y * (1.0 - smoothstep(base0 - 0.01, base0 + 0.02, e));
       }
     }
   }
+  return all_;
+}
+  //storm>
+  //<sky
+  // The thunderhead with its lightning is a program of its own, for the days that have one.
+  vec4 storm_ = textureLod(uStorm, HERE(p), 0.0);
+  c = c * (1.0 - storm_.a) + storm_.rgb;
+  shut = 1.0 - (1.0 - shut) * (1.0 - storm_.a);
   // The low clouds, in front of all the others.
   if (full > 0.002) lay_(c, heap / full, full);
   // A rainbow stands where it does in the sky: a ring 42 degrees out from the point right opposite
@@ -386,4 +410,5 @@ vec3 clouds(vec3 c, vec2 p, vec2 q, float e, vec3 near, float golden, float side
   }
   return c;
 }
+//sky>
 `;

@@ -1,7 +1,8 @@
 import { beforeAll, expect, test } from "vitest";
 import { COLUMNS, cover, crests, FALLS, GOES_ON, LOW, Peaks, STRIPS, lowestSun, peaksAt } from "../src/peaks";
+import { sunHigh } from "../src/light";
 import { sunUpAt } from "../src/tilt";
-import { FAR, LANDSCAPE } from "../src/scene-day";
+import { FAR, LANDSCAPE, WOOD } from "../src/scene-day";
 import { HORIZON, parseDay, solarDay, sunDay, type Place } from "../src/sun";
 
 // The hills are worked out here by the shader's own lines, turned into JavaScript: with numbers copied into a test,
@@ -44,14 +45,14 @@ const round = Array.from({ length: STEPS }, (_, i) => tallest(i / STEPS));
 const STOCKHOLM: Place = { lat: 59.33, lon: 18.07, timeZone: "Europe/Stockholm" }, KIRUNA: Place = { lat: 67.85, lon: 20.22, timeZone: "Europe/Stockholm" };
 
 /** How much of the sun the hills hide at a height, by the shader's lines, and which way it stands at a minute. */
-const sunk = (() => {
-  const place = /sun = vec2\(onScreen\(sunTurn\(uMinute\)\), (.*)\);/.exec(LANDSCAPE)![1]!;
+const sunkBy = (() => {
   const how = /sunk = (.*);/.exec(FAR)![1]!, hidden = /hidden = max\((smoothstep\(.*?\)), shut_\);/.exec(FAR)![1]!;
-  return new Function("a", "t", "uLat", `${MATHS}${parts}\n${ridges()}
+  return new Function("a", "t", "uLat", "sunHigh", `${MATHS}${parts}\n${ridges()}
     const DEGREE = ${ROUND} / 360, heightOf = ${/float heightOf\(float a\) \{ return (.*?); \}/.exec(LANDSCAPE)![1]!.replace(/^/, "(a) => ")};
-    let ts = t, there = ridges(t), sun = [0, ${js(place)}], sunk = ${js(how)};
-    return { sunk, hidden: ${js(hidden)} };`) as (a: number, t: number, lat: number[]) => { sunk: number; hidden: number };
+    let ts = t, there = ridges(t), sun = [0, sunHigh(a)], sunk = ${js(how)};
+    return { sunk, hidden: ${js(hidden)} };`) as (a: number, t: number, lat: number[], high: (a: number) => number) => { sunk: number; hidden: number };
 })();
+const sunk = (a: number, t: number, lat: number[]) => sunkBy(a, t, lat, sunHigh);
 const lat = (p: Place) => [Math.sin((p.lat * Math.PI) / 180), Math.cos((p.lat * Math.PI) / 180)];
 /** The top of the high ground in each column of a strip, as it was worked out, up from the horizon. */
 const peaks = new Peaks();
@@ -107,7 +108,7 @@ const wood = [0, 1, 2].flatMap((row) => places(row)).filter((tree) => tree[1]! >
 
 test("a tree on the far shore stands wholly on the point or wholly in the bay behind, and is not cut in half where the shore goes from one to the other", () => {
   // What a tree is drawn like is asked for again in every column it covers, with the waterline as it is in that column.
-  const how = js(/mix\(one_\.rgb, haze \* one_\.a, (\(.*?\)) \+ /.exec(FAR)![1]!);
+  const how = js(/mix\(one_\.rgb, haze \* one_\.a, (\(.*?\)) \+ /.exec(WOOD)![1]!);
   const hazeOf = new Function("row", "n", "t", `${MATHS}${parts} bay_ = bayR(t); wet_ = bay_ + pointR(t) * ${js(/wet_ = bay_ \+ pointR\(t\) \* (.*);/.exec(FAR)![1]!).replace("near_", "nearR(t)")}; planted(row, n); return ${how};`) as (row: number, n: number, t: number) => number;
   const many = places(2).length;
   for (let n = 0; n < many; n++) {

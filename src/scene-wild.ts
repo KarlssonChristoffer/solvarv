@@ -1,7 +1,8 @@
 /** As many animals are drawn at once at most. */
 export const WILDS = 28;
 
-/** The animals in the trees: squirrels, small birds, crows, a woodpecker and an owl, as `wildlife.ts`
+/** In three parts, in the order that `wildlife.ts` and `insects.ts` have them, each in front of those before it: `ground`, the owls and the squirrels, `birds` and `insects`.
+ *  The animals in the trees: squirrels, small birds, crows, a woodpecker and an owl, as `wildlife.ts`
  *  places them, and the insects, as `insects.ts` does. Each is a few soft shapes in its own colours, drawn in its own measure: the nose along
  *  +x, the back along +y, its feet at 0, 0, and about 1 long.
  *  uWildA: across and up in the picture, both in picture heights, how long it is, and which way its nose points.
@@ -32,6 +33,7 @@ void ink(inout vec4 c, vec3 stuff, float d) { skin = min(skin, d); lay(c, stuff,
 // A mark on what is drawn already: it colours that and covers no more.
 void mark(inout vec4 c, vec3 stuff, float d) { c.rgb = mix(c.rgb, stuff, clamp(0.5 - d / lap, 0.0, 1.0) * c.a); }
 
+//<ground
 void squirrel(inout vec4 c, vec2 q, float run, float sits, float look) {
   // Red in summer, and greyer in its winter coat.
   vec3 fur = mix(vec3(0.56, 0.235, 0.085), vec3(0.42, 0.265, 0.18), uYear.x), dun = fur * 0.62;
@@ -60,6 +62,8 @@ void squirrel(inout vec4 c, vec2 q, float run, float sits, float look) {
   if (sits > 0.5) ink(c, vec3(0.3, 0.17, 0.08), blob(q, head + vec2(0.17, -0.09), vec2(0.045, 0.055)));
   mark(c, vec3(0.02), blob(q, head + vec2(0.045, 0.02), vec2(0.026)));
 }
+//ground>
+//<birds
 
 void songbird(inout vec4 c, vec2 q, float beat, float flies, float look, float coat, float pecks) {
   // Seen from the side as it flies by, or from behind and before as it goes away or comes, by look: then it is short, with a wing out to each side.
@@ -110,6 +114,8 @@ void songbird(inout vec4 c, vec2 q, float beat, float flies, float look, float c
   }
   mark(c, vec3(0.01), blob(q, head + vec2(0.045, 0.02), vec2(0.022)));
 }
+//birds>
+//<ground
 
 // Returns how much of it is an eye that catches the light.
 float owl(inout vec4 c, vec2 q, float beat, float flies, float look) {
@@ -156,6 +162,8 @@ float owl(inout vec4 c, vec2 q, float beat, float flies, float look) {
   return clamp(0.5 - eye / lap, 0.0, 1.0) * clamp(0.5 + dot_ / lap, 0.0, 1.0);
 }
 
+//ground>
+//<insects
 // Something thin that one sees through, as an insect's wing.
 void veiled(inout vec4 c, vec3 stuff, float d, float on) { lay(c, stuff, clamp(0.5 - d / lap, 0.0, 1.0) * on); }
 void insect(inout vec4 c, vec2 q, float kind, float beat, float coat) {
@@ -189,13 +197,22 @@ void insect(inout vec4 c, vec2 q, float kind, float beat, float coat) {
     veiled(c, vec3(0.75, 0.8, 0.84), rod(q, vec2(0.06, 0.24), vec2(-0.14, 0.42 + 0.2 * beat), vec2(0.05, 0.12)), 0.5);
   }
 }
-
+//insects>
 void main() {
   vec4 c = vec4(0.0);
   bool known = false;
   for (int i = 0; i < ${WILDS}; i++) {
     if (float(i) >= uWilds) break;
     vec4 A = uWildA[i], C = uWildC[i];
+    //<ground
+    if (abs(uWildB[i].x - 1.5) > 1.0) continue;
+    //ground>
+    //<birds
+    if (abs(uWildB[i].x - 1.5) < 1.0 || uWildB[i].x > 3.5) continue;
+    //birds>
+    //<insects
+    if (uWildB[i].x < 3.5) continue;
+    //insects>
     vec2 r = vec2(vAt.x * uWide, vAt.y) - A.xy;
     // Most of the picture is none of them: nothing is worked out there, not even the light.
     if (max(abs(r.x), abs(r.y)) > A.z * 1.25 + C.x * 1.6) continue;
@@ -207,17 +224,22 @@ void main() {
     lap = uPixel / A.z * 1.2; skin = 1.0;
     vec4 one_ = vec4(0.0);
     float eye = 0.0;
-    // The birds are asked for in one place: every call makes the program longer to build.
+    //<insects
     if (B.x > 6.5) {
       // A glow-worm is only its light: a small green point, and what that lights in the grass round it.
       float far_ = length(q);
       lay(c, vec3(0.62, 1.0, 0.28), (exp(-far_ * far_ * 160.0) * 0.95 + exp(-far_ * 5.5) * 0.3 * smoothstep(1.0, 0.4, far_)) * B.z * C.w);
       continue;
     }
-    if (B.x > 3.5) insect(one_, q, B.x, B.z, D.w);
-    else if (B.x > 0.5 && B.x < 1.5) squirrel(one_, q, B.z, B.w, D.z);
-    else if (B.x > 1.5 && B.x < 2.5) eye = owl(one_, q, B.z, B.w, D.z);
-    else songbird(one_, q, B.z, B.w, D.z, D.w, step(2.5, B.x));
+    insect(one_, q, B.x, B.z, D.w);
+    //insects>
+    //<ground
+    if (B.x < 1.5) squirrel(one_, q, B.z, B.w, D.z);
+    else eye = owl(one_, q, B.z, B.w, D.z);
+    //ground>
+    //<birds
+    songbird(one_, q, B.z, B.w, D.z, D.w, step(2.5, B.x));
+    //birds>
     if (one_.a < 0.004) continue;
     // Behind a stem it is seen only to the sides of it.
     float show = C.w * (D.y > 0.0 ? smoothstep(-0.7, 0.7, (abs(r.x - D.x) - D.y) / uPixel) : 1.0);

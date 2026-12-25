@@ -316,6 +316,14 @@ export function program(gl: GL, vertex: string, fragment: string, hurried = fals
   // known without waiting, so the program is asked about only once it has.
   const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   if (fence) queued.push({ gl, fence });
+  // Firefox on Windows hears of a fence behind a program a whole second late, however small the program is, unless a query comes
+  // after it. Nobody reads this one.
+  const nudge = gl.createQuery();
+  if (nudge) {
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED, nudge);
+    gl.endQuery(gl.ANY_SAMPLES_PASSED);
+    gl.deleteQuery(nudge);
+  }
   made = performance.now();
   flushSoon(gl);
   let checked = false;

@@ -23,7 +23,7 @@ class Bare {
 }
 Object.assign(globalThis, { HTMLElement: Bare, matchMedia: () => ({ get matches() { return calm; } }), ResizeObserver: class { observe() {} } });
 const { SolvarvDay } = await import("../src/day");
-type Inner = { root: unknown; step(passed: number, first: boolean): unknown; extra(gl: unknown, p: unknown): void; framed(): Frame | null };
+type Inner = { root: unknown; step(passed: number, first: boolean): unknown; extra(gl: unknown, p: unknown): void; framed(): Frame | null; under(): { as: string; scene: string | null; more?: string[]; need?: boolean; idle?: boolean }[]; over(): unknown[] };
 
 const QUITO = { lat: "-0.18", lon: "-78.47", timezone: "America/Guayaquil" }, STOCKHOLM = { lat: "59.33", lon: "18.07", timezone: "Europe/Stockholm" };
 const KIRUNA = { lat: "67.85", lon: "20.22", timezone: "Europe/Stockholm" }, SYDNEY = { lat: "-33.87", lon: "151.21", timezone: "Australia/Sydney" };
@@ -196,5 +196,35 @@ test("the moon lights the rocks only when the light has turned from the sun to i
     expect(lit(turns, smoothstep)).toBe(0);
     expect(lit(turns - 0.1, smoothstep)).toBeLessThan(0.02);
     expect(lit(-8, smoothstep)).toBe(1);
+  }
+});
+
+test("the first picture waits only for what is in sight, and there is room for all the pictures under it", () => {
+  const layers = (set: Record<string, string>, turn?: number) => {
+    const { el, inner } = view(set);
+    if (turn !== undefined) { (el as unknown as { peek(to: object): void }).peek({ turn }); for (let i = 0; i < 200; i++) inner.step(0.1, false); }
+    return inner.under();
+  };
+  const noon = layers({ ...STOCKHOLM, date: "2026-07-10", time: "13:00" }), north = layers({ ...STOCKHOLM, date: "2026-07-10", time: "13:00" }, 0.02);
+  const waits = (all: ReturnType<typeof layers>) => all.filter((one) => one.need).map((one) => one.as);
+  for (const as of ["uFloor", "uHome", "uFront"]) {
+    expect(waits(noon)).not.toContain(as);
+    expect(waits(north)).toContain(as);
+  }
+  for (const as of ["uSky", "uNear", "uLake"]) expect(waits(noon)).toContain(as);
+  // One that is waited for has to be there: without a program the picture would wait for ever.
+  for (const all of [noon, north]) for (const one of all) if (one.need) expect(one.scene, one.as).toBeTruthy();
+  // They lie on the graphics card's 32 places from the third on, with one more for what is laid over the picture.
+  expect(new Set(noon.map((one) => one.as)).size).toBe(noon.length);
+  expect(3 + noon.length + 1).toBeLessThan(30);
+});
+
+test("no program reads more pictures than a graphics card is sure to have places for", () => {
+  // A picture that a piece of code reads without being asked counts too, so this is on the safe side.
+  const { inner } = view({ ...STOCKHOLM, date: "2026-07-10", time: "13:00" });
+  const layers = inner.under();
+  for (const { as, scene, more = [] } of layers) for (const code of scene ? [scene, ...more] : []) {
+    const body = code.replace(/uniform [^;]*;/g, ""), reads = [...new Set([...body.matchAll(/texture(?:Lod)?\((u\w+)/g)].map((m) => m[1]))];
+    expect(reads.length, `${as}: ${reads}`).toBeLessThanOrEqual(15);
   }
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { HOMEFRONT, HOMELAND, NEAR, WILD } from "../src/scene-day";
+import { BANK, GROUND, HOMEFRONT, WILD } from "../src/scene-day";
 import { hash } from "../src/wildlife";
 
 /** The near shore, worked out from the scene's own lines, as the graphics card has them. */
@@ -7,7 +7,7 @@ const clamp = (v: number, from: number, to: number) => Math.min(to, Math.max(fro
 const smoothstep = (from: number, to: number, v: number) => { const k = clamp((v - from) / (to - from), 0, 1); return k * k * (3 - 2 * k); };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const one = (x: number) => { const i = Math.floor(x); return mix(hash(i, 7), hash(i + 1, 7), smoothstep(0, 1, x - i)); };
-const line = (from: RegExp) => { const found = from.exec(HOMELAND); expect(found, String(from)).not.toBeNull(); return found![1]!; };
+const line = (from: RegExp) => { const found = from.exec(GROUND); expect(found, String(from)).not.toBeNull(); return found![1]!; };
 
 test("the bottom seen by the bank is never lighter than the lake, and is gone within a few metres", () => {
   const down = line(/float down = off_ \/ (.+?);/), cover = line(/lay\(c, .+?lit\(bed, .+?vec3\(.+?\), (mix\(.+? \* lake_)\);\n/);
@@ -32,7 +32,7 @@ test("a bush has come down to the ground where the next one begins, or it is cut
   // Its foot is up to 0.25 under the ground. With the leaves as they are on the whole there is nothing left at its side.
   for (const h of [0, 0.5, 1]) for (const side of [-0.5, 0.5]) expect(dome(h, side, 0.5)).toBeLessThan(0.001);
   // The same goes for where a beach begins: that is asked for once for a bush, at its middle.
-  expect(HOMELAND).toContain("beachAt(Xb + mid_)");
+  expect(GROUND).toContain("beachAt(Xb + mid_)");
 });
 
 test("the grass at one's feet is drawn whole, and not out over the open lake", () => {
@@ -59,7 +59,7 @@ test("the bushes slide by their own foot, and those that hide an animal are the 
   const moved = (under: number) => { const [a, b] = [0, 1].map((head) => place(1, under, 0.2, head, (d: number) => head * 0.22 * d, 0.065)); return [b![0] - a![0], b![1] - a![1]]; };
   expect(moved(0.16)[0]).toBeCloseTo(moved(0.2)[0]!, 12);
   expect(moved(0.16)[1]).toBeCloseTo(moved(0.2)[1]!, 12);
-  expect(HOMELAND).toContain("growth(Xs, SHORE - ys, r, g_)");
+  expect(GROUND).toContain("growth(Xs, SHORE - ys, r, g_)");
   expect(WILD).toContain("growth(Xg, down, row_, g_)");
 });
 
@@ -76,7 +76,7 @@ test("there is a small beach on either side, and turf along most of the shore", 
 test("no slope is asked of the graphics card where only some of the pixels go in, or a line shows where they stop", () => {
   // Pixels are worked out four at a time, and one that stayed out of a branch has no value there to compare with.
   let depth = 0;
-  for (const part of HOMELAND.replace(/\/\/.*$/gm, "").match(/[{}]|dFd[xy]|fwidth/g)!) {
+  for (const part of GROUND.replace(/\/\/.*$/gm, "").match(/[{}]|dFd[xy]|fwidth/g)!) {
     if (part === "{") depth++; else if (part === "}") depth--; else expect(depth, `${part} inside a branch`).toBeLessThan(2);
   }
   expect(depth).toBe(0);
@@ -84,10 +84,10 @@ test("no slope is asked of the graphics card where only some of the pixels go in
 
 test("the low growth on the point leaves no line on the lake where it ends", () => {
   // It goes down to no height at all out there, and what has no height still covered half a pixel: a thin dark line on from the fallen birch.
-  expect(NEAR).toContain("under(y - brush) * smoothstep(0.0, 0.0015, brush)");
+  expect(BANK).toContain("under(y - brush) * smoothstep(0.0, 0.0015, brush)");
 });
 
 test("ice mirrors no bank, and a snowy bank is not mirrored as dark turf", () => {
-  const image = /The turf that hangs over the edge[^\n]*\n\s*lay\(c, ([^\n]*)/.exec(HOMELAND)![1]!;
+  const image = /The turf that hangs over the edge[^\n]*\n\s*lay\(c, ([^\n]*)/.exec(GROUND)![1]!;
   expect(image).toMatch(/, uYear\.x\), 0\.7 \* lake_ \*/);
 });

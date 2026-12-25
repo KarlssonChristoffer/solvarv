@@ -152,8 +152,10 @@ export abstract class SolvarvPicture extends SolvarvElement {
    *  black, and so it is until its program is ready. The first picture waits for one that is needed, and one with `mips` can be read
    *  blurred. One that is `idle` is not in sight: it is not drawn this frame and reads black, nothing waits for it, and its program is
    *  made ready when nothing goes on. One that is `passing` comes and goes, or is a sliver at the edge, and is never waited for. Those of one `group` are drawn
-   *  once all of them can be. `glass` is for what the water mirrors. */
-  protected under(): { as: string; scene: string | null; need?: boolean; mips?: boolean; idle?: boolean; glass?: boolean; passing?: boolean; group?: string }[] { return []; }
+   *  once all of them can be. `glass` is for what the water mirrors.
+   *  What stands in front in the same picture can be drawn by programs of their own, `more`, so that none takes long to build: light and cover, each laid over
+   *  what is there. One that is `whole` does not fade in when it comes, as others read more than light and cover from it, or fade in by themselves. */
+  protected under(): { as: string; scene: string | null; more?: string[]; whole?: boolean; need?: boolean; mips?: boolean; idle?: boolean; glass?: boolean; passing?: boolean; group?: string }[] { return []; }
   /** Scenes that are drawn last, in this order. Each reads the picture so far under the name `as`, and with `mips`
    *  it can read it blurred. `need` and `idle` are as for `under`. All but the last one drawn are told with `uOver` to leave the finishing to those after. */
   protected over(): { as: string; scene: string; need?: boolean; mips?: boolean; idle?: boolean }[] { return []; }
@@ -317,7 +319,8 @@ export abstract class SolvarvPicture extends SolvarvElement {
   #keep() { if (this.isConnected) this.#tending ||= requestAnimationFrame(this.#tend); }
   /** The scenes that cannot be drawn with yet, with those laid over the picture first. */
   #missing(): (Part & { scene: string })[] {
-    const all = [...this.over(), ...this.under(), ...this.later().map((scene) => ({ scene, idle: true }))] as (Part & { scene: string | null })[];
+    const under = this.under().flatMap((layer) => (layer.scene ? [layer.scene, ...(layer.more ?? [])].map((scene) => ({ ...layer, scene })) : []));
+    const all = [...this.over(), ...under, ...this.later().map((scene) => ({ scene, idle: true }))] as (Part & { scene: string | null })[];
     return all.filter((p): p is Part & { scene: string } => !!p.scene && !this.#there(p.scene) && (!!p.need || !this.#broken.has(p.scene)));
   }
   /** If a scene can be drawn with. Asking starts nothing. */
@@ -389,9 +392,14 @@ export abstract class SolvarvPicture extends SolvarvElement {
 
   /** The scenes under the picture, each with its program once that can be drawn with. */
   #under() {
-    const layers = this.under().map((layer) => ({ ...layer, program: layer.scene && this.#there(layer.scene) ? this.#brush(layer.scene, true)!.program : null }));
+    const layers = this.under().map((layer) => {
+      // None is drawn without the others that draw in the same picture.
+      const scenes = layer.scene ? [layer.scene, ...(layer.more ?? [])] : [];
+      const [program = null, ...rest] = scenes.every((scene) => this.#there(scene)) ? scenes.map((scene) => this.#brush(scene, true)!.program) : [];
+      return { ...layer, program, rest };
+    });
     const halved = new Set(layers.filter((layer) => layer.group && !layer.idle && !layer.passing && !layer.program).map((layer) => layer.group));
-    return layers.map((layer) => (halved.has(layer.group) ? { ...layer, program: null } : layer));
+    return layers.map((layer) => (halved.has(layer.group) ? { ...layer, program: null, rest: [] } : layer));
   }
 
   /** While its programs are being prepared there is nothing to show, but the page can be used. */
@@ -528,7 +536,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
     // A scene under the picture has its program built on the side the first time. Until then the
     // picture reads black for it.
     layers.forEach((layer, i) => {
-      const sheet = sheetOf(this, gl, i, !!layer.mips), part = layer.program ? shows(layer.scene!, layer.idle) : 1;
+      const sheet = sheetOf(this, gl, i, !!layer.mips), part = layer.program && !layer.whole ? shows(layer.scene!, layer.idle) : 1;
       if (layer.program && !layer.idle) {
         if (part < 1) {
           gl.enable(gl.BLEND);
@@ -538,10 +546,17 @@ export abstract class SolvarvPicture extends SolvarvElement {
         drawTo(gl, sheet, sheetW, sheetH);
         gl.bindTexture(gl.TEXTURE_2D, sheet.blank);
         gl.activeTexture(gl.TEXTURE0);
-        set(layer.program);
-        layers.slice(0, i).forEach((under, j) => gl.uniform1i(layer.program!.at(under.as), UNDER_UNIT + j));
-        fill(layer.program, !!layer.glass);
-        if (part < 1) gl.disable(gl.BLEND);
+        for (const one of [layer.program, ...layer.rest]) {
+          set(one);
+          layers.slice(0, i).forEach((under, j) => gl.uniform1i(one.at(under.as), UNDER_UNIT + j));
+          if (one !== layer.program) {
+            gl.enable(gl.BLEND);
+            gl.blendColor(0, 0, 0, part);
+            gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          }
+          fill(one, !!layer.glass);
+        }
+        gl.disable(gl.BLEND);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.activeTexture(gl.TEXTURE0 + UNDER_UNIT + i);
         gl.bindTexture(gl.TEXTURE_2D, sheet.texture);

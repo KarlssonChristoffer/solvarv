@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOMELAND } from "../src/scene-day";
+import { GROUND } from "../src/scene-day";
 import { CROW, OWL, PECKER, PINES, POINT_DEEP, SONGBIRD, SQUIRREL, groundAt, hash, wildlifeAt, type Creature, type Wilds, footing } from "../src/wildlife";
 
 const sky = (more: Partial<Wilds> = {}): Wilds => ({ sun: 20, falling: 0, wind: 0.2, fog: 0, thunder: 0, frost: 0, trees: 1, point: 1, ...more });
@@ -115,7 +115,7 @@ describe("the plants on the ground", () => {
   const steps = Array.from({ length: 900 }, (_, i) => -1 + i * 0.0022);
   it("are where the scene draws them", () => {
     // The formula is written twice, once for the graphics card. What a plant's place and size go by must be the same.
-    for (const line of ["tall = 0.2 * near_, wide_ = 1.6 * tall", "exp2(r / 6.0)", "7.3 * hash(vec2(r, 201.0))", "hash(vec2(i, r + 211.0))", "bare = noise(foot * 0.45 + 3.0) - 0.3 - 0.12 * h", "(0.55 + 0.3 * h) * (1.0 - 4.2 * aside * aside)", "bare < 0.0 ||", "< 2.7) return -1.0"]) expect(HOMELAND).toContain(line);
+    for (const line of ["tall = 0.2 * near_, wide_ = 1.6 * tall", "exp2(r / 6.0)", "7.3 * hash(vec2(r, 201.0))", "hash(vec2(i, r + 211.0))", "bare = noise(foot * 0.45 + 3.0) - 0.3 - 0.12 * h", "(0.55 + 0.3 * h) * (1.0 - 4.2 * aside * aside)", "bare < 0.0 ||", "< 2.7) return -1.0"]) expect(GROUND).toContain(line);
   });
   it("lift what walks over them, more where they stand high and not at all on open ground or snow", () => {
     const over = steps.map((x) => footing(x, 0.17, 0));
@@ -138,7 +138,7 @@ describe("the land the animals stand on", () => {
   it("is the land that the scene draws", () => {
     const smoothstep = (from: number, to: number, v: number) => { const k = Math.min(1, Math.max(0, (v - from) / (to - from))); return k * k * (3 - 2 * k); };
     const one = (x: number) => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return hash(i, 7) * (1 - k) + hash(i + 1, 7) * k; };
-    const body = /float groundAt\(float u, float X\) \{([\s\S]*?)\n\}/.exec(HOMELAND)![1]!.replace(/\bfloat (\w+) =/g, "const $1 =");
+    const body = /float groundAt\(float u, float X\) \{([\s\S]*?)\n\}/.exec(GROUND)![1]!.replace(/\bfloat (\w+) =/g, "const $1 =");
     const drawn = new Function("u", "X", "SHORE", "smoothstep", "pow", "one", body) as (...all: unknown[]) => number;
     for (let X = -1.6; X < 1.6; X += 0.013) expect(groundAt(Math.abs(X) / 6.4, X)).toBeCloseTo(drawn(Math.abs(X) / 6.4, X, 0.36, smoothstep, Math.pow, one), 6);
   });
