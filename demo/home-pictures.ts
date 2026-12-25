@@ -3,7 +3,7 @@
 import { DAY, wallClock, type Place } from "../src/sun";
 import { moonAt } from "../src/luna";
 import { auroraAt } from "../src/oval";
-import { STILLS, looks } from "./stills";
+import { looks, nearest, STILLS } from "./stills";
 
 /** The ring at some latitudes, with the year ending in each season. */
 export const RING_LATS = [-34, 0, 34, 47, 59, 68, 78];
@@ -50,6 +50,14 @@ export function roundName(place: Place, ms: number): string {
   // The way the sun is does not count, as all ways are in it.
   return `round-${nearestOf(known, ({ is }) => is.reduce((sum, v, i) => sum + (i === 4 || i === 5 || i === 7 ? 0 : (v - wanted[i]!) ** 2), 0)).name}`;
 }
+
+/** The day over the lake. Where the sun is so high that a picture of it has no lake, one with the sun a little lower. */
+const LOWER: Record<string, string> = { "summer-noon": "summer-forenoon", "south-high": "south-low" };
+export function lakeName(place: Place, ms: number): string {
+  const { day, minute } = wallClock(ms, place.timeZone), name = nearest(place, day, minute).name;
+  return LOWER[name] ?? name;
+}
+export const lakeFor = (place: Place, ms: number) => new URL(`${folder}../stills/${lakeName(place, ms)}-wide.webp`, import.meta.url).href;
 
 export const ringFor = (place: Place, ms: number) => at(ringName(place, ms));
 export const earthFor = (place: Place, ms: number) => at(earthName(place, ms));

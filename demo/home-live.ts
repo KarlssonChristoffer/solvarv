@@ -43,6 +43,21 @@ function lines() {
     + `<li class="log"><a href="./lines/#log" title="${NAMES.when}"><solvarv-when data-here time="${at.toISOString()}"><time datetime="${at.toISOString()}"></time></solvarv-when> Label days of polar night</a></li>`;
 }
 
+/** On a computer the lines have a room of a fixed height, and how long they are goes with the weather: they are made a little smaller until
+ *  they fit. And what cannot be known, as the weather in half a year, is said once and not by each of them. */
+function fit() {
+  const list = $("chips"), said = new Set<string>();
+  for (const line of list.children as Iterable<HTMLElement> & HTMLCollection) {
+    const words = line.firstElementChild!.firstElementChild!.shadowRoot?.textContent?.trim() ?? "";
+    line.hidden = !!words && said.has(words);
+    said.add(words);
+  }
+  list.style.removeProperty("--fit");
+  if (!matchMedia("(min-width: 1260px)").matches) return;
+  const room = list.parentElement!.clientHeight - list.offsetTop;
+  for (let size = 0.97; size > 0.84 && list.offsetHeight > room; size -= 0.03) list.style.setProperty("--fit", size.toFixed(2));
+}
+
 // ---- The names on the picture of the Earth ----
 
 const PEOPLE = [...PLACES, ...AROUND, { name: "Tokyo", lat: 35.68, lon: 139.69, zone: "Asia/Tokyo" }, { name: "Nairobi", lat: -1.29, lon: 36.82, zone: "Africa/Nairobi" }]
@@ -103,9 +118,12 @@ function show(now: Shown) {
   $("moon-say").textContent = `${Math.round(moon.lit * 100)}% lit`;
   // The small page, in the colours of the hour, and the icon of its tab.
   wear($("mini"), pageTones(sky.altitude, INKS), moving || still.matches ? 0 : 400);
-  $("mini-words").textContent = `${sky.time}, ${sky.text}`;
+  $("mini-words").textContent = sky.text;
   document.querySelector<SolvarvTeam>("solvarv-team")!.point(ms);
   if (!chipPace(moving)) return;
+  const far = document.querySelector("#chips solvarv-zone-chip")!, other = place.timeZone === FAR.zone ? PLACES[0]! : FAR;
+  if (far.getAttribute("timezone") !== other.zone) for (const [k, v] of [["lat", other.lat], ["lon", other.lon], ["timezone", other.zone]] as const) far.setAttribute(k, String(v));
+  setTimeout(fit);
   const iso = new Date(ms).toISOString();
   for (const el of all("#chips [data-here]:not(solvarv-when), #chips solvarv-zone-chip, solvarv-favicon")) {
     if (held) el.setAttribute("time", iso);
@@ -131,6 +149,7 @@ export function start(follow: (show: (now: Shown) => void) => void) {
   month.adoptedStyleSheets = [...month.adoptedStyleSheets, low];
   follow(show);
   new ResizeObserver(() => { if (last) awake(last); }).observe($("awake"));
+  new ResizeObserver(fit).observe($("chips"));
 
   // The clock: when it is in sight, and nothing has moved for a while. Making it holds up the page for a moment.
   let busy = performance.now();

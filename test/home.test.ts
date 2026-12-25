@@ -1,9 +1,9 @@
 // @ts-expect-error: the types of Node are not installed
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { expect, test } from "vitest";
-import { EARTH_DATES, EARTH_HOURS, EARTH_SIDES, MOONS, RING_ENDS, RING_LATS, ROUND_NAMES, earthName, moonNumber, ringName, roundName } from "../demo/home-pictures";
+import { STILLS, stillFor } from "../demo/stills";
+import { EARTH_DATES, EARTH_HOURS, EARTH_SIDES, MOONS, RING_ENDS, RING_LATS, ROUND_NAMES, earthName, lakeName, moonNumber, ringName, roundName } from "../demo/home-pictures";
 import { OLD } from "../demo/nav";
-import { stillFor } from "../demo/stills";
 
 const read = (file: string): string => readFileSync(file, "utf8");
 const html = read("index.html"), live = read("demo/home-live.ts");
@@ -60,6 +60,11 @@ test("the pictures follow the place and the moment", () => {
   expect(roundName(STOCKHOLM, at("2027-07-01T11:00:00Z"))).toBe("round-summer-noon");
   expect(roundName(KIRUNA, at("2027-01-08T21:00:00Z"))).toBe("round-winter-lights");
   expect(roundName(SYDNEY, at("2027-01-05T02:00:00Z"))).not.toMatch(/winter/);
+  // The sun of a noon in summer is too high for a picture that has the lake in it.
+  expect(lakeName(STOCKHOLM, at("2027-07-01T11:00:00Z"))).toBe("summer-forenoon");
+  expect(lakeName(STOCKHOLM, at("2027-01-28T11:00:00Z"))).toBe("winter-noon");
+  expect(lakeName(SYDNEY, at("2027-01-05T02:00:00Z"))).toBe("south-low");
+  for (const name of ["summer-forenoon", "south-low"]) expect(STILLS.map((s) => s.name)).toContain(name);
   expect(stillFor(STOCKHOLM, at("2027-01-28") / 864e5, 720, false)).toContain("winter-noon-wide");
 });
 

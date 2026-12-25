@@ -8,9 +8,9 @@ import { askFor } from "./asked";
 import { $, still } from "./base";
 import { codeSheets, type Tabs } from "./code";
 import type { Spot } from "./find";
-import { earthFor, earthSide, moonFor, ringFor, roundFor } from "./home-pictures";
+import { earthFor, earthSide, lakeFor, lakeName, moonFor, ringFor, roundFor } from "./home-pictures";
 import { firstPlace, followPlace, likelyPlace, placeOf } from "./place";
-import { nearest, stillFor } from "./stills";
+import { stillFor } from "./stills";
 
 export type Shown = { spot: Spot; place: Place; /** The moment shown, in ms. */ ms: number; /** If it is one that was chosen, and not now. */ held: boolean; /** While a hand or the film moves the time. */ moving: boolean };
 
@@ -43,12 +43,12 @@ function put(box: HTMLElement, src: string, alt: string) {
     else img.animate({ opacity: [0, 1] }, 350).finished.then(gone, gone);
   });
 }
-const WORDS: Record<string, string> = { lights: "at night, with northern lights", moon: "at night, with the moon up", high: "on a summer day in the south", low: "on a winter day in the south", noon: "at noon", night: "at night" };
+const WORDS: Record<string, string> = { lights: "at night, with northern lights", moon: "at night, with the moon up", low: "on a day in the south", noon: "at noon", night: "at night" };
 const SIDES = { america: "North America", south: "South America", europe: "Europe and Africa", asia: "Asia", pacific: "Australia and the Pacific" };
 function pictures({ place, ms }: Shown) {
-  const { day, minute } = wallClock(ms, place.timeZone), phone = innerWidth < 640;
-  const [season, part] = nearest(place, day, minute).name.split("-") as [string, string];
-  put($("p-lake"), stillFor(place, day, minute, false), `A lake with trees around it ${WORDS[part] ?? `in the ${part}`.replace(/the (dawn|sunrise|sunset|dusk)/, "$1 light")}${season === "south" ? "" : `, in ${season}`}`);
+  const { day } = wallClock(ms, place.timeZone), phone = innerWidth < 640;
+  const [season, part] = lakeName(place, ms).split("-") as [string, string];
+  put($("p-lake"), lakeFor(place, ms), `A lake with trees around it ${WORDS[part] ?? `in the ${part}`.replace(/the (dawn|sunrise|sunset|dusk)/, "$1 light")}${season === "south" ? "" : `, in ${season}`}`);
   put($("p-ring"), ringFor(place, ms), "A year as a ring around the sun, blue where it is day and dark where it is night, with a spark for each thing done");
   put($("p-earth"), earthFor(place, ms), `The Earth from the side of ${SIDES[earthSide(place).name as keyof typeof SIDES]}, with day and night on it`);
   put($("p-moon"), moonFor(ms), `The moon as it is lit then: ${moonName(moonAge(ms)).toLowerCase()}`);
@@ -176,19 +176,24 @@ let byHand = false;
 const HOW: Tabs = { label: "How to add it", names: ["Prompt", "npm"], at: () => Number(byHand), pick: (i) => (byHand = i === 1) };
 codeSheets({ install: () => (byHand ? "npm install solvarv\n\n// in your page\nimport \"solvarv\";" : PROMPT) }, { install: HOW });
 
-// The first question to the browser's storage can hold up Firefox for seconds in a new browser, so it waits until the lake is on the screen.
+// First the lake, then all that is small, and only then which place was chosen before: the first question to the browser's storage can hold up
+// Firefox for seconds in a new browser, and by then there is all of the page to look at.
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const painted = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 const seen = async () => {
   await $("p-lake").querySelector("img")!.decode().catch(() => {});
-  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  await painted();
   performance.mark("still-seen");
 };
-void Promise.race([seen(), wait(2500)]).then(() => {
+void Promise.race([seen(), wait(2500)]).then(() => import("./home-live")).then(({ start }) => {
+  start(follow);
+  return Promise.race([painted(), wait(500)]);
+}).then(() => {
+  performance.mark("small-seen");
   spot = firstPlace();
   followPlace((to) => {
     spot = to;
     show();
   });
   show();
-  return import("./home-live");
-}).then(({ start }) => start(follow));
+});
