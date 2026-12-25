@@ -76,7 +76,9 @@ const both: Plugin = {
 };
 
 // `vite build` makes the package in dist/. `vite build --mode demo` makes the demo page in site/.
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => ({
+  // The still pictures in public/ are for the site, not for the package.
+  publicDir: mode === "demo" || command === "serve" ? "public" : false,
   plugins: mode === "demo" ? [glsl, page] : [glsl, both],
   test: { exclude: [...configDefaults.exclude, ".checkpoints/**", ".swarm/**"] },
   ...(mode === "demo"

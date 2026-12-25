@@ -245,7 +245,7 @@ const label = (fs) => {
   return [...new Set(named)].join(" + ") || "other";
 };
 /** A day picture as wide as the window. */
-const picture = (o) => {
+const picture = (o, inside) => {
   const e = document.createElement("solvarv-day");
   e.setAttribute("lat", o.lat);
   e.setAttribute("lon", o.lon);
@@ -254,6 +254,7 @@ const picture = (o) => {
   e.setAttribute("time", o.time);
   if (o.kp) e.setAttribute("kp", o.kp);
   e.style.cssText = "display:block;width:" + innerWidth + "px;--solvarv-height:" + Math.round(innerWidth / 2.6) + "px";
+  if (inside) e.append(inside);
   document.body.append(e);
   if (o.weather) e.weather = o.weather;
   return e;
@@ -335,7 +336,17 @@ P.attachShader = function (p, s) { if (named.has(s)) named.set(p, named.get(s));
 P.linkProgram = function (p) { links.push([Math.round(performance.now() - t0), named.get(p)]); return link.call(this, p); };
 const draw = P.drawArrays;
 let drew = null;
-P.drawArrays = function (...a) { if (!drew && this.getParameter(this.FRAMEBUFFER_BINDING) === null) drew = this; return draw.apply(this, a); };
+// Two frames of the picture this far from one another are a standstill, whatever the reason.
+let last = 0, halt = 0;
+P.drawArrays = function (...a) {
+  if (this !== probe && this.getParameter(this.FRAMEBUFFER_BINDING) === null) {
+    drew ||= this;
+    const now = performance.now();
+    if (phase === "steps" && last) halt = Math.max(halt, now - last);
+    last = now;
+  }
+  return draw.apply(this, a);
+};
 // While the graphics process is busy, asking it for one pixel waits.
 const stalls = [];
 let frames = 0, phase = "load", first = 0, stepping = 0, stepped = -1, still = 0, gone = 0;
@@ -344,8 +355,7 @@ const flat = Object.assign(document.createElement("canvas"), { width: 1600, heig
 flat.getContext("2d").fillRect(0, 0, 1600, 900);
 const img = Object.assign(new Image(), { slot: "still", alt: "", src: flat.toDataURL("image/webp") });
 t0 = performance.now();
-const e = picture(OPENING);
-e.append(img);
+const e = picture(OPENING, img);
 const TO = STEPPED ? 30000 : 12000;
 await new Promise((done) => {
   const tick = () => {
@@ -388,6 +398,7 @@ return {
   loadFrozen: sum(load),
   stepsFrozen: sum(steps),
   worst: Math.round(Math.max(0, ...steps.map((s) => s.ms))),
+  halt: Math.round(halt),
   fps: Math.round(frames / (TO / 1000)),
   links,
   stalls: stalls.map((s) => [Math.round(s.at), Math.round(s.ms)]),
@@ -543,7 +554,7 @@ function report(now, before) {
     console.log(`\n${title}`);
     console.log(`  ${pad("", 24)}${lpad("this", 8)}${b ? lpad("base", 8) : ""}`);
     const after = name === "steps" ? "while stepping" : "afterwards";
-    for (const [key, what] of [["still", "still picture after"], ["first", "live picture after"], ["gone", "still picture gone after"], ["loadFrozen", "frozen while loading"], ["stepsFrozen", `frozen ${after}`], ["worst", "longest freeze"], ["fps", "frames a second"]]) {
+    for (const [key, what] of [["still", "still picture after"], ["first", "live picture after"], ["gone", "still picture gone after"], ["loadFrozen", "frozen while loading"], ["stepsFrozen", `frozen ${after}`], ["worst", "longest freeze"], ["halt", "longest standstill"], ["fps", "frames a second"]]) {
       console.log(`  ${pad(what, 24)}${lpad(s[key] ?? "-", 8)}${b ? lpad(b[key] ?? "-", 8) : ""}`);
     }
     // When each program was begun, and each freeze with its length.

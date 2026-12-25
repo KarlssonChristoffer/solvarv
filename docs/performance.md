@@ -17,7 +17,8 @@ It compares this checkout with `origin/main` in headless Firefox: how long every
 how long a new picture takes to appear, how long the page freezes while the date is stepped through a
 year, and the graphics card's time per frame. It warns when a program takes more than 1.5 s to build
 and fails over 2 s, or when this checkout is clearly heavier than `main`. `npm run perf -- --no-base`
-measures this checkout alone. Close other headless browsers first: they slow the computer and make the
+measures this checkout alone. `--only first` measures how a picture opens: when the still picture and the live one are
+seen, and the longest freeze. With `--trace` it says which program each freeze is. Close other headless browsers first: they slow the computer and make the
 numbers wrong.
 
 ## What made `<solvarv-day>` lag, and how to see it coming
@@ -34,6 +35,27 @@ numbers wrong.
   read it twice.
 - **Work where nothing shows.** Check first whether a pixel has any cloud, rain or twilight in it
   before working out its noise and shading.
+
+## What is built when
+
+The first picture waits only for what it shows. What each layer in `under()` and `over()` says about itself
+decides the order (`nextPart` in `src/pace.ts`, with tests):
+
+- `need`: the picture is not whole without it. The first picture waits for it, unless it is `idle`.
+- `idle`: out of sight now, as `sight(from, to)` in `src/day.ts` works out from where the camera looks. It is not
+  drawn, and is built when everything has been at rest for a while.
+- `passing`: it comes and goes by itself, as birds do, or is a sliver at the edge. Nothing waits for it.
+- `group`: layers that are only shown together.
+
+What comes after the first picture fades in. Programs that are slow to build are named in `SLOW` in `src/day.ts`:
+they get a check that makes Windows build them a quarter faster, and cost the graphics card 10 to 30 % more to draw with, so
+only those get it.
+
+A question to WebGL, such as `getUniformLocation`, waits until all programs under way are built, and the page with
+it. Ask before the first program is started (`early()` in `src/day.ts`), or not at all.
+
+The site shows a ready-made picture first, from `public/stills/`. `node tools/stills.mjs` makes them anew from the
+list in `demo/stills.ts`, in about ten minutes. Do that when the picture has changed so much that they no longer look like it.
 
 ## Measuring without fooling yourself
 

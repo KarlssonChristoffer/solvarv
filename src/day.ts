@@ -161,6 +161,8 @@ const OSPREY = (() => {
  * @attr {string} kp - Strength of the solar storm, 0 to 9, or `live` for the one NOAA measured last. Default made up from the date.
  * @attr {number} ceiling - How high in the picture the sun and the moon go at most, 0.5 to 0.97. When they climb higher the camera tilts up after them. Default 0.93.
  *
+ * @slot still - An `<img>` to show at once, over all of the picture. It fades away when the live picture has been drawn, and stays where that cannot be.
+ *
  * @cssprop [--solvarv-height=auto] - Height of the picture. Without it, the width sets it.
  * @cssprop [--solvarv-radius=14px] - Corner radius.
  *

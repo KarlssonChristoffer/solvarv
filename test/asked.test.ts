@@ -35,7 +35,9 @@ test("only one new scene is asked for at a time, and nothing outside of a frame 
   expect(asked.may("lake", true)).toBe(false);
 });
 
-test("the picture asks this way, and what the first picture does not need comes after it", () => {
-  expect(picture).toContain("!this.#asked.may(scene, holding())");
-  expect(picture).toMatch(/later = \(layer[^=]*=> !this\.#opened && !layer\.need;/);
+test("the picture asks this way, and only its own round starts what is missing", () => {
+  expect(picture).toContain("!this.#asked.may(scene, preparing())");
+  // One program at a time, and which one is decided in pace.ts (see its tests).
+  expect(picture).toMatch(/nextPart\(parts, moment\)/);
+  expect(picture).toContain("!this.#missing().some(waitsFor)");
 });
