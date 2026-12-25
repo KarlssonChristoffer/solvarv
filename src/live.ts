@@ -172,8 +172,9 @@ export function cloudAt(w: Weather, ms: number): number {
   return hours.length && ms > hours.at(-1)!.at ? hours.at(-1)!.cloud : w.cloud;
 }
 
+const QUARTER = 900_000, SOON = 30_000;
 /** The weather of one component: what it was handed, or with `live` what is asked for, again every
- *  quarter while the component is on the page. */
+ *  quarter while the component is on the page, and sooner when no answer came. */
 export class Feed {
   #host: HTMLElement & { refresh(): void };
   #place: () => { lat: number; lon: number };
@@ -181,6 +182,7 @@ export class Feed {
   #got: { key: string; weather: Weather } | null = null;
   #asked = "";
   #lost = "";
+  #wait = SOON; // until it is asked for again after a lost answer, twice as long each time
   #timer: ReturnType<typeof setTimeout> | undefined;
   constructor(host: HTMLElement & { lat: number; lon: number; refresh(): void }, place: () => { lat: number; lon: number } = () => host) {
     this.#host = host;
@@ -194,7 +196,7 @@ export class Feed {
     this.#host.refresh();
   }
 
-  /** True when the weather was asked for and no answer came. It is asked for again within the quarter. */
+  /** True when the weather was asked for and no answer came. It is asked for again in half a minute, and then less and less often. */
   get lost(): boolean { return this.#lost !== "" && this.#lost === this.#asked; }
 
   /** The component has left the page: nothing is asked for on its behalf until it is back and draws again. */
@@ -216,19 +218,25 @@ export class Feed {
         if (this.#asked !== key) return;
         this.#got = { key, weather };
         this.#lost = "";
+        this.#wait = SOON;
         host.refresh();
       }, (error) => {
         console.warn(error);
         if (this.#asked !== key) return;
         this.#lost = key;
+        this.#again(this.#wait);
+        this.#wait = Math.min(QUARTER, this.#wait * 2);
         host.refresh();
       });
-      clearTimeout(this.#timer);
-      this.#timer = setTimeout(() => {
-        this.#asked = "";
-        if (host.isConnected) host.refresh();
-      }, 900_000);
+      this.#again(QUARTER);
     }
     return this.#got?.key === key ? this.#got.weather : null;
+  }
+  #again(ms: number) {
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(() => {
+      this.#asked = "";
+      if (this.#host.isConnected) this.#host.refresh();
+    }, ms);
   }
 }

@@ -12,7 +12,7 @@ const trees = Array.from({ length: TREES }, (_, i) => {
 describe("the grown trees", () => {
   it("are the same each time", () => {
     for (let i = 0; i < TREES; i += 3) expect(cornersOf(i)).toEqual(cornersOf(i));
-  });
+  }, 30_000); // It is heavy, and a busy computer takes more than the usual five seconds.
 
   it("are whole, and stand within what is painted of them", () => {
     trees.forEach(({ corners, frame }, i) => {

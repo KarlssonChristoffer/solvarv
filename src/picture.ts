@@ -123,6 +123,8 @@ export abstract class SolvarvPicture extends SolvarvElement {
   #moved = -Infinity;
   #built = -Infinity;
   #lacks = 0;
+  #begun = 0; // when the one being built was begun
+  #took = 0; // how long the last one took
   #lacking = 0; // and how many
   /** Scenes that cannot be built here. */
   readonly #broken = new Set<string>();
@@ -286,6 +288,12 @@ export abstract class SolvarvPicture extends SolvarvElement {
       this.#built = now;
       return again();
     }
+    if (this.#begun) {
+      // The page may have stood still for most of it, so it is timed from outside.
+      this.#took = now - this.#begun;
+      this.#begun = 0;
+      this.#built = now;
+    }
     if (!this.#ready() || !this.#works) return again();
     // The first picture would wait for ever for one that cannot be built.
     if (!opened && this.#missing().some((p) => waitsFor(p) && this.#broken.has(p.scene))) return this.#fail();
@@ -301,12 +309,13 @@ export abstract class SolvarvPicture extends SolvarvElement {
     this.#lacking = seen;
     // A pause in the middle of the fade would be seen, and one before it keeps whoever has pressed waiting.
     if (opened && this.#cover && (this.#lifting || (this.#touched && covered && this.#loop?.seen))) return again();
-    if (!seen) this.#lacks = 0;
+    if (!parts.some((p) => !p.idle && !p.passing)) this.#lacks = 0;
     else this.#lacks ||= now;
     const rest = this.onShow ? now - this.#moved : Infinity;
-    const moment = { opened, covered, free: !oneAtATime() || (!disturbs() && rest >= 300), rest, since: now - this.#built, lacked: this.#lacks ? now - this.#lacks : 0 };
+    const moment = { opened, covered, free: !oneAtATime() || (!disturbs() && rest >= 300), rest, since: now - this.#built, took: this.#took, lacked: this.#lacks ? now - this.#lacks : 0 };
     for (let i; (i = nextPart(parts, moment)) >= 0; parts.splice(i, 1)) {
       if (!hush()) return again();
+      this.#begun = performance.now();
       this.has(parts[i]!.scene, true);
       if (oneAtATime()) return again();
     }

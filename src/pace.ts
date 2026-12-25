@@ -98,11 +98,17 @@ export type Moment = {
   rest: number;
   /** Since a program was last being built. */
   since: number;
+  /** How long that one took. */
+  took: number;
   /** For how long a part that is in sight has been missing. */
   lacked: number;
 };
 /** If the first picture is to wait for a part. */
 export const waitsFor = (part: Part) => !!part.need && !part.idle && !part.passing;
+
+/** What nobody waits for is built this many times as long after the last one as that one took, so that a picture left alone goes on
+ *  nearly all of the time, whether the computer is fast or slow. */
+const REPOSE = 6;
 
 /** Which of the missing parts to build now, or -1 for none yet. */
 export function nextPart(parts: readonly Part[], at: Moment): number {
@@ -110,12 +116,13 @@ export function nextPart(parts: readonly Part[], at: Moment): number {
   const first = parts.findIndex(waitsFor);
   // Some frames are drawn between two of them, so that the picture goes on in small steps and does not stop.
   if (first >= 0) return at.free || at.covered || at.since >= 250 ? first : -1;
-  const whole = parts.findIndex((p) => !p.idle && !p.passing), seen = whole >= 0 ? whole : parts.findIndex((p) => !p.idle);
+  const whole = parts.findIndex((p) => !p.idle && !p.passing);
   // The still picture does not lie on for what nobody misses.
   if (at.covered && whole < 0) return -1;
   // It can come a moment late, but not in the middle of a sunset, unless that goes on and on.
-  if (seen >= 0) return at.free || at.covered || (at.since >= 250 && (at.rest >= 300 || at.lacked >= 3000)) ? seen : -1;
-  if (!at.free && (at.since < 900 || at.rest < 1200)) return -1;
-  const needed = parts.findIndex((p) => p.need);
-  return needed >= 0 ? needed : parts.length ? 0 : -1;
+  if (whole >= 0) return at.free || at.covered || (at.since >= 250 && (at.rest >= 300 || at.lacked >= 3000)) ? whole : -1;
+  if (!at.free && (at.since < Math.max(900, at.took * REPOSE) || at.rest < 1200)) return -1;
+  // First what the picture is not whole without when the camera turns that way, then what flies past, then what may never come.
+  const needed = parts.findIndex((p) => p.need), passing = parts.findIndex((p) => !p.idle);
+  return needed >= 0 ? needed : passing >= 0 ? passing : parts.length ? 0 : -1;
 }

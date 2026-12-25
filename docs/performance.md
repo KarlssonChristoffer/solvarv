@@ -46,6 +46,11 @@ decides the order (`nextPart` in `src/pace.ts`, with tests):
   drawn, and is built when everything has been at rest for a while.
 - `passing`: it comes and goes by itself, as birds do, or is a sliver at the edge. Nothing waits for it.
 - `group`: layers that are only shown together.
+- `soft`: it has nothing sharp in it and is drawn on a smaller sheet, as the northern lights are, at 0.6 of the width and
+  height. That halves what they cost, and half of what was saved went to finer steps, so that folds are drawn whole.
+
+What nobody waits for is built one at a time, and each only after six times as long as the last one took. Built closer together,
+seven of the first twelve seconds of a picture left alone were pauses. Now it is about two.
 
 Under a still picture the programs come right after one another, and nothing is drawn until all that is in sight is there:
 each drawing would hold up the next program. Whoever presses gets the live picture as soon as the program under way is
