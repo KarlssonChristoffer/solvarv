@@ -170,6 +170,18 @@ vec2 camp(vec3 p) {
   if (d < r.x) r = vec2(d, 10.0);
   return r;
 }
+// The way from a place to the fire: what stands in it throws a shadow, soft since a flame is wide. How open it is so far, how far along it one
+// has come, and which way and how far it is.
+float open_ = 1.0, t = 0.03, far_ = 1.0;
+vec3 toLamp = vec3(0.0, 1.0, 0.0);
+// Takes a step on, where the nearest thing is that far from the place one has come to. True when there is no more to find.
+bool shaded(vec3 q, float d) {
+  d = min(d, min(length(q.xz - PINE_A.xz), length(q.xz - PINE_B.xz)) - 0.15);
+  open_ = min(open_, 0.5 + 0.5 * d / (0.17 * t / far_ + 0.012));
+  t += clamp(d, 0.14, 1.5);
+  // The ring and the wood are too near the flames to be in their way.
+  return open_ < 0.02 || t > far_ - 0.62;
+}
 float bright(vec4 c) { return dot(c.rgb, vec3(0.33)); }
 void main() {
   oColour = vec4(0.0);
@@ -191,6 +203,7 @@ void main() {
   vec3 lamp = FIRE + vec3(0.14 * (noise(vec2(steadily(420.0), 5.0)) - 0.5) + 0.12 * uFall.w * uFall.z, 0.56 + 0.12 * (noise(vec2(steadily(530.0), 9.0)) - 0.5), 0.1 * (noise(vec2(steadily(360.0), 14.0)) - 0.5));
 
   vec3 at;
+  float close_ = 1.0;
   //<things
   // How far along the way there is something of the camp, and what it comes nearest to on the way.
   float s = 11.6 / way.z, end = 18.9 / way.z, near_ = 9.0, sNear = 0.0, kind = 0.0;
@@ -198,23 +211,36 @@ void main() {
   // What it only just goes past covers a part of the pixel.
   float cover = 0.0;
   vec3 slope_ = vec3(0.0);
-  // Once that is found, which way its surface faces is asked for by four places close round it. The same loop does both: camp() is long, and is
-  // written out anew for each place in the program that asks for it.
+  // Once that is found, which way its surface faces is asked for by four places close round it, and then what stands between it and the fire is
+  // looked for. The same loop does all three: camp() is long, and is written out anew for each place in the program that asks for it.
+  // tap: -1 on the way there, 0 to 3 round it, and from 4 on the steps toward the fire.
   int tap = -1;
-  if (near_camp) for (int i = 0; i < 80; i++) {
+  if (near_camp) for (int i = 0; i < 98; i++) {
     vec3 e = 0.5773 * (2.0 * vec3(float(((tap + 3) >> 1) & 1), float((tap >> 1) & 1), float(tap & 1)) - 1.0);
-    fine = 0.55 * px * (tap < 0 ? s : sNear);
-    vec2 r = camp(tap < 0 ? eye + way * s : at + e * 0.012);
-    if (tap >= 0) {
-      slope_ += e * r.x;
-      if (++tap > 3) break;
+    fine = tap > 3 ? 0.012 : 0.55 * px * (tap < 0 ? s : sNear);
+    vec3 q = tap > 3 ? at + slope_ * 0.03 + toLamp * t : tap < 0 ? eye + way * s : at + e * 0.012;
+    vec2 r = camp(q);
+    if (tap > 3) {
+      if (shaded(q, r.x) || ++tap > 21) break;
       continue;
     }
-    float far_ = r.x / (px * s);
-    if (far_ < near_) { near_ = far_; sNear = s; kind = r.y; }
+    if (tap >= 0) {
+      slope_ += e * r.x;
+      if (++tap < 4) continue;
+      slope_ = normalize(slope_);
+      toLamp = lamp - at;
+      far_ = length(toLamp);
+      toLamp /= far_;
+      gone = 9.0;
+      // A shadow is only looked for where the light is strong enough for one to be seen.
+      if (flame.r * reach(far_) <= 0.2) break;
+      continue;
+    }
+    float off = r.x / (px * s);
+    if (off < near_) { near_ = off; sNear = s; kind = r.y; }
     s += max(r.x * 0.94, px * s * 0.5);
-    if (far_ >= 0.3 && s <= end && i < 75) continue;
-    cover = far_ < 0.3 ? 1.0 : clamp(1.0 - near_, 0.0, 1.0);
+    if (off >= 0.3 && s <= end && i < 75) continue;
+    cover = off < 0.3 ? 1.0 : clamp(1.0 - near_, 0.0, 1.0);
     if (cover <= 0.02) break;
     at = eye + way * sNear;
     tap = 0;
@@ -228,7 +254,7 @@ void main() {
   vec3 n = vec3(0.0, 1.0, 0.0), stuff = vec3(0.0), glow = vec3(0.0);
   float wrap = 0.12, sheen = 0.0, onTree = 0.0, rim = 0.0, through = 0.0;
   //<things
-  if (thing) n = normalize(slope_);
+  if (thing) n = slope_;
   else
   //things>
   if (vAt.y < SHORE - 0.004 && fore_.a < 0.5) {
@@ -240,8 +266,8 @@ void main() {
     // The two pines are by the fire, and the wood stands behind them.
     at = eye + way * ((PINE_A.z + 0.9) / way.z);
   }
-  vec3 toLamp = lamp - at;
-  float far_ = length(toLamp);
+  toLamp = lamp - at;
+  far_ = length(toLamp);
   toLamp /= far_;
   // Where next to none of its light comes there is no more to find out, and that is most of the picture.
   float strong = flame.r * reach(far_), seen = smoothstep(0.06, 0.13, strong) * smoothstep(-0.35, 0.1, X) * smoothstep(1.25, 0.95, X);
@@ -369,26 +395,17 @@ void main() {
   }
   //light>
 
-  // The way from there to the fire: what stands in it throws a shadow, soft since a flame is wide.
-  float open_ = 1.0, close_ = 1.0, t = 0.03;
+  //<light
   gone = 9.0;
-  // It is only looked for where the light is strong enough for one to be seen, and not up in the trees.
-  bool falls = strong > (onTree > 0.5 ? 9.0 : 0.2);
-  //<things
-  falls = falls && thing;
-  //things>
-  if (falls) for (int i = 0; i < 18; i++) {
+  // A shadow is only looked for where the light is strong enough for one to be seen, and not up in the trees.
+  if (strong > (onTree > 0.5 ? 9.0 : 0.2)) for (int i = 0; i < 18; i++) {
     vec3 q = at + n * 0.03 + toLamp * t;
     fine = 0.012;
     float d = camp(q).x;
     if (i == 0) close_ = clamp(d / 0.32, 0.0, 1.0);
-    d = min(d, min(length(q.xz - PINE_A.xz), length(q.xz - PINE_B.xz)) - 0.15);
-    open_ = min(open_, 0.5 + 0.5 * d / (0.17 * t / far_ + 0.012));
-    if (open_ < 0.02) break;
-    t += clamp(d, 0.14, 1.5);
-    // The ring and the wood are too near the flames to be in their way.
-    if (t > far_ - 0.62) break;
+    if (shaded(q, d)) break;
   }
+  //light>
   open_ = smoothstep(0.0, 1.0, max(open_, 0.0));
   if (far_ < 0.66) open_ = 1.0;
   open_ = mix(1.0, open_, smoothstep(0.2, 0.4, strong));
