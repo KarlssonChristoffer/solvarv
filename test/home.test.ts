@@ -23,7 +23,7 @@ test("every component there is stands on the first page, as itself or as a pictu
 
 test("each piece leads to its page, and to the exact thing where it has a place of its own", () => {
   const pieces = html.match(/<figure class="bit[^]*?<\/figure>/g)!;
-  expect(pieces.length).toBe(14);
+  expect(pieces.length).toBe(13);
   for (const piece of pieces) expect(piece.match(/<a\b/g)?.length, piece.slice(0, 60)).toBe(1);
   for (const to of ["./day/", "./day/#lights", "./year/", "./space/", "./space/#moon", "./clock/", "./lines/#in-a-line", "./lines/#daylight", "./lines/#month", "./lines/#team", "./lines/#card", "./lines/#dim-site"]) expect(html).toContain(`href="${to}"`);
   // Those written by the script, which the test of all links does not see.

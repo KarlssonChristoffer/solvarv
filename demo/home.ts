@@ -51,7 +51,7 @@ function pictures({ place, ms }: Shown) {
   put($("p-lake"), stillFor(place, day, minute, false), `A lake with trees around it ${WORDS[part] ?? `in the ${part}`.replace(/the (dawn|sunrise|sunset|dusk)/, "$1 light")}${season === "south" ? "" : `, in ${season}`}`);
   put($("p-ring"), ringFor(place, ms), "A year as a ring around the sun, blue where it is day and dark where it is night, with a spark for each thing done");
   put($("p-earth"), earthFor(place, ms), `The Earth from the side of ${SIDES[earthSide(place).name as keyof typeof SIDES]}, with day and night on it`);
-  put($("p-moon"), moonFor(ms), `The moon, a ${moonName(moonAge(ms)).toLowerCase()}`.replace("a new", "at new").replace("a first", "at first").replace("a last", "at last"));
+  put($("p-moon"), moonFor(ms), `The moon as it is lit then: ${moonName(moonAge(ms)).toLowerCase()}`);
   $("p-moon").classList.toggle("south", place.lat < 0);
   // The lights have a season too, but no light one.
   const cold = Math.cos(((day - 15) / 365.25) * 2 * Math.PI) * (place.lat < 0 ? -1 : 1) > 0.1 ? "winter" : "autumn";
