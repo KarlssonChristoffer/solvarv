@@ -144,10 +144,9 @@
   #b-day, .lake-acts [data-get] { width: 44px; padding: 0; }
   #b-day span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #b-day svg { width: 15px; height: 15px; }
-  .lake-acts [data-get] { font-size: 0; }
+  .lake-acts [data-get] { font-size: 0; background: rgb(16 17 29 / .72); color: #f3f2f8; }
   .lake-acts [data-get]::before { content: "</>" / ""; font-size: 14px; letter-spacing: -0.02em; }
   .look-bar button { padding: 0 22px; }
-  .lake-acts [data-get] { position: absolute; top: calc(var(--nav) + 2px); right: var(--edge); padding: 0 16px; }
 
   /* A word's choices come up from the foot of the picture, over the row. The search for a place stays under
      its word, where the keyboard does not cover it. */

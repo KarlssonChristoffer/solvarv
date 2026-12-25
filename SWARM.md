@@ -45,6 +45,10 @@ Anything that starts a browser goes through the queue, one at a time on the whol
 Put server, browser and stop in one script, each turn under 280 s; give the call a 600 s timeout. Exit 75: no place came free, ask again the same way. Never open a visible browser. Firefox is the owner's browser and the one that counts; it is at `C:/Program Files/Mozilla Firefox/firefox.exe`. `tools/shots.mjs` and `tools/perf.mjs` show how it is driven headless.
 Builds: `python ~/.claude/skills/swarm/turn.py build --at-once 2 -- npm run build:demo`
 
+## Where it stands after round 1
+The three branches are merged here. /year/, /day/, /space/, /clock/ and /lines/ are done; the landing page is a stand-in. The owner on the phone: "Not fond of the buttons layout on mobile, takes up way too much space". The day page now has one slim row. Keep controls few and small on phones, and let the pictures be seen.
+`.swarm/drive.mjs` and `.swarm/jobs.mjs` drive Firefox and Chrome over the built site: `node .swarm/drive.mjs firefox shots home 1440,390`.
+
 ## Shared interfaces
 - `<solvarv-day>` and every other picture take `<img slot="still" ...>`: shown at once, filling the component, and faded away when the live picture has been drawn.
 - `demo/stills.ts` exports `stillFor(place: { lat: number; lon: number; timeZone: string }, day: DayNumber, minute: number | null, tall: boolean): string`, the address of the nearest ready-made picture of the day.
