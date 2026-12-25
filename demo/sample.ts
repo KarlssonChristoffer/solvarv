@@ -1,4 +1,4 @@
-import { DAY, dayStart, type DayNumber } from "../src/index";
+import { DAY, dayStart, type DayNumber } from "../src/sun";
 
 /** Made-up commits for a year: the same every time, with busy spells, lunches and late nights. */
 export function sample(last: DayNumber, timeZone: string): number[] {

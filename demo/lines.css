@@ -1,23 +1,18 @@
 /* ---- The lines and panels, on a page of their own ---- */
-/* No lift here, so nothing keeps a lane for it. */
-:root { --right: var(--edge); }
-html.sub { scrollbar-width: thin; scrollbar-color: #8884 transparent; transition: background .6s; }
+html { scrollbar-width: thin; scrollbar-color: #8884 transparent; transition: background .6s; }
 main { background: none; }
 /* One set of colours for the whole part. The components mix all their own from the same three. */
 .pieces {
   --card: #fff; --solvarv-surface: var(--card);
   --line: color-mix(in srgb, var(--text) 9%, transparent);
-  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px;
-  padding: 88px max(var(--right), (100% - 1680px) / 2 + var(--right)) 88px max(var(--edge), (100% - 1680px) / 2 + var(--edge));
+  position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px;
+  padding: calc(var(--nav) + 56px) max(var(--edge), (100% - 1680px) / 2 + var(--edge)) 88px;
   min-height: 100svh; align-content: start;
   background: var(--space); color: var(--text); transition: background .6s, color .6s;
 }
-.pieces > nav, .pieces > footer { grid-column: 1 / -1; }
-.pieces > nav { margin: -52px 0 44px; }
-.pieces > nav strong a { padding: 0; }
-.pieces > nav a:focus-visible { outline-offset: 6px; }
-.pieces > footer { margin: 0; padding: 40px 0 0; max-width: none; }
-.pieces > footer a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+/* It goes from edge to edge, as on the other pages, and takes the colours that are tried. */
+.pieces > .site { position: absolute; inset: 0 0 auto; }
+.pieces > footer { grid-column: 1 / -1; margin: 0; padding: 40px 0 0; max-width: none; }
 .pieces-head h1 { font-size: clamp(32px, 3.5vw, 54px); line-height: 1; letter-spacing: -0.035em; }
 .pieces-head h1 + p { margin-top: 20px; }
 .pieces[data-tint="dusk"], .pieces[data-tint="kelp"], .pieces[data-tint="frost"], .pieces[data-tint="slate"] { color-scheme: dark; }
@@ -115,15 +110,12 @@ main { background: none; }
 /* On a phone the parts are not boxed: each runs from edge to edge under a rule, spaced and set as on the main page. */
 @media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
   .tap { display: inline; }
-  .pieces { padding-block: 40px 48px; gap: 0; }
+  .pieces { padding-block: calc(var(--nav) + 24px) 48px; gap: 0; }
   /* Without cards, what a component mixes with is the page's own ground. */
   .pieces, .pieces[data-tint] { --solvarv-surface: var(--space); }
   .pieces-head { gap: 10px; margin-bottom: 4px; }
   .pieces-head h1 { font-size: 28px; }
-  .pieces > nav { margin: -16px 0 20px; gap: 0 20px; font-size: 16px; overflow-x: auto; scrollbar-width: none; }
-  .pieces > nav strong { font-size: 26px; }
   .pieces > footer { padding-top: 40px; }
-  footer .out { margin-left: 0; }
   .pieces-head h1 + p { margin-top: 8px; font-size: 16px; }
   .group { margin-top: 32px; }
   .group h2 { font-size: 28px; }

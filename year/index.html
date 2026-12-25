@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07080f" />
+    <title>solvarv: a year around the sun</title>
+    <meta name="description" content="A web component that draws your dates as a ring around the sun, against the light of every day of the year." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='none' stroke='%237d83ee' stroke-width='5'/%3E%3Ccircle cx='16' cy='15' r='5' fill='%23f5d391'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/demo/base.css" />
+    <link rel="stylesheet" href="/demo/year.css" />
+    <script type="module" src="/demo/year.ts"></script>
+  </head>
+  <body>
+    <solvarv-favicon></solvarv-favicon>
+    <main>
+      <section class="year" id="year-part" data-at="0" aria-label="The year">
+        <!--nav-->
+        <div class="stage"><div class="ring"><solvarv-year id="year" unit="commit|commits" aria-label="Day of the year"></solvarv-year></div>
+          <a class="button to-day" id="to-day" href="../day/" hidden>See it over the lake</a></div>
+
+        <header class="step hero" data-view="orbit">
+          <h1>One lap around the sun, with everything you did on it.</h1>
+        </header>
+
+        <div class="steps">
+          <div class="lead">
+            <p>Your dates, set against the light outside.</p>
+            <p class="buttons"><button type="button" id="play" class="strong">Play the year</button> <span class="soft roomy">Or drag the ring.</span></p>
+          </div>
+
+          <div class="step bench" id="year-set">
+            <h2 id="view-title">Noon faces the sun. Midnight faces out.</h2>
+            <div class="view-row" id="view-row">
+              <div class="seg" role="group" aria-label="View">
+                <button type="button" data-look="orbit" aria-pressed="true">Orbit</button>
+                <button type="button" data-look="sky" aria-pressed="false">Sky</button>
+                <button type="button" data-look="cells" aria-pressed="false">Cells</button>
+              </div>
+            </div>
+            <div class="year-panel" id="year-more" role="group" aria-label="Settings">
+            <div class="panel-head"><strong>Settings</strong><button type="button" popovertarget="year-more" popovertargetaction="hide">Close</button></div>
+            <div class="tabs" role="tablist" aria-label="About the year">
+              <button type="button" role="tab" id="tab-read" data-pane="read" aria-controls="pane-read" aria-selected="true">About</button>
+              <button type="button" role="tab" id="tab-style" data-pane="style" aria-controls="pane-style" aria-selected="false" tabindex="-1">Customize</button>
+              <button type="button" role="tab" id="tab-own" data-pane="own" aria-controls="pane-own" aria-selected="false" tabindex="-1">Your dates</button>
+            </div>
+
+            <div class="pane" id="pane-read" data-folds data-pane="read" role="tabpanel" aria-labelledby="tab-read">
+              <div data-about="orbit">
+                <p>The ring is one year, and each day is a hoop around it. Each spark is one thing you did, at the hour you did it.</p>
+                <p class="fold">The orange edge is sunrise and sunset.<span id="share"></span></p>
+              </div>
+              <div data-about="sky" hidden>
+                <p>The same year, left to right, with noon across the middle.</p>
+                <p id="band" class="fold"></p>
+              </div>
+              <div data-about="cells" hidden>
+                <p>One square is one hour, through one week.</p>
+                <p class="fold"><span class="pointer">Point at a week to read it.</span><span class="touch">Tap a week to read it.</span> <span class="keys">The arrow keys step through them.</span></p>
+              </div>
+              <p class="soft fold" id="source"></p>
+            </div>
+
+            <form class="pane controls" id="pane-style" data-pane="style" role="tabpanel" aria-labelledby="tab-style" onsubmit="return false" hidden>
+              <label for="year-place">Place</label><div class="find"><input class="place" id="year-place" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" placeholder="Search a place" autocomplete="off" spellcheck="false" enterkeyhint="search" /><ul role="listbox" aria-label="Places" hidden></ul></div>
+              <label>Latitude <output id="lat-out"></output><input id="lat" type="range" min="-89" max="89" step="0.01" /></label>
+              <div class="pair">
+                <label>Light <output id="field-out"></output><input id="field" type="range" min="0" max="1" step="0.05" /></label>
+                <label>Dots <output id="dot-out"></output><input id="dot" type="range" min="0.6" max="4" step="0.1" /></label>
+              </div>
+              <fieldset class="inks">
+                <legend>Colours</legend>
+                <div><span>Night</span><button type="button" class="swatch" data-ink="night" aria-label="Night colour"></button><input id="night" type="hidden" /></div>
+                <div><span>Dusk</span><button type="button" class="swatch" data-ink="dusk" aria-label="Dusk colour"></button><input id="dusk" type="hidden" /></div>
+                <div><span>Day</span><button type="button" class="swatch" data-ink="noon" aria-label="Day colour"></button><input id="noon" type="hidden" /></div>
+              </fieldset>
+              <div class="buttons">
+                <label class="pick"><input id="light" type="checkbox" role="switch" /> Light background</label>
+                <button type="button" id="reset">Reset</button>
+              </div>
+            </form>
+
+            <div class="pane" id="pane-own" data-pane="own" role="tabpanel" aria-labelledby="tab-own" hidden>
+              <p>One date and time per line. In a git project, <code>git log --format=%cI</code> prints them. They stay in this page.</p>
+              <textarea id="times" rows="5" spellcheck="false" aria-label="Your dates" placeholder="2026-12-14T23:41:07+01:00"></textarea>
+              <p class="buttons"><button type="button" id="use">Show them</button> <button type="button" id="sample" hidden>Back to the sample</button></p>
+              <p id="read" role="status"></p>
+            </div>
+            </div>
+            <button type="button" class="panel-open" popovertarget="year-more">Settings</button>
+
+            <p class="buttons get">
+              <button type="button" class="strong" data-get="year" data-title="The year, in your page" data-note="The code has the place, view and colours you chose.">Get code</button>
+              <button type="button" id="open-table">As a table</button>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <dialog class="sheet" id="year-table" aria-labelledby="table-title">
+        <div class="sheet-head"><h2 id="table-title">The year as a table</h2><form method="dialog"><button>Close</button></form></div>
+        <div class="wide" tabindex="0" role="region" aria-labelledby="table-title">
+          <table>
+            <thead><tr><th>Week of</th><th>Sunrise</th><th>Sunset</th><th>Sun</th><th id="counted">Commits</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </dialog>
+
+      <section id="colours" class="sets" aria-label="Other colours">
+        <div class="set" data-set="kelp">
+          <div class="later"><template><solvarv-year unit="commit|commits" aria-label="Day of the year, in green" data-sample></solvarv-year></template></div>
+          <div class="set-text">
+            <h2>Give it your colours</h2>
+            <p>Night, dusk and day are three CSS variables. The rest is mixed from them.</p>
+            <p class="buttons tools"><button type="button" class="strong" data-get="kelp" data-title="Your colours" data-note="Put these on the element, or on anything around it.">Get code</button></p>
+          </div>
+        </div>
+        <div class="set" data-set="print">
+          <div class="later"><template><solvarv-year unit="commit|commits" aria-label="Day of the year, in red and blue" data-sample></solvarv-year></template></div>
+          <div class="set-text">
+            <h2>Light pages too</h2>
+            <p>On a light surface the glow turns to ink.</p>
+            <p class="buttons tools"><button type="button" class="strong" data-get="print" data-title="Light pages" data-note="Put these on the element, or on anything around it.">Get code</button></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="small" class="paper" aria-labelledby="use-title">
+        <div class="plain-row">
+          <article class="plain">
+            <div class="plain-top">
+              <div>
+                <h3>An ordinary page</h3>
+                <p>White background, Georgia, one column. The clock is 172 pixels wide and takes its letters from the page around it.</p>
+              </div>
+              <div class="plain-clock later"><template><solvarv-clock></solvarv-clock></template></div>
+            </div>
+            <p>The same year as at the top of this page, with <code>view="cells"</code> and a height of 150 pixels.</p>
+            <div class="plain-year later"><template><solvarv-year view="cells" calm unit="commit|commits" aria-label="Week of the year" data-sample></solvarv-year></template></div>
+          </article>
+          <div>
+            <h2 id="use-title">It fits in small places</h2>
+            <p>The components follow the width they are given and the light or dark of the page.<span class="fold"> They stop drawing when they are off screen. Visitors who have asked for less motion get still pictures.</span></p>
+            <p>The tags are the same in plain HTML, Astro, Svelte, Vue and React 19.</p>
+            <p class="buttons tools"><a class="button" href="../lines/">See the lines and panels</a></p>
+          </div>
+        </div>
+        <!--footer-->
+      </section>
+    </main>
+    <!--tabbar-->
+  </body>
+</html>

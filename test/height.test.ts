@@ -1,3 +1,4 @@
+import { waitsFor } from "../src/pace";
 import { afterEach, expect, test, vi } from "vitest";
 import { LANDSCAPE } from "../src/scene-day";
 import { METRES } from "../src/scene-brink";
@@ -206,14 +207,14 @@ test("the first picture waits only for what is in sight, and there is room for a
     return inner.under();
   };
   const noon = layers({ ...STOCKHOLM, date: "2026-07-10", time: "13:00" }), north = layers({ ...STOCKHOLM, date: "2026-07-10", time: "13:00" }, 0.02);
-  const waits = (all: ReturnType<typeof layers>) => all.filter((one) => one.need).map((one) => one.as);
+  const waits = (all: ReturnType<typeof layers>) => all.filter(waitsFor).map((one) => one.as);
   for (const as of ["uFloor", "uHome", "uFront"]) {
     expect(waits(noon)).not.toContain(as);
     expect(waits(north)).toContain(as);
   }
   for (const as of ["uSky", "uNear", "uLake"]) expect(waits(noon)).toContain(as);
   // One that is waited for has to be there: without a program the picture would wait for ever.
-  for (const all of [noon, north]) for (const one of all) if (one.need) expect(one.scene, one.as).toBeTruthy();
+  for (const all of [noon, north]) for (const one of all) if (waitsFor(one)) expect(one.scene, one.as).toBeTruthy();
   // They lie on the graphics card's 32 places from the third on, with one more for what is laid over the picture.
   expect(new Set(noon.map((one) => one.as)).size).toBe(noon.length);
   expect(3 + noon.length + 1).toBeLessThan(30);

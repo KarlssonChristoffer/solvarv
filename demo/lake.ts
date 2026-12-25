@@ -6,11 +6,11 @@
 
 import { legs } from "./trip";
 import { HIGHEST, ROUND } from "../src/tilt";
-import {
-  altitudes, clockTime, duration, isoDay, moonName, parseDay, summerTime, sunDay, wallClock,
-  type AuroraSight, type DayNumber, type Place, type SolvarvDay, type SolvarvMonth,
-} from "../src/index";
-import type { Animal } from "../src/day";
+import type { AuroraSight } from "../src/aurora";
+import type { Animal, SolvarvDay } from "../src/day";
+import { moonName } from "../src/luna";
+import type { SolvarvMonth } from "../src/month";
+import { altitudes, clockTime, duration, isoDay, parseDay, summerTime, sunDay, wallClock, type DayNumber, type Place } from "../src/sun";
 import { MINE } from "./find";
 import { covered, foggy, outside } from "./out";
 
@@ -68,12 +68,12 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   /** The name on the button, of which a phone shows the last word only. */
   const sayGoLights = () => ($("go-lights").querySelector(".roomy")!.textContent = o.place().lat < 0 ? "Southern " : "Northern ");
 
-  // A picture that already has a date keeps it.
+  // A picture that already has a date or a time keeps it.
   let day: DayNumber = el.hasAttribute("date") ? parseDay(el.date) : today().day;
   /** The date the headline says. On a trip to a date far off it is the one the picture has come to. */
   let shown = day;
   /** If the time or the date was moved off now. */
-  let moved = day !== today().day;
+  let moved = day !== today().day || el.hasAttribute("time");
   let storm = "live";
   let settling = 0;
   /** Tells the page once things have come to rest, as its code is written from them. */
@@ -171,7 +171,9 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   }
   /** Writes the time into the sentence, as it runs. */
   function sayTime() {
-    const text = el.minute === null ? "" : clockTime(sunPace ? wrap(Math.round(sunAt)) : el.minute);
+    // Until the picture says its time, the one the page started with stands.
+    if (el.minute === null) return;
+    const text = clockTime(sunPace ? wrap(Math.round(sunAt)) : el.minute);
     const out = $("w-time");
     if (out.textContent !== text) out.textContent = text;
   }
@@ -1042,15 +1044,15 @@ export function lakeControls(el: SolvarvDay, o: LakeNeeds) {
   let at = `${o.name()},${o.place().lat},${o.place().lon},${o.place().timeZone}`;
   el.toggleAttribute("live", true);
   el.kp = "live";
-  follow();
+  if (!el.hasAttribute("time")) follow();
   setDay(day);
   $("w-place").textContent = o.name();
   sayGoLights();
   lights(el.sight);
   weather();
 
-  // The picture's date is the only one there is. Whatever else on the page gives it another, as the
-  // ring does with a day that is picked there, the headline and the buttons go along.
+  // The picture's date is the only one there is. Whatever else gives it another, the headline and the
+  // buttons go along.
   new MutationObserver(() => {
     const d = parseDay(el.date);
     if (d === day) return;
