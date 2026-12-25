@@ -25,19 +25,6 @@
       "port": 5193
     },
     {
-      "name": "demo-phone",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "vite",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "5186",
-        "--strictPort"
-      ],
-      "port": 5186
-    },
-    {
       "name": "demo",
       "runtimeExecutable": "npx",
       "runtimeArgs": [
