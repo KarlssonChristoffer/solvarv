@@ -1,16 +1,18 @@
 // The page of the clock: one clock, the place it shows chosen in the headline, and what it shows said in words.
-import "@fontsource-variable/familjen-grotesk";
-import "../src/index";
-import "./clock-element";
-import type { SolvarvClock } from "./clock-element";
-import { cloudAt, duration, moonAt, overhead, skyAt, visitorPlace } from "../src/index";
-import { sunAhead, type Turn } from "../src/clock";
-import { wallClock } from "../src/sun";
-import { refreshCode } from "./code";
+import { SolvarvClock, sunAhead, type Turn } from "../src/clock";
+import { define } from "../src/element";
+import { cloudAt } from "../src/live";
+import { moonAt } from "../src/luna";
+import { skyAt, visitorPlace } from "../src/sky";
+import { overhead } from "../src/stars";
+import { duration, wallClock } from "../src/sun";
+import { $, foldNotes } from "./base";
 import { AROUND } from "./places";
 
+// The clock is no part of the npm package: it is made for the faces of real watches. The pages register it themselves.
+define("solvarv-clock", SolvarvClock);
+
 type Spot = { name: string; lat: number; lon: number; zone: string };
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const RAD = Math.PI / 180;
 const clock = document.querySelector<SolvarvClock>("#clock")!;
@@ -31,7 +33,6 @@ function show() {
   for (const [k, v] of [["lat", at.lat], ["lon", at.lon], ["timezone", at.zone]] as const) clock.setAttribute(k, String(v));
   whereName.textContent = at.name;
   document.title = `solvarv: the sky over ${at.name}`;
-  refreshCode();
   read();
 }
 
@@ -178,12 +179,7 @@ back.addEventListener("click", () => {
 });
 
 // On a phone, what the parts of the clock are waits behind More.
-const more = $<HTMLButtonElement>("more");
-more.addEventListener("click", () => {
-  const open = more.parentElement!.classList.toggle("unfolded");
-  more.ariaExpanded = String(open);
-  more.textContent = open ? "Less" : "More";
-});
+foldNotes();
 
 told();
 show();

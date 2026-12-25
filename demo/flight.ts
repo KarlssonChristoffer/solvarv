@@ -6,7 +6,9 @@
 // same from every side but for what is on it, so the camera only has to say where each one is on
 // the screen, how large, and which way up. The Earth is also told which side to show.
 import { face, toward, type Spot, type Vec3 } from "../src/globe";
-import { moonAt, type SolvarvEarth, type SolvarvMoon } from "../src/index";
+import type { SolvarvEarth } from "../src/earth";
+import { moonAt } from "../src/luna";
+import type { SolvarvMoon } from "../src/moon";
 
 // In Earth radii. The moon is really 60 away, and would be a dot that is nearly never in the picture: here it is 5.
 const FAR = 5;

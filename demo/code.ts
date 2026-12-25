@@ -1,3 +1,6 @@
+// The code sheets: a [data-code] box is filled with code and a button that copies it, and a [data-get] button opens a
+// sheet with its code, under its data-title and data-note. A page calls codeSheets once with what each of its keys gives,
+// and refreshCode when that has changed.
 export type Lang = "html" | "react" | "svelte";
 export type Piece = { tag: string; attributes: [string, string][]; css: string[]; moments?: boolean; people?: boolean };
 

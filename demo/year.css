@@ -1,0 +1,245 @@
+/* The year page: the ring, its settings, the other colours, and small examples on paper. */
+@property --tall { syntax: "<length>"; inherits: true; initial-value: 0px; }
+/* Phones paint the strips behind the clock and the address bar in this colour, so it follows the part on show. */
+html.on-paper { background: #f7f8fa; }
+
+/* ---- The year: one picture that stays while the text goes by ---- */
+.year { position: relative; display: grid; grid-template: auto auto / minmax(0, 1fr); transition: background .5s, color .5s; }
+.stage { grid-area: 1 / 1 / -1 / -1; position: sticky; top: 0; height: 100svh; overflow: hidden; --solvarv-surface: var(--space); }
+.ring {
+  position: absolute; left: calc(var(--edge) + var(--column) + 3vw); right: var(--edge); top: calc((100svh - var(--tall) - 83px) / 2);
+  --tall: min(108svh, 74vw); --solvarv-height: var(--tall);
+  transition: left 1.3s cubic-bezier(.5, 0, .15, 1), right 1.3s cubic-bezier(.5, 0, .15, 1), --tall 1.3s cubic-bezier(.5, 0, .15, 1);
+}
+.year[data-view="sky"] .ring, .year[data-view="cells"] .ring { --tall: min(64svh, 46vw); }
+.year[data-at="0"] .ring { left: 31vw; right: 0px; --tall: min(116svh, 78vw); }
+.hero, .steps { position: relative; grid-column: 1; pointer-events: none; padding: 0 var(--edge); }
+.year > .site { position: absolute; z-index: 3; left: 0; right: 0; top: 0; }
+.hero { grid-row: 1; height: 72svh; padding-top: var(--nav); }
+.hero > *, .lead > *, .step > * { pointer-events: auto; }
+.hero h1 { width: min(5.4em, 100%); margin-top: clamp(28px, 7svh, 80px); pointer-events: none; }
+.steps { grid-row: 2; }
+/* Where the picked day goes. It stays with the ring while the text goes by. */
+.to-day { position: absolute; right: var(--edge); bottom: 28px; margin: 0; }
+.lead { height: 28svh; width: min(23em, 100%); display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: clamp(20px, 4.6svh, 48px); }
+.steps .step { width: var(--column); min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 6svh 0; }
+
+/* The three titles take the room of the longest, so the settings under them stay put from one view to the next. */
+.bench h2 { min-height: 3em; align-content: end; }
+.view-row > .seg { align-self: start; margin-top: 22px; }
+/* On a phone the year has a row of its own for the view, and a panel for its settings. Here they are not boxes. */
+.view-row, .year-panel { display: contents; }
+.panel-head, .panel-open, .touch { display: none; }
+.tabs { display: flex; gap: 22px; margin: 26px 0 16px; border-bottom: 1px solid var(--lift); }
+.tabs button { min-height: 40px; padding: 0 0 6px; border-radius: 0; background: none; color: var(--soft); box-shadow: inset 0 -2px transparent; }
+.tabs button:hover { background: none; color: var(--text); }
+.tabs [aria-selected="true"] { color: var(--text); box-shadow: inset 0 -2px var(--ember); }
+/* The panes share one height, so the ring does not jump when they change. */
+.pane { min-height: 21.5em; }
+.pane textarea { margin: 14px 0 12px; }
+.bench .get { margin-top: 18px; }
+.controls { display: flex; flex-direction: column; gap: 6px; }
+.controls > label, .pair label { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
+.controls input[type="range"] { grid-column: 1 / -1; width: 100%; }
+.controls .find { margin-bottom: 4px; }
+.controls input[type="range"] { height: 34px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+.controls .buttons { justify-content: space-between; }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; min-width: 0; }
+legend { padding: 0; margin-bottom: 4px; }
+.inks > div { display: grid; gap: 4px; font-size: 15px; color: var(--soft); }
+.swatch { width: 100%; height: 40px; min-height: 0; padding: 0; border-radius: 12px; background: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); transition: transform .15s, box-shadow .15s; }
+.swatch:hover { background: var(--c); transform: translateY(-1px); }
+.swatch[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--space), 0 0 0 4px var(--text); }
+
+/* The colour picker: a field for saturation and brightness, a hue strip, the hex code and some to start from. */
+.picker {
+  position: fixed; z-index: 50; width: 264px; display: grid; gap: 12px; padding: 14px; border-radius: 20px;
+  background: var(--raised); color: var(--text); box-shadow: 0 18px 50px rgb(0 0 0 / .45), inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+  animation: picker-in .16s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes picker-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.picker-field {
+  position: relative; height: 160px; border-radius: 12px; cursor: crosshair; touch-action: none;
+  background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--hue));
+}
+.picker-field:focus-visible { outline-offset: 2px; }
+.picker-knob {
+  position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgb(0 0 0 / .35), 0 2px 6px rgb(0 0 0 / .4);
+}
+.picker-hue { -webkit-appearance: none; appearance: none; width: 100%; height: 14px; border-radius: 7px; background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.picker-hue::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .3), 0 2px 6px rgb(0 0 0 / .4); }
+.picker-hue::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .3), 0 2px 6px rgb(0 0 0 / .4); }
+.picker-row { display: flex; gap: 10px; align-items: center; }
+.picker-now { width: 36px; height: 36px; flex: none; border-radius: 10px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); }
+.picker-hex { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--space); color: var(--text); font: 15px ui-monospace, "Cascadia Code", Consolas, monospace; text-transform: lowercase; }
+.picker-suggest { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.picker-suggest button { aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent); transition: transform .12s; }
+.picker-suggest button:hover { background: var(--c); transform: scale(1.12); }
+.picker-suggest [aria-pressed="true"] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--text); }
+.pick { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+/* An on and off setting is a switch. */
+.pick input { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 42px; height: 24px; margin: 0; border-radius: 12px; background: var(--lift); cursor: pointer; transition: background .18s; }
+.pick input::before { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--soft); transition: translate .18s cubic-bezier(.3, .7, .3, 1), background .18s; }
+.pick input:checked { background: var(--ember); }
+.pick input:checked::before { translate: 18px 0; background: #fff; }
+textarea { display: block; width: 100%; margin: 20px 0 14px; padding: 16px 18px; border: 0; border-radius: 16px; background: var(--raised); font: 16px/1.6 ui-monospace, "Cascadia Code", Consolas, monospace; resize: vertical; }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+
+.sheet-head + .wide { margin-top: 16px; }
+.wide { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--lift) transparent; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 16px; }
+th, td { padding: 7px 16px 7px 0; text-align: left; white-space: nowrap; }
+th { color: var(--soft); font-weight: 400; }
+
+/* ---- Other colours ---- */
+.sets { display: grid; grid-template-columns: 1fr 1fr; height: 100svh; min-height: 620px; overflow: hidden; }
+.set { min-width: 0; display: flex; flex-direction: column; background: var(--solvarv-surface); padding-bottom: 6svh; }
+.set[data-set="kelp"] { --space: #03110e; --raised: #0d2a23; --lift: #143a31; --text: #f1f6ec; --soft: #9dbdb1; --string: #d8e04a; --ember: #d8e04a; color: var(--text); }
+.set[data-set="print"] { --space: #e9eef2; --raised: #d5dde6; --lift: #c5d0dc; --text: #101a3c; --soft: #465173; --string: #b3220f; --ember: #e2331f; color: var(--text); }
+.set .later { flex: 1; min-height: 0; --solvarv-height: calc(100svh - 380px); overflow: hidden; }
+.set-text { width: 100%; padding: 0 var(--edge); max-width: 640px; margin: 0 auto; }
+
+/* ---- On paper ---- */
+.plain-row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: center; gap: 48px 6vw; max-width: 1680px; margin: 0 auto; min-height: 100svh; padding: 40px var(--edge); }
+.plain { padding: 40px; background: #fff; color: #111; border: 1px solid #cfd2da; font: 17px/1.55 Georgia, serif; --solvarv-surface: #fff; }
+.plain h3 { font-size: 28px; line-height: 1.2; }
+.plain h3 + p { margin-top: 10px; }
+.plain p code { color: inherit; }
+.plain-top { display: flex; gap: 28px; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.plain-clock { flex: none; width: 172px; height: 172px; }
+.plain-year { height: 233px; margin-top: 6px; --solvarv-height: 150px; }
+.paper a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.paper a:hover { color: var(--ember); }
+
+@media (min-width: 960px), (min-width: 640px) and (orientation: landscape) {
+  /* Both halves keep two lines for their words, so the headings stand level. */
+  .set-text p:not(.buttons) { min-height: 3em; }
+}
+
+@media (hover: none) { .keys { display: none; } }
+/* Short screens: the workbench tightens so that it still fits one screen. */
+@media (max-height: 820px) and (min-width: 640px) {
+  .bench h2 { font-size: clamp(28px, 3vw, 42px); }
+  .view-row > .seg { margin-top: 14px; }
+  .tabs { margin: 14px 0 10px; }
+  .pane { min-height: 19em; font-size: 16px; }
+  .bench .get { margin-top: 10px; }
+  .steps .step { padding: 3svh 0; }
+  .plain-row { padding-block: 24px; }
+}
+/* A phone on its side. */
+@media (max-height: 560px) and (min-width: 640px) and (orientation: landscape) {
+  .sets { height: auto; min-height: 0; overflow: visible; }
+  .set .later { flex: none; height: 300px; --solvarv-height: 300px; }
+  .hero h1 { font-size: 30px; margin-top: 12px; }
+  .lead { width: 18em; font-size: 14.5px; }
+  .year[data-at="0"] .ring { left: 42vw; top: 50px; --tall: calc(100svh - 136px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring, .year, .year[data-view] .ring, .year[data-at="0"] .ring { transition: none; }
+}
+/* On a phone: the year. The headline, the ring, one row under it, and the settings in a panel from the bottom. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  .year { display: flex; flex-direction: column; }
+  .hero { order: -1; height: auto; }
+  .hero h1 { width: auto; margin: 10px 0 0; font-size: clamp(30px, 8.6vw, 44px); line-height: 1; }
+  /* The ring is as wide as the screen, and tall enough that the date has its own room over it. */
+  .stage { position: relative; height: auto; }
+  .ring, .year[data-view] .ring, .year[data-at="0"] .ring { position: static; --tall: min(72vw + 58px, 60svh - 14px); margin: 0 12px; }
+  /* The empty band under the orbit is given to the row below, so the row stays where it is from one view to the next. */
+  .year[data-view="orbit"] .ring { --tall: min(72vw + 72px, 60svh); margin: 0 0 -14px; }
+  .ring solvarv-year::part(label) { font-size: 13px; line-height: 17px; }
+  .steps { display: flex; flex-direction: column; }
+  .hero p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.4; color: var(--soft); }
+  .lead { height: auto; width: auto; padding: 0 0 28px; color: var(--soft); }
+  .lead .buttons { display: none; }
+  .steps .step.bench { order: -1; position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; column-gap: 12px; width: auto; min-height: 0; padding: 0 0 24px; }
+  .bench > * { grid-column: 1 / -1; }
+  .view-row { display: flex; gap: 8px; }
+  .view-row > .seg { flex: 1; align-self: stretch; margin: 0; }
+  .view-row .seg button { flex: 1; padding: 0 6px; }
+  .view-row #play { flex: none; padding: 0 12px; border-radius: 22px; }
+  .bench h2 { grid-area: 2 / 1; min-height: 0; margin-top: 16px; align-self: center; font-size: 22px; line-height: 1.12; }
+  .bench > .get { grid-area: 2 / 2; align-self: start; margin: 16px 0 0; }
+  .bench > .pane { margin-top: 10px; }
+  .pane { min-height: 0; }
+  .pointer { display: none; }
+  .touch { display: inline; }
+  .panel-open { display: block; justify-self: start; margin-top: 4px; }
+
+  .year-panel { display: none; }
+  .year-panel:popover-open {
+    display: block; position: fixed; inset: auto 0 var(--tabbar); width: auto; height: auto; margin: 0; overflow-y: auto; overscroll-behavior: contain;
+    /* It leaves the ring in sight over it, so long as there is room for both. */
+    max-height: max(320px, 100svh - var(--tabbar) - 72vw - 70px);
+    padding: 10px 16px 20px; border: 0; border-radius: 22px 22px 0 0; background: var(--space); color: var(--text);
+    box-shadow: 0 -16px 50px rgb(0 0 0 / .5), inset 0 1px 0 color-mix(in srgb, var(--text) 14%, transparent);
+    transition: translate .25s cubic-bezier(.2, .8, .2, 1);
+  }
+  @starting-style { .year-panel:popover-open { translate: 0 100%; } }
+  /* Close stays in reach however far the panel is scrolled. */
+  .panel-head { position: sticky; top: -10px; z-index: 4; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: -10px 0 0; padding: 10px 0 4px; background: var(--space); }
+  .panel-head strong { font-size: 22px; font-weight: 600; }
+  #tab-read { display: none; }
+  :where(.bench) .tabs { margin: 8px 0 14px; }
+  :where(.bench) .tabs button { min-height: 44px; font-size: 16px; }
+  .controls input[type="range"] { height: 44px; }
+  .controls .swatch { height: 44px; }
+  #open-table { margin-top: 14px; }
+  /* The colour picker takes a finger too. */
+  .year .picker { width: min(320px, 100vw - 16px); padding: 10px; gap: 8px; }
+  .year .picker-field { height: 130px; }
+  .year .picker-hue { height: 44px; margin: 0; background-size: 100% 14px; background-repeat: no-repeat; background-position: center; background-color: transparent; border-radius: 0; }
+  .year .picker-hex { height: 44px; }
+  .year .picker-suggest { gap: 2px; }
+  .year .picker-suggest button { height: 44px; aspect-ratio: auto; border-radius: 14px; }
+
+  /* The table's five columns fit the width. */
+  #year-table { padding: 16px 10px; }
+  #year-table h2 { font-size: 22px; }
+  #year-table table { font-size: 12.5px; }
+  #year-table th, #year-table td { padding-right: 4px; }
+}
+/* A short phone: a little less headline and sky, so the row under the ring is still on the first screen. */
+@media (max-width: 639px) and (max-height: 700px) {
+  .hero h1 { font-size: 28px; margin-top: 6px; }
+  .hero p { font-size: 13.5px; margin-top: 6px; }
+  .ring, .year[data-view] .ring, .year[data-at="0"] .ring { --tall: min(72vw + 42px, 60svh - 144px); }
+  .year[data-view="orbit"] .ring { --tall: min(72vw + 56px, 60svh - 130px); }
+}
+@media (max-width: 359px) {
+  .view-row .seg button { padding: 0 2px; }
+  .view-row #play { padding: 0 9px; }
+}
+@media (prefers-reduced-motion: reduce) { .year-panel:popover-open { transition: none; } }
+/* On a phone: the colours and the paper. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  /* Each ring has half of what is over the bar, and its words are a heading with the button beside it and a line under. */
+  .sets { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; overflow: visible; }
+  .set { --ring: max(170px, (100svh - var(--tabbar)) / 2 - 190px); min-height: calc((100svh - var(--tabbar)) / 2); padding-bottom: 14px; }
+  .set .later { flex: 1; min-height: var(--ring); --solvarv-height: var(--ring); }
+  .set-text { width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
+  .set-text h2, .plain-row h2 { font-size: 22px; line-height: 1.12; }
+  .set-text p { grid-area: 2 / 1 / auto / -1; margin: 0; font-size: 15.5px; line-height: 1.45; }
+  .set-text .buttons { grid-area: 1 / 2; margin: 0; }
+  /* On paper the heading comes first, then the example, then the words about it. */
+  .plain-row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .plain-row { min-height: 0; padding-block: 28px; }
+  .plain-row > div { display: contents; }
+  .plain-row h2 { order: -1; }
+  .plain-row > div > p { margin: 0; }
+  .plain-row > div > .tools { margin: 0; }
+  .plain { padding: 18px 16px; font-size: 16px; }
+  .plain h3 { font-size: 20px; }
+}
+@media (max-width: 480px) {
+  .plain-top { gap: 14px; align-items: flex-start; }
+  .plain-clock { order: 1; align-self: center; }
+  .plain-top p { font-size: 15px; }
+}
+@media (max-width: 379px) {
+  .plain-top { flex-direction: column; }
+  .plain-clock { order: 0; }
+}

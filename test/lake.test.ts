@@ -328,10 +328,23 @@ test("an animal that is pointed at or tapped while zoomed in is named", () => {
   expect(name()).toBe("Osprey");
 });
 
+// A link such as /day/?date=2026-06-21&time=04:30 writes both on the picture before the controls are there.
+test("a picture that already has a date and a time keeps them, and the code says so", () => {
+  const el = new Lake();
+  el.date = "2026-06-21";
+  el.setAttribute("time", "04:30");
+  el.minute = 270;
+  const lake = lakeControls(el as never, { place: () => STOCKHOLM, name: () => "Stockholm", changed() {} });
+  expect(el.getAttribute("time")).toBe("04:30");
+  expect(el.hasAttribute("now")).toBe(false);
+  expect(lake.date).toBe(Date.parse("2026-06-21") / 864e5);
+  expect(lake.minute).toBe(270);
+});
+
 test("on a phone the button for looking round stands in the middle, clear of the times of sunrise and sunset at the sides", async () => {
   // @ts-ignore Node's own types are not among the project's.
   const { readFileSync } = await import("node:fs");
-  const css: string = readFileSync("demo/phone-day.css", "utf8"), rule = /#b-look \{([^}]*)\}/.exec(css)![1]!;
+  const css: string = readFileSync("demo/day.css", "utf8"), rule = /#b-look \{([^}]*)\}/.exec(css)![1]!;
   expect(rule).toContain("left: 50%");
   expect(rule).not.toMatch(/right:/);
 });

@@ -1,4 +1,5 @@
-import { weatherWord, type Weather } from "../src/index";
+import type { Weather } from "../src/live";
+import { weatherWord } from "../src/theme";
 
 /** If the clouds are so many that nothing in the sky is seen through them. The camera goes by the same. */
 export const covered = (w: Weather | null) => (w?.cloud ?? 0) > 0.9;

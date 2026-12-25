@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07080f" />
+    <title>solvarv: the Earth and the moon</title>
+    <meta name="description" content="Two web components: the Earth with day and night where they are this minute, and the moon as it looks tonight." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='none' stroke='%237d83ee' stroke-width='5'/%3E%3Ccircle cx='16' cy='15' r='5' fill='%23f5d391'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/demo/base.css" />
+    <link rel="stylesheet" href="/demo/space.css" />
+    <script type="module" src="/demo/space.ts"></script>
+  </head>
+  <body>
+    <solvarv-favicon></solvarv-favicon>
+    <main>
+      <section class="around" aria-label="The Earth and the moon">
+        <div class="around-stage" id="stage" data-scene="0">
+          <!--nav-->
+          <canvas class="stars" aria-hidden="true"></canvas>
+          <div class="around-text">
+            <div class="seg scene-tabs" role="group" aria-label="Show">
+              <button type="button" data-go="0" aria-pressed="true">Earth</button>
+              <button type="button" data-go="1" aria-pressed="false">Moon</button>
+            </div>
+
+            <div class="scene" data-scene="0">
+              <h1 id="earth-title">Who is awake right now?</h1>
+              <p>Put people on it by place and time zone. A warm dot has waking hours, a blue one is probably asleep.<span class="roomy"> The moon is out there too, where it stands right now.</span></p>
+              <p class="more fold">The line between day and night is where it is this minute, and so are the coasts and the cities. The clouds are made up.</p>
+              <div class="turn">
+                <label for="ahead">Turn the Earth</label> <output id="ahead-out" for="ahead"></output>
+                <button type="button" id="now" hidden>Back to now</button>
+                <input id="ahead" type="range" min="0" max="1440" step="5" value="0" />
+              </div>
+              <div class="buttons tools">
+                <button type="button" id="play-earth">Play a day<span class="roomy"> and a night</span></button>
+                <button type="button" id="find-moon">Find the moon</button>
+                <button type="button" class="strong" data-get="earth" data-title="Your team on a globe" data-note="Hand it names and places. It turns by itself until someone takes hold of it. The world map is 21 kB more, and only loads on pages that have a globe.">Get code</button>
+              </div>
+            </div>
+
+            <div class="scene" data-scene="1">
+              <h1 id="moon-title">The moon you have tonight</h1>
+              <p>Its shadow, its tilt and its slow wobble are worked out for this minute. Drag it, and the month rolls by.</p>
+              <p class="more fold">Near new moon the dark side glows a little. That is light from the Earth.<span id="flipped"></span></p>
+              <div class="buttons tools">
+                <div class="seg" role="group" aria-label="Moon view">
+                  <button type="button" data-moon="moon" aria-pressed="true">Tonight</button>
+                  <button type="button" data-moon="year" aria-pressed="false">Every day this year</button>
+                </div>
+                <button type="button" class="strong" data-get="moon" data-title="A moon of its own" data-note="The seas and the largest craters are where they are on the real one. The small craters are made up.">Get code</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="orb" data-view="moon">
+            <div class="layer" data-layer="0"><solvarv-earth id="earth"></solvarv-earth></div>
+            <div class="layer" data-layer="1"><solvarv-moon id="moon"></solvarv-moon></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!--tabbar-->
+  </body>
+</html>

@@ -90,7 +90,7 @@ test("the sun's own colour is never less than nothing, however far from it, so n
 });
 
 test("neither the sun nor the moon has a ring round it on the page, and a sun that is down keeps its own", () => {
-  const css: string = readFileSync("demo/demo.css", "utf8");
+  const css: string = readFileSync("demo/day.css", "utf8");
   const bare = /([^\n}]*)\{ border-color: transparent; box-shadow: none; \}/.exec(css)?.[1] ?? "";
   expect(bare).toContain(".sun-hold.day b");
   expect(bare).toContain(".sun-hold.moon b");

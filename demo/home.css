@@ -1,0 +1,13 @@
+/* The landing page, for now: a stand-in with the name, the links and how to install it. */
+.intro { max-width: 1680px; margin: 0 auto; padding: clamp(28px, 7svh, 80px) var(--edge) 72px; }
+.intro > p { max-width: 32em; margin-top: 24px; }
+.intro ul { display: grid; gap: 14px; margin: 36px 0 0; padding: 0; list-style: none; color: var(--soft); }
+.intro a { margin-right: 10px; color: var(--text); font-weight: 600; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.intro a:hover { color: var(--ember); }
+.install { scroll-margin-top: 24px; }
+/* A link here has to be tall enough for a thumb. */
+@media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
+  .intro { padding-block: 24px 48px; }
+  .intro li a { display: flex; align-items: center; min-height: 44px; }
+  .intro ul { gap: 6px; margin-top: 20px; }
+}
