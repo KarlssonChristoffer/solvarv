@@ -66,12 +66,12 @@ function drawTo(gl: GL, sheet: Sheet, w: number, h: number) {
     sheet.fine = false;
   }
 }
-function prepare(gl: GL, scene: string, before: string[]): Program {
-  const p = program(gl, COVER, scene);
+function prepare(gl: GL, scene: string, before: string[], hurried: boolean): Program {
+  const p = program(gl, COVER, scene, hurried);
   p.before = before.map((s) => program(gl, COVER, s));
   return p;
 }
-function borrow(scene: string, before: string[]): Brush | null {
+function borrow(scene: string, before: string[], hurried: boolean): Brush | null {
   if (!shared || shared.gl.isContextLost()) {
     if (performance.now() - tried < 1000) return null;
     tried = performance.now();
@@ -80,7 +80,7 @@ function borrow(scene: string, before: string[]): Brush | null {
     if (!shared) return null;
   }
   const { gl, programs } = shared;
-  if (!programs.has(scene)) programs.set(scene, prepare(gl, scene, before));
+  if (!programs.has(scene)) programs.set(scene, prepare(gl, scene, before, hurried));
   return { gl, program: programs.get(scene)! };
 }
 
@@ -157,6 +157,8 @@ export abstract class SolvarvPicture extends SolvarvElement {
   /** Scenes that are drawn last, in this order. Each reads the picture so far under the name `as`, and with `mips`
    *  it can read it blurred. `need` and `idle` are as for `under`. All but the last one drawn are told with `uOver` to leave the finishing to those after. */
   protected over(): { as: string; scene: string; need?: boolean; mips?: boolean; idle?: boolean }[] { return []; }
+  /** If a scene is so slow to build that its program is to be ready sooner, at the price of taking a little longer to draw with. */
+  protected hurries(_scene: string): boolean { return false; }
   /** Scenes that other days and hours need, to be made ready when nothing goes on. */
   protected later(): string[] { return []; }
 
@@ -215,7 +217,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
     const build = () => {
       const gl = context(canvas);
       if (gl) this.early(gl);
-      this.#own = gl && { gl, programs: new Map([[this.scene, prepare(gl, this.scene, this.paints)]]) };
+      this.#own = gl && { gl, programs: new Map([[this.scene, prepare(gl, this.scene, this.paints, this.hurries(this.scene))]]) };
     };
     build();
     this.#works = !!this.#own;
@@ -240,7 +242,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
     this.#canvas = fresh;
     this.#own = null;
     // One that has worked keeps trying until the graphics are back.
-    this.#works ||= !!borrow(this.scene, this.paints);
+    this.#works ||= !!borrow(this.scene, this.paints, this.hurries(this.scene));
     fresh.style.visibility = "";
     if (this.#works) {
       this.#pen = fresh.getContext("2d");
@@ -353,10 +355,10 @@ export abstract class SolvarvPicture extends SolvarvElement {
   /** The context and the program for a scene, its own or the shared one. A scene that has no program yet gets one. */
   #brush(scene = this.scene, bare = false): Brush | null {
     const paints = bare ? [] : this.paints;
-    if (this.#pen) return borrow(scene, paints);
+    if (this.#pen) return borrow(scene, paints, this.hurries(scene));
     const own = this.#own;
     if (!own) return null;
-    if (!own.programs.has(scene)) own.programs.set(scene, prepare(own.gl, scene, paints));
+    if (!own.programs.has(scene)) own.programs.set(scene, prepare(own.gl, scene, paints, this.hurries(scene)));
     return { gl: own.gl, program: own.programs.get(scene)! };
   }
   /** If another scene than the one in use can be drawn with. The first asking starts its preparing,

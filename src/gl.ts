@@ -237,9 +237,10 @@ export function looped(source: string): string {
 }
 
 /**
- * Direct3D's compiler takes a quarter to a half less time when it is told to keep to the rules for numbers that are not
+ * Direct3D's compiler takes a fifth to a half less time when it is told to keep to the rules for numbers that are not
  * numbers, as it then leaves out its slowest rearranging. The browser tells it so for a shader that asks if a value is one.
- * This asks that of a uniform that is never set, and is 0. The pictures are the same.
+ * This asks that of a uniform that is never set, and is 0. The picture is the same but for how the last decimals are rounded. The
+ * graphics card then takes 10 to 30 % longer to draw with the program, so it is only for those that are slow to build.
  */
 export function strict(source: string): string {
   let found = false;
@@ -292,7 +293,8 @@ function lay(gl: GL) {
   gl.activeTexture(gl.TEXTURE0);
 }
 
-export function program(gl: GL, vertex: string, fragment: string): Program {
+/** `hurried`: it is to be ready soon rather than drawn with as fast as can be. */
+export function program(gl: GL, vertex: string, fragment: string, hurried = false): Program {
   // A lost context makes nothing. The picture is built again when it comes back.
   if (gl.isContextLost()) return { use() {}, at: () => null, ready: () => true, before: [] };
   const hashed = fragment.includes("uHash") || vertex.includes("uHash");
@@ -302,7 +304,7 @@ export function program(gl: GL, vertex: string, fragment: string): Program {
   // it was given, and that would undo preparing the programs on the side, for every picture on the page.
   const shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([kind, source]) => {
     const shader = gl.createShader(kind)!;
-    gl.shaderSource(shader, `#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n${looped(kind === gl.FRAGMENT_SHADER ? strict(source) : source)}`);
+    gl.shaderSource(shader, `#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n${looped(hurried && kind === gl.FRAGMENT_SHADER ? strict(source) : source)}`);
     gl.compileShader(shader);
     gl.attachShader(p, shader);
     return shader;
