@@ -47,9 +47,17 @@ decides the order (`nextPart` in `src/pace.ts`, with tests):
 - `passing`: it comes and goes by itself, as birds do, or is a sliver at the edge. Nothing waits for it.
 - `group`: layers that are only shown together.
 
-What comes after the first picture fades in. Programs that are slow to build are named in `SLOW` in `src/day.ts`:
-they get a check that makes Windows build them a quarter faster, and cost the graphics card 10 to 30 % more to draw with, so
-only those get it.
+Under a still picture the programs come right after one another, and nothing is drawn until all that is in sight is there:
+each drawing would hold up the next program. Whoever presses gets the live picture as soon as the program under way is
+done, once the first picture has been drawn. What comes later fades in.
+
+In Firefox on Windows the programs get a check (`strict` in `src/gl.ts`) that makes Direct3D build them about a fifth faster and
+rounds numbers another way. Where things drawn by chance would be seen to change, the program is listed in `STEADY` in
+`src/day.ts` and does not get it.
+
+What does not help, tried on 25 December 2026: handing over many programs at once (Firefox builds them in a row, and between
+two there were only some ms to save), and building them in workers (all share one queue in the graphics process, and what
+one context has built is not kept for another).
 
 A question to WebGL, such as `getUniformLocation`, waits until all programs under way are built, and the page with
 it. Ask before the first program is started (`early()` in `src/day.ts`), or not at all.
@@ -59,11 +67,13 @@ list in `demo/stills.ts`, in about ten minutes. Do that when the picture has cha
 
 ## Measuring without fooling yourself
 
-- The browser and the driver keep built shaders, so the second build of the same source is almost free.
+- The browser and the driver may keep built shaders, so the second build of the same source can be faster.
   Change the source a little for every timed build (`npm run perf` does).
 - In Firefox the page's own frame timer keeps running while the graphics process is frozen. Ask the
   graphics process for something, such as one pixel, every frame, and time how long it takes to answer.
 - Time each draw with the graphics card's timer and add up the draws of one frame. A timer around the
   whole frame also counts the time the card waits for the screen.
 - Fix the weather and the northern lights in test scenes: the live feeds change from one run to the next.
+- In a brand new browser profile Firefox takes 2 to 6 s to answer the page's first question to `localStorage`, and nothing
+  else happens meanwhile. A visitor's browser has been used before, so ask it something on another address first.
 - Compare with the version on `main` measured the same way, in turns, not with numbers from another day.
