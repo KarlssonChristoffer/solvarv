@@ -4,7 +4,7 @@ Text and pictures for the store page. The package is `bin/solvarv-<version>.iq`,
 
     powershell -File garmin\tools\release.ps1
 
-which signs it with `C:\Users\9914k\ConnectIQ\developer_key.der`. The same developer key has to
+which signs it with `%USERPROFILE%\ConnectIQ\developer_key.der`. The same developer key has to
 sign every later update.
 
 ## Name

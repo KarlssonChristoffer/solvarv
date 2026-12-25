@@ -17,7 +17,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$ciq = 'C:\Users\9914k\ConnectIQ'
+$ciq = "$env:USERPROFILE\ConnectIQ"
 $sdk = (Get-ChildItem "$env:APPDATA\Garmin\ConnectIQ\Sdks" -Directory |
         Where-Object Name -like 'connectiq-sdk-win-*' | Sort-Object Name | Select-Object -Last 1).FullName
 $env:JAVA_HOME = (Get-ChildItem $ciq -Directory -Filter 'jdk-*' | Select-Object -First 1).FullName

@@ -14,16 +14,16 @@ when you finish, in the report.
 - You are in your own git worktree of the repository, already on your branch, which starts from
   session 1's branch `garmin-amoled-round`. Check that with `git log --oneline -3` first. Stay in your
   worktree: do not edit files in other worktrees or in the main checkout.
-- Session 1's report and pictures are in `C:\Users\9914k\ConnectIQ\out\garmin-amoled-round`. Read
+- Session 1's report and pictures are in `%USERPROFILE%\ConnectIQ\out\garmin-amoled-round`. Read
   `REPORT.md` there before you start. Leave that folder as it is.
-- Your own output goes in `C:\Users\9914k\ConnectIQ\out\<your branch>`: `REPORT.md` and `shots\`.
+- Your own output goes in `%USERPROFILE%\ConnectIQ\out\<your branch>`: `REPORT.md` and `shots\`.
   That is the `~/out` of `common.md`.
-- The briefs and scripts are in `C:\Users\9914k\ConnectIQ\boat`. `devices.txt` there lists the watches.
+- The briefs and scripts are in `%USERPROFILE%\ConnectIQ\boat`. `devices.txt` there lists the watches.
 - The Connect IQ SDK 9.3.1 is in `%APPDATA%\Garmin\ConnectIQ\Sdks`, and the device files for every
   watch are in `%APPDATA%\Garmin\ConnectIQ\Devices`. Java is not on the PATH. Set it in each shell:
 
   ```powershell
-  $ciq = 'C:\Users\9914k\ConnectIQ'
+  $ciq = "$env:USERPROFILE\ConnectIQ"
   $env:JAVA_HOME = (Get-ChildItem $ciq -Directory -Filter 'jdk-*' | Select-Object -First 1).FullName
   $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
   $sdk = (Get-ChildItem "$env:APPDATA\Garmin\ConnectIQ\Sdks" -Directory -Filter 'connectiq-sdk-win-*' | Select-Object -Last 1).FullName
@@ -38,7 +38,7 @@ when you finish, in the report.
   use it, copy it or read it.
 - `tools/make_assets.py` runs with the `python` on the PATH, which has its packages. The font is
   `D:\Dev\solvarv\node_modules\@fontsource-variable\familjen-grotesk\files\familjen-grotesk-latin-wght-normal.woff2`.
-- Look: `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\9914k\ConnectIQ\boat\local\shot.ps1 -Device <device> -Out <png>`
+- Look: `powershell -NoProfile -ExecutionPolicy Bypass -File $env:USERPROFILE\ConnectIQ\boat\local\shot.ps1 -Device <device> -Out <png>`
   from inside your worktree. It builds, runs the face in the simulator and saves a picture of its
   window, with the memory the face uses in the status bar. The scene comes from `source/Debug.mc`.
   Look at each picture yourself before you call anything done.

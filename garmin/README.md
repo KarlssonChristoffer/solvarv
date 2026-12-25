@@ -58,11 +58,11 @@ openssl genrsa -out devkey.pem 4096
 openssl pkcs8 -topk8 -inform PEM -outform DER -in devkey.pem -out developer_key.der -nocrypt
 ```
 
-Keep the key out of the repository. On this machine the JRE and key are in `C:\Users\9914k\ConnectIQ`, and the SDK and device files are in `%APPDATA%\Garmin\ConnectIQ`.
+Keep the key out of the repository. On this machine the JRE and key are in `%USERPROFILE%\ConnectIQ`, and the SDK and device files are in `%APPDATA%\Garmin\ConnectIQ`.
 
 ```powershell
 $sdk = "$env:APPDATA\Garmin\ConnectIQ\Sdks\connectiq-sdk-win-9.3.1-2026-12-07-7ab200325"
-& "$sdk\bin\monkeyc.bat" -f monkey.jungle -d venu3 -o bin\solvarv.prg -y C:\Users\9914k\ConnectIQ\developer_key.der
+& "$sdk\bin\monkeyc.bat" -f monkey.jungle -d venu3 -o bin\solvarv.prg -y $env:USERPROFILE\ConnectIQ\developer_key.der
 ```
 
 Add `-r` for a release build. A release build has no Stockholm fallback: until the watch knows its position, it shows the dial and the time with "waiting for a position".
@@ -122,7 +122,7 @@ So a change needs only the checks it can touch:
 1. Export the store package, signed with the same key (it must sign every later update too, so keep a copy of it somewhere safe):
 
    ```powershell
-   & "$sdk\bin\monkeyc.bat" -f monkey.jungle -e -o bin\solvarv.iq -y C:\Users\9914k\ConnectIQ\developer_key.der -r
+   & "$sdk\bin\monkeyc.bat" -f monkey.jungle -e -o bin\solvarv.iq -y $env:USERPROFILE\ConnectIQ\developer_key.der -r
    ```
 
 2. Sign in at the Connect IQ developer site (apps.garmin.com/developer) with a Garmin account, and accept the developer agreement the first time.

@@ -12,7 +12,7 @@
 # cannot update the face on the store, so it is named solvarv-<version>-test.iq, and nothing is put
 # on the clipboard or shown.
 param(
-    [string]$Key = 'C:\Users\9914k\ConnectIQ\developer_key.der'
+    [string]$Key = "$env:USERPROFILE\ConnectIQ\developer_key.der"
 )
 $ErrorActionPreference = 'Stop'
 $garmin = Split-Path -Parent $PSScriptRoot
@@ -31,14 +31,14 @@ $commit = (git rev-parse --short HEAD).Trim()
 $branch = (git branch --show-current).Trim()
 Write-Host "solvarv $version for $watches watches, from $branch ($commit)"
 
-$ciq = 'C:\Users\9914k\ConnectIQ'
+$ciq = "$env:USERPROFILE\ConnectIQ"
 $sdk = (Get-ChildItem "$env:APPDATA\Garmin\ConnectIQ\Sdks" -Directory |
         Where-Object Name -like 'connectiq-sdk-win-*' | Sort-Object Name | Select-Object -Last 1).FullName
 $env:JAVA_HOME = (Get-ChildItem $ciq -Directory -Filter 'jdk-*' | Select-Object -First 1).FullName
 $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 
 New-Item -ItemType Directory -Force bin | Out-Null
-$test = $Key -ne 'C:\Users\9914k\ConnectIQ\developer_key.der'
+$test = $Key -ne "$env:USERPROFILE\ConnectIQ\developer_key.der"
 $name = if ($test) { "solvarv-$version-test" } else { "solvarv-$version" }
 $iq = "bin\$name.iq"
 $log = "bin\$name.log"

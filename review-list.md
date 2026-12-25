@@ -1,36 +1,24 @@
 # Solvarv: what to review, in order
 
-As of 23 December 2026. Preview with everything below: http://localhost:5186
+As of 25 December 2026. To see everything below: `npm run dev`, then http://localhost:5186
 Live: https://solvarv.xyz (main, commit 498a9c2)
 
-## How it goes to main (Christoffer, 22 December)
+## How it goes to main
 
-- Branch claude/north-and-south holds PRs 16, 19, 23, 28 and 29, the sky, clouds, islets and the date fixes, and all of main. Checked against GitHub at c3dccfe.
-- When the mountains are done: tell him what to look at, in what order, and whether to merge as one PR or several.
-- Loading is measured in Firefox before anything goes live, beside the live version.
-- Nothing is merged to main without his yes. PR 26 is closed once 29 is on main.
-- None of the open PRs shows a run of the automatic checks on GitHub. What goes to main has to have one.
+- One pull request, from branch claude/release-0.2.0. It holds PRs 16, 19, 23, 28, 29, 31 and 32, the sky, clouds, islets,
+  the camera, looking around and the fixes below, and all of main. Merging it closes them, all but 32.
+- Close PRs 32 and 26 by hand once this is merged: 32 is in it but points at another branch, and 26 is replaced by PR 29.
+- Not in it: the detailed animals (claude/look-around-animals). Its last checks are not done.
+- Nothing is merged to main without the owner's yes. Merged means live within minutes.
 
-## Review and merge, in this order
+## Fixed on the way
 
-1. **PR 28, phones: a layout for every page.** Try on a real phone: does the gentle snap on the front page feel right? Is every control easy to reach?
-2. **PR 16, Scenes menu with three entries.** Year, Day, Earth and moon. Clashes with PR 28 in one spot; already solved on the preview.
-3. **PR 29, day view: trees, animals, light, camera.** Look at:
-   - Northern lights: is it smooth on the big screen? This is the heaviest view.
-   - Camp at night, snow, autumn, a sunset.
-   - The four go-to buttons: one calm turn each. "Shortest day" sways about 5 degrees.
-4. **PR 23, watch face 1.0.10.** Already uploaded to the store. Only brings the code on main up to date.
-5. **PR 19, version 0.2.0 for npm.** Last, once the rest is in. npm has 0.1.2.
-6. **PR 26, go-to buttons.** Replaced by PR 29. Close it when PR 29 is merged.
-
-## Fixed on the preview, not in a PR yet
-
-- **Day view opened on the wrong date** (Christoffer's recording, 22 December). A mouse resting on the ring sent the day under it to the day view. Now only a click, a key or Play does. In src/year.ts, tests in test/pick.test.ts. The fault is live too.
+- **Day view opened on the wrong date** (the owner's recording, 22 December). A mouse resting on the ring sent the day under it to the day view. Now only a click, a key or Play does. In src/year.ts, tests in test/pick.test.ts. The fault is live too.
 - **The picture went back to the ring's day** when the window changed size after a date was chosen in the day view, while the headline kept the chosen one. Same files.
 - **The headline and the picture had a date each** (third recording, 22 December). After a change of place the headline went back to today while the picture stayed in August, and Now did not help. Now there is one date. The weather of the place before is no longer said either. In demo/lake.ts and demo/demo.ts, tests in test/lake.test.ts
 - **Now looked broken in Kiruna** (second recording, 22 December). The camera stood at northern lights that clouds hid, so the picture was black fog with the handle at the edge. Now it goes to the moon or the sun unless the lights can be seen. The page says "foggy", Now says so when it is already now, and Now and Northern lights are only lit when true. In src/day.ts, demo/lake.ts, demo/out.ts; tests in test/gaze.test.ts and test/out.test.ts. Belongs with PR 29, whose camera it builds on.
 
-## The new sky: what Christoffer has asked for
+## The new sky: what the owner has asked for
 
 Made by three sessions and combined on the preview (branches claude/sky-moon-sun-tincan, claude/sky-clouds-tincan and claude/south-islets).
 
@@ -44,7 +32,7 @@ On the preview:
 - Six low granite islets to the south, with wind-bent pines and a gap due south. Nature only.
 - Clouds, third round: layers in the overcast, no dark heap beside the moon, a taller thunder tower, and rain that dims the sun.
 
-Seen on the way, small, for Christoffer to judge:
+Seen on the way, small, for the owner to judge:
 
 - The shadow a spruce throws up through the morning mist is a bit hard and dark (October, about 08:40).
 - The thunder tower ends bluntly on one side, and its rain ends in a hard line at the water. A dark bar of cloud can cross the moon.
@@ -91,13 +79,13 @@ Everything in one place (on the preview since the evening of 23 December, branch
 Zooming in and looking round (docs/look-around-plan.md) are in the code, but have no button before session 2 has made the controls.
 Speed in Firefox at 3440x1400: first picture 10.5 s, against 10.0 to 10.8 for the preview before. Ordinary frames cost the same or less. The camp zoomed in 8 times costs a fifth more than not zoomed.
 
-Queued, not to be started until Christoffer says so:
+Queued, not to be started until the owner says so:
 - The fog. It looks like one flat layer over the picture, hardly changes and has little depth (seen in Kiruna, 22 December, 11:38). It should lie between things: thick in the distance and thin close by, in banks that drift, thin out and close again, round the trees and over the water, and take the light of the sun, the moon and the camp fire. The horizon shows through it now as a straight line. Best after the closer shore, which gives it trees to lie among.
 - Snow and rain that follow the real weather, hour by hour, from real data and not only from this moment. Snow builds up while it falls, stays while it is cold, and thaws and slides off the trees when it is mild, gradually over the day. What fell the day before still lies there. Rain leaves things wet and dries up. Today the picture uses only the weather of this moment, for all of today and a day or so round it, and fades to made-up weather four days off. The clouds of the coming 24 hours are fetched, but the day view does not use them. Nothing is fetched of what has been. The first step is to fetch the days round today hour by hour, and to let the time one slides to decide which hour is shown.
 - After that, a sweep of the water: go through how the lake looks in all weathers, lights and seasons, and improve it.
 
 Before any of it goes live:
-- Loading. Measured on 23 December in Firefox on Christoffer's PC: first picture after 9.7 to 9.9 s, live 10.1 s (live measured earlier the same day).
+- Loading. Measured on 23 December in Firefox on the owner's PC: first picture after 9.7 to 9.9 s, live 10.1 s (live measured earlier the same day).
 - Northern lights cost 1.95 ms per megapixel a frame, live 0.59. On his screen that is about 9 ms against 3; 165 Hz allows 6.
 - The measuring tool (tools/perf.mjs) can miss programs when one is very slow: it waits only 3 s for the next. 7 s finds them all.
 - Speed in each kind of weather, Chrome and WebKit, and a real phone: not measured or tried yet.
@@ -109,7 +97,7 @@ Before any of it goes live:
 3. The camera jumps when the place is changed.
 4. Dragging the picture past midnight keeps the old date, so the moon and the camera jump.
 5. Phone: "Hold the sun and pull to a side" showed in the top left corner, cut off, while the picture loaded. Seen once in two loads.
-6. The page and README say 103 kB gzipped. The built package file is about 180 kB. README says twenty-one components, the page twenty-two.
+6. The west shore builds in just under the 2 s limit in Firefox. It is the next program to split.
 7. Speed tool: a forgotten test Firefox can slip past its check (reported by the cleanup session, not checked).
 
 8. Smaller camera faults, from the camera session's notes; not measured again after the merge with main:
@@ -118,9 +106,9 @@ Before any of it goes live:
    - The Home key swings the camera too fast, and so does Quito at noon around the equinox.
    - Changing place sometimes puts the date back to today. The redraw fix above may have cured it; not tested.
 
-## Waiting for Christoffer
+## Waiting for the owner
 
-- The script D:\Dev\solvarv-server-scripts\solvarv-html-no-cache.sh, meant to make solvarv.xyz show new versions at once. The cleanup session read it and its dry run passed; it has not been run for real.
+- The server script solvarv-html-no-cache.sh, meant to make solvarv.xyz show new versions at once. The cleanup session read it and its dry run passed; it has not been run for real.
 
 - Should an example place, such as Kiruna, be remembered as the start place on the next visit? It is today.
 - Fog on a dark night is nearly black. True to the weather, but there is little to see. Lighten it?

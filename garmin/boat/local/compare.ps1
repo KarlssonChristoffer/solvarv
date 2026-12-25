@@ -10,11 +10,11 @@
 # Neither checkout is touched: each side is copied to a folder in TEMP, and Debug.mc is set there.
 #
 # Every scene is held at the same moment, on 19 December 2026 in Stockholm, so two pictures of the
-# same code are the same to the pixel. Pictures of a commit are kept in C:\Users\9914k\ConnectIQ\
+# same code are the same to the pixel. Pictures of a commit are kept in %USERPROFILE%\ConnectIQ\
 # compare\cache and taken only once. A watch the base does not list is "new": its picture is taken
 # but there is nothing to compare it with.
 #
-# The result goes to -Out (a new folder under C:\Users\9914k\ConnectIQ\compare by default): REPORT.md
+# The result goes to -Out (a new folder under %USERPROFILE%\ConnectIQ\compare by default): REPORT.md
 # and, for each scene that differs, a picture of before, after and the changes. Exits 0 when every
 # picture is the same and always-on stays under 10 % lit, 1 otherwise.
 #
@@ -32,7 +32,7 @@ $ErrorActionPreference = 'Stop'
 $Devices = @($Devices -split ',' | Where-Object { $_ })
 $Scenes = @($Scenes -split ',' | Where-Object { $_ })
 
-$ciq = 'C:\Users\9914k\ConnectIQ'
+$ciq = "$env:USERPROFILE\ConnectIQ"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $shot = Join-Path $here 'shot.ps1'
 $compare = Join-Path (Split-Path $here) 'compare_shots.py'

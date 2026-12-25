@@ -122,17 +122,17 @@ sessions 2 and 3 can run as Claude Code sessions here, each in its own worktree.
 - Each picture opens the simulator on the screen for 15 to 30 seconds. There is one simulator on the
   PC, so the two sessions take turns with it through a lock in `shot.ps1`, and a simulator of your own
   is closed while they run.
-- The sessions build with `C:\Users\9914k\ConnectIQ\throwaway_key.der`. The store key next to it is
+- The sessions build with `%USERPROFILE%\ConnectIQ\throwaway_key.der`. The store key next to it is
   never used.
 
 Once session 1 is home (step 5 above):
 
 1. Session 1's branch `garmin-amoled-round` is in the repository, and its report and pictures are in
-   `C:\Users\9914k\ConnectIQ\out\garmin-amoled-round`.
-2. Copy this folder to `C:\Users\9914k\ConnectIQ\boat`, so the sessions read the same briefs whatever
+   `%USERPROFILE%\ConnectIQ\out\garmin-amoled-round`.
+2. Copy this folder to `%USERPROFILE%\ConnectIQ\boat`, so the sessions read the same briefs whatever
    their worktree holds.
 3. Start two Claude Code sessions, each in a new worktree from `garmin-amoled-round`, on
-   `garmin-mip-round` and `garmin-rectangle`, with: "Read `C:\Users\9914k\ConnectIQ\boat\briefs\common-pc.md`,
+   `garmin-mip-round` and `garmin-rectangle`, with: "Read `%USERPROFILE%\ConnectIQ\boat\briefs\common-pc.md`,
    then `common.md` and `2-mip-round.md` (or `3-rectangle.md`) in the same folder, and do the work they
    describe."
 
