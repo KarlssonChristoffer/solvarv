@@ -4,10 +4,12 @@ import { SolvarvDay } from "../src/day";
 import { define } from "../src/element";
 import { SolvarvMonth } from "../src/month";
 import { clockTime, isoDay, wallClock } from "../src/sun";
+import { askFor } from "./asked";
 import { $, foldNotes } from "./base";
 import { codeSheets, refreshCode } from "./code";
 import { lakeControls } from "./lake";
 import { followPlace, placeOf } from "./place";
+import { stillFor } from "./stills";
 
 const day = $<SolvarvDay>("day");
 const tall = matchMedia("(max-aspect-ratio: 1)");
@@ -24,8 +26,17 @@ const place = followPlace(({ lat, lon, zone }) => {
   day.timezone = zone;
   lake.placed();
   refreshCode();
+  // The place may be known better while the ready-made picture still lies there: it goes with it.
+  const picture = day.querySelector<HTMLImageElement>("[slot=still]"), address = stillFor({ lat, lon, timeZone: zone }, lake.date, lake.minute, innerWidth <= innerHeight);
+  if (picture && location.hash !== "#lights" && picture.src !== address) picture.src = address;
 });
-const lake = lakeControls(day, { place: () => placeOf(place.at), name: () => place.at.name, changed: refreshCode });
+/** An address that asked for a date goes with what is shown, so that a reload does not take it back. */
+const addressed = () => {
+  if (!location.search) return;
+  const { date, minute } = lake, live = minute === null && date === wallClock(Date.now(), place.at.zone).day;
+  history.replaceState(history.state, "", `${location.pathname}${live ? "" : askFor(date, minute === null ? null : Math.floor(minute))}`);
+};
+const lake = lakeControls(day, { place: () => placeOf(place.at), name: () => place.at.name, changed: () => { refreshCode(); addressed(); } });
 
 codeSheets({
   day: () => {

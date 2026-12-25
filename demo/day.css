@@ -161,6 +161,13 @@
   .sun-hold:not(.held, .led) span { opacity: 0; }
   .sun-hold.held em, .sun-hold.led em, .lake:has(.note:not(:empty)) .sun-hold em { opacity: 0; }
 }
+/* A phone on its side: all of it is in sight, also the row at the foot. */
+@media (max-height: 560px) and (min-width: 640px) and (orientation: landscape) {
+  .lake { min-height: 0; }
+  .lake-head h1 { font-size: 30px; }
+  .lake-head .where { margin-top: 2px; font-size: 17px; }
+  .lake-head .lights { margin-top: 6px; font-size: 14px; }
+}
 @starting-style {
   @media (max-width: 639px), (max-width: 959px) and (orientation: portrait) {
     .pop:not(.finder) { translate: 0 40px; opacity: 0; }

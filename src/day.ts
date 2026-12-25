@@ -715,7 +715,8 @@ export class SolvarvDay extends SolvarvPicture {
       this.#pace = 0;
       return this.#hold(this.#shown);
     }
-    const ahead = summerTime(Math.round(this.#day), this.timezone);
+    // Where the date does not glide there but jumps, it is the date that is asked for that says if it is summer time.
+    const ahead = summerTime(still() || !this.opened ? parseDay(this.date) : Math.round(this.#day), this.timezone);
     this.#hold((((minute - ahead) % 1440) + 1440) % 1440);
     // It comes to rest where it was led to: that is still the same way there.
     if (led || (!pulled && to !== null && Math.abs(minute - to) < 0.5)) this.#ahead = to;

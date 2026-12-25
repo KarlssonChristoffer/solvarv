@@ -1,6 +1,6 @@
 # solvarv
 
-Twenty-one web components that put your timestamps against the light that was outside. Five large ones drawn with WebGL 2, sixteen lines and panels in plain HTML and SVG. No dependencies, about 220 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
+Twenty-one web components that put your timestamps against the light that was outside. Five large ones drawn with WebGL 2, sixteen lines and panels in plain HTML and SVG. No dependencies, about 230 kB gzipped. *Solvarv* is Swedish for one lap around the sun.
 
 See them move, and try them with your own dates, at [solvarv.xyz](https://solvarv.xyz).
 
@@ -75,7 +75,7 @@ Set `moments` from script: dates, ms or ISO strings. `describe` takes a function
 
 **`<solvarv-day>`** takes `date` (default today) and `time` ("17:30", or "noon" for when the sun is highest), or `now` to follow the clock. Without a time it rests a little before sunset. Drag across the picture, or use the arrow keys, to set the time: it stays where it is let go, until `time` is set again. `minute` is the minute on show, and `solvarv-time` fires with it (`minute`, `playing`, `held`) when it changes. `play(seconds, rounds)` runs through the day from the time on show, once around in `seconds` and slowest at sunrise and sunset, and ends where it began; give `Infinity` rounds to go on until `pause()`. `ceiling` is how high in the picture the midsummer sun goes, 0.5 to 0.97 (default 0.93): lower it when there is text at the top.
 
-The first live picture takes some seconds where the browser builds its shaders one at a time, as Firefox does. Until then an image of your own can stand in, in the slot `still`: `<solvarv-day><img slot="still" src="lake.webp" alt=""></solvarv-day>`. It fills the picture at once, and fades away when the live one has been drawn with all that is in sight, or at the first press or key once there is a live one. Where that cannot be, without WebGL 2, it stays. Give the element its size with CSS, and have the image there before the script runs, or there is nothing to see until then. `<solvarv-aurora>` takes one too.
+The first live picture takes some seconds where the browser builds its shaders one at a time, as Firefox does. Until then an image of your own can stand in, in the slot `still`: `<solvarv-day><img slot="still" src="lake.webp" alt=""></solvarv-day>`. It fills the picture at once, and fades away when the live one has been drawn with all that is in sight, or at the first press or key once there is a live one. Without WebGL 2 it stays until the first press or key, and then the plain drawing is there. Give the element its size with CSS, and have the image there before the script runs, or there is nothing to see until then. `<solvarv-aurora>` takes one too.
 
 `kp` is the strength of the solar storm, 0 to 9, or `live` for the last one NOAA measured. Without it the storm is made up from the date, as the clouds are. When the sun is far enough down, the northern lights stand where that storm puts them over the place, and `sight` and `solvarv-aurora` are as on `<solvarv-aurora>`.
 

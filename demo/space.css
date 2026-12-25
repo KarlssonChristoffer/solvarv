@@ -65,6 +65,7 @@
 
 /* A phone on its side. */
 @media (max-height: 560px) and (min-width: 640px) and (orientation: landscape) {
+  .around-stage { min-height: 0; }
   /* So low a screen holds the scenes only with less text and tighter rows. */
   .around-text { margin-bottom: 8px; }
   .scene-tabs { margin-bottom: 8px; }

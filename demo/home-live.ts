@@ -68,7 +68,7 @@ function awake({ spot, place, ms }: Shown) {
     const v = toward(p), [x, y, z] = axes.map((a) => dot(v, a)) as [number, number, number];
     const px = (0.5 + (x * GLOBE) / 2) * size, py = (0.5 - (y * GLOBE) / 2) * size, wide = 14 + Math.max(5, p.name.length) * line * 0.62;
     // The name goes to the side with room, and is left out where it would meet another.
-    const left = px + wide > size, box: Box = [left ? px - wide : px - 6, py - line * 1.1, left ? px + 6 : px + wide, py + line * 1.1];
+    const left = px + wide > size, box: Box = [left ? px - wide : px - 6, py - line * 1.7, left ? px + 6 : px + wide, py + line * 1.7];
     if (z < 0.2 || taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) return [];
     taken.push(box);
     const { minute } = wallClock(ms, p.zone), up = minute >= 420 && minute < 1380, li = document.createElement("li"), said = document.createElement("span");
@@ -118,6 +118,8 @@ function show(now: Shown) {
   if (!chipPace(moving)) return;
   const far = document.querySelector("#chips solvarv-zone-chip")!, other = place.timeZone === FAR.zone ? PLACES[0]! : FAR;
   if (far.getAttribute("timezone") !== other.zone) for (const [k, v] of [["lat", other.lat], ["lon", other.lon], ["timezone", other.zone]] as const) far.setAttribute(k, String(v));
+  // "You" is the place of the page, as all the rest is.
+  if (far.getAttribute("from") !== place.timeZone) far.setAttribute("from", place.timeZone);
   const iso = new Date(ms).toISOString();
   for (const el of all("#chips [data-here]:not(solvarv-when), #chips solvarv-zone-chip, solvarv-favicon")) {
     if (held) el.setAttribute("time", iso);

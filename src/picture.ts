@@ -190,6 +190,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
         console.warn(error);
       }
       this.#canvas.hidden = !this.#works;
+      if (!this.#works && this.#touched) this.#uncover();
     });
   }
   #ask(make: () => void) {
@@ -285,6 +286,8 @@ export abstract class SolvarvPicture extends SolvarvElement {
       return again();
     }
     if (!this.#ready() || !this.#works) return again();
+    // The first picture would wait for ever for one that cannot be built.
+    if (!opened && this.#missing().some((p) => waitsFor(p) && this.#broken.has(p.scene))) return this.#fail();
     // Where the camera is to look says what is in sight, before there is a picture.
     const box = size(this);
     if (!opened && !this.#planned && this.inks && box.width && box.height && this.under().length) {
@@ -359,8 +362,22 @@ export abstract class SolvarvPicture extends SolvarvElement {
   #touch = () => {
     this.#touched = true;
     this.#listen(false);
+    // Without graphics the plain drawing follows what is asked for, and the still picture does not.
+    if (!this.#works) this.#uncover();
     this.wake();
   };
+  #uncover() {
+    if (this.#cover) this.#cover.hidden = true;
+    this.#cover = null;
+  }
+  /** There will be no live picture: the plain drawing takes its place. */
+  #fail() {
+    this.#own = this.#pen = null;
+    this.#works = false;
+    this.#canvas.hidden = true;
+    if (this.#touched) this.#uncover();
+    this.wake();
+  }
   #listen(on: boolean) {
     for (const type of ["pointerdown", "keydown"]) if (on) window.addEventListener(type, this.#touch, true); else window.removeEventListener(type, this.#touch, true);
   }
@@ -414,9 +431,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
       return [p, ...p.before].every((one) => one.ready());
     } catch (error) {
       console.warn(error);
-      this.#own = this.#pen = null;
-      this.#works = false;
-      this.#canvas.hidden = true;
+      this.#fail();
       return true;
     }
   }

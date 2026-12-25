@@ -144,9 +144,9 @@ test("the address of the day page says which day and time to show, and the ring 
   expect(askedFor(askFor(day, 65))).toEqual({ day, minute: 65 });
 });
 
-test("the script that copies the site to the server takes every page", () => {
+test("the script that copies the site to the server takes all that was built, also the pictures", () => {
   const copy = /scp .*$/m.exec(readFileSync("tools/deploy.ps1", "utf8"))![0];
-  for (const { id } of PAGES) expect(copy).toContain(`site/${id}`);
+  expect(copy).toContain("Get-ChildItem site |");
 });
 
 test("each file in demo is used", () => {

@@ -73,3 +73,9 @@ export function stillFor(place: Place, day: DayNumber, minute: number | null, ta
   const folder = "../stills/";
   return new URL(`${folder}${nearest(place, day, minute).name}-${tall ? "tall" : "wide"}.webp`, import.meta.url).href;
 }
+/** The address of the picture of the northern lights over the lake, with snow or without by the season at the place. */
+export function lightsFor(place: Place, day: DayNumber, tall: boolean): string {
+  const cold = Math.cos(((day - 15) / 365.25) * 2 * Math.PI) * (place.lat < 0 ? -1 : 1) > 0.1;
+  const folder = "../stills/";
+  return new URL(`${folder}${cold ? "winter" : "autumn"}-lights-${tall ? "tall" : "wide"}.webp`, import.meta.url).href;
+}

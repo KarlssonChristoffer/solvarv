@@ -1,5 +1,9 @@
+// @ts-expect-error: the types of Node are not installed
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { moment } from "../demo/asked";
 import { Asked } from "../src/gl";
+import { wallClock } from "../src/sun";
 import picture from "../src/picture.ts?raw";
 
 /** One frame that asks for its scenes in turn. The first asking for one that has no program starts it, and from then on the page holds still. */
@@ -49,4 +53,17 @@ test("nothing is drawn under the still picture while a part is missing, or the n
   expect(stops).toBeLessThan(show.indexOf("fit(canvas"));
   // Whoever has pressed is not kept waiting for the parts that are missing.
   expect(picture).toMatch(/#waits\(\): boolean \{\s+return !this\.#lifting && !this\.#touched/);
+});
+
+test("a moment on the wall is the same one also on the days the clocks change", () => {
+  const zone = "Europe/Stockholm";
+  for (const date of ["2027-03-27", "2027-03-28", "2027-03-29", "2027-10-30", "2027-10-31", "2027-11-01"]) for (const minute of [30, 90, 240, 720, 1410]) {
+    const day = Date.parse(date) / 864e5, there = wallClock(moment(day, minute, zone), zone);
+    expect([there.day, Math.round(there.minute)], `${date} ${minute}`).toEqual([day, minute]);
+  }
+});
+
+test("where there will be no live picture, the still one does not hide the plain drawing from who presses", () => {
+  expect(picture).toMatch(/#touch = \(\) => \{[^}]*if \(!this\.#works\) this\.#uncover\(\);/);
+  expect(picture).toMatch(/waitsFor\(p\) && this\.#broken\.has\(p\.scene\)\)\) return this\.#fail\(\);/);
 });

@@ -12,12 +12,14 @@ const COUNTS: Record<string, number> = { nineteen: 19, twenty: 20, "twenty-one":
 // Both said 103 kB long after the package had grown to twice that.
 test("the size that is stated is the size of the package", { timeout: 30_000 }, async () => {
   const made = await build({ logLevel: "silent", build: { write: false } });
-  const { output } = (Array.isArray(made) ? made[0] : made) as unknown as { output: { fileName: string; code?: string }[] };
-  const kB = gzipSync(output.find((o) => o.fileName === "solvarv.js")!.code!).length / 1000;
+  const { output } = (Array.isArray(made) ? made[0] : made) as unknown as { output: { fileName: string; code?: string; imports?: string[] }[] };
+  // With the files it always brings.
+  const main = output.find((o) => o.fileName === "solvarv.js")!, files = [main, ...output.filter((o) => main.imports!.includes(o.fileName))];
+  const kB = files.reduce((sum, o) => sum + gzipSync(o.code!).length, 0) / 1000;
   for (const [file, text] of Object.entries(pages)) {
     const said = /about (\d+) kB gzipped/i.exec(text);
     expect(said, file).not.toBeNull();
-    expect(Math.abs(Number(said![1]) - kB) / kB, `${file} says ${said![1]} kB, the package is ${kB.toFixed(0)} kB`).toBeLessThan(0.05);
+    expect(Math.abs(Number(said![1]) - kB) / kB, `${file} says ${said![1]} kB, the package is ${kB.toFixed(0)} kB`).toBeLessThan(0.03);
   }
 });
 

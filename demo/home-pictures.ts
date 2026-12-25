@@ -40,8 +40,8 @@ export function earthName(place: Place, ms: number): string {
 }
 export const moonNumber = (ms: number) => Math.round(moonAt(ms).age * MOONS) % MOONS;
 
-/** The day over the lake. Where the sun is so high that a picture of it has no lake, one with the sun a little lower. */
-const LOWER: Record<string, string> = { "summer-noon": "summer-forenoon", "south-high": "south-low" };
+/** The day over the lake. Where the sun or the moon is so high that a picture of it has no lake, one that has. */
+const LOWER: Record<string, string> = { "summer-noon": "summer-forenoon", "south-high": "south-low", "winter-moon": "winter-night", "autumn-moon": "autumn-night" };
 export function lakeName(place: Place, ms: number): string {
   const { day, minute } = wallClock(ms, place.timeZone), name = nearest(place, day, minute).name;
   return LOWER[name] ?? name;

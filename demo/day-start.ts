@@ -1,10 +1,11 @@
 // The first script of the day page, and a small one: it says what the picture is to show, writes the headline, puts
 // the ready-made picture nearest to that in its place, and then fetches the large script that draws the live one.
+import { auroraAt } from "../src/oval";
 import { clockTime, isoDay, wallClock } from "../src/sun";
 import { askedFor } from "./asked";
 import type { Spot } from "./find";
 import { firstPlace, likelyPlace, placeOf } from "./place";
-import { stillFor } from "./stills";
+import { lightsFor, stillFor } from "./stills";
 
 const day = document.getElementById("day")!, asked = askedFor(location.search), tall = innerWidth <= innerHeight;
 const picture = Object.assign(document.createElement("img"), { slot: "still", alt: "", fetchPriority: "high" });
@@ -27,7 +28,9 @@ function show(spot: Spot) {
     "w-place": spot.name,
   })) document.getElementById(id)!.textContent = word;
 
-  const address = stillFor(place, shown, asked.minute, tall);
+  // The address that asks for the northern lights gets the picture with them, where they can be seen.
+  const lights = location.hash === "#lights" && auroraAt(place.lat, place.lon, 9).needs <= 9;
+  const address = lights ? lightsFor(place, shown, tall) : stillFor(place, shown, asked.minute, tall);
   if (picture.src !== address) picture.src = address;
 }
 

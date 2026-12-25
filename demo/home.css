@@ -68,7 +68,7 @@
 .earth li > span:first-child { position: absolute; left: 9px; translate: 0 -50%; }
 .earth li.left > span:first-child { left: auto; right: 9px; text-align: right; }
 .earth li b, .earth li i { display: block; font-style: normal; font-weight: 400; }
-.earth li b { font-weight: 600; }
+.earth li b { max-width: 9em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .moon { display: flex; align-items: center; gap: calc(18 * var(--u)); }
 .moon .pic { width: calc(156 * var(--u)); }
 .moon #moon-say { display: block; }
@@ -98,6 +98,10 @@
 .panels { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 5fr); gap: 32px 48px; align-items: start; }
 .panels.two { grid-template-columns: repeat(2, minmax(0, 420px)); }
 .panels figcaption { margin-bottom: 14px; font-size: 16px; }
+/* All of a piece leads to where it is. */
+.panels figcaption a::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 12px; }
+.panels figcaption a:focus-visible { outline: 0; }
+.panels figcaption a:focus-visible::after { outline: 2px solid var(--ember); outline-offset: 6px; }
 .live { --solvarv-surface: var(--space); font-size: 15px; }
 .month .live { font-size: 14px; }
 .month solvarv-month::part(button), .month solvarv-month::part(info), .daylight solvarv-daylight::part(text) { display: none; }
