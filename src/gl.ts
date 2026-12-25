@@ -20,11 +20,20 @@ let live = 0;
 /** How many pictures on the page have a context of their own. A browser allows about 16, some phones 8. */
 export const contexts = () => live;
 
+const most = new WeakMap<GL, number>();
+/** How many samples a point can have. It is asked for with the context: later the answer would wait for the programs that are being
+ *  built, and the page with it. */
+export function samples(gl: GL): number {
+  if (!most.has(gl)) most.set(gl, (gl.getParameter(gl.MAX_SAMPLES) as number) || 0);
+  return most.get(gl)!;
+}
+
 export function context(canvas: HTMLCanvasElement): GL | null {
   const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "high-performance" });
   const host = (canvas.getRootNode() as ShadowRoot).host;
   if (gl && !meters.has(canvas)) {
     measure(canvas, gl);
+    samples(gl);
     serial ||= !gl.getExtension("KHR_parallel_shader_compile");
     if (host) {
       veil(host, canvas);
@@ -98,7 +107,8 @@ let painted = -Infinity, hushed = -Infinity, granted = 0, rested = 0, pumping = 
 
 /** If programs are prepared one at a time here, so that each one made is a wait. */
 export const oneAtATime = () => serial;
-const preparing = () => serial && !clear();
+/** If a program is being prepared. */
+export const preparing = () => serial && !clear();
 /** If nothing may be drawn now, as a program is being prepared or is about to be. */
 export const holding = () => serial && (performance.now() < hushed || !clear());
 /** Which scenes may be asked for. Nothing is while a program is being prepared, but a frame that is on its way by then goes on with those
@@ -120,8 +130,21 @@ export const drew = () => { painted = performance.now(); };
 /** If making something new now would be seen as a pause in a picture that moves. */
 export const disturbs = () => serial && movers.size > 0;
 
+/** Calls `then` in the frame after the one where all that has been drawn so far is there. */
+export function onceDrawn(gl: GL, then: () => void) {
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), start = performance.now();
+  gl.flush();
+  const look = () => {
+    if (sync && !gl.isContextLost() && performance.now() - start < 5000 && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED) return void requestAnimationFrame(look);
+    gl.deleteSync(sync);
+    requestAnimationFrame(then);
+  };
+  requestAnimationFrame(look);
+}
+
 /** Asks every picture to hold still. True when the last one drawn has had time to get to the screen. */
-function hush(): boolean {
+export function hush(): boolean {
+  if (!serial) return true;
   const now = performance.now();
   hushed = now + 60;
   return now - painted > 45;
@@ -213,6 +236,20 @@ export function looped(source: string): string {
   return changed ? `uniform highp int uLoopZero;\n${out}` : source;
 }
 
+/**
+ * Direct3D's compiler takes a quarter to a half less time when it is told to keep to the rules for numbers that are not
+ * numbers, as it then leaves out its slowest rearranging. The browser tells it so for a shader that asks if a value is one.
+ * This asks that of a uniform that is never set, and is 0. The pictures are the same.
+ */
+export function strict(source: string): string {
+  let found = false;
+  const out = source.replace(/\bvoid\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, (main) => {
+    found = true;
+    return `${main} if (isnan(uNever)) return;`;
+  });
+  return found ? `uniform highp float uNever;\n${out}` : source;
+}
+
 // The texture unit of the noise grid, above those the pictures use for their own. One program reads at most 16 textures,
 // but there are at least 32 units to keep them on.
 const HASH_UNIT = 31;
@@ -265,7 +302,7 @@ export function program(gl: GL, vertex: string, fragment: string): Program {
   // it was given, and that would undo preparing the programs on the side, for every picture on the page.
   const shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([kind, source]) => {
     const shader = gl.createShader(kind)!;
-    gl.shaderSource(shader, `#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n${looped(source)}`);
+    gl.shaderSource(shader, `#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n${looped(kind === gl.FRAGMENT_SHADER ? strict(source) : source)}`);
     gl.compileShader(shader);
     gl.attachShader(p, shader);
     return shader;

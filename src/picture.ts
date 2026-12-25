@@ -1,6 +1,7 @@
-import { SolvarvElement, still } from "./element.js";
-import { Asked, COVER, Loop, context, contexts, drew, fit, forget, holding, occupied, leave, measure, program, setInks, settled, size, turn, veil, type GL, type Program } from "./gl.js";
+import { SolvarvElement, addSheet, still } from "./element.js";
+import { Asked, COVER, Loop, context, contexts, disturbs, drew, fit, forget, hush, occupied, oneAtATime, onceDrawn, preparing, leave, measure, program, setInks, settled, size, turn, veil, type GL, type Program } from "./gl.js";
 import { placed, tiles, within, type Frame, type Tile } from "./frame.js";
+import { nextPart, waitsFor, type Part } from "./pace.js";
 import { DAY, moonAge, solarDay, warmth } from "./sun.js";
 
 const OWN = 6;
@@ -83,9 +84,19 @@ function borrow(scene: string, before: string[]): Brush | null {
   return { gl, program: programs.get(scene)! };
 }
 
+/** Where a still picture lies: over the canvas, and under all that is written on it. A page's own rules for `img` would win over
+ *  these, were they not marked as important. */
+const STILL = `
+slot[name="still"] { position: absolute; inset: 0; display: block; pointer-events: none; transition: opacity .5s; }
+slot[name="still"].gone { opacity: 0; }
+slot[name="still"][hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { slot[name="still"] { transition: none; } }
+::slotted([slot="still"]) { position: absolute !important; inset: 0 !important; display: block !important; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; margin: 0 !important; object-fit: cover !important; pointer-events: none !important; }`;
+
 /** A component that is one picture of the sky at one minute of one day.
  *
  * @attr {boolean} calm - Stands still until it is touched.
+ * @slot still - An `<img>` to show at once, over all of the picture. It fades away when the live picture has been drawn, and stays where that cannot be.
  * @csspart canvas - The WebGL picture.
  */
 export abstract class SolvarvPicture extends SolvarvElement {
@@ -100,9 +111,23 @@ export abstract class SolvarvPicture extends SolvarvElement {
   #now = 0;
   #lost = 0;
   #prepared: Program | null = null; // the program that `prepare` has finished for
-  #opened = false;
+  /** The context the first picture has been drawn in. */
+  #opened: GL | null = null;
+  #planned = false;
+  #cover: HTMLSlotElement | null = null; // where the still picture lies, until it has gone
+  #lifting = false;
+  #fading = false;
+  /** When each scene under the picture was first drawn, for those that come after the first picture: they fade in. */
+  readonly #came = new Map<string, number>();
+  /** When something was last on its way, when a program was last being built, and since when a part in sight is missing. */
+  #moved = -Infinity;
+  #built = -Infinity;
+  #lacks = 0;
+  #lacking = 0; // and how many
+  /** Scenes that cannot be built here. */
+  readonly #broken = new Set<string>();
   readonly #asked = new Asked();
-  #warming = 0;
+  #tending = 0;
   #make: (() => void) | null = null; // what makes its graphics, until it has had its turn
 
   protected abstract readonly scene: string;
@@ -117,25 +142,39 @@ export abstract class SolvarvPicture extends SolvarvElement {
   protected framed(): Frame | null { return null; }
   /** Values only this picture has. */
   protected extra(_gl: GL, _p: Program) {}
+  /** Makes what has to ask the graphics card something, before it is busy with the picture's programs and the page would wait for the answer. */
+  protected early(_gl: GL) {}
   /** Paints what the picture needs before it can be drawn, a little at a time. True when it is done.
    *  It is called once a frame from when the component is on the page, also while it is out of sight. */
   protected prepare(_gl: GL, _p: Program): boolean { return true; }
   /** Scenes that are drawn first each frame, in this order and as large as the picture. The picture's
    *  own scene and the later ones read each under the name `as`. Without a scene, what they read is
-   *  black. One that is needed is waited for, and one with `mips` can be read blurred. One that is
-   *  `idle` is not drawn this frame and reads black, but its program is kept ready. `glass` is for what the water mirrors. */
-  protected under(): { as: string; scene: string | null; need?: boolean; mips?: boolean; idle?: boolean; glass?: boolean }[] { return []; }
+   *  black, and so it is until its program is ready. The first picture waits for one that is needed, and one with `mips` can be read
+   *  blurred. One that is `idle` is not in sight: it is not drawn this frame and reads black, nothing waits for it, and its program is
+   *  made ready when nothing goes on. One that is `passing` comes and goes, or is a sliver at the edge, and is never waited for. Those of one `group` are drawn
+   *  once all of them can be. `glass` is for what the water mirrors. */
+  protected under(): { as: string; scene: string | null; need?: boolean; mips?: boolean; idle?: boolean; glass?: boolean; passing?: boolean; group?: string }[] { return []; }
   /** Scenes that are drawn last, in this order. Each reads the picture so far under the name `as`, and with `mips`
-   *  it can read it blurred. The first picture waits for one that is needed, and one that is `idle` is only kept ready. All but the last one drawn are told with `uOver` to leave the finishing to those after. */
+   *  it can read it blurred. `need` and `idle` are as for `under`. All but the last one drawn are told with `uOver` to leave the finishing to those after. */
   protected over(): { as: string; scene: string; need?: boolean; mips?: boolean; idle?: boolean }[] { return []; }
+  /** Scenes that other days and hours need, to be made ready when nothing goes on. */
+  protected later(): string[] { return []; }
 
   protected get works() { return this.#works; }
   /** True while the picture is where it can be seen, false while it gets ready out of sight. */
   protected get onShow(): boolean { return !!this.#loop?.seen; }
-  protected wake() { this.#loop?.wake(); }
+  /** If the first picture has been drawn. */
+  protected get opened(): boolean { return !!this.#opened; }
+  protected wake() {
+    this.#planned = false;
+    this.#loop?.wake();
+  }
 
   protected override ready() {
     this.#canvas = this.root.querySelector("canvas")!;
+    this.#cover = Object.assign(document.createElement("slot"), { name: "still" });
+    this.#canvas.after(this.#cover);
+    if (!addSheet(this.root, STILL)) this.root.append(Object.assign(document.createElement("style"), { textContent: STILL }));
     // Where it has to wait for its turn, another picture has been made before, so this one will work too.
     this.#works = true;
     this.#ask(() => {
@@ -154,19 +193,35 @@ export abstract class SolvarvPicture extends SolvarvElement {
       this.#make = null;
       make();
     };
-    turn(this, this.#make);
+    this.#queue();
+  }
+  /** Asks for its turn. The page stands still while its graphics are made the first time, so a still picture gets on screen before that. */
+  #queue() {
+    const make = this.#make, over = this.#cover?.assignedElements()[0], start = performance.now();
+    if (!make) return;
+    if (!over) return turn(this, make);
+    let shown = 0;
+    const look = () => {
+      if (!this.isConnected || this.#make !== make) return;
+      const there = !(over instanceof HTMLImageElement) || over.complete || performance.now() - start > 1500;
+      if (there && ++shown > 2) turn(this, make);
+      else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
   }
 
   #build() {
     const canvas = this.#canvas;
     const build = () => {
       const gl = context(canvas);
+      if (gl) this.early(gl);
       this.#own = gl && { gl, programs: new Map([[this.scene, prepare(gl, this.scene, this.paints)]]) };
     };
     build();
     this.#works = !!this.#own;
     canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
+      this.#opened = null; // its programs are gone too
       this.wake();
     });
     canvas.addEventListener("webglcontextrestored", () => {
@@ -196,36 +251,98 @@ export abstract class SolvarvPicture extends SolvarvElement {
   override connectedCallback() {
     super.connectedCallback();
     this.#now = this.#lost = 0;
-    if (this.#make) turn(this, this.#make);
+    this.#queue();
     this.#loop = new Loop(this, (now) => this.#frame(now), true);
-    this.#warm();
+    this.#tend();
   }
   override disconnectedCallback() {
     this.#loop?.end();
     leave(this);
-    cancelAnimationFrame(this.#warming);
-    this.#warming = 0;
+    cancelAnimationFrame(this.#tending);
+    this.#tending = 0;
     release(this);
     super.disconnectedCallback();
   }
 
-  /** Gets ready while the component is still out of sight, so that it is there when it is scrolled to. */
-  #warm = () => {
-    this.#warming = 0;
+  /** Sees to what is not ready yet, one program at a time, also while the component is still out of sight, so that it is there when
+   *  it is scrolled to. It goes on for as long as something is missing. */
+  #tend = () => {
+    this.#tending = 0;
     if (!this.isConnected || !this.#works) return;
-    const brush = this.#brush();
-    if (!this.#make && !holding() && brush && !brush.gl.isContextLost() && this.#ready() && this.#prepare(brush) && this.#finished() && this.#under().every((layer) => !layer.need || layer.program)) {
+    const again = () => this.#keep();
+    const brush = this.#make ? null : this.#brush();
+    if (!brush || brush.gl.isContextLost()) return again();
+    // What the page itself works out for the picture is done while the graphics card is at work on a program.
+    const made = this.#prepare(brush), now = performance.now(), opened = this.#opened === brush.gl;
+    if (preparing()) {
+      this.#built = now;
+      return again();
+    }
+    if (!this.#ready() || !this.#works) return again();
+    // Where the camera is to look says what is in sight, before there is a picture.
+    const box = size(this);
+    if (!opened && !this.#planned && this.inks && box.width && box.height && this.under().length) {
+      this.#planned = true;
+      this.step(0, true);
+    }
+    const parts = this.#missing().filter((p) => !this.#broken.has(p.scene)), covered = this.#covered, seen = parts.filter((p) => !p.idle).length;
+    // One that has just come is drawn, also where the picture stands still.
+    if (opened && seen < this.#lacking) this.wake();
+    this.#lacking = seen;
+    if (opened && covered && !this.#fading) return again();
+    if (!seen) this.#lacks = 0;
+    else this.#lacks ||= now;
+    const rest = this.onShow ? now - this.#moved : Infinity;
+    const moment = { opened, covered, free: !oneAtATime() || (!disturbs() && rest >= 300), rest, since: now - this.#built, lacked: this.#lacks ? now - this.#lacks : 0 };
+    for (let i; (i = nextPart(parts, moment)) >= 0; parts.splice(i, 1)) {
+      if (!hush()) return again();
+      this.has(parts[i]!.scene, true);
+      if (oneAtATime()) return again();
+    }
+    if (!opened && made && !this.#missing().some(waitsFor)) {
       // The first picture with a program costs the graphics card the most. Out of sight it costs no frame that is seen.
       if (this.inks && !this.#loop?.seen) {
         this.#frame(performance.now());
         drew();
       }
-      return this.wake();
+      this.wake();
     }
-    this.#warming = requestAnimationFrame(this.#warm);
+    if (!opened || parts.length) again();
   };
-  /** True when all that is needed over the picture is ready. */
-  #finished() { return this.over().every((one) => !one.need || this.has(one.scene, true)); }
+  #keep() { if (this.isConnected) this.#tending ||= requestAnimationFrame(this.#tend); }
+  /** The scenes that cannot be drawn with yet, with those laid over the picture first. */
+  #missing(): (Part & { scene: string })[] {
+    const all = [...this.over(), ...this.under(), ...this.later().map((scene) => ({ scene, idle: true }))] as (Part & { scene: string | null })[];
+    return all.filter((p): p is Part & { scene: string } => !!p.scene && !this.#there(p.scene) && (!!p.need || !this.#broken.has(p.scene)));
+  }
+  /** If a scene can be drawn with. Asking starts nothing. */
+  #there(scene: string): boolean {
+    const programs = this.#pen ? shared?.programs : this.#own?.programs;
+    return !!programs?.has(scene) && !this.#broken.has(scene) && this.has(scene, true);
+  }
+  /** If all of these can be drawn with. */
+  protected stocked(scenes: string[]): boolean { return scenes.every((scene) => this.#there(scene)); }
+
+  /** If a still picture lies over the live one. One that could not be fetched covers nothing. */
+  get #covered(): boolean {
+    const over = this.#cover?.assignedElements()[0];
+    return !!over && !(over instanceof HTMLImageElement && over.complete && !over.naturalWidth);
+  }
+  /** Lets the still picture fade away, once what is drawn under it is there. */
+  #lift(gl: GL) {
+    const cover = this.#cover;
+    if (!cover || this.#lifting) return;
+    this.#lifting = true;
+    onceDrawn(gl, () => {
+      cover.classList.add("gone");
+      this.#fading = true;
+      setTimeout(() => {
+        cover.hidden = true;
+        this.#cover = null;
+        this.#built = performance.now();
+      }, still() ? 0 : 550);
+    });
+  }
   #prepare({ gl, program }: Brush): boolean {
     if (this.#prepared === program) return true;
     if (!this.prepare(gl, program)) return false;
@@ -244,22 +361,23 @@ export abstract class SolvarvPicture extends SolvarvElement {
   }
   /** If another scene than the one in use can be drawn with. The first asking starts its preparing,
    *  on the side, and the picture goes on with the scene it has. */
-  protected has(scene: string, bare = false): boolean {
-    if (this.#make || !this.#asked.may(scene, holding()) || (occupied() && !this.#own?.programs.has(scene))) return false;
+  private has(scene: string, bare = false): boolean {
+    if (this.#make || !this.#asked.may(scene, preparing()) || (occupied() && !this.#own?.programs.has(scene))) return false;
     try {
       const p = this.#brush(scene, bare)?.program;
       return this.#asked.was(scene, !!p && [p, ...p.before].every((one) => one.ready()));
     } catch (error) {
       console.warn(error);
+      this.#broken.add(scene);
       return this.#asked.was(scene, false);
     }
   }
 
   /** The scenes under the picture, each with its program once that can be drawn with. */
   #under() {
-    // What rests and is not needed yet is not asked for until the first picture is up, which it would hold up.
-    const later = (layer: { need?: boolean }) => !this.#opened && !layer.need;
-    return this.under().map((layer) => ({ ...layer, program: layer.scene && !later(layer) && this.has(layer.scene, true) ? this.#brush(layer.scene, true)!.program : null }));
+    const layers = this.under().map((layer) => ({ ...layer, program: layer.scene && this.#there(layer.scene) ? this.#brush(layer.scene, true)!.program : null }));
+    const halved = new Set(layers.filter((layer) => layer.group && !layer.idle && !layer.passing && !layer.program).map((layer) => layer.group));
+    return layers.map((layer) => (halved.has(layer.group) ? { ...layer, program: null } : layer));
   }
 
   /** While its programs are being prepared there is nothing to show, but the page can be used. */
@@ -285,10 +403,12 @@ export abstract class SolvarvPicture extends SolvarvElement {
     const host = size(this);
     if (!this.inks || !host.width || !host.height) return false;
     if (this.#make || !this.#ready()) return "slow";
-    const first = !this.#now;
+    // Until it is seen it goes nowhere: it opens at rest on what it is asked to show.
+    const first = !this.#now || (this.#works && !this.#opened && this.under().length > 0);
     const passed = first ? 0 : Math.min(0.1, (now - this.#now) / 1000);
     this.#now = now;
     const { day, minute, moving } = this.step(passed, first);
+    if (moving && !first) this.#moved = now;
     const quiet = still() || this.hasAttribute("calm");
     const more = moving || (!quiet && this.lively && "slow");
     const canvas = this.#canvas;
@@ -307,12 +427,26 @@ export abstract class SolvarvPicture extends SolvarvElement {
     }
     this.#lost = 0;
     if (!this.#prepare(brush)) return true;
-    // Only the first picture waits for what is laid over it. Later on it comes when it is ready. It is asked for before
-    // the scenes under the picture, or it would come after those that the picture does not wait for.
-    const waits = !this.#opened && !this.#finished();
-    const layers = this.#under();
-    if (waits || layers.some((layer) => layer.need && !layer.program)) return "slow";
-    this.#opened = true;
+    // Only the first picture waits. Later on what is missing comes when it is ready.
+    if (this.#opened !== gl) {
+      if (this.#missing().some(waitsFor)) {
+        this.#keep();
+        return "slow";
+      }
+    }
+    const layers = this.#under(), opens = this.#opened !== gl;
+    if (opens) {
+      this.#opened = gl;
+      this.#built = now;
+    }
+    let comes = false;
+    /** How much of a scene shows. */
+    const shows = (scene: string, idle: boolean | undefined) => {
+      if (!this.#came.has(scene) || opens) this.#came.set(scene, opens || idle || quiet ? -Infinity : now);
+      const part = Math.min(1, (now - this.#came.get(scene)!) / 700 + 0.02);
+      if (part < 1 && !idle) comes = true;
+      return part * part * (3 - 2 * part);
+    };
     if (pen && this.#penGl !== gl) measure(canvas, (this.#penGl = gl));
     const scale = fit(canvas, this.sharpest);
     const { width: w, height: h } = canvas;
@@ -380,14 +514,20 @@ export abstract class SolvarvPicture extends SolvarvElement {
     // A scene under the picture has its program built on the side the first time. Until then the
     // picture reads black for it.
     layers.forEach((layer, i) => {
-      const sheet = sheetOf(this, gl, i, !!layer.mips);
+      const sheet = sheetOf(this, gl, i, !!layer.mips), part = layer.program ? shows(layer.scene!, layer.idle) : 1;
       if (layer.program && !layer.idle) {
+        if (part < 1) {
+          gl.enable(gl.BLEND);
+          gl.blendColor(0, 0, 0, part);
+          gl.blendFunc(gl.CONSTANT_ALPHA, gl.ZERO);
+        }
         drawTo(gl, sheet, sheetW, sheetH);
         gl.bindTexture(gl.TEXTURE_2D, sheet.blank);
         gl.activeTexture(gl.TEXTURE0);
         set(layer.program);
         layers.slice(0, i).forEach((under, j) => gl.uniform1i(layer.program!.at(under.as), UNDER_UNIT + j));
         fill(layer.program, !!layer.glass);
+        if (part < 1) gl.disable(gl.BLEND);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.activeTexture(gl.TEXTURE0 + UNDER_UNIT + i);
         gl.bindTexture(gl.TEXTURE_2D, sheet.texture);
@@ -398,7 +538,7 @@ export abstract class SolvarvPicture extends SolvarvElement {
     // What is laid over the picture reads what is under it from a sheet, one after the other, all in the same place
     // on the graphics card, which has no more of them to spare.
     const over = this.over().filter((one) => !one.idle), spare = UNDER_UNIT + layers.length;
-    const last = over.flatMap((one) => (this.has(one.scene, true) ? [{ ...one, program: this.#brush(one.scene, true)!.program }] : []));
+    const last = over.flatMap((one) => (this.#there(one.scene) ? [{ ...one, program: this.#brush(one.scene, true)!.program }] : []));
     const onto = last.map((_, i) => sheetOf(this, gl, layers.length + i, true, spare));
     const draw = (p: Program, i: number) => {
       const under = onto[i - 1], next = onto[i];
@@ -428,7 +568,9 @@ export abstract class SolvarvPicture extends SolvarvElement {
       pen.globalCompositeOperation = "copy";
       pen.drawImage(gl.canvas, 0, gl.canvas.height - h, w, h, 0, 0, w, h);
     }
+    if (this.#cover && this.#loop?.seen) this.#lift(gl);
+    if (layers.some((layer) => layer.scene && !layer.program) || this.over().some((one) => !this.#there(one.scene))) this.#keep();
     // A canvas that is waiting for its box to come to rest gets another frame.
-    return more || ((layers.some((layer) => layer.scene && !layer.program) || last.length < over.length || !settled(canvas)) && "slow");
+    return more || comes || (!settled(canvas) && "slow");
   }
 }

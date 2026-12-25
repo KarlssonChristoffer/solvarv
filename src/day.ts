@@ -84,8 +84,11 @@ function raise(gl: GL): boolean {
 }
 /** The way to the near point's foot, in turns, as in the scene. */
 const CAPE = 0.336;
-/** How far round from north the headland and its trees reach, in turns, as in the scene. */
-const HOME_REACH = 0.29;
+/** From where to where round the headland has anything to draw, in turns from north, and so its pines and grass in front, and the camp with
+ *  all that grows round it. Measured over the year, with a little to spare for the wind. */
+const HOME = [-0.27, 0.285] as const, FRONT = [-0.225, 0.183] as const, CAMPS = [-0.175, 0.198] as const;
+/** How much further those reach when the eye has moved all the way to one side. */
+const SWAYS = 0.0125;
 /** How many minutes a drag the width of the picture moves the time: under half a day, so it is calm to steer. */
 const DRAG = 600;
 /** The nearest way round from one way to another, in turns, -0.5 to 0.5. */
@@ -180,33 +183,42 @@ export class SolvarvDay extends SolvarvPicture {
     const kp = Math.max(this.kp, this.#oval?.kp ?? 0);
     const { needs } = auroraAt(this.lat, this.lon, kp);
     const night = Number.isNaN(this.#altitude) ? this.sight.dark : this.#altitude < -4;
-    const away = Math.abs(this.#across(0) - 0.5) > 0.55 + (HOME_REACH * ROUND) / this.#aspect();
+    const wide = this.#aspect(), point = this.#across(CAPE) * wide, k = Math.min(1.2, Math.max(0.8, wide * 0.55));
+    // What lies outside of the picture is not drawn. The first picture does not wait for what has no more than a sliver at the edge, up to 3 %
+    // of the width.
+    const sways = SWAYS * Math.abs(this.#eye[0]);
+    const sight = (from: number, to: number) => {
+      const inside = 0.5 + (((to - from) / 2 + sways) * ROUND) / wide - Math.abs(this.#across((from + to) / 2) - 0.5);
+      return { idle: inside < -0.005, passing: inside < 0.03 };
+    };
+    const round = (at: number, reach: number) => sight(at - reach, at + reach), camp = sight(...CAMPS);
     return [
       // Made ready by day already, or the picture would stand still for it in the middle of the sunset.
       { as: "uGlow", scene: needs <= 9 && kp > needs - 1.2 ? LIGHTS : null, idle: !night, glass: true },
       { as: "uBack", scene: BACK, need: true, glass: true },
       { as: "uClear", scene: HEAVENS, need: true, glass: true },
       { as: "uSky", scene: FAR, need: true, mips: true, glass: true },
-      { as: "uNear", scene: NEAR, need: true, glass: true },
+      // The near point reaches so far to each side of its foot, and a little further as the eye moves.
+      { as: "uNear", scene: NEAR, need: true, glass: true, idle: point > wide + 0.65 * k + 0.02 || point < -0.5 * k - 0.02 },
       // The shore at one's feet to the west-south-west comes a moment after the first picture. The headland reads it, so as not to
       // lay its own shallows and stones over the rock there.
-      { as: "uBrink", scene: LEDGE, idle: Math.abs(this.#across(BRINK_AT) - 0.5) > 0.55 + (BRINK_REACH * ROUND) / this.#aspect() },
+      { as: "uBrink", scene: LEDGE, ...round(BRINK_AT, BRINK_REACH) },
       // The headland is to the north, and is not drawn while one looks away from it.
-      { as: "uHome", scene: HOMELAND, need: true, idle: away, glass: true },
+      { as: "uHome", scene: HOMELAND, need: true, ...sight(...HOME), glass: true, group: "home" },
       // Its pines and grass are a picture of their own, so that neither program takes long to build.
-      { as: "uFront", scene: HOMEFRONT, need: true, idle: away, glass: true },
+      { as: "uFront", scene: HOMEFRONT, need: true, ...sight(...FRONT), glass: true, group: "home" },
       // The camp on it, and what grows round it, come a moment after the rest, the first time: the
       // picture does not wait for them. The camp's fire lights the headland, so it reads the two before it.
-      { as: "uCamp", scene: CAMP, idle: away },
-      { as: "uBlaze", scene: BLAZE, idle: away },
-      { as: "uInlet", scene: INLET, idle: away },
-      { as: "uGrove", scene: GROVE, idle: away },
-      { as: "uFowl", scene: this.#iced ? (this.#rush > 0.02 && !this.#stocked ? null : FROZEN) : this.#birds + this.#swims ? FLOCK : null, glass: true },
-      { as: "uWild", scene: this.#wilds ? WILD : null },
+      { as: "uCamp", scene: CAMP, ...camp },
+      { as: "uBlaze", scene: BLAZE, ...camp },
+      { as: "uInlet", scene: INLET, ...camp },
+      { as: "uGrove", scene: GROVE, ...camp },
+      { as: "uFowl", scene: this.#iced ? (this.#rush > 0.02 && !this.#stocked ? null : FROZEN) : this.#birds + this.#swims ? FLOCK : null, glass: true, passing: !this.#iced },
+      { as: "uWild", scene: this.#wilds ? WILD : null, passing: true },
       // The islets to the south come a moment after the first picture, and are not drawn while one looks away from them.
-      { as: "uIsles", scene: SKERRIES, idle: Math.abs(this.#across(ISLES_AT) - 0.5) > 0.55 + (ISLES_REACH * ROUND) / this.#aspect() },
+      { as: "uIsles", scene: SKERRIES, ...round(ISLES_AT, ISLES_REACH) },
       // And the marsh to the east.
-      { as: "uFen", scene: MARSH, idle: Math.abs(this.#across(FEN_AT) - 0.5) > 0.55 + (FEN_REACH * ROUND) / this.#aspect() },
+      { as: "uFen", scene: MARSH, ...round(FEN_AT, FEN_REACH) },
     ];
   }
   /** Fog, rain, snow and lightning are laid over the picture on the days that have them, and the sun's light in the air by day. */
@@ -216,9 +228,14 @@ export class SolvarvDay extends SolvarvPicture {
     const falls = now(1, this.#kind, air.kind) || now(0, this.#fall, air.fall) || now(1, this.#fall, air.fall) || now(3, this.#kind, air.kind);
     const sunny = sunlit(this.#altitude, this.#deck[0]!);
     // The rays are in the fog and the snowfall, not behind them.
-    // The sun's light is made ready with the first picture also when it is not drawn, so that nothing stands still
-    // when a clear day follows a grey one.
     return [...(falls ? [{ as: "uScene", scene: FALLING }] : []), { as: "uScene", scene: SUNNY, need: true, idle: !sunny, mips: !(this.#altitude >= HIGH) }];
+  }
+  /** Rain, birds and the northern lights are made ready in a quiet moment, one at a time, and not when a day rolls by that has the
+   *  first of them: the picture stands still while a program is built. */
+  protected override later(): string[] {
+    if (this.#stocked) return [];
+    const { needs } = auroraAt(this.lat, this.lon, this.kp);
+    return [FALLING, FLOCK, ...(Math.abs(this.lat) < 50 ? [] : [FROZEN]), WILD, ...(needs > 9 ? [] : [LIGHTS])];
   }
   protected readonly sharpest: number = 1.5;
   /** How much of the sun's path is drawn, 0 to 1. */
@@ -265,6 +282,7 @@ export class SolvarvDay extends SolvarvPicture {
   #sent = "";
   #timed = "";
   #brush: Program | null = null;
+  #gl: GL | null = null;
   /** The way the camera faces, in turns from north through east, and how it turns. */
   #gaze = new Gaze();
   get #look() { return this.#gaze.look; }
@@ -364,8 +382,7 @@ export class SolvarvDay extends SolvarvPicture {
   #since = Infinity;
   /** If the date before was asked for only just before it, as when an arrow is held. */
   #many = false;
-  /** How long nothing has been on its way anywhere, in seconds, and if what other days and nights need is there. */
-  #idle = 0;
+  /** If what other days and nights need is there. */
   #stocked = false;
   /** Where in the nights it is, in days from a noon, and the day and the time from noon it was worked out from last. */
   #nightAt = NaN;
@@ -798,7 +815,6 @@ export class SolvarvDay extends SolvarvPicture {
         this.#hold(Math.min(1439, Math.max(0, to)));
       });
     }
-    if (!this.works) scene.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 1440 100" preserveAspectRatio="none"></svg>`);
   }
   #hold(minute: number) {
     this.#held = minute;
@@ -807,9 +823,10 @@ export class SolvarvDay extends SolvarvPicture {
     this.wake();
   }
 
-  /** The moon's ground is painted on the side, a little each frame. Until it is there the moon is plain. */
-  protected override prepare(gl: GL, p: Program): boolean {
-    this.#brush = p;
+  /** The moon's ground is painted on the side, a little each frame, once the first picture is there. Until then the moon is plain. */
+  #moonrise() {
+    const p = this.#brush, gl = this.#gl;
+    if (!p || !gl || !this.opened) return;
     // The programs of one context share one ground.
     const had = surveys.get(gl);
     if (had) grounds.set(p, had);
@@ -817,9 +834,18 @@ export class SolvarvDay extends SolvarvPicture {
       if (!surveys.has(gl)) surveys.set(gl, new Survey(gl, 512));
       grounds.set(p, surveys.get(gl)!);
     });
-    // The trees are grown one at each frame. A context that has been lost has lost them too.
+  }
+  /** The trees to be grown. A context that has been lost has lost them too. */
+  protected override early(gl: GL): Trees {
     let grove = groves.get(gl);
     if (!grove || !gl.isTexture(grove.texture)) groves.set(gl, (grove = new Trees(gl, TREES_UNIT, screen.height * devicePixelRatio > 1200 ? 1536 : 1024)));
+    return grove;
+  }
+  protected override prepare(gl: GL, p: Program): boolean {
+    this.#brush = p;
+    this.#gl = gl;
+    // The trees are grown one at each frame.
+    const grove = this.early(gl);
     // And meanwhile the mountains rise.
     const grown = grove.grow(TREES_UNIT);
     return raise(gl) && grown;
@@ -1267,10 +1293,8 @@ export class SolvarvDay extends SolvarvPicture {
 
     this.#label(day, sun, curve, ahead);
     if (!this.works) this.#plain(curve);
-    // Rain, birds and the northern lights are made ready in a quiet moment, one at a time, and not when
-    // a day rolls by that has the first of them: the picture stands still while a program is built.
-    this.#idle = moving || quiet || !this.onShow ? 0 : this.#idle + passed;
-    if (!this.#stocked && this.#idle > 1.5) this.#stocked = this.has(FALLING, true) && this.has(FLOCK, true) && (Math.abs(this.lat) < 50 || this.has(FROZEN, true)) && this.has(WILD, true) && (sight.needs > 9 || this.has(LIGHTS, true));
+    if (!this.#stocked && this.opened) this.#stocked = this.stocked(this.later());
+    if (!first) this.#moonrise();
     if (roll && roll.at >= 1) this.#roll = null;
     return { day: this.#day, minute: this.#shown, moving };
   }
@@ -1791,7 +1815,10 @@ export class SolvarvDay extends SolvarvPicture {
     const most = sunUpAt(Math.max(0, ...curve)) - SHORE, fits = Math.min(1, (this.#ceiling - SHORE) / most);
     const y = (altitude: number) => 100 - 100 * (SHORE + (sunUpAt(altitude) - SHORE) * fits);
     const path = [...curve].map((a, i) => `${i * 15} ${y(a).toFixed(2)}`).join("L");
-    this.root.querySelector("svg")!.innerHTML = `<rect width="1440" height="100" fill="${css(this.inks.night, 0.18)}"/>
+    const scene = this.root.querySelector(".scene")!;
+    // It may only turn out after a while that there are no graphics.
+    if (!scene.querySelector(".plain")) scene.insertAdjacentHTML("afterbegin", `<svg class="plain" viewBox="0 0 1440 100" preserveAspectRatio="none"></svg>`);
+    scene.querySelector(".plain")!.innerHTML = `<rect width="1440" height="100" fill="${css(this.inks.night, 0.18)}"/>
       <path d="M${path}L1440 64L0 64Z" fill="${css(this.inks.day, 0.35)}"/>
       <rect y="64" width="1440" height="36" fill="${css(this.inks.surface)}"/>
       <rect x="${this.#shown}" width="2" height="64" fill="${css(this.inks.ink)}"/>`;

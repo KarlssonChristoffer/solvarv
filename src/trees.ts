@@ -1,4 +1,4 @@
-import type { GL } from "./gl.js";
+import { samples, type GL } from "./gl.js";
 
 /** The trees on the headland of the day view: pines, spruces and birches. Each is grown here limb by
  *  limb and twig by twig, down to single needles and leaves, and painted once to a texture. The scene
@@ -555,6 +555,7 @@ export class Trees {
   readonly texture: WebGLTexture;
   #gl: GL;
   #program: WebGLProgram;
+  #at: Record<"uFrame" | "uSheds" | "uPass", WebGLUniformLocation | null>;
   #next = 0;
   readonly side: number;
   constructor(gl: GL, unit: number, side: number) {
@@ -568,6 +569,8 @@ export class Trees {
       gl.attachShader(p, shader);
     }
     gl.linkProgram(p);
+    // Asked for at once, as the answer waits for all that the graphics card is at by then.
+    this.#at = { uFrame: gl.getUniformLocation(p, "uFrame"), uSheds: gl.getUniformLocation(p, "uSheds"), uPass: gl.getUniformLocation(p, "uPass") };
     this.texture = gl.createTexture()!;
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texture);
@@ -594,11 +597,11 @@ export class Trees {
     // Drawn with several samples to a point and evened out, or the needles would be jagged.
     const many = gl.createFramebuffer(), store = gl.createRenderbuffer(), one = gl.createFramebuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER, store);
-    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(8, gl.getParameter(gl.MAX_SAMPLES) as number), gl.RGBA8, side, side);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(8, samples(gl)), gl.RGBA8, side, side);
     gl.viewport(0, 0, side, side);
     gl.useProgram(this.#program);
-    gl.uniform3f(gl.getUniformLocation(this.#program, "uFrame"), frame.wide, frame.low, frame.high);
-    gl.uniform1f(gl.getUniformLocation(this.#program, "uSheds"), sheds ? 1 : 0);
+    gl.uniform3f(this.#at.uFrame, frame.wide, frame.low, frame.high);
+    gl.uniform1f(this.#at.uSheds, sheds ? 1 : 0);
     for (const layer of [0, 1]) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, many);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, store);
@@ -607,7 +610,7 @@ export class Trees {
       gl.clear(gl.COLOR_BUFFER_BIT);
       for (const [pass, low] of layer ? [[2, true], [3, false]] as const : [[0, true], [1, false]] as const) {
         gl.colorMask(low, low, !low, !low);
-        gl.uniform1f(gl.getUniformLocation(this.#program, "uPass"), pass);
+        gl.uniform1f(this.#at.uPass, pass);
         gl.drawArrays(gl.TRIANGLES, 0, pile.corners.length / 5);
       }
       gl.colorMask(true, true, true, true);
